@@ -8,9 +8,11 @@
 #   4. Install httpx into anki-addon/_vendor/
 #   5. Symlink anki-addon/ into ~/.local/share/Anki2/addons21/anki_defs
 #
-# After running, restart Anki to load the add-on. Code changes to Python files
-# take effect on Anki restart (no reinstall needed). Frontend changes require
-# re-running this script or manually copying client/dist/ to anki-addon/web/.
+# After running, restart Anki to load the add-on. Python file edits in
+# anki-addon/ AND python-server/anki_defs/services/ take effect on Anki
+# restart (no reinstall needed) thanks to per-file symlinks in _services/.
+# Frontend changes require re-running this script or manually copying
+# client/dist/ to anki-addon/web/.
 #
 # Usage: ./scripts/install-dev.sh
 
@@ -52,14 +54,35 @@ cp -r "$ROOT/client/dist" "$ADDON_DIR/web"
 echo "==> Removing _shared/ (dev install reads directly from shared/)..."
 force_rm "$ADDON_DIR/_shared"
 
-echo "==> Copying shared services from python-server..."
+echo "==> Symlinking shared services from python-server..."
+# Per-file symlinks so edits in python-server/anki_defs/services/ propagate
+# without re-running this script. Skipped: settings.py (overridden by addon
+# wrapper) and anki_connect.py (addon uses direct mw.col, not AnkiConnect).
+SERVICES_SRC="$ROOT/python-server/anki_defs/services"
 force_rm "$ADDON_DIR/_services"
-cp -r "$ROOT/python-server/anki_defs/services" "$ADDON_DIR/_services"
+mkdir -p "$ADDON_DIR/_services/providers" "$ADDON_DIR/_services/routes"
+
+# Symlink each .py file so edits in python-server propagate without rerun.
+link_py_files() {
+    local src_dir="$1" dst_dir="$2"
+    for src in "$src_dir"/*.py; do
+        [ -e "$src" ] || continue
+        local name
+        name=$(basename "$src")
+        case "$name" in
+            settings.py|anki_connect.py) continue ;;
+        esac
+        ln -sf "$src" "$dst_dir/$name"
+    done
+}
+link_py_files "$SERVICES_SRC" "$ADDON_DIR/_services"
+link_py_files "$SERVICES_SRC/providers" "$ADDON_DIR/_services/providers"
+link_py_files "$SERVICES_SRC/routes" "$ADDON_DIR/_services/routes"
+
+# settings.py is the addon-specific wrapper (real file, not a symlink)
 cp "$ADDON_DIR/_services_settings_wrapper.py" "$ADDON_DIR/_services/settings.py"
-rm -f "$ADDON_DIR/_services/anki_connect.py"
-# Rewrite relative parent imports to absolute package imports.
-find "$ADDON_DIR/_services" -name '*.py' -exec \
-    sed -i 's/from \.\.\.\?config import/from anki_defs.config import/' {} +
+# Relative imports like `from ..config` resolve to anki_defs.config in both
+# python-server and addon contexts, so no sed rewrite needed for symlinks.
 
 echo "==> Installing httpx, keyring, and bottle into _vendor/..."
 force_rm "$ADDON_DIR/_vendor"
@@ -76,8 +99,9 @@ if [ "$(whoami)" != "$(stat -c '%U' "$ROOT")" ]; then
     sudo chown -R "$REPO_OWNER" \
         "$ROOT/client/dist" \
         "$ADDON_DIR/web" \
-        "$ADDON_DIR/_services" \
         "$ADDON_DIR/_vendor"
+    # _services/ is mostly symlinks; chown -h the dir itself
+    sudo chown -h "$REPO_OWNER" "$ADDON_DIR/_services" 2>/dev/null || true
 fi
 
 echo "==> Symlinking addon into Anki..."
