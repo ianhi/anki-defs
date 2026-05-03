@@ -19,6 +19,8 @@
    cards only for those. Different from sentence translation.
 7. **Per-message streaming indicator** — Loading indicator only shows on last
    message during concurrent streaming.
+8. **TTS follow-ups** — Wire MMS-TTS for Kurmanji + DRY shared audio-generator
+   closure across both backends. See [tts-followups.md](tts-followups.md).
 
 ### Low priority / future
 
@@ -51,6 +53,7 @@
 | [addon-testing-session.md](addon-testing-session.md)                     | Full log of addon e2e test session                                                           |
 | [next-steps.md](next-steps.md)                                           | Full feature list with details                                                               |
 | [cloze-research-prompt.md](cloze-research-prompt.md)                     | Cloze card research (mostly done)                                                            |
+| [tts-followups.md](tts-followups.md)                                     | Deferred work from the multi-provider TTS landing (DRY + MMS impl + kurdishtts verification) |
 
 ## Completed plans
 

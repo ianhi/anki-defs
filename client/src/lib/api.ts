@@ -114,8 +114,36 @@ export const settingsApi = {
 };
 
 export const ttsApi = {
-  check: () => fetchJson<{ available: boolean; error?: string; voiceCount?: number }>('/tts/check'),
+  check: (params?: { provider?: string; language?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.provider) qs.set('provider', params.provider);
+    if (params?.language) qs.set('language', params.language);
+    const query = qs.toString();
+    return fetchJson<{ available: boolean; error?: string; voiceCount?: number }>(
+      `/tts/check${query ? `?${query}` : ''}`
+    );
+  },
+  getProviders: () => fetchJson<{ providers: TtsProviderInfo[] }>('/tts/providers'),
 };
+
+export interface TtsProviderConfigField {
+  key: string;
+  label: string;
+  type: 'string' | 'url' | 'secret' | 'select';
+  placeholder?: string;
+  options?: string[];
+  required?: boolean;
+  help?: string;
+}
+
+export interface TtsProviderInfo {
+  id: string;
+  displayName: string;
+  supportedLanguages: string[] | '*';
+  requiresNetwork: boolean;
+  available: boolean;
+  configSchema: TtsProviderConfigField[];
+}
 
 // Anki API
 export const ankiApi = {

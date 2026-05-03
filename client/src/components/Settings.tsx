@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsApi, ttsApi } from '@/lib/api';
+import { settingsApi, ttsApi, type TtsProviderInfo, type TtsProviderConfigField } from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useDecks, useLanguages, useNoteTypeHealth } from '@/hooks/useAnki';
 import { Input } from './ui/Input';
@@ -12,6 +12,7 @@ import type {
   CardType,
   CustomLanguage,
   Settings as SettingsType,
+  TtsProviderId,
   VocabCardTemplates,
 } from 'shared';
 import { GEMINI_MODELS, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
@@ -413,25 +414,44 @@ type TtsCheckState =
   | { status: 'ok' }
   | { status: 'error'; error: string };
 
-function TtsSection({
-  ttsEnabled,
-  geminiKeySet,
-  onChange,
+// Top-level secret field name for each provider that needs an API key.
+// Empty string means "no separate key needed" (e.g. google reuses geminiApiKey).
+const PROVIDER_SECRET_FIELD: Record<string, keyof SettingsType | ''> = {
+  google: '',
+  mms: '',
+  kurdishtts: 'kurdishttsApiKey',
+  openai: 'ttsOpenaiApiKey',
+};
+
+function providerSupports(provider: TtsProviderInfo, languageCode: string): boolean {
+  if (provider.supportedLanguages === '*') return true;
+  if (provider.supportedLanguages.includes(languageCode)) return true;
+  if (languageCode.includes('-')) {
+    const base = languageCode.split('-', 1)[0];
+    if (base && provider.supportedLanguages.includes(base)) return true;
+  }
+  return false;
+}
+
+function ProviderTestButton({
+  providerId,
+  language,
+  disabled,
 }: {
-  ttsEnabled: boolean;
-  geminiKeySet: boolean;
-  onChange: (enabled: boolean) => void;
+  providerId: string;
+  language?: string;
+  disabled?: boolean;
 }) {
   const [check, setCheck] = useState<TtsCheckState>({ status: 'idle' });
 
-  const checkTts = async () => {
+  const run = async () => {
     setCheck({ status: 'checking' });
     try {
-      const result = await ttsApi.check();
+      const result = await ttsApi.check({ provider: providerId, language });
       setCheck(
         result.available
           ? { status: 'ok' }
-          : { status: 'error', error: result.error ?? 'Cloud TTS not available' }
+          : { status: 'error', error: result.error ?? 'unavailable' }
       );
     } catch {
       setCheck({ status: 'error', error: 'Failed to reach server' });
@@ -439,84 +459,296 @@ function TtsSection({
   };
 
   return (
-    <div className="space-y-2">
-      <Label>Embedded TTS audio</Label>
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" onClick={run} disabled={disabled}>
+        {check.status === 'checking' ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+        Test
+      </Button>
+      {check.status === 'ok' && (
+        <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+          <CheckCircle className="h-3.5 w-3.5" /> Available
+        </span>
+      )}
+      {check.status === 'error' && (
+        <span className="text-xs text-yellow-600 dark:text-yellow-400 flex items-center gap-1">
+          <AlertTriangle className="h-3.5 w-3.5" />
+          <span className="truncate max-w-[28ch]" title={check.error}>
+            {check.error}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ProviderConfigForm({
+  schema,
+  values,
+  onChange,
+}: {
+  schema: TtsProviderConfigField[];
+  values: Record<string, unknown>;
+  onChange: (next: Record<string, unknown>) => void;
+}) {
+  if (schema.length === 0) return null;
+  return (
+    <div className="space-y-2 pl-3 border-l border-border">
+      {schema.map((field) => {
+        const id = `tts-cfg-${field.key}`;
+        const current = (values[field.key] ?? '') as string;
+        const update = (v: string) => onChange({ ...values, [field.key]: v });
+        return (
+          <div key={field.key} className="space-y-1">
+            <Label htmlFor={id} className="text-xs">
+              {field.label}
+              {field.required ? <span className="text-red-500"> *</span> : null}
+            </Label>
+            {field.type === 'select' && field.options ? (
+              <Select
+                id={id}
+                value={current}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => update(e.target.value)}
+              >
+                <option value="">(default)</option>
+                {field.options.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                id={id}
+                type={field.type === 'secret' ? 'password' : 'text'}
+                value={current}
+                placeholder={field.placeholder}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => update(e.target.value)}
+              />
+            )}
+            {field.help ? <p className="text-xs text-muted-foreground">{field.help}</p> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TtsSection({
+  localSettings,
+  setLocalSettings,
+  setHasChanges,
+}: {
+  localSettings: SettingsType;
+  setLocalSettings: (updater: (prev: SettingsType) => SettingsType) => void;
+  setHasChanges: (changed: boolean) => void;
+}) {
+  const ttsEnabled = localSettings.ttsEnabled;
+
+  // Provider registry from the server. Cached forever — it's static metadata.
+  const { data: providersResp } = useQuery({
+    queryKey: ['tts', 'providers'],
+    queryFn: ttsApi.getProviders,
+    staleTime: Infinity,
+    enabled: ttsEnabled,
+  });
+  const providers = providersResp?.providers ?? [];
+  const availableProviders = providers.filter((p) => p.available);
+
+  const update = (patch: Partial<SettingsType>) => {
+    setLocalSettings((prev) => ({ ...prev, ...patch }));
+    setHasChanges(true);
+  };
+
+  // Languages to surface in the per-language override table: every BCP-47
+  // code that has a deck mapping or is the global target. Avoids showing
+  // every language file when the user only cares about their own decks.
+  const deckLangs = localSettings.deckLanguages ?? {};
+  const knownLangCodes = Array.from(
+    new Set([localSettings.targetLanguage, ...Object.values(deckLangs)].filter(Boolean))
+  );
+  const { data: languages } = useLanguages();
+  const langLabel = (code: string) => {
+    const l = languages?.find((x) => x.code === code);
+    return l ? `${l.name} (${code})` : code;
+  };
+
+  const overrides = localSettings.ttsProviderByLanguage ?? {};
+  const providerConfig = localSettings.ttsProviderConfig ?? {};
+  const defaultProvider = localSettings.ttsDefaultProvider ?? 'google';
+
+  // Which providers actually need their config form / secret shown? Only
+  // ones the user is using (default + any per-language override).
+  const inUseProviderIds = new Set<string>([defaultProvider, ...Object.values(overrides)]);
+
+  const setProviderConfig = (providerId: string, cfg: Record<string, unknown>) => {
+    update({
+      ttsProviderConfig: { ...providerConfig, [providerId]: cfg },
+    });
+  };
+
+  const setSecret = (field: keyof SettingsType, value: string) => {
+    update({ [field]: value } as Partial<SettingsType>);
+  };
+
+  const toggle = (next: boolean) => {
+    update({ ttsEnabled: next });
+  };
+
+  return (
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm">Generate audio when creating cards</span>
+        <div>
+          <Label>Embedded TTS audio</Label>
+          <p className="text-xs text-muted-foreground">
+            Generate MP3 audio at card-creation time and store it in the Anki media folder.
+          </p>
+        </div>
         <input
           type="checkbox"
           checked={ttsEnabled}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const next = e.target.checked;
-            onChange(next);
-            if (next && check.status === 'idle') void checkTts();
-          }}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => toggle(e.target.checked)}
           className="h-4 w-4 rounded border-input"
         />
       </div>
 
-      {ttsEnabled && !geminiKeySet && (
-        <p className="text-xs text-yellow-600 dark:text-yellow-400 flex items-center gap-1">
-          <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />
-          Configure a Gemini API key first (AI Provider tab).
-        </p>
-      )}
-
-      {ttsEnabled && geminiKeySet && check.status !== 'idle' && (
-        <div className="flex items-center gap-2">
-          {check.status === 'checking' && (
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              <Loader2 className="h-3.5 w-3.5 animate-spin flex-shrink-0" />
-              Checking Cloud TTS access...
-            </p>
-          )}
-          {check.status === 'ok' && (
-            <p className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
-              <CheckCircle className="h-3.5 w-3.5 flex-shrink-0" />
-              Cloud TTS available
-            </p>
-          )}
-          {check.status === 'error' && (
-            <p className="text-xs text-yellow-600 dark:text-yellow-400">
-              <AlertTriangle className="h-3.5 w-3.5 inline mr-1" />
-              {check.error}
-              {check.error.includes('403') && (
-                <>
-                  {' — '}
-                  <a
-                    href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    Enable it in Google Cloud Console
-                  </a>
-                </>
+      {!ttsEnabled ? null : (
+        <>
+          {/* Default provider */}
+          <div className="space-y-1">
+            <Label htmlFor="tts-default">Default provider</Label>
+            <Select
+              id="tts-default"
+              value={defaultProvider}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ ttsDefaultProvider: e.target.value as TtsProviderId })
+              }
+            >
+              {availableProviders.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.displayName}
+                </option>
+              ))}
+              {/* Always allow keeping the current value even if it's a stub. */}
+              {!availableProviders.some((p) => p.id === defaultProvider) && (
+                <option value={defaultProvider}>{defaultProvider} (not yet available)</option>
               )}
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Used for any language without an explicit override below.
             </p>
+          </div>
+
+          {/* Per-language overrides */}
+          {knownLangCodes.length > 0 && (
+            <div className="space-y-1">
+              <Label>Per-language provider</Label>
+              <div className="space-y-1">
+                {knownLangCodes.map((code) => {
+                  const compatible = providers.filter((p) => providerSupports(p, code));
+                  const current = overrides[code] ?? '';
+                  return (
+                    <div key={code} className="flex items-center gap-2">
+                      <span className="text-sm flex-1 truncate">{langLabel(code)}</span>
+                      <Select
+                        value={current}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                          const v = e.target.value as TtsProviderId | '';
+                          const next: Record<string, TtsProviderId> = { ...overrides };
+                          if (v) next[code] = v;
+                          else delete next[code];
+                          update({ ttsProviderByLanguage: next });
+                        }}
+                        className="w-[14rem]"
+                      >
+                        <option value="">(use default)</option>
+                        {compatible.map((p) => (
+                          <option key={p.id} value={p.id} disabled={!p.available}>
+                            {p.displayName}
+                            {!p.available ? ' — coming soon' : ''}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Overrides the default per language. Unsupported providers are hidden.
+              </p>
+            </div>
           )}
-        </div>
-      )}
 
-      {ttsEnabled && geminiKeySet && check.status === 'idle' && (
-        <Button variant="outline" size="sm" onClick={checkTts}>
-          Test TTS access
-        </Button>
-      )}
+          {/* Per-provider config + secret + test (only providers in use) */}
+          <div className="space-y-3">
+            {Array.from(inUseProviderIds).map((providerId) => {
+              const provider = providers.find((p) => p.id === providerId);
+              if (!provider) return null;
+              const secretField = PROVIDER_SECRET_FIELD[providerId];
+              const secretValue = secretField ? ((localSettings[secretField] as string) ?? '') : '';
 
-      <p className="text-xs text-muted-foreground">
-        Uses Google Cloud Text-to-Speech with your Gemini API key (same GCP project). Generates MP3
-        audio (~12 KB per word). Requires the{' '}
-        <a
-          href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          Cloud Text-to-Speech API
-        </a>{' '}
-        to be enabled.
-      </p>
+              return (
+                <div key={providerId} className="space-y-2 rounded border border-border p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">
+                      {provider.displayName}
+                      {!provider.available ? (
+                        <span className="ml-2 text-xs text-yellow-600 dark:text-yellow-400">
+                          (coming soon)
+                        </span>
+                      ) : null}
+                    </div>
+                    <ProviderTestButton providerId={providerId} disabled={!provider.available} />
+                  </div>
+
+                  {/* Provider-specific API key (top-level secret field). */}
+                  {secretField ? (
+                    <div className="space-y-1">
+                      <Label htmlFor={`tts-secret-${providerId}`} className="text-xs">
+                        API key
+                      </Label>
+                      <Input
+                        id={`tts-secret-${providerId}`}
+                        type="password"
+                        value={secretValue}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                          setSecret(secretField, e.target.value)
+                        }
+                        placeholder={
+                          providerId === 'kurdishtts' ? 'kurdishtts.com API key' : 'OpenAI API key'
+                        }
+                      />
+                    </div>
+                  ) : providerId === 'google' ? (
+                    <p className="text-xs text-muted-foreground">
+                      Reuses your Gemini API key (same GCP project — enable the{' '}
+                      <a
+                        href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline"
+                      >
+                        Cloud Text-to-Speech API
+                      </a>
+                      ).
+                    </p>
+                  ) : null}
+
+                  {/* Non-secret config (sidecar URLs, voice/model selectors). */}
+                  <ProviderConfigForm
+                    schema={provider.configSchema}
+                    values={
+                      (providerConfig[providerId as TtsProviderId] as
+                        | Record<string, unknown>
+                        | undefined) ?? {}
+                    }
+                    onChange={(next) => setProviderConfig(providerId, next)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -949,9 +1181,9 @@ export function Settings() {
 
             {/* Embedded TTS Audio */}
             <TtsSection
-              ttsEnabled={localSettings.ttsEnabled}
-              geminiKeySet={!!localSettings.geminiApiKey}
-              onChange={(enabled) => handleChange('ttsEnabled', enabled)}
+              localSettings={localSettings}
+              setLocalSettings={setLocalSettings}
+              setHasChanges={setHasChanges}
             />
 
             {/* Note Type Health */}
