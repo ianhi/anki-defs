@@ -15,7 +15,7 @@ import httpx
 
 from .base import TtsProvider, TtsProviderId, audio_filename
 from .google import PROVIDER as _google
-from .stubs import KURDISHTTS_PROVIDER as _kurdishtts
+from .kurdishtts import PROVIDER as _kurdishtts
 from .stubs import MMS_PROVIDER as _mms
 from .stubs import OPENAI_PROVIDER as _openai
 

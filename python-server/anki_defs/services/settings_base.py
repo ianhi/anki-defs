@@ -173,11 +173,21 @@ def _migrate_settings(data: dict[str, Any]) -> dict[str, Any]:
             "listening": True,
         }
 
-    # Multi-provider TTS: existing installs default to google so behaviour is unchanged.
-    if "ttsDefaultProvider" not in data:
-        data["ttsDefaultProvider"] = "google"
+    # Multi-provider TTS — provider is a per-language choice (no global default).
+    # Migration: existing installs that had ttsDefaultProvider set get a
+    # ttsProviderByLanguage entry for each language they use, so embedded
+    # audio keeps working without a config rewrite.
     if "ttsProviderByLanguage" not in data:
         data["ttsProviderByLanguage"] = {}
+    legacy_default = data.pop("ttsDefaultProvider", None)
+    if legacy_default and isinstance(legacy_default, str):
+        deck_languages = data.get("deckLanguages") or {}
+        target_lang = data.get("targetLanguage")
+        codes_in_use = set(deck_languages.values())
+        if target_lang:
+            codes_in_use.add(target_lang)
+        for code in codes_in_use:
+            data["ttsProviderByLanguage"].setdefault(code, legacy_default)
     if "ttsProviderConfig" not in data:
         data["ttsProviderConfig"] = {}
 

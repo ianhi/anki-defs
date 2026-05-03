@@ -152,10 +152,10 @@ export interface Settings {
   ankiTtsLocaleByLanguage: Record<string, string>;
   // Embedded TTS audio: master toggle for generating MP3 audio at card creation time.
   ttsEnabled: boolean;
-  // Provider used when no per-language override exists. Only 'google' is
-  // implemented today; the rest are scaffolded stubs (see tts_providers/stubs.py).
-  ttsDefaultProvider: TtsProviderId;
-  // Per-language provider override, keyed by BCP-47 code (e.g. { kmr: 'mms' }).
+  // Per-language provider mapping, keyed by BCP-47 code (e.g. { kmr: 'kurdishtts' }).
+  // There's no global default — provider support is language-specific (kurdishtts
+  // only handles Kurdish, MMS only its trained set, etc.) so a global default
+  // never made semantic sense. Languages without an entry get no embedded audio.
   ttsProviderByLanguage: Record<string, TtsProviderId>;
   // Non-secret per-provider config blob, keyed by provider id. Each provider
   // declares its own schema via `/api/tts/providers`.
@@ -202,7 +202,6 @@ export const DEFAULT_SETTINGS: Settings = {
   noteTypePrefix: 'anki-defs',
   ankiTtsLocaleByLanguage: {},
   ttsEnabled: false,
-  ttsDefaultProvider: 'google',
   ttsProviderByLanguage: {},
   ttsProviderConfig: {},
   kurdishttsApiKey: '',

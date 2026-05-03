@@ -552,7 +552,6 @@ function TtsSection({
     enabled: ttsEnabled,
   });
   const providers = providersResp?.providers ?? [];
-  const availableProviders = providers.filter((p) => p.available);
 
   const update = (patch: Partial<SettingsType>) => {
     setLocalSettings((prev) => ({ ...prev, ...patch }));
@@ -574,11 +573,10 @@ function TtsSection({
 
   const overrides = localSettings.ttsProviderByLanguage ?? {};
   const providerConfig = localSettings.ttsProviderConfig ?? {};
-  const defaultProvider = localSettings.ttsDefaultProvider ?? 'google';
 
-  // Which providers actually need their config form / secret shown? Only
-  // ones the user is using (default + any per-language override).
-  const inUseProviderIds = new Set<string>([defaultProvider, ...Object.values(overrides)]);
+  // Which providers need their config form / secret shown? Only ones the
+  // user has actually picked for some language.
+  const inUseProviderIds = new Set<string>(Object.values(overrides));
 
   const setProviderConfig = (providerId: string, cfg: Record<string, unknown>) => {
     update({
@@ -613,39 +611,23 @@ function TtsSection({
 
       {!ttsEnabled ? null : (
         <>
-          {/* Default provider */}
-          <div className="space-y-1">
-            <Label htmlFor="tts-default">Default provider</Label>
-            <Select
-              id="tts-default"
-              value={defaultProvider}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                update({ ttsDefaultProvider: e.target.value as TtsProviderId })
-              }
-            >
-              {availableProviders.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.displayName}
-                </option>
-              ))}
-              {/* Always allow keeping the current value even if it's a stub. */}
-              {!availableProviders.some((p) => p.id === defaultProvider) && (
-                <option value={defaultProvider}>{defaultProvider} (not yet available)</option>
-              )}
-            </Select>
+          {/* Per-language provider — required, no global default. Provider
+              support is language-specific (kurdishtts only does Kurdish, MMS
+              only its trained set), so a global default never made sense. */}
+          {knownLangCodes.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Used for any language without an explicit override below.
+              Assign a language to a deck first (above), then you&apos;ll be able to pick a TTS
+              provider for that language here.
             </p>
-          </div>
-
-          {/* Per-language overrides */}
-          {knownLangCodes.length > 0 && (
+          ) : (
             <div className="space-y-1">
-              <Label>Per-language provider</Label>
+              <Label>TTS provider per language</Label>
               <div className="space-y-1">
                 {knownLangCodes.map((code) => {
                   const compatible = providers.filter((p) => providerSupports(p, code));
                   const current = overrides[code] ?? '';
+                  const noCompatible = compatible.length === 0;
+                  const noneAvailable = compatible.every((p) => !p.available);
                   return (
                     <div key={code} className="flex items-center gap-2">
                       <span className="text-sm flex-1 truncate">{langLabel(code)}</span>
@@ -659,8 +641,15 @@ function TtsSection({
                           update({ ttsProviderByLanguage: next });
                         }}
                         className="w-[14rem]"
+                        disabled={noCompatible}
                       >
-                        <option value="">(use default)</option>
+                        <option value="">
+                          {noCompatible
+                            ? 'no provider supports this language'
+                            : noneAvailable
+                              ? 'no provider available yet'
+                              : '(no audio for this language)'}
+                        </option>
                         {compatible.map((p) => (
                           <option key={p.id} value={p.id} disabled={!p.available}>
                             {p.displayName}
@@ -673,7 +662,9 @@ function TtsSection({
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                Overrides the default per language. Unsupported providers are hidden.
+                Languages without a provider get no embedded audio. Each provider only offers
+                languages it supports — kurdishtts.com is Kurdish-only, MMS is limited to its
+                trained set, etc.
               </p>
             </div>
           )}
@@ -687,40 +678,27 @@ function TtsSection({
               const secretValue = secretField ? ((localSettings[secretField] as string) ?? '') : '';
 
               return (
-                <div key={providerId} className="space-y-2 rounded border border-border p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm font-medium">
-                      {provider.displayName}
-                      {!provider.available ? (
-                        <span className="ml-2 text-xs text-yellow-600 dark:text-yellow-400">
-                          (coming soon)
-                        </span>
-                      ) : null}
-                    </div>
+                <div key={providerId} className="space-y-2 border-l-2 border-border pl-3 py-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{provider.displayName}</span>
                     <ProviderTestButton providerId={providerId} disabled={!provider.available} />
                   </div>
 
-                  {/* Provider-specific API key (top-level secret field). */}
                   {secretField ? (
-                    <div className="space-y-1">
-                      <Label htmlFor={`tts-secret-${providerId}`} className="text-xs">
-                        API key
-                      </Label>
-                      <Input
-                        id={`tts-secret-${providerId}`}
-                        type="password"
-                        value={secretValue}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                          setSecret(secretField, e.target.value)
-                        }
-                        placeholder={
-                          providerId === 'kurdishtts' ? 'kurdishtts.com API key' : 'OpenAI API key'
-                        }
-                      />
-                    </div>
+                    <Input
+                      id={`tts-secret-${providerId}`}
+                      type="password"
+                      value={secretValue}
+                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                        setSecret(secretField, e.target.value)
+                      }
+                      placeholder={
+                        providerId === 'kurdishtts' ? 'kurdishtts.com API key' : 'OpenAI API key'
+                      }
+                    />
                   ) : providerId === 'google' ? (
                     <p className="text-xs text-muted-foreground">
-                      Reuses your Gemini API key (same GCP project — enable the{' '}
+                      Uses your Gemini API key. Enable the{' '}
                       <a
                         href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
                         target="_blank"
@@ -728,12 +706,11 @@ function TtsSection({
                         className="underline"
                       >
                         Cloud Text-to-Speech API
-                      </a>
-                      ).
+                      </a>{' '}
+                      on the same GCP project.
                     </p>
                   ) : null}
 
-                  {/* Non-secret config (sidecar URLs, voice/model selectors). */}
                   <ProviderConfigForm
                     schema={provider.configSchema}
                     values={

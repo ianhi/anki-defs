@@ -22,22 +22,28 @@ log = logging.getLogger(__name__)
 
 def select_provider_id(
     settings: dict[str, Any], language_code: str | None
-) -> str:
-    """Pick a provider id for *language_code*, falling back to the default.
+) -> str | None:
+    """Pick a provider id for *language_code*, or ``None`` if none is configured.
 
-    Exposed (no leading underscore) so callers like ``_make_audio_generator``
+    There is intentionally NO global default. TTS provider is a per-language
+    choice (each language has different vendor support — kurdishtts only
+    handles Kurdish, MMS only handles its trained set, etc.) so a global
+    default never made semantic sense. ``None`` here means "no audio for
+    this language"; callers either skip embedding or surface a UI hint.
+
+    Exposed (no leading underscore) so callers like ``make_audio_generator``
     can resolve once and avoid re-resolving on every text fragment.
     """
+    if not language_code:
+        return None
     by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
-    if language_code and language_code in by_lang:
+    if language_code in by_lang:
         return by_lang[language_code]
-    if language_code and "-" in language_code:
+    if "-" in language_code:
         base_code = language_code.split("-", 1)[0]
         if base_code in by_lang:
             return by_lang[base_code]
-    # Falls back to the default. The literal "google" is a safety net for
-    # in-memory settings dicts (e.g. tests) that bypassed _migrate_settings.
-    return settings.get("ttsDefaultProvider") or "google"
+    return None
 
 
 def _resolve_provider_id(provider_id: str) -> TtsProvider:
@@ -61,11 +67,16 @@ def synthesize(
 ) -> bytes:
     """Generate MP3 bytes for *text* via the provider chosen for *language_code*.
 
-    Raises ``ValueError`` if the resolved provider id is unknown,
-    ``NotImplementedError`` if the provider is a stub, and provider-specific
-    HTTP errors otherwise.
+    Raises ``ValueError`` if no provider is configured for the language or
+    the configured id is unknown, ``NotImplementedError`` if the provider is
+    a stub, and provider-specific HTTP errors otherwise.
     """
-    provider = _resolve_provider_id(select_provider_id(settings, language_code))
+    pid = select_provider_id(settings, language_code)
+    if pid is None:
+        raise ValueError(
+            f"No TTS provider configured for language {language_code!r}"
+        )
+    provider = _resolve_provider_id(pid)
     return provider.synthesize(text, locale, settings)
 
 
@@ -74,11 +85,13 @@ def audio_filename(
     locale: str,
     settings: dict[str, Any] | None = None,
     language_code: str | None = None,
-) -> str:
-    """Deterministic filename, scoped per-provider so switching providers re-generates."""
+) -> str | None:
+    """Deterministic filename, scoped per-provider; ``None`` when no provider configured."""
     if settings is None:
         settings = get_settings()
     provider_id = select_provider_id(settings, language_code)
+    if provider_id is None:
+        return None
     return tts_providers.audio_filename(text, locale, provider_id)
 
 
@@ -90,11 +103,16 @@ def check_available(
     """Probe a provider's availability for the settings 'Test' button.
 
     If *provider_id* is given, check that one specifically. Otherwise resolve
-    via the per-language map / default.
+    via the per-language map.
     """
     if settings is None:
         settings = get_settings()
     pid = provider_id or select_provider_id(settings, language_code)
+    if pid is None:
+        return {
+            "available": False,
+            "error": f"No TTS provider configured for language {language_code!r}",
+        }
     try:
         provider = _resolve_provider_id(pid)
     except ValueError as exc:
@@ -124,8 +142,11 @@ def make_audio_generator(
     ``mw.col.media.write_data``); the rest of the pipeline is identical.
     Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
     synth/storage failed (TTS is best-effort and never blocks card creation).
+    Returns a no-op generator when no provider is configured for the language.
     """
     provider_id = select_provider_id(settings, language_code)
+    if provider_id is None:
+        return lambda _text: None
     provider = tts_providers.get_provider(provider_id)
 
     def generate(text: str) -> str | None:

@@ -57,33 +57,6 @@ class MmsTtsProvider(StubTtsProvider):
         ]
 
 
-class KurdishTtsProvider(StubTtsProvider):
-    """kurdishtts.com — commercial Kurdish-specific TTS.
-
-    Awaiting confirmation of API endpoint paths, auth, pricing, and
-    output format. The API key is read from the top-level
-    ``kurdishttsApiKey`` setting (stored via the keyring like other
-    secrets), not from this provider's config blob.
-    """
-
-    PROVIDER_ID: ClassVar[TtsProviderId] = "kurdishtts"
-    DISPLAY_NAME: ClassVar[str] = "kurdishtts.com"
-    SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = ["kmr", "ckb", "ku"]
-    REQUIRES_NETWORK: ClassVar[bool] = True
-
-    def config_schema(self) -> list[ConfigField]:
-        return [
-            {
-                "key": "voice",
-                "label": "Voice",
-                "type": "string",
-                "placeholder": "(provider default)",
-                "required": False,
-                "help": "Optional voice name from the kurdishtts.com catalogue.",
-            },
-        ]
-
-
 class OpenAiTtsProvider(StubTtsProvider):
     """OpenAI ``tts-1`` / ``tts-1-hd``.
 
@@ -120,5 +93,4 @@ class OpenAiTtsProvider(StubTtsProvider):
 
 
 MMS_PROVIDER = MmsTtsProvider()
-KURDISHTTS_PROVIDER = KurdishTtsProvider()
 OPENAI_PROVIDER = OpenAiTtsProvider()

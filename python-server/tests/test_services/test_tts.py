@@ -67,41 +67,29 @@ def fake_registry(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeProvider]:
 
 
 def test_select_provider_explicit_per_language() -> None:
-    settings = {
-        "ttsDefaultProvider": "wild",
-        "ttsProviderByLanguage": {"kmr": "fake"},
-    }
+    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
     assert tts.select_provider_id(settings, "kmr") == "fake"
 
 
-def test_select_provider_falls_back_to_default() -> None:
-    settings = {
-        "ttsDefaultProvider": "wild",
-        "ttsProviderByLanguage": {"kmr": "fake"},
-    }
-    assert tts.select_provider_id(settings, "es-MX") == "wild"
+def test_select_provider_returns_none_when_language_missing() -> None:
+    """No global default — unmapped languages get no audio."""
+    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
+    assert tts.select_provider_id(settings, "es-MX") is None
 
 
 def test_select_provider_strips_region_subtag() -> None:
     """es-MX should match an explicit `es` mapping when es-MX itself isn't listed."""
-    settings = {
-        "ttsDefaultProvider": "wild",
-        "ttsProviderByLanguage": {"es": "fake"},
-    }
+    settings = {"ttsProviderByLanguage": {"es": "fake"}}
     assert tts.select_provider_id(settings, "es-MX") == "fake"
 
 
-def test_select_provider_default_when_no_language() -> None:
-    settings = {
-        "ttsDefaultProvider": "wild",
-        "ttsProviderByLanguage": {"kmr": "fake"},
-    }
-    assert tts.select_provider_id(settings, None) == "wild"
+def test_select_provider_returns_none_when_no_language() -> None:
+    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
+    assert tts.select_provider_id(settings, None) is None
 
 
-def test_select_provider_hardcoded_google_when_default_missing() -> None:
-    """Backward compat for installs that pre-date ttsDefaultProvider."""
-    assert tts.select_provider_id({}, None) == "google"
+def test_select_provider_returns_none_for_empty_settings() -> None:
+    assert tts.select_provider_id({}, "kmr") is None
 
 
 # ---------------------------------------------------------------------------
@@ -113,34 +101,30 @@ def test_synthesize_routes_to_per_language_provider(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
     fake = fake_registry["fake"]
-    settings = {
-        "ttsDefaultProvider": "wild",
-        "ttsProviderByLanguage": {"kmr": "fake"},
-    }
+    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
     out = tts.synthesize("silav", "tr-TR", settings, language_code="kmr")
     assert out == b"FAKE_MP3"
     assert fake.calls == [("silav", "tr-TR", None)]
 
 
-def test_synthesize_routes_to_default_when_language_missing(
+def test_synthesize_raises_when_no_provider_configured(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
-    wild = fake_registry["wild"]
-    settings = {"ttsDefaultProvider": "wild", "ttsProviderByLanguage": {}}
-    tts.synthesize("hola", "es-MX", settings, language_code="es-MX")
-    assert wild.calls == [("hola", "es-MX", None)]
+    settings = {"ttsProviderByLanguage": {}}
+    with pytest.raises(ValueError, match="No TTS provider configured"):
+        tts.synthesize("hola", "es-MX", settings, language_code="es-MX")
 
 
-def test_synthesize_unknown_provider_raises(
+def test_synthesize_raises_for_unknown_provider_id(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
-    settings = {"ttsDefaultProvider": "nope", "ttsProviderByLanguage": {}}
+    settings = {"ttsProviderByLanguage": {"en": "nope"}}
     with pytest.raises(ValueError, match="Unknown TTS provider: 'nope'"):
-        tts.synthesize("x", "en", settings)
+        tts.synthesize("x", "en", settings, language_code="en")
 
 
 # ---------------------------------------------------------------------------
-# audio_filename — provider id is part of the hash
+# audio_filename — provider id is part of the hash; None when no provider
 # ---------------------------------------------------------------------------
 
 
@@ -148,12 +132,18 @@ def test_audio_filename_includes_provider_id(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
     """Switching provider should change the filename so cached audio doesn't get reused."""
-    settings_a = {"ttsDefaultProvider": "fake", "ttsProviderByLanguage": {}}
-    settings_b = {"ttsDefaultProvider": "wild", "ttsProviderByLanguage": {}}
+    settings_a = {"ttsProviderByLanguage": {"kmr": "fake"}}
+    settings_b = {"ttsProviderByLanguage": {"kmr": "wild"}}
     name_a = tts.audio_filename("silav", "tr-TR", settings_a, language_code="kmr")
     name_b = tts.audio_filename("silav", "tr-TR", settings_b, language_code="kmr")
+    assert name_a is not None and name_b is not None
     assert name_a != name_b
     assert name_a.startswith("anki-defs-") and name_a.endswith(".mp3")
+
+
+def test_audio_filename_none_when_no_provider() -> None:
+    """No mapping means no audio means no filename."""
+    assert tts.audio_filename("silav", "tr-TR", {}, language_code="kmr") is None
 
 
 # ---------------------------------------------------------------------------
@@ -213,11 +203,10 @@ def test_real_registry_contains_google() -> None:
 
 
 def test_stub_providers_are_marked_unavailable() -> None:
-    """MMS/kurdishtts/openai are stubs — they MUST advertise AVAILABLE=False."""
+    """Remaining stubs (mms, openai) MUST advertise AVAILABLE=False."""
     from anki_defs.services.tts_providers import stubs
 
     assert stubs.MMS_PROVIDER.AVAILABLE is False
-    assert stubs.KURDISHTTS_PROVIDER.AVAILABLE is False
     assert stubs.OPENAI_PROVIDER.AVAILABLE is False
 
 
@@ -226,3 +215,11 @@ def test_stub_synthesize_raises_not_implemented() -> None:
 
     with pytest.raises(NotImplementedError):
         stubs.MMS_PROVIDER.synthesize("text", "kmr", {})
+
+
+def test_kurdishtts_is_now_implemented() -> None:
+    """kurdishtts.com graduated from stub to real provider."""
+    from anki_defs.services.tts_providers import kurdishtts
+
+    assert kurdishtts.PROVIDER.PROVIDER_ID == "kurdishtts"
+    assert kurdishtts.PROVIDER.AVAILABLE is True
