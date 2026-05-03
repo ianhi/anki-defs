@@ -24,5 +24,10 @@
   "noteTypePrefix": "anki-defs",
   "ankiTtsLocaleByLanguage": {},
   "ttsEnabled": false,
+  "ttsDefaultProvider": "google",
+  "ttsProviderByLanguage": {},
+  "ttsProviderConfig": {},
+  "kurdishttsApiKey": "",
+  "ttsOpenaiApiKey": "",
   "onboardingComplete": false
 }

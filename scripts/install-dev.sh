@@ -60,7 +60,7 @@ echo "==> Symlinking shared services from python-server..."
 # wrapper) and anki_connect.py (addon uses direct mw.col, not AnkiConnect).
 SERVICES_SRC="$ROOT/python-server/anki_defs/services"
 force_rm "$ADDON_DIR/_services"
-mkdir -p "$ADDON_DIR/_services/providers" "$ADDON_DIR/_services/routes"
+mkdir -p "$ADDON_DIR/_services"
 
 # Symlink each .py file so edits in python-server propagate without rerun.
 link_py_files() {
@@ -75,9 +75,17 @@ link_py_files() {
         ln -sf "$src" "$dst_dir/$name"
     done
 }
+
+# Top level + every subdirectory (auto-discovers new packages like
+# tts_providers/ without needing to update the script).
 link_py_files "$SERVICES_SRC" "$ADDON_DIR/_services"
-link_py_files "$SERVICES_SRC/providers" "$ADDON_DIR/_services/providers"
-link_py_files "$SERVICES_SRC/routes" "$ADDON_DIR/_services/routes"
+for src_subdir in "$SERVICES_SRC"/*/; do
+    [ -d "$src_subdir" ] || continue
+    sub_name=$(basename "$src_subdir")
+    [ "$sub_name" = "__pycache__" ] && continue
+    mkdir -p "$ADDON_DIR/_services/$sub_name"
+    link_py_files "$src_subdir" "$ADDON_DIR/_services/$sub_name"
+done
 
 # settings.py is the addon-specific wrapper (real file, not a symlink)
 cp "$ADDON_DIR/_services_settings_wrapper.py" "$ADDON_DIR/_services/settings.py"

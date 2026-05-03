@@ -22,10 +22,23 @@ log = logging.getLogger(__name__)
 
 KEYRING_SERVICE = "anki-defs"
 
-SECRET_FIELDS = ("claudeApiKey", "geminiApiKey", "openRouterApiKey", "apiToken")
+SECRET_FIELDS = (
+    "claudeApiKey",
+    "geminiApiKey",
+    "openRouterApiKey",
+    "apiToken",
+    "kurdishttsApiKey",
+    "ttsOpenaiApiKey",
+)
 
 # API key fields shown to users (excludes apiToken which is internal)
-VISIBLE_SECRET_FIELDS = ("claudeApiKey", "geminiApiKey", "openRouterApiKey")
+VISIBLE_SECRET_FIELDS = (
+    "claudeApiKey",
+    "geminiApiKey",
+    "openRouterApiKey",
+    "kurdishttsApiKey",
+    "ttsOpenaiApiKey",
+)
 
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
@@ -64,18 +77,47 @@ import keyring.errors  # noqa: E402
 
 _keyring_available: bool = False
 
+# How long to wait for the keyring backend to answer the import-time probe.
+# A locked or hung gnome-keyring-daemon would otherwise block the whole
+# process indefinitely (observed in the wild). Override via the
+# ``ANKI_DEFS_KEYRING_PROBE_TIMEOUT`` env var (seconds, float).
+_KEYRING_PROBE_TIMEOUT = float(os.environ.get("ANKI_DEFS_KEYRING_PROBE_TIMEOUT", "2.0"))
+
 
 def _probe_keyring() -> bool:
-    """Test whether a usable keyring backend exists by doing a real read."""
-    try:
-        backend = keyring.get_keyring()
-        if type(backend).__name__.startswith("Fail"):
-            return False
-        # Actually test that the backend works
-        keyring.get_password(KEYRING_SERVICE, "_probe")
-        return True
-    except (RuntimeError, keyring.errors.KeyringError):
+    """Test whether a usable keyring backend exists by doing a real read.
+
+    Bounded by ``_KEYRING_PROBE_TIMEOUT`` so a wedged daemon can't hang
+    process startup. If the probe times out we fall back to insecure
+    storage with a warning, same as if the backend reported Fail.
+    """
+    import threading
+
+    backend = keyring.get_keyring()
+    if type(backend).__name__.startswith("Fail"):
         return False
+
+    result: dict[str, bool] = {"ok": False}
+
+    def _do_probe() -> None:
+        try:
+            keyring.get_password(KEYRING_SERVICE, "_probe")
+            result["ok"] = True
+        except (RuntimeError, keyring.errors.KeyringError):
+            result["ok"] = False
+
+    thread = threading.Thread(target=_do_probe, daemon=True)
+    thread.start()
+    thread.join(timeout=_KEYRING_PROBE_TIMEOUT)
+    if thread.is_alive():
+        log.warning(
+            "Keyring probe timed out after %.1fs — backend (%s) appears wedged. "
+            "Falling back to insecure storage.",
+            _KEYRING_PROBE_TIMEOUT,
+            type(backend).__name__,
+        )
+        return False
+    return result["ok"]
 
 
 _keyring_available = _probe_keyring()
@@ -130,6 +172,14 @@ def _migrate_settings(data: dict[str, Any]) -> dict[str, Any]:
             "production": False,
             "listening": True,
         }
+
+    # Multi-provider TTS: existing installs default to google so behaviour is unchanged.
+    if "ttsDefaultProvider" not in data:
+        data["ttsDefaultProvider"] = "google"
+    if "ttsProviderByLanguage" not in data:
+        data["ttsProviderByLanguage"] = {}
+    if "ttsProviderConfig" not in data:
+        data["ttsProviderConfig"] = {}
 
     return data
 

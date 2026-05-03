@@ -423,19 +423,19 @@ def update_model_templates(model_name, note_type_prefix, template_overrides=None
     }
 
 
-def _make_audio_generator(locale, api_key):
-    """Return a closure that generates+stores TTS audio for a given text.
+def _make_audio_generator(locale, language_code, settings):
+    """Return a closure that synthesizes + stores audio via the dispatcher.
 
     Must be called from the main thread (inside ``@main_thread`` functions).
     """
-    from anki_defs._services.providers import tts
+    from anki_defs._services import tts
 
     def generate(text):
         if not text or not text.strip():
             return None
         try:
-            audio_bytes = tts.synthesize(text, locale, api_key)
-            filename = tts.audio_filename(text, locale)
+            audio_bytes = tts.synthesize(text, locale, settings, language_code)
+            filename = tts.audio_filename(text, locale, settings, language_code)
             _col().media.write_data(filename, audio_bytes)
             return "[sound:{}]".format(filename)
         except Exception:
@@ -486,7 +486,7 @@ def create_card(
     )
 
     # --- TTS audio injection (best-effort) ---
-    from anki_defs._services.providers import tts as _tts
+    from anki_defs._services import tts as _tts
     from anki_defs._services.note_types import embed_audio_fields as _embed_audio
 
     if _tts.is_enabled(settings):
@@ -495,7 +495,7 @@ def create_card(
             or language.get("ttsLocale")
             or language["code"]
         )
-        generate_fn = _make_audio_generator(tts_locale, settings["geminiApiKey"])
+        generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             _embed_audio(fields, card_type, word, example, generate_fn)
         except Exception:

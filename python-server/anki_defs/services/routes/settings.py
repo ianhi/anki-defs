@@ -7,8 +7,7 @@ from typing import Any
 
 from bottle import request, response
 
-from .. import ai
-from ..providers import tts
+from .. import ai, tts
 from ..settings import (
     get_settings,
     has_insecure_consent,
@@ -85,9 +84,22 @@ def register(app: Any) -> None:
 
     @app.get("/api/tts/check")
     def check_tts() -> dict:
-        """Validate that Cloud TTS is enabled for the configured Gemini API key."""
-        settings = get_settings()
-        api_key = settings.get("geminiApiKey", "")
-        if not api_key:
-            return {"available": False, "error": "No Gemini API key configured"}
-        return tts.check_available(api_key)
+        """Probe a TTS provider's availability.
+
+        Query params:
+        - ``provider`` (optional): explicit provider id (``google``, ``mms`` …).
+          When omitted, resolves via the per-language map / default.
+        - ``language`` (optional): BCP-47 code used for per-language routing
+          and passed to the provider's check (some need it for voice
+          discovery).
+        """
+        provider_id = request.query.get("provider") or None
+        language_code = request.query.get("language") or None
+        return tts.check_available(
+            provider_id=provider_id, language_code=language_code
+        )
+
+    @app.get("/api/tts/providers")
+    def list_tts_providers() -> dict:
+        """Static metadata for every registered TTS provider — drives the UI."""
+        return {"providers": tts.list_providers()}

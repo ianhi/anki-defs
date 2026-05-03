@@ -150,8 +150,20 @@ export interface Settings {
   // Keyed by the language code (e.g. `es-MX`); value is the locale Anki should
   // ask for (e.g. `es_US`). When unset, the language file's `ttsLocale` is used.
   ankiTtsLocaleByLanguage: Record<string, string>;
-  // Embedded TTS audio: generate MP3 via Google Cloud TTS and store in Anki media
+  // Embedded TTS audio: master toggle for generating MP3 audio at card creation time.
   ttsEnabled: boolean;
+  // Provider used when no per-language override exists. Built-ins: 'google',
+  // 'mms', 'kurdishtts', 'openai' (only 'google' is implemented today).
+  ttsDefaultProvider: string;
+  // Per-language provider override, keyed by BCP-47 code (e.g. { kmr: 'mms' }).
+  ttsProviderByLanguage: Record<string, string>;
+  // Non-secret per-provider config blob, keyed by provider id. Each provider
+  // declares its own schema via `/api/tts/providers`.
+  ttsProviderConfig: Record<string, Record<string, unknown>>;
+  // Provider-specific API keys (kept top-level so they round-trip through the
+  // existing keyring path). Empty when the provider isn't configured.
+  kurdishttsApiKey: string;
+  ttsOpenaiApiKey: string;
   onboardingComplete: boolean;
 }
 
@@ -190,6 +202,11 @@ export const DEFAULT_SETTINGS: Settings = {
   noteTypePrefix: 'anki-defs',
   ankiTtsLocaleByLanguage: {},
   ttsEnabled: false,
+  ttsDefaultProvider: 'google',
+  ttsProviderByLanguage: {},
+  ttsProviderConfig: {},
+  kurdishttsApiKey: '',
+  ttsOpenaiApiKey: '',
   onboardingComplete: false,
 };
 

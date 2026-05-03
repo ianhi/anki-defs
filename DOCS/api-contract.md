@@ -89,12 +89,32 @@ PUT with secrets when keyring unavailable returns 409 until user consents.
 
 ### TTS Routes (`/api/tts`)
 
-| Method | Endpoint | Description                                          |
-| ------ | -------- | ---------------------------------------------------- |
-| GET    | `/check` | Validate Cloud TTS is enabled for the Gemini API key |
+| Method | Endpoint     | Description                                                              |
+| ------ | ------------ | ------------------------------------------------------------------------ |
+| GET    | `/check`     | Probe a TTS provider's availability                                      |
+| GET    | `/providers` | List registered TTS providers with capabilities + per-provider config schema |
 
-Returns `{ available: true, voiceCount: N }` or `{ available: false, error: "..." }`.
-Uses the `geminiApiKey` setting (same GCP project). No audio generated, no cost.
+`/check` query params:
+
+- `provider` (optional): explicit provider id (`google`, `mms`, `kurdishtts`, `openai`).
+  When omitted, resolves via the per-language map → default.
+- `language` (optional): BCP-47 code used for per-language routing and passed to
+  the provider's check (some need it for voice discovery).
+
+Returns `{ available: true, voiceCount?: N }` or `{ available: false, error: "..." }`.
+No audio generated, no cost.
+
+`/providers` returns
+`{ providers: [{ id, displayName, supportedLanguages, requiresNetwork, available, configSchema }] }`.
+The frontend uses this to render per-language provider pickers and per-provider
+configuration forms. `available: false` providers are stubs not yet wired up.
+
+**Provider routing.** At synth time the dispatcher picks a provider via:
+
+1. `settings.ttsProviderByLanguage[<language code>]` — exact match
+2. `settings.ttsProviderByLanguage[<base code>]` — region fallback (`es-MX` → `es`)
+3. `settings.ttsDefaultProvider`
+4. Hardcoded `"google"` (backward compat for installs predating the multi-provider config)
 
 ### Session Routes (`/api/session`)
 

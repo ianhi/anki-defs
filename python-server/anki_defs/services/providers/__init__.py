@@ -1,5 +1,9 @@
-"""AI provider modules."""
+"""AI provider modules.
 
-from . import claude, gemini, openrouter, tts
+(TTS providers live separately under ``services/tts_providers/``; the TTS
+dispatcher is at ``services/tts.py``.)
+"""
 
-__all__ = ["claude", "gemini", "openrouter", "tts"]
+from . import claude, gemini, openrouter
+
+__all__ = ["claude", "gemini", "openrouter"]
