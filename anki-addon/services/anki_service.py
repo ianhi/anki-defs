@@ -427,15 +427,19 @@ def _make_audio_generator(locale, language_code, settings):
     """Return a closure that synthesizes + stores audio via the dispatcher.
 
     Must be called from the main thread (inside ``@main_thread`` functions).
+    Resolves the provider once; the closure runs per text fragment.
     """
-    from anki_defs._services import tts
+    from anki_defs._services import tts, tts_providers
+
+    provider_id = tts.select_provider_id(settings, language_code)
+    provider = tts_providers.get_provider(provider_id)
 
     def generate(text):
         if not text or not text.strip():
             return None
         try:
-            audio_bytes = tts.synthesize(text, locale, settings, language_code)
-            filename = tts.audio_filename(text, locale, settings, language_code)
+            audio_bytes = provider.synthesize(text, locale, settings)
+            filename = tts_providers.audio_filename(text, locale, provider_id)
             _col().media.write_data(filename, audio_bytes)
             return "[sound:{}]".format(filename)
         except Exception:

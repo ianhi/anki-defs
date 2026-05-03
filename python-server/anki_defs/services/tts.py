@@ -5,15 +5,6 @@ the configured provider (``ttsProviderByLanguage``), falling back to
 ``ttsDefaultProvider``. Importers should always go through this module
 rather than calling a specific provider directly — that's what makes
 multi-provider config transparent to the rest of the app.
-
-Public API
-----------
-- ``is_enabled(settings)`` — global on/off
-- ``synthesize(text, locale, settings, language_code=None)`` — returns MP3 bytes
-- ``audio_filename(text, locale, settings, language_code=None)`` — dedup filename
-- ``check_available(settings, provider_id=None, language_code=None)`` — settings UI
-- ``list_providers()`` — registry metadata for the settings UI
-- ``reset_clients()`` — settings-save hook
 """
 
 from __future__ import annotations
@@ -24,48 +15,38 @@ from typing import Any
 from . import tts_providers
 from .settings import get_settings
 from .tts_providers import TtsProvider
-from .tts_providers import base as _base
 
 log = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Provider selection
-# ---------------------------------------------------------------------------
-
-
-def _select_provider_id(
+def select_provider_id(
     settings: dict[str, Any], language_code: str | None
 ) -> str:
-    """Pick a provider id for *language_code*, falling back to the default."""
+    """Pick a provider id for *language_code*, falling back to the default.
+
+    Exposed (no leading underscore) so callers like ``_make_audio_generator``
+    can resolve once and avoid re-resolving on every text fragment.
+    """
     by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
     if language_code and language_code in by_lang:
         return by_lang[language_code]
     if language_code and "-" in language_code:
-        # es-MX -> es fallback for the per-language map
         base_code = language_code.split("-", 1)[0]
         if base_code in by_lang:
             return by_lang[base_code]
+    # Falls back to the default. The literal "google" is a safety net for
+    # in-memory settings dicts (e.g. tests) that bypassed _migrate_settings.
     return settings.get("ttsDefaultProvider") or "google"
 
 
-def _resolve_provider(
-    settings: dict[str, Any], provider_id: str | None, language_code: str | None
-) -> TtsProvider:
-    pid = provider_id or _select_provider_id(settings, language_code)
+def _resolve_provider_id(provider_id: str) -> TtsProvider:
     try:
-        return tts_providers.get_provider(pid)
+        return tts_providers.get_provider(provider_id)
     except KeyError as exc:
-        raise ValueError(f"Unknown TTS provider: {pid!r}") from exc
-
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
+        raise ValueError(f"Unknown TTS provider: {provider_id!r}") from exc
 
 
 def is_enabled(settings: dict[str, Any] | None = None) -> bool:
-    """Whether embedded TTS is enabled at all."""
     if settings is None:
         settings = get_settings()
     return bool(settings.get("ttsEnabled"))
@@ -83,7 +64,7 @@ def synthesize(
     ``NotImplementedError`` if the provider is a stub, and provider-specific
     HTTP errors otherwise.
     """
-    provider = _resolve_provider(settings, None, language_code)
+    provider = _resolve_provider_id(select_provider_id(settings, language_code))
     return provider.synthesize(text, locale, settings)
 
 
@@ -96,8 +77,8 @@ def audio_filename(
     """Deterministic filename, scoped per-provider so switching providers re-generates."""
     if settings is None:
         settings = get_settings()
-    provider_id = _select_provider_id(settings, language_code)
-    return _base.audio_filename(text, locale, provider_id)
+    provider_id = select_provider_id(settings, language_code)
+    return tts_providers.audio_filename(text, locale, provider_id)
 
 
 def check_available(
@@ -112,18 +93,17 @@ def check_available(
     """
     if settings is None:
         settings = get_settings()
+    pid = provider_id or select_provider_id(settings, language_code)
     try:
-        provider = _resolve_provider(settings, provider_id, language_code)
+        provider = _resolve_provider_id(pid)
     except ValueError as exc:
         return {"available": False, "error": str(exc)}
     return provider.check_available(settings, language_code)
 
 
 def list_providers() -> list[dict[str, Any]]:
-    """Static metadata for every registered provider."""
     return [p.metadata() for p in tts_providers.ALL_PROVIDERS]
 
 
 def reset_clients() -> None:
-    """Reset cached HTTP clients across all providers."""
     tts_providers.reset_clients()

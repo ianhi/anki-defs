@@ -12,7 +12,8 @@ from typing import Any, ClassVar, Literal
 
 import httpx
 
-from .base import ConfigField, TtsProvider
+from ..routes._helpers import format_http_error
+from .base import ConfigField, TtsProvider, TtsProviderId
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ _VOICES_URL = "https://texttospeech.googleapis.com/v1/voices"
 
 
 class GoogleTtsProvider(TtsProvider):
-    PROVIDER_ID: ClassVar[str] = "google"
+    PROVIDER_ID: ClassVar[TtsProviderId] = "google"
     DISPLAY_NAME: ClassVar[str] = "Google Cloud TTS"
     SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = "*"
     REQUIRES_NETWORK: ClassVar[bool] = True
@@ -42,11 +43,10 @@ class GoogleTtsProvider(TtsProvider):
 
     @staticmethod
     def _api_key(settings: dict[str, Any]) -> str:
-        """Cloud TTS reuses the Gemini key (same GCP project)."""
+        # Cloud TTS reuses the Gemini key (same GCP project).
         return settings.get("geminiApiKey", "") or ""
 
     def config_schema(self) -> list[ConfigField]:
-        # Google reuses geminiApiKey — no provider-specific config needed.
         return []
 
     def check_available(
@@ -57,40 +57,33 @@ class GoogleTtsProvider(TtsProvider):
             return {"available": False, "error": "No Gemini API key configured"}
         try:
             resp = self._get_client().get(_VOICES_URL, params={"key": api_key})
-            if resp.status_code == 200:
-                voices = resp.json().get("voices", [])
-                return {"available": True, "voiceCount": len(voices)}
-            is_json = resp.headers.get("content-type", "").startswith("application/json")
-            body = resp.json() if is_json else {}
-            error_msg = body.get("error", {}).get("message", resp.text[:200])
-            return {"available": False, "error": error_msg}
+            resp.raise_for_status()
+            voices = resp.json().get("voices", [])
+            return {"available": True, "voiceCount": len(voices)}
         except httpx.HTTPError as exc:
-            return {"available": False, "error": str(exc)}
+            return {"available": False, "error": format_http_error(exc)}
 
     def synthesize(
         self,
         text: str,
         locale: str,
         settings: dict[str, Any],
-        voice: str | None = None,
     ) -> bytes:
         api_key = self._api_key(settings)
         if not api_key:
             raise ValueError("Google TTS requires a Gemini API key (same GCP project)")
 
-        voice_block: dict[str, Any] = {"languageCode": locale}
-        if voice:
-            voice_block["name"] = voice
-
         body = {
             "input": {"text": text},
-            "voice": voice_block,
+            "voice": {"languageCode": locale},
             "audioConfig": {
                 "audioEncoding": "MP3",
                 "sampleRateHertz": 24000,
             },
         }
-        resp = self._get_client().post(_SYNTHESIZE_URL, params={"key": api_key}, json=body)
+        resp = self._get_client().post(
+            _SYNTHESIZE_URL, params={"key": api_key}, json=body
+        )
         resp.raise_for_status()
         audio_b64 = resp.json()["audioContent"]
         return base64.b64decode(audio_b64)

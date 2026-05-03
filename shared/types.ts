@@ -152,14 +152,14 @@ export interface Settings {
   ankiTtsLocaleByLanguage: Record<string, string>;
   // Embedded TTS audio: master toggle for generating MP3 audio at card creation time.
   ttsEnabled: boolean;
-  // Provider used when no per-language override exists. Built-ins: 'google',
-  // 'mms', 'kurdishtts', 'openai' (only 'google' is implemented today).
-  ttsDefaultProvider: string;
+  // Provider used when no per-language override exists. Only 'google' is
+  // implemented today; the rest are scaffolded stubs (see tts_providers/stubs.py).
+  ttsDefaultProvider: TtsProviderId;
   // Per-language provider override, keyed by BCP-47 code (e.g. { kmr: 'mms' }).
-  ttsProviderByLanguage: Record<string, string>;
+  ttsProviderByLanguage: Record<string, TtsProviderId>;
   // Non-secret per-provider config blob, keyed by provider id. Each provider
   // declares its own schema via `/api/tts/providers`.
-  ttsProviderConfig: Record<string, Record<string, unknown>>;
+  ttsProviderConfig: Partial<Record<TtsProviderId, Record<string, unknown>>>;
   // Provider-specific API keys (kept top-level so they round-trip through the
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
@@ -209,6 +209,10 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsOpenaiApiKey: '',
   onboardingComplete: false,
 };
+
+// TTS provider ids — keep in sync with `TtsProviderId` in
+// python-server/anki_defs/services/tts_providers/base.py.
+export type TtsProviderId = 'google' | 'mms' | 'kurdishtts' | 'openai';
 
 // Model options per provider
 export interface ModelOption {

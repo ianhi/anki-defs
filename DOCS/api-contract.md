@@ -89,9 +89,9 @@ PUT with secrets when keyring unavailable returns 409 until user consents.
 
 ### TTS Routes (`/api/tts`)
 
-| Method | Endpoint     | Description                                                              |
-| ------ | ------------ | ------------------------------------------------------------------------ |
-| GET    | `/check`     | Probe a TTS provider's availability                                      |
+| Method | Endpoint     | Description                                                                  |
+| ------ | ------------ | ---------------------------------------------------------------------------- |
+| GET    | `/check`     | Probe a TTS provider's availability                                          |
 | GET    | `/providers` | List registered TTS providers with capabilities + per-provider config schema |
 
 `/check` query params:

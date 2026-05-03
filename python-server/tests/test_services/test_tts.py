@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 
 import pytest
 
 from anki_defs.services import tts
-from anki_defs.services.tts_providers import TtsProvider
+from anki_defs.services.tts_providers import TtsProvider, TtsProviderId
 from anki_defs.services.tts_providers.base import ConfigField
 
 
 class FakeProvider(TtsProvider):
     """Test double that records calls and returns canned bytes."""
 
-    PROVIDER_ID: ClassVar[str] = "fake"
+    # Test ids deliberately fall outside the production `TtsProviderId` union;
+    # cast here so pyright accepts them while the production registry stays narrow.
+    PROVIDER_ID: ClassVar[TtsProviderId] = cast(TtsProviderId, "fake")
     DISPLAY_NAME: ClassVar[str] = "Fake Provider"
     SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = ["kmr", "es"]
     REQUIRES_NETWORK: ClassVar[bool] = False
@@ -44,7 +46,7 @@ class FakeProvider(TtsProvider):
 
 
 class WildcardProvider(FakeProvider):
-    PROVIDER_ID: ClassVar[str] = "wild"
+    PROVIDER_ID: ClassVar[TtsProviderId] = cast(TtsProviderId, "wild")
     SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = "*"
 
 
@@ -69,7 +71,7 @@ def test_select_provider_explicit_per_language() -> None:
         "ttsDefaultProvider": "wild",
         "ttsProviderByLanguage": {"kmr": "fake"},
     }
-    assert tts._select_provider_id(settings, "kmr") == "fake"
+    assert tts.select_provider_id(settings, "kmr") == "fake"
 
 
 def test_select_provider_falls_back_to_default() -> None:
@@ -77,7 +79,7 @@ def test_select_provider_falls_back_to_default() -> None:
         "ttsDefaultProvider": "wild",
         "ttsProviderByLanguage": {"kmr": "fake"},
     }
-    assert tts._select_provider_id(settings, "es-MX") == "wild"
+    assert tts.select_provider_id(settings, "es-MX") == "wild"
 
 
 def test_select_provider_strips_region_subtag() -> None:
@@ -86,7 +88,7 @@ def test_select_provider_strips_region_subtag() -> None:
         "ttsDefaultProvider": "wild",
         "ttsProviderByLanguage": {"es": "fake"},
     }
-    assert tts._select_provider_id(settings, "es-MX") == "fake"
+    assert tts.select_provider_id(settings, "es-MX") == "fake"
 
 
 def test_select_provider_default_when_no_language() -> None:
@@ -94,12 +96,12 @@ def test_select_provider_default_when_no_language() -> None:
         "ttsDefaultProvider": "wild",
         "ttsProviderByLanguage": {"kmr": "fake"},
     }
-    assert tts._select_provider_id(settings, None) == "wild"
+    assert tts.select_provider_id(settings, None) == "wild"
 
 
 def test_select_provider_hardcoded_google_when_default_missing() -> None:
     """Backward compat for installs that pre-date ttsDefaultProvider."""
-    assert tts._select_provider_id({}, None) == "google"
+    assert tts.select_provider_id({}, None) == "google"
 
 
 # ---------------------------------------------------------------------------
@@ -212,15 +214,15 @@ def test_real_registry_contains_google() -> None:
 
 def test_stub_providers_are_marked_unavailable() -> None:
     """MMS/kurdishtts/openai are stubs — they MUST advertise AVAILABLE=False."""
-    from anki_defs.services.tts_providers import kurdishtts, mms, openai
+    from anki_defs.services.tts_providers import stubs
 
-    assert mms.PROVIDER.AVAILABLE is False
-    assert kurdishtts.PROVIDER.AVAILABLE is False
-    assert openai.PROVIDER.AVAILABLE is False
+    assert stubs.MMS_PROVIDER.AVAILABLE is False
+    assert stubs.KURDISHTTS_PROVIDER.AVAILABLE is False
+    assert stubs.OPENAI_PROVIDER.AVAILABLE is False
 
 
 def test_stub_synthesize_raises_not_implemented() -> None:
-    from anki_defs.services.tts_providers import mms
+    from anki_defs.services.tts_providers import stubs
 
     with pytest.raises(NotImplementedError):
-        mms.PROVIDER.synthesize("text", "kmr", {})
+        stubs.MMS_PROVIDER.synthesize("text", "kmr", {})

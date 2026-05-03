@@ -469,7 +469,6 @@ def reset_clients() -> None:
     providers.claude.reset_client()
     providers.gemini.reset_client()
     providers.openrouter.reset_client()
-    # TTS clients live in their own dispatcher now.
     from . import tts as _tts
 
     _tts.reset_clients()
