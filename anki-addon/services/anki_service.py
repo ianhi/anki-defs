@@ -424,28 +424,17 @@ def update_model_templates(model_name, note_type_prefix, template_overrides=None
 
 
 def _make_audio_generator(locale, language_code, settings):
-    """Return a closure that synthesizes + stores audio via the dispatcher.
+    """Anki-collection-backed wrapper around the shared dispatcher generator.
 
-    Must be called from the main thread (inside ``@main_thread`` functions).
-    Resolves the provider once; the closure runs per text fragment.
+    Must be called from the main thread (inside ``@main_thread`` functions)
+    because ``mw.col.media.write_data`` requires it.
     """
-    from anki_defs._services import tts, tts_providers
+    from anki_defs._services import tts
 
-    provider_id = tts.select_provider_id(settings, language_code)
-    provider = tts_providers.get_provider(provider_id)
+    def store(filename, data):
+        _col().media.write_data(filename, data)
 
-    def generate(text):
-        if not text or not text.strip():
-            return None
-        try:
-            audio_bytes = provider.synthesize(text, locale, settings)
-            filename = tts_providers.audio_filename(text, locale, provider_id)
-            _col().media.write_data(filename, audio_bytes)
-            return "[sound:{}]".format(filename)
-        except Exception:
-            log.warning("TTS failed for %r", text[:50], exc_info=True)
-            return None
-    return generate
+    return tts.make_audio_generator(locale, language_code, settings, store)
 
 
 @main_thread

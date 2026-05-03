@@ -4,58 +4,10 @@ Status: deferred from the `/simplify` review pass on the multi-provider TTS
 landing (commits a2e17bb → 71edee2). These are real findings worth doing,
 just sized so they didn't fit cleanly into the initial PR.
 
-## 1. DRY `_make_audio_generator` across both backends
+## 1. ~~DRY `_make_audio_generator` across both backends~~ — DONE
 
-**Current state.** Two near-identical closures live in:
-
-- `python-server/anki_defs/services/anki_connect.py`
-  `_make_audio_generator(locale, language_code, settings)` — stores via AnkiConnect's
-  `storeMediaFile` action (HTTP).
-- `anki-addon/services/anki_service.py` `_make_audio_generator(locale, language_code, settings)`
-  — stores via `mw.col.media.write_data` (direct collection access, must be on main thread).
-
-After the per-card hoist landed in 71edee2 the two functions are byte-identical
-except for the single line that writes the media bytes. That's textbook copy-paste.
-
-**Proposal.** Move the common closure to `services/tts.py` taking a storage
-callback:
-
-```python
-# services/tts.py
-def make_audio_generator(
-    locale: str,
-    language_code: str,
-    settings: dict,
-    store_fn: Callable[[str, bytes], None],
-) -> Callable[[str], str | None]:
-    provider_id = select_provider_id(settings, language_code)
-    provider = tts_providers.get_provider(provider_id)
-
-    def generate(text: str) -> str | None:
-        if not text.strip():
-            return None
-        try:
-            audio = provider.synthesize(text, locale, settings)
-            filename = tts_providers.audio_filename(text, locale, provider_id)
-            store_fn(filename, audio)
-            return f"[sound:{filename}]"
-        except Exception:
-            log.warning("TTS failed for %r", text[:50], exc_info=True)
-            return None
-
-    return generate
-```
-
-Each backend then drops to a 3-line wrapper that supplies `store_fn`. The
-addon's `@main_thread` decoration still wraps the calling `create_card`, so
-threading semantics don't change.
-
-**Why deferred.** The duplication only became byte-identical after the
-hoist; doing this in the same PR would have been three changes layered on
-top of each other. Easier to verify it standalone.
-
-**Effort.** ~30 min. Touch points: `services/tts.py`, both backends'
-`anki_service.py` / `anki_connect.py`.
+Done in the commit that follows this doc update. `tts.make_audio_generator`
+takes a `store_fn` callback; both backends are 3-line wrappers.
 
 ## 2. Per-provider config-dict refactor
 

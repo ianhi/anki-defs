@@ -456,27 +456,8 @@ def _store_media_file(filename: str, data: bytes) -> None:
 
 
 def _make_audio_generator(locale: str, language_code: str, settings: dict[str, Any]):
-    """Return a closure that synthesizes + stores audio via the dispatcher.
-
-    Resolves the provider once; the closure runs per text fragment so we
-    don't want it re-walking the per-language map for every word + sentence.
-    """
-    provider_id = tts.select_provider_id(settings, language_code)
-    provider = tts.tts_providers.get_provider(provider_id)
-
-    def generate(text: str) -> str | None:
-        if not text.strip():
-            return None
-        try:
-            audio_bytes = provider.synthesize(text, locale, settings)
-            filename = tts.tts_providers.audio_filename(text, locale, provider_id)
-            _store_media_file(filename, audio_bytes)
-            return f"[sound:{filename}]"
-        except Exception:
-            log.warning("TTS failed for %r", text[:50], exc_info=True)
-            return None
-
-    return generate
+    """AnkiConnect-backed wrapper around the shared dispatcher generator."""
+    return tts.make_audio_generator(locale, language_code, settings, _store_media_file)
 
 
 def create_card(

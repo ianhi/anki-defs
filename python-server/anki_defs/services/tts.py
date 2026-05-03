@@ -10,6 +10,7 @@ multi-provider config transparent to the rest of the app.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from . import tts_providers
@@ -107,3 +108,36 @@ def list_providers() -> list[dict[str, Any]]:
 
 def reset_clients() -> None:
     tts_providers.reset_clients()
+
+
+def make_audio_generator(
+    locale: str,
+    language_code: str,
+    settings: dict[str, Any],
+    store_fn: Callable[[str, bytes], None],
+) -> Callable[[str], str | None]:
+    """Return a closure that synthesizes + stores audio for a single text fragment.
+
+    Resolves the provider once at construction time; the inner closure runs
+    per word + sentence so we don't want it re-walking the per-language map.
+    Each backend supplies its own ``store_fn`` (AnkiConnect HTTP vs direct
+    ``mw.col.media.write_data``); the rest of the pipeline is identical.
+    Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
+    synth/storage failed (TTS is best-effort and never blocks card creation).
+    """
+    provider_id = select_provider_id(settings, language_code)
+    provider = tts_providers.get_provider(provider_id)
+
+    def generate(text: str) -> str | None:
+        if not text.strip():
+            return None
+        try:
+            audio_bytes = provider.synthesize(text, locale, settings)
+            filename = tts_providers.audio_filename(text, locale, provider_id)
+            store_fn(filename, audio_bytes)
+            return f"[sound:{filename}]"
+        except Exception:  # noqa: BLE001 - best-effort; provider raises vary
+            log.warning("TTS failed for %r", text[:50], exc_info=True)
+            return None
+
+    return generate
