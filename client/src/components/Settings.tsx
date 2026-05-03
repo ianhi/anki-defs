@@ -423,6 +423,18 @@ const PROVIDER_SECRET_FIELD: Record<string, keyof SettingsType | ''> = {
   openai: 'ttsOpenaiApiKey',
 };
 
+// Per-provider placeholder shown in the comma-separated voices input.
+// Keep these short — examples, not exhaustive lists.
+const VOICE_PLACEHOLDER: Record<string, string> = {
+  google: 'e.g. en-US-Wavenet-B, en-US-Wavenet-D',
+  kurdishtts: 'e.g. kurmanji_236, kurmanji_3',
+  openai: 'e.g. alloy, echo, nova',
+  mms: 'voice id (one per model variant)',
+};
+function voicePlaceholder(providerId: string): string {
+  return VOICE_PLACEHOLDER[providerId] ?? 'voice ids (comma-separated)';
+}
+
 function providerSupports(provider: TtsProviderInfo, languageCode: string): boolean {
   if (provider.supportedLanguages === '*') return true;
   if (provider.supportedLanguages.includes(languageCode)) return true;
@@ -573,10 +585,24 @@ function TtsSection({
 
   const overrides = localSettings.ttsProviderByLanguage ?? {};
   const providerConfig = localSettings.ttsProviderConfig ?? {};
+  const voicesByProvider = localSettings.ttsVoicesByProviderLanguage ?? {};
 
   // Which providers need their config form / secret shown? Only ones the
   // user has actually picked for some language.
   const inUseProviderIds = new Set<string>(Object.values(overrides));
+
+  const setVoices = (providerId: TtsProviderId, locale: string, voices: string[]) => {
+    const nextProvider: Record<string, string[]> = {
+      ...(voicesByProvider[providerId] ?? {}),
+    };
+    if (voices.length > 0) nextProvider[locale] = voices;
+    else delete nextProvider[locale];
+    const next = { ...voicesByProvider, [providerId]: nextProvider };
+    // Drop the whole provider entry when it has no voices left, keeps the
+    // saved settings tidy.
+    if (Object.keys(nextProvider).length === 0) delete next[providerId];
+    update({ ttsVoicesByProviderLanguage: next });
+  };
 
   const setProviderConfig = (providerId: string, cfg: Record<string, unknown>) => {
     update({
@@ -622,49 +648,71 @@ function TtsSection({
           ) : (
             <div className="space-y-1">
               <Label>TTS provider per language</Label>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 {knownLangCodes.map((code) => {
                   const compatible = providers.filter((p) => providerSupports(p, code));
                   const current = overrides[code] ?? '';
                   const noCompatible = compatible.length === 0;
                   const noneAvailable = compatible.every((p) => !p.available);
+                  const pickedProvider = current ? providers.find((p) => p.id === current) : null;
+                  const voicesForLang =
+                    (voicesByProvider[current as TtsProviderId] ?? {})[code] ?? [];
                   return (
-                    <div key={code} className="flex items-center gap-2">
-                      <span className="text-sm flex-1 truncate">{langLabel(code)}</span>
-                      <Select
-                        value={current}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                          const v = e.target.value as TtsProviderId | '';
-                          const next: Record<string, TtsProviderId> = { ...overrides };
-                          if (v) next[code] = v;
-                          else delete next[code];
-                          update({ ttsProviderByLanguage: next });
-                        }}
-                        className="w-[14rem]"
-                        disabled={noCompatible}
-                      >
-                        <option value="">
-                          {noCompatible
-                            ? 'no provider supports this language'
-                            : noneAvailable
-                              ? 'no provider available yet'
-                              : '(no audio for this language)'}
-                        </option>
-                        {compatible.map((p) => (
-                          <option key={p.id} value={p.id} disabled={!p.available}>
-                            {p.displayName}
-                            {!p.available ? ' — coming soon' : ''}
+                    <div key={code} className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm flex-1 truncate">{langLabel(code)}</span>
+                        <Select
+                          value={current}
+                          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                            const v = e.target.value as TtsProviderId | '';
+                            const next: Record<string, TtsProviderId> = { ...overrides };
+                            if (v) next[code] = v;
+                            else delete next[code];
+                            update({ ttsProviderByLanguage: next });
+                          }}
+                          className="w-[14rem]"
+                          disabled={noCompatible}
+                        >
+                          <option value="">
+                            {noCompatible
+                              ? 'no provider supports this language'
+                              : noneAvailable
+                                ? 'no provider available yet'
+                                : '(no audio for this language)'}
                           </option>
-                        ))}
-                      </Select>
+                          {compatible.map((p) => (
+                            <option key={p.id} value={p.id} disabled={!p.available}>
+                              {p.displayName}
+                              {!p.available ? ' — coming soon' : ''}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      {pickedProvider?.available && (
+                        <Input
+                          type="text"
+                          value={voicesForLang.join(', ')}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            setVoices(
+                              current as TtsProviderId,
+                              code,
+                              e.target.value
+                                .split(',')
+                                .map((v) => v.trim())
+                                .filter(Boolean)
+                            )
+                          }
+                          placeholder={voicePlaceholder(current)}
+                          className="text-xs ml-[1rem]"
+                        />
+                      )}
                     </div>
                   );
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                Languages without a provider get no embedded audio. Each provider only offers
-                languages it supports — kurdishtts.com is Kurdish-only, MMS is limited to its
-                trained set, etc.
+                Comma-separate multiple voice ids to randomly cycle between them per card. Leave
+                blank for the provider&apos;s default.
               </p>
             </div>
           )}

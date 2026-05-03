@@ -104,51 +104,24 @@ supports — Kurmanji being the immediate driver.
 
 **Effort.** Half a day for the sidecar + provider impl + smoke test.
 
-## 5. kurdishtts.com — implementable now
+## 5. ~~kurdishtts.com~~ — DONE
 
-**Status.** Stub today, but the API contract is now known (recovered
-from a working community integration on GitHub). Implementation is
-straightforward.
+Implemented per the official API spec. Supports v3/v4 model selection,
+per-language voice pools (random selection across the pool — see §6),
+configurable speed (0.25–4.0). Endpoint returns WAV; we honour that via
+the per-provider `OUTPUT_EXT` field (Anki plays WAV directly, no
+ffmpeg dependency needed).
 
-**Verified API contract**:
+## 6. ~~Multi-voice random selection~~ — DONE
 
-- `POST https://www.kurdishtts.com/api/tts-proxy`
-- `x-api-key: <API_KEY>` header (simple API key, not OAuth)
-- JSON body: `{text, speaker_id, format}` — e.g. `{"text": "...", "speaker_id": "sorani_85", "format": "wav"}`
-- Returns raw audio bytes in the response body (no base64, no JSON wrap)
-- Free tier: 20K chars/month, 4 voices, 500-char request cap. Paid: from $5/mo for 198+ voices.
+Settings field `ttsVoicesByProviderLanguage` holds a per-(provider,
+locale) voice pool; `tts.pick_voice` randomly chooses one per call;
+`audio_filename` includes the chosen voice in its hash so each voice
+gets its own cached file. UI: comma-separated voices input under each
+per-language row.
 
-**Caveats to verify with service@kurdishtts.com before depending on this**:
-
-- The `/api/tts-proxy` URL looks like a frontend-internal proxy. Should
-  email to confirm it's the supported public endpoint path.
-- No published list of `speaker_id` values — need to enumerate via the
-  web UI or ask. Defaults can be inferred per dialect (e.g. `kurmanji_*`,
-  `sorani_*`).
-- Whether `format` accepts `"mp3"` (only `"wav"` is verified). If
-  WAV-only, we'd need ffmpeg conversion in the provider.
-- Whether Hawar Latin input is accepted for `kurmanji_*` voices
-  (advertised as supported but no explicit doc).
-
-**Implementation outline** once verified:
-
-```python
-def synthesize(self, text, locale, settings):
-    api_key = settings.get("kurdishttsApiKey", "")
-    if not api_key:
-        raise ValueError("kurdishtts.com requires kurdishttsApiKey")
-    voice = settings.get("ttsProviderConfig", {}).get("kurdishtts", {}).get("voice")
-    speaker_id = voice or _default_speaker_for_locale(locale)
-    resp = self._client.post(
-        "https://www.kurdishtts.com/api/tts-proxy",
-        headers={"x-api-key": api_key, "Content-Type": "application/json"},
-        json={"text": text, "speaker_id": speaker_id, "format": "mp3"},
-    )
-    resp.raise_for_status()
-    return resp.content   # raw audio bytes
-```
-
-`check_available` would call the same endpoint with a 1-character
-payload (cheap probe) or a dedicated voices list endpoint if discovered.
-
-**Trigger.** Email service@ first, then implement. Half a day total.
+Implemented per the official API spec. Supports v3/v4 model selection,
+per-language voice pools (random selection across the pool — see §6),
+configurable speed (0.25–4.0). Endpoint returns WAV; we honour that via
+the per-provider `OUTPUT_EXT` field (Anki plays WAV directly, no
+ffmpeg dependency needed).

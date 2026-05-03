@@ -160,6 +160,11 @@ export interface Settings {
   // Non-secret per-provider config blob, keyed by provider id. Each provider
   // declares its own schema via `/api/tts/providers`.
   ttsProviderConfig: Partial<Record<TtsProviderId, Record<string, unknown>>>;
+  // Voice pool per (provider, language). The dispatcher picks one at random
+  // per call so cards get variety. Empty / missing means "let the provider
+  // pick its default voice". Shape:
+  //   { kurdishtts: { kmr: ['kurmanji_236', 'kurmanji_3'], ckb: ['sorani_1'] } }
+  ttsVoicesByProviderLanguage: Partial<Record<TtsProviderId, Record<string, string[]>>>;
   // Provider-specific API keys (kept top-level so they round-trip through the
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
@@ -204,6 +209,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsEnabled: false,
   ttsProviderByLanguage: {},
   ttsProviderConfig: {},
+  ttsVoicesByProviderLanguage: {},
   kurdishttsApiKey: '',
   ttsOpenaiApiKey: '',
   onboardingComplete: false,

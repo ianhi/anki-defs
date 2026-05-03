@@ -1,23 +1,24 @@
-"""kurdishtts.com — commercial Kurdish-specific TTS.
+"""kurdishtts.com — commercial Kurdish TTS for Sorani and Kurmanji.
 
-The contract below was reverse-engineered from a working community
-integration on GitHub (snewportAce/En-Sorani/tts_sorani.py); kurdishtts.com
-does not publish official REST API docs. Email service@kurdishtts.com to
-confirm before depending on it for anything important — the
-``/api/tts-proxy`` URL looks like a frontend-internal endpoint that could
-change without notice.
+Official API contract (from kurdishtts.com docs):
 
-Verified contract:
     POST https://www.kurdishtts.com/api/tts-proxy
     Header: x-api-key: <KEY>
-    Body:   {"text": str, "speaker_id": str, "format": "wav" | "mp3"}
-    Response: raw audio bytes (no JSON wrapper, no base64)
+    Body:
+        text:               str (required)
+        speaker_id:         str (required) — e.g. "sorani_1", "kurmanji_236"
+        model_version:      "v3" | "v4"   (optional; default "v3")
+        speed:              float 0.25-4.0 (optional; default 1.0)
+        include_timestamps: bool          (v4 only; we don't use it)
+    Response: ``audio/wav`` bytes (always — there is no MP3 option)
 
-Unverified-but-attempted: ``format=mp3`` (only ``wav`` is confirmed in the
-community source). If MP3 synthesis returns 4xx, fall back to ``wav`` —
-Anki plays both. Voice ids follow the pattern ``<dialect>_<number>`` (e.g.
-``sorani_85``, ``kurmanji_3``); no public list exists, so users must pick
-one in Settings ► Anki ► TTS or accept the per-locale default below.
+Two model versions exist with separate speaker pools:
+- v3 (default): up to 198 voices on paid tiers, 4 free
+- v4 (latest): up to 664 voices on Pro, 4 free; better quality
+
+We default to v4 (the latest model). Free tier defaults are
+``sorani_1`` and ``kurmanji_236`` per the docs. Users with paid plans
+configure their own voice ids per-language in Settings.
 """
 
 from __future__ import annotations
@@ -34,13 +35,12 @@ log = logging.getLogger(__name__)
 
 _TTS_URL = "https://www.kurdishtts.com/api/tts-proxy"
 
-# Defaults when the user hasn't picked a voice. Numbers chosen from the
-# community-reported pattern; users with paid accounts will want to set
-# their own voice id from kurdishtts.com's catalogue.
+# Free-tier defaults straight from the official docs. Paid-tier users
+# pick their own per-language pool in Settings → Anki → TTS.
 _DEFAULT_VOICE_BY_DIALECT = {
-    "kmr": "kurmanji_1",
+    "kmr": "kurmanji_236",
     "ckb": "sorani_1",
-    "ku": "kurmanji_1",
+    "ku": "kurmanji_236",
 }
 
 
@@ -50,6 +50,7 @@ class KurdishTtsProvider(TtsProvider):
     SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = ["kmr", "ckb", "ku"]
     REQUIRES_NETWORK: ClassVar[bool] = True
     AVAILABLE: ClassVar[bool] = True
+    OUTPUT_EXT: ClassVar[str] = "wav"
 
     def __init__(self) -> None:
         self._client: httpx.Client | None = None
@@ -69,30 +70,69 @@ class KurdishTtsProvider(TtsProvider):
         return settings.get("kurdishttsApiKey", "") or ""
 
     @staticmethod
-    def _resolve_voice(settings: dict[str, Any], locale: str) -> str:
-        cfg = (settings.get("ttsProviderConfig") or {}).get("kurdishtts") or {}
-        voice = cfg.get("voice")
-        if isinstance(voice, str) and voice.strip():
-            return voice.strip()
-        base = locale.split("-", 1)[0]
-        return _DEFAULT_VOICE_BY_DIALECT.get(base, "kurmanji_1")
+    def _provider_cfg(settings: dict[str, Any]) -> dict[str, Any]:
+        return (settings.get("ttsProviderConfig") or {}).get("kurdishtts") or {}
+
+    @staticmethod
+    def _default_voice_for(locale: str) -> str:
+        return _DEFAULT_VOICE_BY_DIALECT.get(
+            locale.split("-", 1)[0], "kurmanji_236"
+        )
 
     def config_schema(self) -> list[ConfigField]:
         return [
             {
-                "key": "voice",
-                "label": "Voice (speaker_id)",
-                "type": "string",
-                "placeholder": "kurmanji_1",
+                "key": "modelVersion",
+                "label": "Model version",
+                "type": "select",
+                "options": ["v4", "v3"],
                 "required": False,
                 "help": (
-                    "Speaker id from the kurdishtts.com catalogue, e.g. "
-                    "'kurmanji_3' or 'sorani_85'. Pattern is "
-                    "<dialect>_<number>. Find available ids in your "
-                    "kurdishtts.com account; defaults to kurmanji_1 / sorani_1."
+                    "v4 (latest) has 664 voices on Pro plans and better quality. "
+                    "v3 has 198 voices. Each version has its own speaker_id pool — "
+                    "switching versions usually means picking different voices."
+                ),
+            },
+            {
+                "key": "speed",
+                "label": "Speed",
+                "type": "string",
+                "placeholder": "1.0",
+                "required": False,
+                "help": (
+                    "Speech speed multiplier (0.25–4.0). 1.0 is normal, 0.75 is "
+                    "good for language learners, 0.5 is half-speed. Native-quality "
+                    "slow speech, not playback-rate slowdown."
                 ),
             },
         ]
+
+    def _build_body(
+        self,
+        text: str,
+        locale: str,
+        settings: dict[str, Any],
+        voice: str | None,
+    ) -> dict[str, Any]:
+        cfg = self._provider_cfg(settings)
+        body: dict[str, Any] = {
+            "text": text,
+            "speaker_id": voice or self._default_voice_for(locale),
+        }
+        model_version = cfg.get("modelVersion")
+        if isinstance(model_version, str) and model_version.strip():
+            body["model_version"] = model_version.strip()
+        else:
+            body["model_version"] = "v4"
+        speed_raw = cfg.get("speed")
+        if isinstance(speed_raw, (int, float)):
+            body["speed"] = float(speed_raw)
+        elif isinstance(speed_raw, str) and speed_raw.strip():
+            try:
+                body["speed"] = float(speed_raw)
+            except ValueError:
+                pass  # silently drop; UI will surface a malformed value
+        return body
 
     def check_available(
         self, settings: dict[str, Any], language_code: str | None = None
@@ -100,17 +140,16 @@ class KurdishTtsProvider(TtsProvider):
         api_key = self._api_key(settings)
         if not api_key:
             return {"available": False, "error": "No kurdishtts.com API key configured"}
-        # No dedicated probe endpoint published. Synthesize a one-character
-        # payload as the cheapest way to confirm key + endpoint + voice id.
-        voice = self._resolve_voice(settings, language_code or "kmr")
+        # No dedicated probe endpoint published. A one-character synthesis
+        # is the cheapest way to confirm key + speaker_id work.
         try:
             resp = self._get_client().post(
                 _TTS_URL,
                 headers={"x-api-key": api_key, "Content-Type": "application/json"},
-                json={"text": ".", "speaker_id": voice, "format": "mp3"},
+                json=self._build_body(".", language_code or "kmr", settings, None),
             )
             resp.raise_for_status()
-            return {"available": True, "voice": voice}
+            return {"available": True}
         except httpx.HTTPError as exc:
             return {"available": False, "error": format_http_error(exc)}
 
@@ -119,15 +158,15 @@ class KurdishTtsProvider(TtsProvider):
         text: str,
         locale: str,
         settings: dict[str, Any],
+        voice: str | None = None,
     ) -> bytes:
         api_key = self._api_key(settings)
         if not api_key:
             raise ValueError("kurdishtts.com requires kurdishttsApiKey")
-        voice = self._resolve_voice(settings, locale)
         resp = self._get_client().post(
             _TTS_URL,
             headers={"x-api-key": api_key, "Content-Type": "application/json"},
-            json={"text": text, "speaker_id": voice, "format": "mp3"},
+            json=self._build_body(text, locale, settings, voice),
         )
         resp.raise_for_status()
         return resp.content

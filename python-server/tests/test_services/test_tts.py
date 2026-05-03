@@ -217,6 +217,54 @@ def test_stub_synthesize_raises_not_implemented() -> None:
         stubs.MMS_PROVIDER.synthesize("text", "kmr", {})
 
 
+# ---------------------------------------------------------------------------
+# Multi-voice random selection
+# ---------------------------------------------------------------------------
+
+
+def test_pick_voice_returns_none_when_pool_empty() -> None:
+    assert tts.pick_voice("kurdishtts", "kmr", {}) is None
+
+
+def test_pick_voice_returns_only_voice_when_pool_has_one() -> None:
+    settings = {
+        "ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["kurmanji_236"]}}
+    }
+    assert tts.pick_voice("kurdishtts", "kmr", settings) == "kurmanji_236"
+
+
+def test_pick_voice_falls_back_to_base_locale() -> None:
+    """A `kmr` pool should serve `kmr-IQ` (region subtag fallback)."""
+    settings = {"ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["kurmanji_3"]}}}
+    assert tts.pick_voice("kurdishtts", "kmr-IQ", settings) == "kurmanji_3"
+
+
+def test_pick_voice_random_across_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """All configured voices should be reachable; selection isn't pinned to one."""
+    settings = {
+        "ttsVoicesByProviderLanguage": {
+            "kurdishtts": {"kmr": ["kurmanji_1", "kurmanji_2", "kurmanji_3"]}
+        }
+    }
+    seen: set[str] = set()
+    # Force random.choice to walk the pool deterministically.
+    pool_iter = iter(["kurmanji_1", "kurmanji_2", "kurmanji_3"])
+    monkeypatch.setattr(
+        "anki_defs.services.tts.random.choice",
+        lambda items: next(pool_iter),
+    )
+    for _ in range(3):
+        seen.add(tts.pick_voice("kurdishtts", "kmr", settings) or "")
+    assert seen == {"kurmanji_1", "kurmanji_2", "kurmanji_3"}
+
+
+def test_get_voices_filters_blanks() -> None:
+    settings = {
+        "ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["", " ", "kurmanji_1"]}}
+    }
+    assert tts.get_voices("kurdishtts", "kmr", settings) == ["kurmanji_1"]
+
+
 def test_kurdishtts_is_now_implemented() -> None:
     """kurdishtts.com graduated from stub to real provider."""
     from anki_defs.services.tts_providers import kurdishtts

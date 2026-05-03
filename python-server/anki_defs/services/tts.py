@@ -10,6 +10,7 @@ multi-provider config transparent to the rest of the app.
 from __future__ import annotations
 
 import logging
+import random
 from collections.abc import Callable
 from typing import Any
 
@@ -53,6 +54,41 @@ def _resolve_provider_id(provider_id: str) -> TtsProvider:
         raise ValueError(f"Unknown TTS provider: {provider_id!r}") from exc
 
 
+def get_voices(
+    provider_id: str, locale: str, settings: dict[str, Any]
+) -> list[str]:
+    """Return the user-configured voice pool for *provider_id* + *locale*.
+
+    Looks up ``ttsVoicesByProviderLanguage[provider_id][locale]``, falling
+    back to the same map keyed by the bare language code (so a `kmr` pool
+    serves `kmr-IQ`). Returns an empty list when nothing is configured —
+    callers either pick a per-provider default or pass ``None``.
+    """
+    by_provider: dict[str, dict[str, list[str]]] = (
+        settings.get("ttsVoicesByProviderLanguage") or {}
+    )
+    by_locale = by_provider.get(provider_id) or {}
+    voices = by_locale.get(locale)
+    if not voices and "-" in locale:
+        voices = by_locale.get(locale.split("-", 1)[0])
+    return [v for v in (voices or []) if isinstance(v, str) and v.strip()]
+
+
+def pick_voice(
+    provider_id: str, locale: str, settings: dict[str, Any]
+) -> str | None:
+    """Randomly choose one voice from the configured pool, or ``None`` if empty.
+
+    Random selection happens fresh per call — different cards (and even
+    different fields on the same card) get different voices, which is
+    the point of letting the user configure a pool. ``audio_filename``
+    folds the chosen voice into the dedup hash so each voice gets its
+    own cached file.
+    """
+    voices = get_voices(provider_id, locale, settings)
+    return random.choice(voices) if voices else None
+
+
 def is_enabled(settings: dict[str, Any] | None = None) -> bool:
     if settings is None:
         settings = get_settings()
@@ -65,8 +101,9 @@ def synthesize(
     settings: dict[str, Any],
     language_code: str | None = None,
 ) -> bytes:
-    """Generate MP3 bytes for *text* via the provider chosen for *language_code*.
+    """Generate audio bytes for *text* via the provider chosen for *language_code*.
 
+    Picks a voice from the configured pool (random) and passes it through.
     Raises ``ValueError`` if no provider is configured for the language or
     the configured id is unknown, ``NotImplementedError`` if the provider is
     a stub, and provider-specific HTTP errors otherwise.
@@ -77,7 +114,8 @@ def synthesize(
             f"No TTS provider configured for language {language_code!r}"
         )
     provider = _resolve_provider_id(pid)
-    return provider.synthesize(text, locale, settings)
+    voice = pick_voice(pid, locale, settings)
+    return provider.synthesize(text, locale, settings, voice)
 
 
 def audio_filename(
@@ -85,14 +123,24 @@ def audio_filename(
     locale: str,
     settings: dict[str, Any] | None = None,
     language_code: str | None = None,
+    voice: str | None = None,
 ) -> str | None:
-    """Deterministic filename, scoped per-provider; ``None`` when no provider configured."""
+    """Deterministic filename for media-folder dedup.
+
+    Returns ``None`` when no provider is configured for the language. The
+    *voice* argument should be the SAME voice the dispatcher passed to
+    ``synthesize`` for this call — see ``make_audio_generator`` for the
+    fused operation that handles this automatically.
+    """
     if settings is None:
         settings = get_settings()
     provider_id = select_provider_id(settings, language_code)
     if provider_id is None:
         return None
-    return tts_providers.audio_filename(text, locale, provider_id)
+    provider = _resolve_provider_id(provider_id)
+    return tts_providers.audio_filename(
+        text, locale, provider_id, voice, provider.OUTPUT_EXT
+    )
 
 
 def check_available(
@@ -143,6 +191,8 @@ def make_audio_generator(
     Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
     synth/storage failed (TTS is best-effort and never blocks card creation).
     Returns a no-op generator when no provider is configured for the language.
+    Voice is picked fresh per text fragment from the configured pool, so a
+    multi-voice setup gets variety across the same card's fields.
     """
     provider_id = select_provider_id(settings, language_code)
     if provider_id is None:
@@ -153,8 +203,11 @@ def make_audio_generator(
         if not text.strip():
             return None
         try:
-            audio_bytes = provider.synthesize(text, locale, settings)
-            filename = tts_providers.audio_filename(text, locale, provider_id)
+            voice = pick_voice(provider_id, locale, settings)
+            audio_bytes = provider.synthesize(text, locale, settings, voice)
+            filename = tts_providers.audio_filename(
+                text, locale, provider_id, voice, provider.OUTPUT_EXT
+            )
             store_fn(filename, audio_bytes)
             return f"[sound:{filename}]"
         except Exception:  # noqa: BLE001 - best-effort; provider raises vary

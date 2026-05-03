@@ -26,6 +26,7 @@
   "ttsEnabled": false,
   "ttsProviderByLanguage": {},
   "ttsProviderConfig": {},
+  "ttsVoicesByProviderLanguage": {},
   "kurdishttsApiKey": "",
   "ttsOpenaiApiKey": "",
   "onboardingComplete": false

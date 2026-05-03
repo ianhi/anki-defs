@@ -190,6 +190,8 @@ def _migrate_settings(data: dict[str, Any]) -> dict[str, Any]:
             data["ttsProviderByLanguage"].setdefault(code, legacy_default)
     if "ttsProviderConfig" not in data:
         data["ttsProviderConfig"] = {}
+    if "ttsVoicesByProviderLanguage" not in data:
+        data["ttsVoicesByProviderLanguage"] = {}
 
     return data
 

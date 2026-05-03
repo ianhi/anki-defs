@@ -68,14 +68,20 @@ class GoogleTtsProvider(TtsProvider):
         text: str,
         locale: str,
         settings: dict[str, Any],
+        voice: str | None = None,
     ) -> bytes:
         api_key = self._api_key(settings)
         if not api_key:
             raise ValueError("Google TTS requires a Gemini API key (same GCP project)")
 
+        voice_block: dict[str, Any] = {"languageCode": locale}
+        if voice:
+            # Cloud TTS voice names look like 'en-US-Wavenet-B'; the dispatcher
+            # passes whichever name was randomly picked from the user's pool.
+            voice_block["name"] = voice
         body = {
             "input": {"text": text},
-            "voice": {"languageCode": locale},
+            "voice": voice_block,
             "audioConfig": {
                 "audioEncoding": "MP3",
                 "sampleRateHertz": 24000,

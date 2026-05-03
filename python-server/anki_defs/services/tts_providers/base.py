@@ -53,6 +53,10 @@ class TtsProvider(ABC):
     # Stubs set this to ``False`` so the UI can hide them or mark
     # "coming soon" without invoking ``synthesize`` (which would raise).
     AVAILABLE: ClassVar[bool]
+    # File extension of the bytes returned by ``synthesize`` (no leading dot).
+    # Anki plays wav and mp3 directly; other formats need conversion before
+    # we can store them in the media folder.
+    OUTPUT_EXT: ClassVar[str] = "mp3"
 
     @abstractmethod
     def config_schema(self) -> list[ConfigField]: ...
@@ -68,7 +72,15 @@ class TtsProvider(ABC):
         text: str,
         locale: str,
         settings: dict[str, Any],
-    ) -> bytes: ...
+        voice: str | None = None,
+    ) -> bytes:
+        """Generate MP3 bytes for *text* in *locale*.
+
+        ``voice`` is the specific voice id the dispatcher picked for this
+        call (random selection from the user's configured pool, see
+        ``services/tts.pick_voice``). Providers that don't support voice
+        selection (or ignore it) can leave the param unused.
+        """
 
     def reset_client(self) -> None:
         return
@@ -122,19 +134,33 @@ class StubTtsProvider(TtsProvider):
         text: str,
         locale: str,
         settings: dict[str, Any],
+        voice: str | None = None,
     ) -> bytes:
         raise NotImplementedError(
             f"{self.DISPLAY_NAME} provider is not wired up yet."
         )
 
 
-def audio_filename(text: str, locale: str, provider_id: str) -> str:
-    """Deterministic filename for media-folder dedup, namespaced per provider.
+def audio_filename(
+    text: str,
+    locale: str,
+    provider_id: str,
+    voice: str | None = None,
+    ext: str = "mp3",
+) -> str:
+    """Deterministic filename for media-folder dedup.
 
-    Including ``provider_id`` in the hash means switching providers
-    re-generates audio rather than reusing a different provider's file.
+    Hash inputs: provider_id, locale, voice, text. Voice is included so
+    a multi-voice random pool produces a different file per chosen voice
+    (otherwise the second random pick would silently reuse the first
+    voice's audio under the same name). Provider id is included so
+    switching providers re-generates rather than reusing another
+    provider's file. The extension is per-provider (some return wav,
+    some mp3) and is intentionally NOT in the hash — same audio, same
+    name regardless of how it's served.
     """
+    voice_part = voice or ""
     digest = hashlib.md5(
-        f"{provider_id}|{locale}|{text}".encode(), usedforsecurity=False
+        f"{provider_id}|{voice_part}|{locale}|{text}".encode(), usedforsecurity=False
     ).hexdigest()
-    return f"anki-defs-{digest}.mp3"
+    return f"anki-defs-{digest}.{ext}"
