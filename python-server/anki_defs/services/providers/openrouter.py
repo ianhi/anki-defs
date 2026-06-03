@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -42,75 +41,6 @@ def _build_messages(system_prompt: str, user_message: str) -> list[dict[str, str
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_message},
     ]
-
-
-def stream_completion(
-    system_prompt: str,
-    user_message: str,
-    on_text: Any,
-    on_usage: Any,
-    on_done: Any,
-    on_error: Any,
-) -> None:
-    """Stream an OpenRouter completion."""
-    try:
-        client, api_key, model = _get_config()
-
-        with client.stream(
-            "POST",
-            API_URL,
-            json={
-                "model": model,
-                "messages": _build_messages(system_prompt, user_message),
-                "max_tokens": 2048,
-                "stream": True,
-                "stream_options": {"include_usage": True},
-            },
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-        ) as resp:
-            resp.raise_for_status()
-            input_tokens = 0
-            output_tokens = 0
-
-            for line in resp.iter_lines():
-                if not line.startswith("data: "):
-                    continue
-                payload = line[6:]
-                if payload.strip() == "[DONE]":
-                    break
-                try:
-                    event = json.loads(payload)
-                except json.JSONDecodeError:
-                    continue
-
-                choices = event.get("choices", [])
-                if choices:
-                    delta = choices[0].get("delta", {})
-                    text = delta.get("content", "")
-                    if text:
-                        on_text(text)
-
-                usage = event.get("usage")
-                if usage:
-                    input_tokens = usage.get("prompt_tokens", input_tokens)
-                    output_tokens = usage.get("completion_tokens", output_tokens)
-
-        if input_tokens or output_tokens:
-            on_usage(
-                {
-                    "inputTokens": input_tokens,
-                    "outputTokens": output_tokens,
-                    "provider": "openrouter",
-                    "model": model,
-                }
-            )
-        on_done()
-    except (httpx.HTTPError, ValueError, OSError) as e:
-        log.error("Stream error: %s", e, exc_info=True)
-        on_error(str(e))
 
 
 def get_completion(system_prompt: str, user_message: str) -> str:

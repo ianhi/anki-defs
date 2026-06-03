@@ -83,7 +83,11 @@ function DeckList({
 }
 
 export function HeaderDeckSelector() {
-  const { settings, setDefaultDeck, setDeckLanguage, resolveDeckLanguage } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const setDefaultDeck = useSettingsStore((s) => s.setDefaultDeck);
+  const setDeckLanguage = useSettingsStore((s) => s.setDeckLanguage);
+  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
   const { data: connected } = useAnkiStatus();
   const { data: decks, isLoading, refetch } = useDecks();
   const [open, setOpen] = useState(false);
@@ -137,7 +141,7 @@ export function HeaderDeckSelector() {
   }
 
   // On mobile, show just the last segment of hierarchical decks (after ::)
-  const displayDeck = isLoading ? 'Loading...' : settings.defaultDeck;
+  const displayDeck = isLoading ? 'Loading...' : defaultDeck;
   const shortDeck = displayDeck.includes('::') ? displayDeck.split('::').pop()! : displayDeck;
 
   return (
@@ -160,7 +164,7 @@ export function HeaderDeckSelector() {
           <div className="hidden sm:flex absolute top-full left-0 mt-1 w-72 max-h-80 bg-popover border border-border rounded-md shadow-lg z-50 flex-col overflow-hidden">
             <DeckList
               decks={filtered}
-              selected={settings.defaultDeck}
+              selected={defaultDeck}
               filter={filter}
               onFilterChange={setFilter}
               inputRef={inputRef}
@@ -174,7 +178,7 @@ export function HeaderDeckSelector() {
         {pendingLanguageDeck && (
           <DeckLanguagePrompt
             deck={pendingLanguageDeck}
-            initialLanguage={settings.targetLanguage}
+            initialLanguage={targetLanguage}
             onConfirm={(lang) => {
               setDeckLanguage(pendingLanguageDeck, lang);
               setPendingLanguageDeck(null);
@@ -199,7 +203,7 @@ export function HeaderDeckSelector() {
             </div>
             <DeckList
               decks={filtered}
-              selected={settings.defaultDeck}
+              selected={defaultDeck}
               filter={filter}
               onFilterChange={setFilter}
               inputRef={inputRef}

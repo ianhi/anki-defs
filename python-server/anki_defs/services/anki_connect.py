@@ -514,7 +514,13 @@ def create_card(
         generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             embed_audio_fields(fields, card_type, word, example, generate_fn)
-        except Exception:
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            NotImplementedError,
+            httpx.HTTPError,
+        ):
             log.warning("TTS audio embedding failed", exc_info=True)
 
     log.info("Creating %s card with model: %s", card_type, model_name)

@@ -112,7 +112,7 @@ export function SessionCardsPanel() {
   const { cards, pendingQueue, removeCard, removeFromPendingQueue, clearCards } = useSessionCards();
   const { data: ankiConnected } = useAnkiStatus();
   const createNote = useCreateNote();
-  const { settings } = useSettingsStore();
+  const vocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
   const [syncingIds, setSyncingIds] = useState<Set<string>>(new Set());
   const [syncAllState, setSyncAllState] = useState<SyncAllState>({
     active: false,
@@ -137,7 +137,7 @@ export function SessionCardsPanel() {
         nativeDefinition: card.nativeDefinition,
         example: card.exampleSentence,
         translation: card.sentenceTranslation,
-        vocabTemplates: settings.vocabCardTemplates,
+        vocabTemplates: vocabCardTemplates,
         tags: ['auto-generated'],
       });
       await sessionApi.promotePending(card.id, result.noteId);

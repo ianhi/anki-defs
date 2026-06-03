@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -35,78 +34,6 @@ def reset_client() -> None:
     if _client is not None:
         _client.close()
         _client = None
-
-
-def stream_completion(
-    system_prompt: str,
-    user_message: str,
-    on_text: Any,
-    on_usage: Any,
-    on_done: Any,
-    on_error: Any,
-) -> None:
-    """Stream a Claude completion."""
-    try:
-        client, api_key = _get_client()
-        input_tokens = 0
-        output_tokens = 0
-        model = CLAUDE_MODEL
-
-        with client.stream(
-            "POST",
-            API_URL,
-            json={
-                "model": CLAUDE_MODEL,
-                "max_tokens": 2048,
-                "system": system_prompt,
-                "messages": [{"role": "user", "content": user_message}],
-                "stream": True,
-            },
-            headers={
-                "Content-Type": "application/json",
-                "x-api-key": api_key,
-                "anthropic-version": "2023-06-01",
-            },
-        ) as resp:
-            resp.raise_for_status()
-            for line in resp.iter_lines():
-                if not line.startswith("data: "):
-                    continue
-                payload = line[6:]
-                if payload == "[DONE]":
-                    break
-                try:
-                    event = json.loads(payload)
-                except json.JSONDecodeError:
-                    continue
-
-                event_type = event.get("type", "")
-                if event_type == "content_block_delta":
-                    delta = event.get("delta", {})
-                    if delta.get("type") == "text_delta":
-                        on_text(delta.get("text", ""))
-                elif event_type == "message_delta":
-                    usage = event.get("usage", {})
-                    output_tokens = usage.get("output_tokens", output_tokens)
-                elif event_type == "message_start":
-                    msg = event.get("message", {})
-                    model = msg.get("model", model)
-                    usage = msg.get("usage", {})
-                    input_tokens = usage.get("input_tokens", 0)
-
-        if input_tokens or output_tokens:
-            on_usage(
-                {
-                    "inputTokens": input_tokens,
-                    "outputTokens": output_tokens,
-                    "provider": "claude",
-                    "model": model,
-                }
-            )
-        on_done()
-    except (httpx.HTTPError, ValueError, OSError) as e:
-        log.error("streamCompletion error: %s", e, exc_info=True)
-        on_error(str(e))
 
 
 def get_completion(system_prompt: str, user_message: str) -> str:

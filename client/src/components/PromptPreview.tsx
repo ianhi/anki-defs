@@ -395,7 +395,12 @@ export function PromptPreview() {
   const [runningTests, setRunningTests] = useState<Set<string>>(new Set());
   const [runningAll, setRunningAll] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
-  const { settings, updateSettings } = useSettingsStore();
+  const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
+  const autoDetectEnglish = useSettingsStore((s) => s.settings.autoDetectEnglish);
+  const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
+  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
+  const openRouterModel = useSettingsStore((s) => s.settings.openRouterModel);
+  const updateSettings = useSettingsStore((s) => s.updateSettings);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -410,9 +415,9 @@ export function PromptPreview() {
       try {
         setError(null);
         const trimmed = input.trim();
-        const prefix = settings.translationPrefix || 'bn:';
+        const prefix = translationPrefix || 'bn:';
         const hasPrefix = trimmed.toLowerCase().startsWith(prefix.toLowerCase());
-        const previewMode = isEnglishToTargetMode(input, prefix, settings.autoDetectEnglish)
+        const previewMode = isEnglishToTargetMode(input, prefix, autoDetectEnglish)
           ? 'english-to-target'
           : undefined;
         const previewInput = hasPrefix ? trimmed.slice(prefix.length).trim() : input;
@@ -425,7 +430,7 @@ export function PromptPreview() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [input, settings.translationPrefix, settings.autoDetectEnglish]);
+  }, [input, translationPrefix, autoDetectEnglish]);
 
   const runOne = async (tc: TestCase) => {
     setRunningTests((prev) => new Set(prev).add(tc.label));
@@ -458,22 +463,18 @@ export function PromptPreview() {
   const totalCost = results.reduce((sum, r) => sum + (r.usage ? computeCost(r.usage) : 0), 0);
 
   const currentModel =
-    settings.aiProvider === 'gemini'
-      ? settings.geminiModel
-      : settings.aiProvider === 'openrouter'
-        ? settings.openRouterModel
+    aiProvider === 'gemini'
+      ? geminiModel
+      : aiProvider === 'openrouter'
+        ? openRouterModel
         : 'claude';
   const modelOptions =
-    settings.aiProvider === 'gemini'
-      ? GEMINI_MODELS
-      : settings.aiProvider === 'openrouter'
-        ? OPENROUTER_MODELS
-        : [];
+    aiProvider === 'gemini' ? GEMINI_MODELS : aiProvider === 'openrouter' ? OPENROUTER_MODELS : [];
 
   const handleModelChange = (value: string) => {
-    if (settings.aiProvider === 'gemini') {
+    if (aiProvider === 'gemini') {
       updateSettings({ geminiModel: value });
-    } else if (settings.aiProvider === 'openrouter') {
+    } else if (aiProvider === 'openrouter') {
       updateSettings({ openRouterModel: value });
     }
   };
@@ -528,7 +529,7 @@ export function PromptPreview() {
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1.5">
               <select
-                value={settings.aiProvider}
+                value={aiProvider}
                 onChange={(e) => updateSettings({ aiProvider: e.target.value as AIProvider })}
                 className="text-xs rounded border border-input bg-background px-2 py-1"
               >

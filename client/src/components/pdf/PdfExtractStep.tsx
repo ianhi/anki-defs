@@ -52,7 +52,7 @@ export function PdfExtractStep({
   onBack,
   onRestart,
 }: Props) {
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const [status, setStatus] = useState<string>('');
   const [errors, setErrors] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -70,7 +70,7 @@ export function PdfExtractStep({
         const section = selected[i]!;
         setStatus(`Extracting section ${i + 1}/${selected.length}: ${section.heading}`);
         const tags = [sourceTag, ...section.suggestedTags].filter(Boolean);
-        const req = buildRequest(section, byId, outline, tags, settings.defaultDeck);
+        const req = buildRequest(section, byId, outline, tags, defaultDeck);
         try {
           for await (const event of pdfApi.extract(req, controller.signal)) {
             if (event.type === 'card_preview') {

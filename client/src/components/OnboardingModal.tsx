@@ -41,15 +41,21 @@ interface OnboardingModalProps {
 }
 
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
-  const { settings, loadSettings } = useSettingsStore();
+  const initialAiProvider = useSettingsStore((s) => s.settings.aiProvider);
+  const initialDefaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const initialTargetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const deckLanguages = useSettingsStore((s) => s.settings.deckLanguages);
+  const customLanguages = useSettingsStore((s) => s.settings.customLanguages);
+  const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
   const { data: decks } = useDecks();
   const { data: languages } = useLanguages();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [provider, setProvider] = useState<AIProvider>(settings.aiProvider);
+  const [provider, setProvider] = useState<AIProvider>(initialAiProvider);
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('');
-  const [deck, setDeck] = useState(settings.defaultDeck);
-  const [deckLanguage, setDeckLanguageInput] = useState(settings.targetLanguage);
+  const [deck, setDeck] = useState(initialDefaultDeck);
+  const [deckLanguage, setDeckLanguageInput] = useState(initialTargetLanguage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -92,7 +98,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
       [keyField]: apiKey,
       defaultDeck: deck,
       targetLanguage: deckLanguage,
-      deckLanguages: { ...settings.deckLanguages, [deck]: deckLanguage },
+      deckLanguages: { ...deckLanguages, [deck]: deckLanguage },
     };
 
     if (withConsent) updates._insecureStorageConsent = true;
@@ -307,7 +313,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   id="ob-lang"
                   value={deckLanguage}
                   languages={languages}
-                  customLanguages={settings.customLanguages}
+                  customLanguages={customLanguages}
                   onChange={setDeckLanguageInput}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -332,8 +338,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 <p>
                   English input is auto-detected and generates cards in your target language. You
                   can also prefix with{' '}
-                  <code className="bg-muted px-1 rounded">{settings.translationPrefix}</code> to
-                  force it.
+                  <code className="bg-muted px-1 rounded">{translationPrefix}</code> to force it.
                 </p>
               </div>
               <div>

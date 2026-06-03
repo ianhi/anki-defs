@@ -7,7 +7,7 @@ import { MessageInput } from './MessageInput';
 export function Chat() {
   const { messages, isStreaming, inputDraft, setInputDraft, sendMessage, retryWithContext } =
     useChat();
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const [sharedText, setSharedText] = useState<string | null>(null);
 
   useEffect(() => {
@@ -21,13 +21,13 @@ export function Chat() {
 
   useEffect(() => {
     if (sharedText && !isStreaming) {
-      sendMessage(sharedText, settings.defaultDeck);
+      sendMessage(sharedText, defaultDeck);
       setSharedText(null);
     }
-  }, [sharedText, isStreaming, sendMessage, settings.defaultDeck]);
+  }, [sharedText, isStreaming, sendMessage, defaultDeck]);
 
   const handleSend = (content: string, mode?: 'english-to-target') => {
-    sendMessage(content, settings.defaultDeck, undefined, mode);
+    sendMessage(content, defaultDeck, undefined, mode);
   };
 
   return (

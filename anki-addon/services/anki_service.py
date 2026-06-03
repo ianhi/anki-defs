@@ -6,6 +6,8 @@ from any thread (Bottle's request threads, daemon threads, etc.).
 
 import logging
 
+import httpx
+
 from anki_defs._services import note_types as _note_types
 from anki_defs._services.ai import get_language_by_code as _get_language_by_code
 from anki_defs._services.ai import get_language_for_deck as _get_language_for_deck
@@ -491,7 +493,13 @@ def create_card(
         generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             _embed_audio(fields, card_type, word, example, generate_fn)
-        except Exception:
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            NotImplementedError,
+            httpx.HTTPError,
+        ):
             log.warning("TTS audio embedding failed", exc_info=True)
 
     note_id = create_note(deck, model_name, fields, tags)

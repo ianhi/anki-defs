@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function ClozeTranscribeStep({ imageUrl, imageBlob, onExtracted }: Props) {
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const [transcription, setTranscription] = useState<string | null>(null);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
@@ -40,7 +40,7 @@ export function ClozeTranscribeStep({ imageUrl, imageBlob, onExtracted }: Props)
     try {
       const result: PhotoClozeExtractResponse = await photoApi.clozeExtract(
         transcription,
-        settings.defaultDeck
+        defaultDeck
       );
       if (result.usage) {
         setUsage((prev) =>

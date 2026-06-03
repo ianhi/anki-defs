@@ -144,14 +144,19 @@ export function CardPreview({
   const [showExisting, setShowExisting] = useState(true);
   const [generatingMC, setGeneratingMC] = useState(false);
 
-  const { settings, resolveDeckLanguage } = useSettingsStore();
-  const cardLanguage = resolveDeckLanguage(settings.defaultDeck) ?? settings.targetLanguage;
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const defaultCardTypes = useSettingsStore((s) => s.settings.defaultCardTypes);
+  const settingsVocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
+  const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
+  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
+  const cardLanguage = resolveDeckLanguage(defaultDeck) ?? targetLanguage;
   const [selectedTypes, setSelectedTypes] = useState<Set<CardType>>(
-    () => new Set(settings.defaultCardTypes)
+    () => new Set(defaultCardTypes)
   );
   // Per-card override of vocab template gates (defaults from settings).
   const [vocabTemplates, setVocabTemplates] = useState<VocabCardTemplates>(() => ({
-    ...settings.vocabCardTemplates,
+    ...settingsVocabCardTemplates,
   }));
 
   const toggleType = (type: CardType) => {
@@ -188,7 +193,7 @@ export function CardPreview({
       return;
     }
 
-    const targetDeck = settings.defaultDeck;
+    const targetDeck = defaultDeck;
     const cardPreview = { ...preview, word: currentWord, definition: currentDefinition };
 
     // If Anki is not connected, add to pending queue (model name unknown until server runs)
@@ -486,7 +491,7 @@ export function CardPreview({
         </CardContent>
       )}
       <CardFooter
-        className={`pt-1.5 pb-2.5 sm:pt-2 sm:pb-3 px-3 sm:px-6 gap-2 flex-wrap ${settings.leftHanded ? 'flex-row' : 'flex-row-reverse'} justify-end`}
+        className={`pt-1.5 pb-2.5 sm:pt-2 sm:pb-3 px-3 sm:px-6 gap-2 flex-wrap ${leftHanded ? 'flex-row' : 'flex-row-reverse'} justify-end`}
       >
         {isAdded ? (
           <>

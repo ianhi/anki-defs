@@ -46,21 +46,25 @@ export function MessageInput({
   );
   const [cursorPos, setCursorPos] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { settings, resolveDeckLanguage } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
+  const autoDetectEnglish = useSettingsStore((s) => s.settings.autoDetectEnglish);
+  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
   const { data: languages } = useLanguages();
 
-  const activeLangCode = resolveDeckLanguage(settings.defaultDeck) ?? settings.targetLanguage;
+  const activeLangCode = resolveDeckLanguage(defaultDeck) ?? targetLanguage;
   const activeLang = languages?.find((l) => l.code === activeLangCode);
   const targetLanguageLabel = activeLang?.nativeName || activeLang?.name || activeLangCode;
   const effectivePlaceholder = placeholder ?? `${targetLanguageLabel} word or sentence...`;
 
-  const prefix = settings.translationPrefix || 'bn:';
+  const prefix = translationPrefix || 'bn:';
   const hasPrefix = value.trimStart().toLowerCase().startsWith(prefix.toLowerCase());
   // Auto-detect ("Latin script → English") only makes sense when the target
   // language uses a non-Latin script. For Latin-script targets (Spanish,
   // French, ...) the user must use the explicit prefix to signal translation.
   const targetIsLatinScript = (activeLang?.script ?? 'latin') === 'latin';
-  const effectiveAutoDetect = settings.autoDetectEnglish && !targetIsLatinScript;
+  const effectiveAutoDetect = autoDetectEnglish && !targetIsLatinScript;
   const isEnglishToTarget = isEnglishToTargetMode(value, prefix, effectiveAutoDetect);
 
   // Auto-resize on mount if there's a persisted draft

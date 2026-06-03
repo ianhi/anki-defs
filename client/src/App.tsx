@@ -27,7 +27,6 @@ import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
 import { useTokenUsage } from './hooks/useTokenUsage';
 import { useAnkiSync, useAnkiStatus } from './hooks/useAnki';
-import { usePlatform } from './hooks/usePlatform';
 // Check for demo mode via URL search params
 const demoParam = new URLSearchParams(window.location.search).get('demo');
 
@@ -69,21 +68,40 @@ function MainApp() {
   const [showPhoto, setShowPhoto] = useState(() => localStorage.getItem('showPhoto') === 'true');
   const [showPdf, setShowPdf] = useState(false);
   const { pendingQueue } = useSessionCards();
-  const { settings, isLoaded: settingsLoaded } = useSettingsStore();
+  const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
+  const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
+  const claudeApiKey = useSettingsStore((s) => s.settings.claudeApiKey);
+  const geminiApiKey = useSettingsStore((s) => s.settings.geminiApiKey);
+  const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
+  const settingsLoaded = useSettingsStore((s) => s.isLoaded);
   const { totalInputTokens, totalOutputTokens, totalCost, reset: resetUsage } = useTokenUsage();
   const totalTokens = totalInputTokens + totalOutputTokens;
-  const platform = usePlatform();
-  const isAndroid = platform.platform === 'android';
   const sync = useAnkiSync();
   const { data: ankiConnected } = useAnkiStatus();
 
   // Show onboarding on first visit when no API key is configured
   // Wait until settings are loaded from server to avoid flash of onboarding
   useEffect(() => {
-    if (settingsLoaded && needsOnboarding(settings)) {
+    if (
+      settingsLoaded &&
+      needsOnboarding({
+        aiProvider,
+        claudeApiKey,
+        geminiApiKey,
+        openRouterApiKey,
+        onboardingComplete,
+      })
+    ) {
       setShowOnboarding(true);
     }
-  }, [settings, settingsLoaded]);
+  }, [
+    settingsLoaded,
+    aiProvider,
+    claudeApiKey,
+    geminiApiKey,
+    openRouterApiKey,
+    onboardingComplete,
+  ]);
 
   return (
     <div className="fixed inset-0 flex overflow-hidden h-dvh">
@@ -104,20 +122,18 @@ function MainApp() {
                 onReset={resetUsage}
               />
             )}
-            {!isAndroid && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => sync.mutate()}
-                disabled={sync.isPending || !ankiConnected}
-                title="Sync Anki"
-                className={ankiConnected ? '' : 'invisible'}
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${sync.isPending ? 'animate-spin' : ''} ${sync.isSuccess ? 'text-green-500' : ''} ${sync.isError ? 'text-destructive' : ''}`}
-                />
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending || !ankiConnected}
+              title="Sync Anki"
+              className={ankiConnected ? '' : 'invisible'}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${sync.isPending ? 'animate-spin' : ''} ${sync.isSuccess ? 'text-green-500' : ''} ${sync.isError ? 'text-destructive' : ''}`}
+              />
+            </Button>
             {/* NoteTypeHealth banner renders below header */}
             {pendingQueue.length > 0 && (
               <Button

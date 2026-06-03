@@ -9,13 +9,11 @@ from urllib.parse import unquote
 from bottle import request, response
 
 from .. import ai
-from ..note_types import CardType
+from ..note_types import CardType, all_card_types
 from ..settings import get_settings
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
-
-_VALID_CARD_TYPES = {"vocab", "cloze", "mcCloze"}
 
 
 def register(app: Any, anki: AnkiBackend) -> None:
@@ -74,7 +72,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not deck:
             response.status = 400
             return {"error": "deck is required"}
-        if card_type not in _VALID_CARD_TYPES:
+        if card_type not in all_card_types():
             response.status = 400
             return {"error": f"Invalid cardType: {card_type}"}
         ct = cast(CardType, card_type)

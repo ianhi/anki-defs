@@ -115,7 +115,7 @@ export function ClozeReviewStep({
   const [discarded, setDiscarded] = useState<Set<number>>(new Set());
   const [addingAll, setAddingAll] = useState(false);
   const [addResult, setAddResult] = useState<{ added: number } | null>(null);
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const createNote = useCreateNote();
   const { addCard, addToPendingQueue } = useSessionCards();
 
@@ -166,7 +166,7 @@ export function ClozeReviewStep({
 
       try {
         const result = await createNote.mutateAsync({
-          deck: settings.defaultDeck,
+          deck: defaultDeck,
           cardType: 'cloze',
           word: clozeText,
           definition: '',
@@ -183,7 +183,7 @@ export function ClozeReviewStep({
             exampleSentence: fullSentence,
             sentenceTranslation: item.translation,
           },
-          settings.defaultDeck,
+          defaultDeck,
           result.modelName,
           result.noteId
         );
@@ -197,7 +197,7 @@ export function ClozeReviewStep({
             exampleSentence: fullSentence,
             sentenceTranslation: item.translation,
           },
-          settings.defaultDeck,
+          defaultDeck,
           ''
         );
         added++;
@@ -206,7 +206,7 @@ export function ClozeReviewStep({
 
     setAddingAll(false);
     setAddResult({ added });
-  }, [items, discarded, settings.defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [items, discarded, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
 
   return (
     <div className="p-4 space-y-4">

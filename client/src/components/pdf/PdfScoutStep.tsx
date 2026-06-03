@@ -22,7 +22,7 @@ const TYPE_STYLE: Record<PdfContentType, { color: string; label: string }> = {
 };
 
 export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, onScouted }: Props) {
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sections, setSections] = useState<ScoutedSection[]>([]);
@@ -32,7 +32,7 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
     let cancelled = false;
     setLoading(true);
     pdfApi
-      .scout({ sections: sectionsToScout, deck: settings.defaultDeck })
+      .scout({ sections: sectionsToScout, deck: defaultDeck })
       .then((r) => {
         if (cancelled) return;
         setSections(r.sections);
@@ -47,7 +47,7 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
     return () => {
       cancelled = true;
     };
-  }, [sectionsToScout, settings.defaultDeck]);
+  }, [sectionsToScout, defaultDeck]);
 
   const [elapsed, setElapsed] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval>>(null);

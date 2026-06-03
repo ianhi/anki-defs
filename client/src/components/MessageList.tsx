@@ -54,7 +54,8 @@ function CardPreviewList({
   const [showDismissed, setShowDismissed] = useState(false);
   const [addingAll, setAddingAll] = useState(false);
 
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const vocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
   const sessionCards = useSessionCards();
   const { data: ankiConnected } = useAnkiStatus();
   const createNote = useCreateNote();
@@ -72,7 +73,7 @@ function CardPreviewList({
 
   const handleAddAll = async () => {
     setAddingAll(true);
-    const targetDeck = settings.defaultDeck;
+    const targetDeck = defaultDeck;
 
     for (const preview of unadded) {
       if (!ankiConnected) {
@@ -88,7 +89,7 @@ function CardPreviewList({
           nativeDefinition: preview.nativeDefinition,
           example: preview.exampleSentence,
           translation: preview.sentenceTranslation,
-          vocabTemplates: settings.vocabCardTemplates,
+          vocabTemplates: vocabCardTemplates,
           tags: ['auto-generated'],
         });
         sessionCards.addCard(preview, targetDeck, result.modelName, result.noteId);

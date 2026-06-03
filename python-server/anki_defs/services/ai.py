@@ -427,19 +427,6 @@ def _provider_name() -> str:
     return get_settings().get("aiProvider", "claude")
 
 
-def stream_completion(
-    system_prompt: str,
-    user_message: str,
-    on_text: Any,
-    on_usage: Any,
-    on_done: Any,
-    on_error: Any,
-) -> None:
-    log.debug("streamCompletion using provider: %s", _provider_name())
-    provider = _get_provider_module()
-    provider.stream_completion(system_prompt, user_message, on_text, on_usage, on_done, on_error)
-
-
 def get_completion(system_prompt: str, user_message: str) -> str:
     log.debug("getCompletion using provider: %s", _provider_name())
     provider = _get_provider_module()

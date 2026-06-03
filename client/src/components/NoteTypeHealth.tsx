@@ -87,14 +87,12 @@ function TemplateEditor({
   onChange: (value: string) => void;
 }) {
   const [merging, setMerging] = useState(false);
-  const { settings } = useSettingsStore();
+  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
   const hasUserChanges = current.trim() !== '' && current.trim() !== proposed.trim();
   const costEstimate = useMemo(
     () =>
-      hasUserChanges
-        ? estimateMergeCost(current, proposed, settings.geminiModel || 'gemini-2.5-flash')
-        : '',
-    [hasUserChanges, current, proposed, settings.geminiModel]
+      hasUserChanges ? estimateMergeCost(current, proposed, geminiModel || 'gemini-2.5-flash') : '',
+    [hasUserChanges, current, proposed, geminiModel]
   );
 
   const handleAIMerge = async () => {

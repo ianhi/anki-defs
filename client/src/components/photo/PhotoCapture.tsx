@@ -31,7 +31,8 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
   const [addingAll, setAddingAll] = useState(false);
   const [addAllResult, setAddAllResult] = useState<{ added: number } | null>(null);
   const [selectedCount, setSelectedCount] = useState(0);
-  const { settings } = useSettingsStore();
+  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
   const createNote = useCreateNote();
   const { addCard, addToPendingQueue } = useSessionCards();
 
@@ -82,7 +83,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
       setIsExtracting(true);
       setError(null);
       try {
-        const result = await photoApi.extract(blob, settings.defaultDeck, instructions);
+        const result = await photoApi.extract(blob, defaultDeck, instructions);
         if (result.usage) {
           setExtractUsage((prev) =>
             prev
@@ -102,7 +103,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
         setIsExtracting(false);
       }
     },
-    [settings.defaultDeck]
+    [defaultDeck]
   );
 
   const handleGenerate = useCallback(
@@ -120,11 +121,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
       setSelectedCount(pairs.length);
 
       try {
-        for await (const event of photoApi.generate(
-          pairs,
-          settings.defaultDeck,
-          controller.signal
-        )) {
+        for await (const event of photoApi.generate(pairs, defaultDeck, controller.signal)) {
           switch (event.type) {
             case 'card_preview':
               setCardPreviews((prev) => [...prev, event.data]);
@@ -143,7 +140,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
         setIsGenerating(false);
       }
     },
-    [settings.defaultDeck]
+    [defaultDeck]
   );
 
   const handleAddAll = useCallback(async () => {
@@ -157,7 +154,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
     for (const preview of nonDuplicates) {
       try {
         const result = await createNote.mutateAsync({
-          deck: settings.defaultDeck,
+          deck: defaultDeck,
           cardType: 'vocab',
           word: preview.word,
           definition: preview.definition,
@@ -166,17 +163,17 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
           translation: preview.sentenceTranslation,
           tags: ['auto-generated', ...parseTags(extraTag)],
         });
-        addCard(preview, settings.defaultDeck, result.modelName, result.noteId);
+        addCard(preview, defaultDeck, result.modelName, result.noteId);
         added++;
       } catch {
-        addToPendingQueue(preview, settings.defaultDeck, '');
+        addToPendingQueue(preview, defaultDeck, '');
         added++;
       }
     }
 
     setAddingAll(false);
     setAddAllResult({ added });
-  }, [cardPreviews, settings.defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [cardPreviews, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
 
   const handleReset = useCallback(() => {
     abortRef.current?.abort();
@@ -251,7 +248,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
           <ExtractStep
             imageUrl={imageUrl}
             imageBlob={imageBlob}
-            geminiModel={settings.geminiModel || 'gemini-2.5-flash'}
+            geminiModel={geminiModel || 'gemini-2.5-flash'}
             extractUsage={extractUsage}
             onExtract={handleExtract}
             onGenerate={handleGenerate}
