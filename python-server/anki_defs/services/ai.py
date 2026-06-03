@@ -191,6 +191,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "photoClozeTranscribe": _load_json("photo-cloze-transcribe.json"),
         "photoClozeExtract": _load_json("photo-cloze-extract.json"),
         "translatePassage": _load_json("translate-passage.json"),
+        "lemmatizeBatch": _load_json("lemmatize-batch.json"),
     }
 
 
@@ -392,6 +393,44 @@ def get_relemmatize_prompt(
     raw = raw.replace("{{targetLanguage}}", lang["name"])
     raw = raw.replace("{{relemmatizeRules}}", lang.get("lemmaExamples", {}).get("relemmatize", ""))
     return raw
+
+
+def get_lemmatize_batch_prompt(
+    forms: list[dict[str, str]],
+    language: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Build the batch lemmatization prompt.
+
+    Each entry in ``forms`` is ``{"surface": str, "sentence": str}``. The
+    sentence is optional context for disambiguation. Returns
+    ``(system_prompt, user_message)``.
+    """
+    lang = language or _get_default_language()
+    template = _prompt_templates["lemmatizeBatch"]
+    system_prompt = _render_prompt(template["system"], False, lang)
+
+    seen_sentences: dict[str, int] = {}
+    sentence_lines: list[str] = []
+    form_lines: list[str] = []
+    for entry in forms:
+        surface = entry.get("surface", "")
+        sentence = entry.get("sentence", "")
+        if not surface:
+            continue
+        if sentence:
+            if sentence not in seen_sentences:
+                seen_sentences[sentence] = len(sentence_lines) + 1
+                sentence_lines.append(f"{seen_sentences[sentence]}. {sentence}")
+            form_lines.append(f"- {surface} (sentence {seen_sentences[sentence]})")
+        else:
+            form_lines.append(f"- {surface}")
+
+    user_message = (
+        template["user_template"]
+        .replace("{{sentences}}", "\n".join(sentence_lines) if sentence_lines else "(none)")
+        .replace("{{formsList}}", "\n".join(form_lines))
+    )
+    return system_prompt, user_message
 
 
 def get_translate_passage_prompt(

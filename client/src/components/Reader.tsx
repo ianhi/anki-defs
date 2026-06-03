@@ -12,10 +12,11 @@ import {
   Rows3,
   Columns2,
   EyeOff,
+  Brain,
 } from 'lucide-react';
 import type { CardPreview as CardPreviewType } from 'shared';
 import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
-import { chatApi, translateApi } from '@/lib/api';
+import { ankiApi, chatApi, translateApi } from '@/lib/api';
 import { createLogger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
@@ -40,11 +41,21 @@ interface TranslationCache {
   translations: string[];
 }
 
+interface ComprehensibilityCache {
+  passage: string;
+  deck: string;
+  total: number;
+  knownCount: number;
+  unknownSurfaces: string[];
+}
+
 interface ReaderPersistedState {
   passage: string;
   isReading: boolean;
   translationMode: TranslationMode;
   translationCache: TranslationCache | null;
+  showComprehensibility: boolean;
+  comprehensibilityCache: ComprehensibilityCache | null;
 }
 
 interface ReaderStore extends ReaderPersistedState {
@@ -52,6 +63,8 @@ interface ReaderStore extends ReaderPersistedState {
   setIsReading: (r: boolean) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
+  setShowComprehensibility: (v: boolean) => void;
+  setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
   reset: () => void;
 }
 
@@ -65,16 +78,23 @@ const useReaderStore = create<ReaderStore>()(
       isReading: false,
       translationMode: 'off',
       translationCache: null,
-      setPassage: (passage) => set({ passage, translationCache: null }),
+      showComprehensibility: false,
+      comprehensibilityCache: null,
+      setPassage: (passage) =>
+        set({ passage, translationCache: null, comprehensibilityCache: null }),
       setIsReading: (isReading) => set({ isReading }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
+      setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
+      setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
       reset: () =>
         set({
           passage: '',
           isReading: false,
           translationMode: 'off',
           translationCache: null,
+          showComprehensibility: false,
+          comprehensibilityCache: null,
         }),
     }),
     {
@@ -84,6 +104,8 @@ const useReaderStore = create<ReaderStore>()(
         isReading: state.isReading,
         translationMode: state.translationMode,
         translationCache: state.translationCache,
+        showComprehensibility: state.showComprehensibility,
+        comprehensibilityCache: state.comprehensibilityCache,
       }),
     }
   )
@@ -116,6 +138,10 @@ export function Reader({ onBack }: ReaderProps) {
   const setTranslationMode = useReaderStore((s) => s.setTranslationMode);
   const translationCache = useReaderStore((s) => s.translationCache);
   const setTranslationCache = useReaderStore((s) => s.setTranslationCache);
+  const showComprehensibility = useReaderStore((s) => s.showComprehensibility);
+  const setShowComprehensibility = useReaderStore((s) => s.setShowComprehensibility);
+  const comprehensibilityCache = useReaderStore((s) => s.comprehensibilityCache);
+  const setComprehensibilityCache = useReaderStore((s) => s.setComprehensibilityCache);
 
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
@@ -129,10 +155,13 @@ export function Reader({ onBack }: ReaderProps) {
   const [lookup, setLookup] = useState<LookupState | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
+  const [isCheckingComprehensibility, setIsCheckingComprehensibility] = useState(false);
+  const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
   const cacheRef = useRef<Map<number, LookupState>>(new Map());
   const [history, setHistory] = useState<number[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
   const translateControllerRef = useRef<AbortController | null>(null);
+  const comprehensibilityControllerRef = useRef<AbortController | null>(null);
 
   const tokenized: TokenizeResult = useMemo(() => {
     if (!isReading || !passage) return { sentences: [], tokens: [] };
@@ -158,6 +187,7 @@ export function Reader({ onBack }: ReaderProps) {
     return () => {
       controllerRef.current?.abort();
       translateControllerRef.current?.abort();
+      comprehensibilityControllerRef.current?.abort();
     };
   }, []);
 
@@ -228,6 +258,80 @@ export function Reader({ onBack }: ReaderProps) {
     passage,
     language,
     setTranslationCache,
+  ]);
+
+  const comprehensibility = useMemo(() => {
+    if (!comprehensibilityCache) return null;
+    if (comprehensibilityCache.passage !== passage) return null;
+    if (comprehensibilityCache.deck !== defaultDeck) return null;
+    return comprehensibilityCache;
+  }, [comprehensibilityCache, passage, defaultDeck]);
+
+  const unknownSurfaceSet = useMemo(() => {
+    if (!comprehensibility) return null;
+    return new Set(comprehensibility.unknownSurfaces.map((s) => s.toLowerCase()));
+  }, [comprehensibility]);
+
+  useEffect(() => {
+    if (!showComprehensibility) return;
+    if (comprehensibility !== null) return;
+    if (!isReading) return;
+    if (tokenized.tokens.length === 0) return;
+    if (!defaultDeck) {
+      setComprehensibilityError('No deck selected; pick one before enabling this.');
+      return;
+    }
+
+    // Dedupe surface forms (case-insensitive) and attach the sentence each
+    // form first appeared in for AI disambiguation.
+    const seen = new Map<string, { surface: string; sentence: string }>();
+    for (const tok of tokenized.tokens) {
+      const key = tok.text.toLowerCase();
+      if (seen.has(key)) continue;
+      const sentence = tokenized.sentences[tok.sentenceIndex]?.text.trim() ?? '';
+      seen.set(key, { surface: tok.text, sentence });
+    }
+    const forms = Array.from(seen.values());
+    if (forms.length === 0) return;
+
+    comprehensibilityControllerRef.current?.abort();
+    const controller = new AbortController();
+    comprehensibilityControllerRef.current = controller;
+    setIsCheckingComprehensibility(true);
+    setComprehensibilityError(null);
+    ankiApi
+      .comprehensibility({ forms, deck: defaultDeck }, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setComprehensibilityCache({
+          passage,
+          deck: defaultDeck,
+          total: result.total,
+          knownCount: result.knownCount,
+          unknownSurfaces: result.unknownSurfaces,
+        });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
+        log.error('Comprehensibility check failed', err);
+        setComprehensibilityError(err instanceof Error ? err.message : 'Check failed');
+      })
+      .finally(() => {
+        if (comprehensibilityControllerRef.current === controller) {
+          comprehensibilityControllerRef.current = null;
+        }
+        if (!controller.signal.aborted) setIsCheckingComprehensibility(false);
+      });
+  }, [
+    showComprehensibility,
+    comprehensibility,
+    isReading,
+    tokenized.tokens,
+    tokenized.sentences,
+    passage,
+    defaultDeck,
+    setComprehensibilityCache,
   ]);
 
   const handleRead = () => {
@@ -446,14 +550,25 @@ export function Reader({ onBack }: ReaderProps) {
             <Button variant="ghost" size="sm" onClick={handleEdit}>
               Edit passage
             </Button>
-            <TranslationModeToggle
-              mode={translationMode}
-              isLoading={isTranslating}
-              onChange={(m) => {
-                setTranslationMode(m);
-                setTranslationError(null);
-              }}
-            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <TranslationModeToggle
+                mode={translationMode}
+                isLoading={isTranslating}
+                onChange={(m) => {
+                  setTranslationMode(m);
+                  setTranslationError(null);
+                }}
+              />
+              <ComprehensibilityToggle
+                enabled={showComprehensibility}
+                isLoading={isCheckingComprehensibility}
+                result={comprehensibility}
+                onToggle={() => {
+                  setShowComprehensibility(!showComprehensibility);
+                  setComprehensibilityError(null);
+                }}
+              />
+            </div>
             <Button variant="ghost" size="sm" onClick={onBack}>
               Back
             </Button>
@@ -475,6 +590,22 @@ export function Reader({ onBack }: ReaderProps) {
               </Button>
             </div>
           )}
+          {comprehensibilityError && (
+            <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">
+              <p className="text-destructive">{comprehensibilityError}</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-1"
+                onClick={() => {
+                  setComprehensibilityError(null);
+                  setComprehensibilityCache(null);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
           <SentenceView
             passage={passage}
             tokenized={tokenized}
@@ -483,6 +614,7 @@ export function Reader({ onBack }: ReaderProps) {
             translationMode={translationMode}
             translations={translations}
             isTranslating={isTranslating}
+            unknownSurfaceSet={showComprehensibility ? unknownSurfaceSet : null}
           />
         </div>
       </div>
@@ -526,10 +658,18 @@ interface TokenProps {
   tokenStart: number;
   isActive: boolean;
   isAdded: boolean;
+  isUnknown: boolean;
   onTokenTap: (tokenStart: number) => void;
 }
 
-const Token = memo(function Token({ text, tokenStart, isActive, isAdded, onTokenTap }: TokenProps) {
+const Token = memo(function Token({
+  text,
+  tokenStart,
+  isActive,
+  isAdded,
+  isUnknown,
+  onTokenTap,
+}: TokenProps) {
   return (
     <span
       role="button"
@@ -548,7 +688,10 @@ const Token = memo(function Token({ text, tokenStart, isActive, isAdded, onToken
         isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
         isAdded &&
           !isActive &&
-          'underline decoration-dotted decoration-muted-foreground/60 underline-offset-4'
+          'underline decoration-dotted decoration-muted-foreground/60 underline-offset-4',
+        isUnknown &&
+          !isActive &&
+          'underline decoration-wavy decoration-red-500/60 underline-offset-4'
       )}
     >
       {text}
@@ -560,6 +703,7 @@ interface SentenceViewProps extends TokenizedViewProps {
   translationMode: TranslationMode;
   translations: string[] | null;
   isTranslating: boolean;
+  unknownSurfaceSet: Set<string> | null;
 }
 
 function SentenceView({
@@ -570,6 +714,7 @@ function SentenceView({
   translationMode,
   translations,
   isTranslating,
+  unknownSurfaceSet,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
   const addedWords = useMemo(
@@ -588,6 +733,7 @@ function SentenceView({
         onTokenTap={onTokenTap}
         translations={translations}
         isTranslating={isTranslating}
+        unknownSurfaceSet={unknownSurfaceSet}
       />
     );
   }
@@ -602,6 +748,7 @@ function SentenceView({
             activeTokenStart={activeTokenStart}
             addedWords={addedWords}
             onTokenTap={onTokenTap}
+            unknownSurfaceSet={unknownSurfaceSet}
           />
           {translationMode === 'inline' && (
             <TranslationCell
@@ -624,6 +771,7 @@ interface ParallelViewProps {
   onTokenTap: (tokenStart: number) => void;
   translations: string[] | null;
   isTranslating: boolean;
+  unknownSurfaceSet: Set<string> | null;
 }
 
 function ParallelView({
@@ -634,6 +782,7 @@ function ParallelView({
   onTokenTap,
   translations,
   isTranslating,
+  unknownSurfaceSet,
 }: ParallelViewProps) {
   const [mobileSide, setMobileSide] = useState<ParallelSide>('source');
   const showSource = mobileSide === 'source';
@@ -651,6 +800,7 @@ function ParallelView({
               activeTokenStart={activeTokenStart}
               addedWords={addedWords}
               onTokenTap={onTokenTap}
+              unknownSurfaceSet={unknownSurfaceSet}
               className={cn(!showSource && 'hidden md:block')}
             />
             <TranslationCell
@@ -674,6 +824,7 @@ interface SentenceProseProps {
   activeTokenStart: number | null;
   addedWords: Set<string>;
   onTokenTap: (tokenStart: number) => void;
+  unknownSurfaceSet: Set<string> | null;
   className?: string;
 }
 
@@ -683,6 +834,7 @@ function SentenceProse({
   activeTokenStart,
   addedWords,
   onTokenTap,
+  unknownSurfaceSet,
   className,
 }: SentenceProseProps) {
   const nodes: ReactNode[] = [];
@@ -698,6 +850,7 @@ function SentenceProse({
         tokenStart={tok.start}
         isActive={activeTokenStart === tok.start}
         isAdded={addedWords.has(tok.text.toLowerCase().trim())}
+        isUnknown={unknownSurfaceSet?.has(tok.text.toLowerCase()) ?? false}
         onTokenTap={onTokenTap}
       />
     );
@@ -738,6 +891,52 @@ function TranslationCell({ text, isTranslating, className }: TranslationCellProp
         <span className="italic opacity-50">—</span>
       )}
     </div>
+  );
+}
+
+interface ComprehensibilityToggleProps {
+  enabled: boolean;
+  isLoading: boolean;
+  result: { total: number; knownCount: number } | null;
+  onToggle: () => void;
+}
+
+function ComprehensibilityToggle({
+  enabled,
+  isLoading,
+  result,
+  onToggle,
+}: ComprehensibilityToggleProps) {
+  const pct =
+    result && result.total > 0 ? Math.round((result.knownCount / result.total) * 100) : null;
+  const label = enabled
+    ? result
+      ? `Known: ${pct}% (${result.knownCount}/${result.total})`
+      : isLoading
+        ? 'Checking…'
+        : 'Comprehensibility on'
+    : 'Highlight unknown words';
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={label}
+      aria-label={label}
+      aria-pressed={enabled}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs transition-colors',
+        enabled
+          ? 'bg-primary/15 border-border text-foreground'
+          : 'bg-background border-border text-muted-foreground hover:bg-muted'
+      )}
+    >
+      <Brain className="h-3.5 w-3.5" />
+      {isLoading ? (
+        <Loader2 className="h-3 w-3 animate-spin" />
+      ) : enabled && pct !== null ? (
+        <span className="tabular-nums">{pct}%</span>
+      ) : null}
+    </button>
   );
 }
 

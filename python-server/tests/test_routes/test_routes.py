@@ -219,6 +219,128 @@ class TestTranslate:
         assert resp.status_code == 502
 
 
+class TestLemmatizeBatch:
+    def test_returns_map(self, client, monkeypatch):
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            return {
+                "text": '{"lemmas": {"বাজারে": "বাজার", "যাচ্ছি": "যাওয়া"}}',
+                "usage": {"inputTokens": 50, "outputTokens": 10, "provider": "test"},
+            }
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/chat/lemmatize-batch",
+            {
+                "forms": [
+                    {"surface": "বাজারে", "sentence": "সে বাজারে যাচ্ছি।"},
+                    {"surface": "যাচ্ছি", "sentence": "সে বাজারে যাচ্ছি।"},
+                ],
+                "deck": "Bangla",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json["lemmas"] == {"বাজারে": "বাজার", "যাচ্ছি": "যাওয়া"}
+
+    def test_falls_back_to_surface_when_ai_drops_a_form(self, client, monkeypatch):
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            return {
+                "text": '{"lemmas": {"বাজারে": "বাজার"}}',  # missing যাচ্ছি
+                "usage": None,
+            }
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/chat/lemmatize-batch",
+            {
+                "forms": [{"surface": "বাজারে"}, {"surface": "যাচ্ছি"}],
+                "deck": "Bangla",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json["lemmas"]["বাজারে"] == "বাজার"
+        assert resp.json["lemmas"]["যাচ্ছি"] == "যাচ্ছি"  # fell back to surface
+
+    def test_rejects_oversized(self, client):
+        resp = client.post_json(
+            "/api/chat/lemmatize-batch",
+            {"forms": [{"surface": str(i)} for i in range(200)], "deck": "Bangla"},
+            expect_errors=True,
+        )
+        assert resp.status_code == 400
+
+
+class TestComprehensibility:
+    def test_cache_hits_skip_ai(self, client, monkeypatch):
+        from anki_defs.services import ai, anki_connect
+
+        # All surfaces are already in the cache → AI must NOT be called.
+        monkeypatch.setattr(
+            anki_connect, "get_cached_words", lambda deck: {"বাজার", "যাওয়া"}
+        )
+        called = {"ai": False}
+
+        def fake_json(system, user):
+            called["ai"] = True
+            return {"text": "{}", "usage": None}
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/anki/comprehensibility",
+            {
+                "forms": [{"surface": "বাজার"}, {"surface": "যাওয়া"}],
+                "deck": "Bangla",
+            },
+        )
+        assert resp.status_code == 200
+        assert called["ai"] is False
+        assert resp.json["total"] == 2
+        assert resp.json["knownCount"] == 2
+        assert resp.json["unknownSurfaces"] == []
+
+    def test_lemmatizes_misses_then_rechecks_cache(self, client, monkeypatch):
+        from anki_defs.services import ai, anki_connect
+
+        # বাজার is in the cache as a lemma. বাজারে is the inflected surface
+        # that should be lemmatized → বাজার → matches the cache. যাচ্ছি's
+        # lemma যাওয়া is NOT in the cache, so it stays unknown.
+        monkeypatch.setattr(anki_connect, "get_cached_words", lambda deck: {"বাজার"})
+
+        def fake_json(system, user):
+            return {
+                "text": '{"lemmas": {"বাজারে": "বাজার", "যাচ্ছি": "যাওয়া"}}',
+                "usage": {"inputTokens": 50, "outputTokens": 10, "provider": "test"},
+            }
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/anki/comprehensibility",
+            {
+                "forms": [
+                    {"surface": "বাজারে", "sentence": "সে বাজারে যাচ্ছি।"},
+                    {"surface": "যাচ্ছি", "sentence": "সে বাজারে যাচ্ছি।"},
+                ],
+                "deck": "Bangla",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json["total"] == 2
+        assert resp.json["knownCount"] == 1
+        assert resp.json["unknownSurfaces"] == ["যাচ্ছি"]
+        assert resp.json["lemmas"]["বাজারে"] == "বাজার"
+
+    def test_rejects_empty_forms(self, client):
+        resp = client.post_json(
+            "/api/anki/comprehensibility",
+            {"forms": [], "deck": "Bangla"},
+            expect_errors=True,
+        )
+        assert resp.status_code == 400
+
+
 class TestLanguages:
     def test_get_languages(self, client):
         resp = client.get("/api/anki/languages")

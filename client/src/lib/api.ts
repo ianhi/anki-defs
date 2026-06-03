@@ -20,6 +20,10 @@ import type {
   TtsVoiceInfo,
   TranslatePassageRequest,
   TranslatePassageResponse,
+  LemmatizeBatchRequest,
+  LemmatizeBatchResponse,
+  ComprehensibilityRequest,
+  ComprehensibilityResponse,
 } from 'shared';
 export type { TtsVoiceInfo };
 
@@ -184,6 +188,12 @@ export const ankiApi = {
     fetchJson<{ success: boolean }>(`/anki/notes/${id}`, { method: 'DELETE' }),
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),
   sync: () => fetchJson<{ success: boolean }>('/anki/sync', { method: 'POST' }),
+  comprehensibility: (req: ComprehensibilityRequest, signal?: AbortSignal) =>
+    fetchJson<ComprehensibilityResponse>('/anki/comprehensibility', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      signal,
+    }),
   checkHealth: () => fetchJson<{ issues: NoteTypeIssue[] }>('/anki/health-check'),
   updateTemplates: (
     modelName: string,
@@ -213,6 +223,13 @@ export const chatApi = {
     fetchJson<RelemmatizeResponse>('/chat/relemmatize', {
       method: 'POST',
       body: JSON.stringify(request),
+    }),
+
+  lemmatizeBatch: (req: LemmatizeBatchRequest, signal?: AbortSignal) =>
+    fetchJson<LemmatizeBatchResponse>('/chat/lemmatize-batch', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      signal,
     }),
 
   stream: (

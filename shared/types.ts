@@ -52,6 +52,41 @@ export interface TranslatePassageResponse {
   usage?: TokenUsage;
 }
 
+// Batch lemmatization for Reader comprehensibility check.
+export const MAX_LEMMA_BATCH_FORMS = 150;
+
+export interface LemmaForm {
+  surface: string;
+  /** Optional containing sentence — used by the AI for disambiguation. */
+  sentence?: string;
+}
+
+export interface LemmatizeBatchRequest {
+  forms: LemmaForm[];
+  deck?: string;
+}
+
+export interface LemmatizeBatchResponse {
+  /** Map surface form → lemma. Every input surface is present. */
+  lemmas: Record<string, string>;
+  usage?: TokenUsage;
+}
+
+export interface ComprehensibilityRequest {
+  forms: LemmaForm[];
+  deck?: string;
+}
+
+export interface ComprehensibilityResponse {
+  total: number;
+  knownCount: number;
+  /** Surface forms whose lemma is not in the deck cache. */
+  unknownSurfaces: string[];
+  /** Surface → lemma map for client-side cache priming. */
+  lemmas: Record<string, string>;
+  usage?: TokenUsage;
+}
+
 // Distractor for MC cloze cards
 export interface Distractor {
   word: string;

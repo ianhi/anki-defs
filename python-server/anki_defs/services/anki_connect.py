@@ -618,6 +618,16 @@ def _refresh_word_cache() -> None:
 
 
 
+def get_cached_words(deck_name: str) -> set[str]:
+    """Return the lowercased word-cache set for a deck's root.
+
+    Walks to the root deck (so sub-decks share their parent's cache).
+    Returns an empty set if the deck has no cache yet.
+    """
+    root_deck = _get_root_deck(deck_name)
+    return _word_cache.get(root_deck, set())
+
+
 def add_word_to_cache(word: str, deck_name: str) -> None:
     """Add a word to the cache after successful card creation."""
     root_deck = _get_root_deck(deck_name)

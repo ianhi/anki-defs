@@ -6,14 +6,19 @@ import logging
 from typing import Any, cast
 from urllib.parse import unquote
 
+import httpx
 from bottle import request, response
 
-from .. import ai
+from .. import ai, anki_connect
 from ..note_types import CardType, all_card_types
 from ..settings import get_settings
+from ._helpers import format_http_error
 from ._protocol import AnkiBackend
+from .chat import MAX_LEMMA_BATCH, _lemmatize_batch_impl
 
 log = logging.getLogger(__name__)
+
+MAX_COMPREHENSIBILITY_FORMS = MAX_LEMMA_BATCH
 
 
 def register(app: Any, anki: AnkiBackend) -> None:
@@ -232,5 +237,92 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"merged": merged}
         except (RuntimeError, ValueError, OSError) as e:
             log.error("Error merging templates: %s", e)
+            response.status = 500
+            return {"error": str(e)}
+
+    @app.post("/api/anki/comprehensibility")
+    def comprehensibility() -> dict:
+        """Score what % of a passage's unique surface forms are known.
+
+        Pipeline:
+          1. Look up each surface form in the deck's word cache (free).
+          2. Surface-form misses → batch-lemmatize via one AI call.
+          3. Look up returned lemmas in the cache.
+          4. Anything still missing = unknown.
+
+        The ``lemmas`` map is returned so the client can prime its own
+        tap-to-define cache (the lookup endpoint pays the same AI cost).
+        """
+        body = request.json or {}
+        forms_raw = body.get("forms")
+        rq_deck: str | None = body.get("deck")
+
+        if not isinstance(forms_raw, list) or not forms_raw:
+            response.status = 400
+            return {"error": "forms (non-empty list) is required"}
+        if len(forms_raw) > MAX_COMPREHENSIBILITY_FORMS:
+            response.status = 400
+            return {
+                "error": f"too many forms (got {len(forms_raw)}, max {MAX_COMPREHENSIBILITY_FORMS})"
+            }
+
+        forms: list[dict[str, str]] = []
+        for entry in forms_raw:
+            if not isinstance(entry, dict):
+                continue
+            surface = entry.get("surface")
+            if not isinstance(surface, str) or not surface:
+                continue
+            sentence = entry.get("sentence", "")
+            if not isinstance(sentence, str):
+                sentence = ""
+            forms.append({"surface": surface, "sentence": sentence})
+
+        if not forms:
+            response.status = 400
+            return {"error": "no valid surface forms in forms list"}
+
+        try:
+            settings = get_settings()
+            target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
+            cache = anki_connect.get_cached_words(target_deck)
+
+            unknown_surfaces: list[str] = []
+            lemmas: dict[str, str] = {}
+            usage: dict[str, Any] | None = None
+
+            forms_needing_ai: list[dict[str, str]] = []
+            for entry in forms:
+                surface = entry["surface"]
+                if surface.lower() in cache:
+                    lemmas[surface] = surface
+                else:
+                    forms_needing_ai.append(entry)
+
+            if forms_needing_ai:
+                language = ai.get_language_for_deck(target_deck)
+                ai_lemmas, usage = _lemmatize_batch_impl(forms_needing_ai, language)
+                lemmas.update(ai_lemmas)
+                for entry in forms_needing_ai:
+                    surface = entry["surface"]
+                    lemma = ai_lemmas.get(surface, surface)
+                    if lemma.lower() not in cache:
+                        unknown_surfaces.append(surface)
+
+            total = len(forms)
+            known_count = total - len(unknown_surfaces)
+            return {
+                "total": total,
+                "knownCount": known_count,
+                "unknownSurfaces": unknown_surfaces,
+                "lemmas": lemmas,
+                "usage": usage,
+            }
+        except httpx.HTTPError as e:
+            log.error("comprehensibility HTTP error: %s", e)
+            response.status = 502
+            return {"error": format_http_error(e)}
+        except (RuntimeError, ValueError, OSError) as e:
+            log.error("comprehensibility failed: %s", e, exc_info=True)
             response.status = 500
             return {"error": str(e)}
