@@ -405,15 +405,25 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
     const isActive = activeTokenStart === tok.start;
     const isAdded = addedWords.has(tok.text.toLowerCase().trim());
     nodes.push(
-      <button
+      <span
         key={`tok-${tok.start}`}
-        type="button"
-        onClick={() => onTokenTap(tok.start)}
+        role="button"
+        tabIndex={0}
+        data-tok-start={tok.start}
+        data-tok-text={tok.text}
+        onClick={(e) => {
+          log.debug('token click', { start: tok.start, text: tok.text });
+          e.stopPropagation();
+          onTokenTap(tok.start);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onTokenTap(tok.start);
+          }
+        }}
         className={cn(
-          // inline-block keeps each word as a non-breaking, cleanly hit-testable
-          // box (display: inline buttons have flaky tap targets, especially
-          // with padding/negative margins).
-          'inline-block rounded px-0.5 transition-colors cursor-pointer align-baseline',
+          'rounded px-0.5 transition-colors cursor-pointer',
           'hover:bg-yellow-100 dark:hover:bg-yellow-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
           isAdded &&
@@ -422,7 +432,7 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
         )}
       >
         {tok.text}
-      </button>
+      </span>
     );
     cursor = tok.end;
   }
