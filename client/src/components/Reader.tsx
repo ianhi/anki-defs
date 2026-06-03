@@ -387,60 +387,61 @@ interface TokenizedViewProps {
   onTokenTap: (tokenStart: number) => void;
 }
 
+interface TokenProps {
+  text: string;
+  isActive: boolean;
+  isAdded: boolean;
+  onTap: () => void;
+}
+
+function Token({ text, isActive, isAdded, onTap }: TokenProps) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={onTap}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onTap();
+        }
+      }}
+      className={cn(
+        'reader-token rounded px-0.5 transition-colors cursor-pointer',
+        'hover:bg-yellow-100 dark:hover:bg-yellow-500/20',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
+        isAdded &&
+          !isActive &&
+          'underline decoration-dotted decoration-muted-foreground/60 underline-offset-4'
+      )}
+    >
+      {text}
+    </span>
+  );
+}
+
 function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: TokenizedViewProps) {
   const sessionCards = useSessionCards();
   const addedWords = useMemo(
     () => sessionCards.getWordsByLemma(),
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // TEMP DEBUG: shows last-tapped token directly on the page so we can
-  // verify whether onClick is reaching us without needing DevTools.
-  const [debugTap, setDebugTap] = useState<string>('(none yet)');
 
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
-  for (let i = 0; i < tokenized.tokens.length; i++) {
-    const tok = tokenized.tokens[i];
-    if (!tok) continue;
+  for (const tok of tokenized.tokens) {
     if (tok.start > cursor) {
       nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, tok.start)}</span>);
     }
-    const isActive = activeTokenStart === tok.start;
-    const isAdded = addedWords.has(tok.text.toLowerCase().trim());
     nodes.push(
-      <span
+      <Token
         key={`tok-${tok.start}`}
-        role="button"
-        tabIndex={0}
-        data-tok-start={tok.start}
-        data-tok-text={tok.text}
-        onClick={(e) => {
-          console.log('[Reader] token click', { start: tok.start, text: tok.text });
-          setDebugTap(`${tok.text} @${tok.start} (${new Date().toLocaleTimeString()})`);
-          e.stopPropagation();
-          onTokenTap(tok.start);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onTokenTap(tok.start);
-          }
-        }}
-        style={{ display: 'inline-block', verticalAlign: 'baseline' }}
-        className={cn(
-          // inline-block (set via style for high specificity) guarantees a
-          // real layout box that Firefox can hit-test. Bare inline spans
-          // with short Indic-script content sometimes fail hit-tests.
-          'rounded px-1 py-0.5 -my-0.5 transition-colors cursor-pointer',
-          'hover:bg-yellow-100 dark:hover:bg-yellow-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
-          isAdded &&
-            !isActive &&
-            'underline decoration-dotted decoration-muted-foreground/60 underline-offset-4'
-        )}
-      >
-        {tok.text}
-      </span>
+        text={tok.text}
+        isActive={activeTokenStart === tok.start}
+        isAdded={addedWords.has(tok.text.toLowerCase().trim())}
+        onTap={() => onTokenTap(tok.start)}
+      />
     );
     cursor = tok.end;
   }
@@ -449,14 +450,9 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
   }
 
   return (
-    <>
-      <div className="sticky top-0 z-10 bg-yellow-100 dark:bg-yellow-500/20 border border-yellow-400 dark:border-yellow-500/40 rounded px-2 py-1 text-xs font-mono">
-        DEBUG last tap: <span data-testid="debug-tap">{debugTap}</span>
-      </div>
-      <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
-        {nodes}
-      </div>
-    </>
+    <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
+      {nodes}
+    </div>
   );
 }
 

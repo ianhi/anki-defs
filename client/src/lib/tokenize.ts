@@ -1,8 +1,15 @@
 /**
- * Two-pass tokenization for Reader mode.
+ * Tokenization for Reader mode.
  *
- * Uses Intl.Segmenter which is locale-aware and handles Bangla conjuncts,
- * Spanish/Kurdish whitespace, CJK with no per-language regex.
+ * Sentences: Intl.Segmenter (locale-aware, handles দাঁড়ি / Latin
+ * punctuation / CJK uniformly).
+ *
+ * Words: Unicode-property regex \p{L}/\p{M}/\p{N}. We do NOT use
+ * Intl.Segmenter for words because its Bangla word-segmentation differs
+ * between ICU versions — Firefox's ICU drops some Bangla tokens (e.g.
+ * তথা) that Node's ICU returns. The regex is deterministic across all
+ * browsers and works correctly for Bangla conjuncts/nukta because
+ * combining marks are explicitly in the character class.
  *
  * Returns sentence ranges and word-like tokens with absolute char offsets
  * into the original passage. Whitespace/punctuation is NOT emitted as
@@ -37,35 +44,37 @@ export interface TokenizeResult {
   tokens: ReaderToken[];
 }
 
+// Unicode-property word regex. \p{L}=letter, \p{M}=combining mark (vowel
+// signs, hasanta), \p{N}=digit. Deterministic across runtimes — does not
+// depend on the bundled ICU dictionary data the way Intl.Segmenter does.
+const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
+
 /**
  * Tokenize a passage into sentences and word-like tokens.
  *
  * @param passage  The raw text.
  * @param language  BCP-47 tag (e.g. bn-IN, es-MX). Falls back to
- *                  navigator.language if undefined.
+ *                  navigator.language if undefined. Only used for sentence
+ *                  segmentation (words use a Unicode regex, see file
+ *                  header).
  */
 export function tokenizePassage(passage: string, language?: string): TokenizeResult {
+  if (!passage) return { sentences: [], tokens: [] };
   const locale = language || globalThis.navigator?.language || 'en';
 
-  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') {
-    return fallbackTokenize(passage);
-  }
-
-  const sentenceSegmenter = new Intl.Segmenter(locale, { granularity: 'sentence' });
-  const wordSegmenter = new Intl.Segmenter(locale, { granularity: 'word' });
-
   const sentences: SentenceRange[] = [];
-  for (const seg of sentenceSegmenter.segment(passage)) {
-    const text = seg.segment;
-    if (!text) continue;
-    sentences.push({
-      text,
-      start: seg.index,
-      end: seg.index + text.length,
-    });
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const sentenceSegmenter = new Intl.Segmenter(locale, { granularity: 'sentence' });
+    for (const seg of sentenceSegmenter.segment(passage)) {
+      if (!seg.segment) continue;
+      sentences.push({
+        text: seg.segment,
+        start: seg.index,
+        end: seg.index + seg.segment.length,
+      });
+    }
   }
-
-  if (sentences.length === 0 && passage.length > 0) {
+  if (sentences.length === 0) {
     sentences.push({ text: passage, start: 0, end: passage.length });
   }
 
@@ -73,38 +82,20 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
   for (let i = 0; i < sentences.length; i++) {
     const sentence = sentences[i];
     if (!sentence) continue;
-    for (const seg of wordSegmenter.segment(sentence.text)) {
-      if (!seg.isWordLike) continue;
-      const absStart = sentence.start + seg.index;
+    WORD_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = WORD_RE.exec(sentence.text)) !== null) {
+      const absStart = sentence.start + match.index;
       tokens.push({
-        text: seg.segment,
+        text: match[0],
         start: absStart,
-        end: absStart + seg.segment.length,
+        end: absStart + match[0].length,
         sentenceIndex: i,
         isWordLike: true,
       });
     }
   }
 
-  return { sentences, tokens };
-}
-
-/** Minimal fallback for environments without Intl.Segmenter. */
-function fallbackTokenize(passage: string): TokenizeResult {
-  if (!passage) return { sentences: [], tokens: [] };
-  const sentences: SentenceRange[] = [{ text: passage, start: 0, end: passage.length }];
-  const tokens: ReaderToken[] = [];
-  const re = /[\p{L}\p{N}\p{M}]+/gu;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(passage)) !== null) {
-    tokens.push({
-      text: m[0],
-      start: m.index,
-      end: m.index + m[0].length,
-      sentenceIndex: 0,
-      isWordLike: true,
-    });
-  }
   return { sentences, tokens };
 }
 
