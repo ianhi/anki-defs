@@ -18,6 +18,7 @@ import type {
   PdfScoutResponse,
   PdfExtractRequest,
   TtsVoiceInfo,
+  TokenUsage,
 } from 'shared';
 export type { TtsVoiceInfo };
 
@@ -226,6 +227,19 @@ export const chatApi = {
       { newMessage: message, deck, highlightedWords, userContext, mode },
       signal
     ),
+};
+
+// Translation API
+export const translateApi = {
+  passage: (request: {
+    sentences: string[];
+    passage?: string;
+    language?: string;
+  }): Promise<{ translations: string[]; usage?: TokenUsage }> =>
+    fetchJson<{ translations: string[]; usage?: TokenUsage }>('/translate/passage', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    }),
 };
 
 // Language API

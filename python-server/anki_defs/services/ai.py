@@ -190,6 +190,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "pdfPassageExtract": _load_json("pdf-passage-extract.json"),
         "photoClozeTranscribe": _load_json("photo-cloze-transcribe.json"),
         "photoClozeExtract": _load_json("photo-cloze-extract.json"),
+        "translatePassage": _load_json("translate-passage.json"),
     }
 
 
@@ -391,6 +392,29 @@ def get_relemmatize_prompt(
     raw = raw.replace("{{targetLanguage}}", lang["name"])
     raw = raw.replace("{{relemmatizeRules}}", lang.get("lemmaExamples", {}).get("relemmatize", ""))
     return raw
+
+
+def get_translate_passage_prompt(
+    sentences: list[str],
+    passage: str,
+    language: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Build the translate-passage prompt.
+
+    Returns (system_prompt, user_message). The system prompt is
+    language-substituted; the user prompt includes the full passage as
+    context and the numbered sentences to translate.
+    """
+    lang = language or _get_default_language()
+    template = _prompt_templates["translatePassage"]
+    system_prompt = _render_prompt(template["system"], False, lang)
+    numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(sentences))
+    user_message = (
+        template["user_template"]
+        .replace("{{passage}}", passage)
+        .replace("{{numberedSentences}}", numbered)
+    )
+    return system_prompt, user_message
 
 
 def get_distractor_prompt(word: str, sentence: str, definition: str) -> tuple[str, str]:

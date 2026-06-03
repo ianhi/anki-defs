@@ -129,6 +129,96 @@ class TestPrompts:
         assert resp.status_code == 400
 
 
+class TestTranslate:
+    def test_passage_translates(self, client, monkeypatch):
+        # Mock the AI provider to return a deterministic JSON response.
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            return {
+                "text": '{"translations": ["The first sentence.", "The second sentence."]}',
+                "usage": {"inputTokens": 100, "outputTokens": 20, "provider": "test"},
+            }
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/translate/passage",
+            {
+                "sentences": ["প্রথম বাক্য।", "দ্বিতীয় বাক্য।"],
+                "passage": "প্রথম বাক্য। দ্বিতীয় বাক্য।",
+                "language": "bn-IN",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json["translations"] == [
+            "The first sentence.",
+            "The second sentence.",
+        ]
+        assert resp.json["usage"]["provider"] == "test"
+
+    def test_passage_pads_short_responses(self, client, monkeypatch):
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            # AI returned 1 translation for 2 sentences — should be padded.
+            return {"text": '{"translations": ["Only one."]}', "usage": None}
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/translate/passage",
+            {"sentences": ["প্রথম।", "দ্বিতীয়।"], "language": "bn-IN"},
+        )
+        assert resp.status_code == 200
+        assert resp.json["translations"] == ["Only one.", ""]
+
+    def test_passage_truncates_long_responses(self, client, monkeypatch):
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            return {
+                "text": '{"translations": ["A.", "B.", "C.", "D."]}',
+                "usage": None,
+            }
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/translate/passage",
+            {"sentences": ["এক।", "দুই।"], "language": "bn-IN"},
+        )
+        assert resp.status_code == 200
+        assert resp.json["translations"] == ["A.", "B."]
+
+    def test_passage_rejects_empty_sentences(self, client):
+        resp = client.post_json(
+            "/api/translate/passage",
+            {"sentences": [], "language": "bn-IN"},
+            expect_errors=True,
+        )
+        assert resp.status_code == 400
+
+    def test_passage_rejects_oversized_batch(self, client):
+        resp = client.post_json(
+            "/api/translate/passage",
+            {"sentences": ["x"] * 51, "language": "bn-IN"},
+            expect_errors=True,
+        )
+        assert resp.status_code == 400
+
+    def test_passage_handles_malformed_ai_response(self, client, monkeypatch):
+        from anki_defs.services import ai
+
+        def fake_json(system, user):
+            return {"text": "not json at all", "usage": None}
+
+        monkeypatch.setattr(ai, "get_json_completion", fake_json)
+        resp = client.post_json(
+            "/api/translate/passage",
+            {"sentences": ["x"], "language": "bn-IN"},
+            expect_errors=True,
+        )
+        assert resp.status_code == 502
+
+
 class TestLanguages:
     def test_get_languages(self, client):
         resp = client.get("/api/anki/languages")

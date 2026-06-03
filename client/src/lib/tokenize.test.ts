@@ -67,7 +67,7 @@ describe('tokenizePassage — UAX #29 word-internal punctuation (regex fallback 
     expect(tokens.map((t) => t.text)).toContain("don't");
   });
 
-  it("keeps curly apostrophe contractions together: we’re", () => {
+  it('keeps curly apostrophe contractions together: we’re', () => {
     const { tokens } = tokenizePassage('We’re home.', 'en');
     expect(tokens.map((t) => t.text)).toContain('We’re');
   });

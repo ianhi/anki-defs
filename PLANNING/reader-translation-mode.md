@@ -20,12 +20,14 @@ referents, sentence structure gets re-ordered to match English fluency.
 ## When the user wants this (and when they don't)
 
 **Wants it on**:
+
 - Encountering a hard sentence — wants a quick check on what it means
 - Reading literary / archaic Bangla where the per-word definitions don't
   add up to obvious meaning
 - Reviewing earlier in a passage to make sure they understood it
 
 **Wants it off** (the default):
+
 - Active reading — translations are a crutch that defeats acquisition
 - They already understand the passage and just need vocabulary lookup
 - Mobile, where the extra text would crowd the screen
@@ -95,6 +97,7 @@ basic vocab and idiom, so the translation doesn't get childish.
 New endpoint: `POST /api/translate/passage`
 
 Request:
+
 ```ts
 {
   sentences: string[];    // sentences in order
@@ -104,6 +107,7 @@ Request:
 ```
 
 Response:
+
 ```ts
 {
   translations: string[];   // one per sentence, same order
@@ -143,7 +147,7 @@ non-interactive (plain text, selectable for the user to copy).
 **Toggle**: small "EN" pill button in the Reader header, next to "Edit
 passage". Active state filled; inactive state outlined.
 
-**Loading state**: when toggled on, show a spinner *under each sentence*
+**Loading state**: when toggled on, show a spinner _under each sentence_
 (per-sentence, not blocking) until the batch resolves. If the batch
 fails, show a single retry banner at the top — don't poison individual
 sentences with error states.
@@ -155,6 +159,7 @@ Zustand `persist` middleware. Free re-toggles, free revisits.
 ## Cost & latency
 
 With a 10-sentence passage and Gemini Flash:
+
 - One batched call, ~1500 input tokens (passage + numbered sentences),
   ~500 output tokens (translations) = ~$0.001/passage.
 - Latency ~1–2 seconds for the batch.
