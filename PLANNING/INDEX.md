@@ -6,10 +6,11 @@
 
 (No immediate blockers — pick from below.)
 
-### Needs design/discussion first
+### Recently shipped (needs QA)
 
-1. **Reader mode (tap-to-define)** — Paste text, tap words for definitions. Big
-   feature, needs UI planning. PDF/image import builds on this.
+1. **Reader mode v1 (tap-to-define)** — Paste text → tappable tokens →
+   streaming definition in a side panel / bottom sheet. UI not yet visually
+   verified. See [reader-mode.md](reader-mode.md).
 
 ### Medium effort
 

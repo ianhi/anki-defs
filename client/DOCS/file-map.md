@@ -10,6 +10,7 @@
 ## Components (`src/components/`)
 
 - `Chat.tsx` -- Primary chat interface, passes draft persistence to MessageInput
+- `Reader.tsx` -- Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`). Added-word dotted underline derived from `useSessionCards`.
 - `MessageList.tsx` -- Message rendering (no avatar icons, full-width on mobile)
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)
 - `CardPreview.tsx` -- Flashcard preview with editing, TTS, card-type checkboxes (vocab/cloze/mcCloze) plus per-card vocab template overrides (recognition/production/listening), add/skip/queue. Sends the new domain `CreateNoteRequest` payload (deck, cardType, word, definition, etc.)
@@ -46,6 +47,8 @@
 - `utils.ts` -- Utilities: `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
+- `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages.
+- `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.
 - `pdf.ts` -- pdfjs wrapper: `loadPdf`, `extractOutline` (font-based heading heuristics + bookmarks fallback, header/footer + soft-hyphen normalization), `getSectionText`. Structural only; classification lives in the server scout prompt.
 
 ## Adding a New API Endpoint (Client Side)

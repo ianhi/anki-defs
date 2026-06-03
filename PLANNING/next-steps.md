@@ -11,12 +11,14 @@
 
 ### Reader mode (tap-to-define)
 
-- Design done — see [reader-mode.md](reader-mode.md).
-- V1: pasted text → `Intl.Segmenter` tokenization → tap a word, the
-  containing sentence is sent to `/api/chat/stream` for context-aware
-  definition. Desktop sidebar / mobile bottom sheet, no layout shift.
-- No backend changes for v1. Phrase selection, OCR ingestion, and
-  persistence deferred to v2/v3.
+- V1 shipped (pasted text) — see [reader-mode.md](reader-mode.md).
+  `client/src/components/Reader.tsx` + `client/src/lib/tokenize.ts`,
+  desktop sidebar / mobile bottom sheet, always-mounted definition panel,
+  abort-on-new-tap, added-word dotted underline from `useSessionCards`,
+  retry-with-context via `CardPreview`. No backend changes. Needs human
+  visual QA.
+- Remaining: v2 phrase selection (long-press/drag-select), v3 OCR /
+  image ingestion feeds the reader.
 
 ### Language-agnostic prompts — Phase 2 DONE, Phase 3 remaining
 

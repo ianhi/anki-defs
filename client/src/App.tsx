@@ -5,6 +5,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { HelpPage } from './components/HelpPage';
 import { PhotoCapture } from './components/photo/PhotoCapture';
 import { PdfPage } from './components/pdf/PdfPage';
+import { Reader } from './components/Reader';
 import { HeaderDeckSelector } from './components/HeaderDeckSelector';
 import { RetryUxDemo } from './components/RetryUxDemo';
 import { PromptPreview } from './components/PromptPreview';
@@ -21,6 +22,7 @@ import {
   HelpCircle,
   Camera,
   FileText,
+  BookOpen,
 } from 'lucide-react';
 import { Button } from './components/ui/Button';
 import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
@@ -67,6 +69,7 @@ function MainApp() {
   const [showHelp, setShowHelp] = useState(false);
   const [showPhoto, setShowPhoto] = useState(() => localStorage.getItem('showPhoto') === 'true');
   const [showPdf, setShowPdf] = useState(false);
+  const [showReader, setShowReader] = useState(false);
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
@@ -173,6 +176,14 @@ function MainApp() {
             >
               <FileText className="h-4 w-4" />
             </Button>
+            <Button
+              variant={showReader ? 'secondary' : 'ghost'}
+              size="icon"
+              onClick={() => setShowReader((v) => !v)}
+              title="Reader mode"
+            >
+              <BookOpen className="h-4 w-4" />
+            </Button>
             <Button variant="ghost" size="icon" onClick={() => setShowHelp(true)} title="Help">
               <HelpCircle className="h-4 w-4" />
             </Button>
@@ -183,7 +194,9 @@ function MainApp() {
         </header>
         <NoteTypeHealth />
         <ErrorBoundary>
-          {showPdf ? (
+          {showReader ? (
+            <Reader onBack={() => setShowReader(false)} />
+          ) : showPdf ? (
             <PdfPage onBack={() => setShowPdf(false)} />
           ) : showPhoto ? (
             <PhotoCapture

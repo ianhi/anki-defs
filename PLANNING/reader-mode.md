@@ -1,5 +1,5 @@
 ---
-status: planned
+status: v1-shipped
 owner: coordinator
 ---
 
