@@ -5,25 +5,111 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Intl.Segmenter — Bangla tokenization comparison</title>
     <style>
-      :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-      body { max-width: 70rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-      h1 { font-size: 1.4rem; }
-      .ua { font-family: ui-monospace, monospace; font-size: 0.85rem; opacity: 0.7; margin-bottom: 1.5rem; }
-      textarea { width: 100%; min-height: 8rem; font-size: 1rem; padding: 0.5rem; box-sizing: border-box; }
-      input[type=text] { font-size: 0.95rem; padding: 0.25rem 0.5rem; }
-      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem; }
-      @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-      .panel { border: 1px solid #888; padding: 0.75rem; border-radius: 0.5rem; }
-      .panel h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
-      .panel code { font-size: 0.75rem; opacity: 0.7; }
-      .count { font-family: ui-monospace, monospace; opacity: 0.75; font-size: 0.85rem; margin: 0.25rem 0 0.5rem; }
-      .tok { display: inline-block; padding: 1px 4px; margin: 1px; border: 1px solid currentColor; border-radius: 3px; font-size: 1rem; }
-      .verdict { margin-top: 0.5rem; padding: 0.4rem 0.6rem; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 600; white-space: pre-wrap; }
-      .ok { background: #c8e6c9; color: #1b5e20; border: 1px solid #2e7d32; }
-      .bad { background: #ffcdd2; color: #b71c1c; border: 1px solid #c62828; }
-      details { margin-top: 1rem; }
-      details pre { font-size: 0.8rem; overflow: auto; max-height: 20rem; padding: 0.5rem; background: rgba(128,128,128,0.1); border-radius: 0.4rem; }
-      label { display: block; margin: 0.75rem 0 0.25rem; }
+      :root {
+        color-scheme: light dark;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      body {
+        max-width: 70rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: 1.4rem;
+      }
+      .ua {
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
+        opacity: 0.7;
+        margin-bottom: 1.5rem;
+      }
+      textarea {
+        width: 100%;
+        min-height: 8rem;
+        font-size: 1rem;
+        padding: 0.5rem;
+        box-sizing: border-box;
+      }
+      input[type='text'] {
+        font-size: 0.95rem;
+        padding: 0.25rem 0.5rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .panel {
+        border: 1px solid #888;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+      }
+      .panel h2 {
+        font-size: 0.95rem;
+        margin: 0 0 0.5rem;
+      }
+      .panel code {
+        font-size: 0.75rem;
+        opacity: 0.7;
+      }
+      .count {
+        font-family: ui-monospace, monospace;
+        opacity: 0.75;
+        font-size: 0.85rem;
+        margin: 0.25rem 0 0.5rem;
+      }
+      .tok {
+        display: inline-block;
+        padding: 1px 4px;
+        margin: 1px;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        font-size: 1rem;
+      }
+      .verdict {
+        margin-top: 0.5rem;
+        padding: 0.4rem 0.6rem;
+        border-radius: 0.4rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: pre-wrap;
+      }
+      .ok {
+        background: #c8e6c9;
+        color: #1b5e20;
+        border: 1px solid #2e7d32;
+      }
+      .bad {
+        background: #ffcdd2;
+        color: #b71c1c;
+        border: 1px solid #c62828;
+      }
+      details {
+        margin-top: 1rem;
+      }
+      details pre {
+        font-size: 0.8rem;
+        overflow: auto;
+        max-height: 20rem;
+        padding: 0.5rem;
+        background: rgba(128, 128, 128, 0.1);
+        border-radius: 0.4rem;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0 0.25rem;
+      }
     </style>
   </head>
   <body>
@@ -31,16 +117,16 @@
     <div class="ua" id="ua"></div>
 
     <p>
-      Verifies which strategy tokenizes Bangla correctly in <em>this</em> browser
-      (especially whether
-      <span style="font-size:1.1rem">তথা</span> is picked up). Firefox is known to
-      drop some Bangla words when locale is <code>bn-IN</code>; this page tests
-      whether locale <code>en</code> (rule-based, no dictionary) is a viable
-      portable workaround.
+      Verifies which strategy tokenizes Bangla correctly in <em>this</em> browser (especially
+      whether <span style="font-size: 1.1rem">তথা</span> is picked up). Firefox is known to drop
+      some Bangla words when locale is <code>bn-IN</code>; this page tests whether locale
+      <code>en</code> (rule-based, no dictionary) is a viable portable workaround.
     </p>
 
     <label for="passage"><strong>Passage:</strong></label>
-    <textarea id="passage">চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ।</textarea>
+    <textarea id="passage">
+চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ।</textarea
+    >
 
     <label for="must"><strong>Words that MUST be tokenized (comma-separated):</strong></label>
     <input type="text" id="must" value="তথা, চর্যাপদ, সাহিত্য, সহজিয়া, এটি" style="width: 30rem" />

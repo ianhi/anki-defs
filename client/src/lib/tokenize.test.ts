@@ -113,28 +113,30 @@ describe('Indic-segmenter probe and fallback', () => {
     _resetIndicProbeForTests();
   });
 
-  it("reports the probe as working in Node (we ship full ICU)", () => {
+  it('reports the probe as working in Node (we ship full ICU)', () => {
     expect(indicSegmenterWorks()).toBe(true);
   });
 
   it('falls back to the regex when Intl.Segmenter drops Indic words (simulated Firefox)', () => {
     // Simulate the Firefox bug: Intl.Segmenter for bn-IN drops তথা.
     const realSegmenter = Intl.Segmenter;
-    const FakeSegmenter = vi
-      .spyOn(Intl, 'Segmenter')
-      .mockImplementation(function (this: unknown, locale, options) {
-        const real = new realSegmenter(locale, options);
-        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
-          return {
-            segment: (input: string) => {
-              // Drop any segment whose text is তথা — mimicking the bug.
-              const segs = [...real.segment(input)];
-              return segs.filter((s) => s.segment !== 'তথা')[Symbol.iterator]();
-            },
-          } as unknown as Intl.Segmenter;
-        }
-        return real;
-      });
+    const FakeSegmenter = vi.spyOn(Intl, 'Segmenter').mockImplementation(function (
+      this: unknown,
+      locale,
+      options
+    ) {
+      const real = new realSegmenter(locale, options);
+      if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+        return {
+          segment: (input: string) => {
+            // Drop any segment whose text is তথা — mimicking the bug.
+            const segs = [...real.segment(input)];
+            return segs.filter((s) => s.segment !== 'তথা')[Symbol.iterator]();
+          },
+        } as unknown as Intl.Segmenter;
+      }
+      return real;
+    });
     _resetIndicProbeForTests();
     expect(indicSegmenterWorks()).toBe(false);
 
@@ -148,19 +150,20 @@ describe('Indic-segmenter probe and fallback', () => {
   it('uses Intl.Segmenter (not regex) for non-Indic passages even if Indic probe is broken', () => {
     // Force the probe to "broken" state without breaking real Segmenter.
     const realSegmenter = Intl.Segmenter;
-    const spy = vi
-      .spyOn(Intl, 'Segmenter')
-      .mockImplementation(function (this: unknown, locale, options) {
-        const real = new realSegmenter(locale, options);
-        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
-          return {
-            segment: (input: string) => [...real.segment(input)].filter(
-              (s) => s.segment !== 'তথা'
-            )[Symbol.iterator](),
-          } as unknown as Intl.Segmenter;
-        }
-        return real;
-      });
+    const spy = vi.spyOn(Intl, 'Segmenter').mockImplementation(function (
+      this: unknown,
+      locale,
+      options
+    ) {
+      const real = new realSegmenter(locale, options);
+      if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+        return {
+          segment: (input: string) =>
+            [...real.segment(input)].filter((s) => s.segment !== 'তথা')[Symbol.iterator](),
+        } as unknown as Intl.Segmenter;
+      }
+      return real;
+    });
     _resetIndicProbeForTests();
     expect(indicSegmenterWorks()).toBe(false);
 

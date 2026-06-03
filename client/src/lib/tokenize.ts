@@ -154,19 +154,15 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
   }
 
   // Pick word-segmentation strategy once for the whole passage.
-  const segmenterAvailable =
-    typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+  const segmenterAvailable = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
   const hasIndic = INDIC_RE.test(passage);
-  const useRegex =
-    !segmenterAvailable || (hasIndic && !indicSegmenterWorks());
+  const useRegex = !segmenterAvailable || (hasIndic && !indicSegmenterWorks());
 
   const tokens: ReaderToken[] = [];
   for (let i = 0; i < sentences.length; i++) {
     const sentence = sentences[i];
     if (!sentence) continue;
-    const hits = useRegex
-      ? wordsByRegex(sentence.text)
-      : wordsBySegmenter(sentence.text, locale);
+    const hits = useRegex ? wordsByRegex(sentence.text) : wordsBySegmenter(sentence.text, locale);
     for (const hit of hits) {
       const absStart = sentence.start + hit.index;
       tokens.push({
