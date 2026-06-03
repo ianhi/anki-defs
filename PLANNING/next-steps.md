@@ -11,10 +11,12 @@
 
 ### Reader mode (tap-to-define)
 
-- Paste a large block of text, tap any word for instant definition
-- Option to add tapped words as flashcards
-- Needs careful UI planning — user wants significant input on approach
-- PDF/image import builds on this (Gemini vision for OCR)
+- Design done — see [reader-mode.md](reader-mode.md).
+- V1: pasted text → `Intl.Segmenter` tokenization → tap a word, the
+  containing sentence is sent to `/api/chat/stream` for context-aware
+  definition. Desktop sidebar / mobile bottom sheet, no layout shift.
+- No backend changes for v1. Phrase selection, OCR ingestion, and
+  persistence deferred to v2/v3.
 
 ### Language-agnostic prompts — Phase 2 DONE, Phase 3 remaining
 
