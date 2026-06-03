@@ -57,6 +57,45 @@ describe('tokenizePassage — Bangla', () => {
   });
 });
 
+describe('tokenizePassage — UAX #29 word-internal punctuation (regex fallback path)', () => {
+  // These cases exercise the regex (whitespace-script branch). When the
+  // Intl.Segmenter path is active, results may differ slightly but should
+  // still keep contractions together — Node's segmenter does.
+
+  it("keeps English contractions together: don't", () => {
+    const { tokens } = tokenizePassage("Why don't you go?", 'en');
+    expect(tokens.map((t) => t.text)).toContain("don't");
+  });
+
+  it("keeps curly apostrophe contractions together: we’re", () => {
+    const { tokens } = tokenizePassage('We’re home.', 'en');
+    expect(tokens.map((t) => t.text)).toContain('We’re');
+  });
+
+  it("keeps French elisions together: l'avenir", () => {
+    const { tokens } = tokenizePassage("Voilà l'avenir.", 'fr');
+    expect(tokens.map((t) => t.text)).toContain("l'avenir");
+  });
+
+  it('keeps numeric thousand separators together: 1,000', () => {
+    const { tokens } = tokenizePassage('Cost: 1,000 dollars.', 'en');
+    expect(tokens.map((t) => t.text)).toContain('1,000');
+  });
+
+  it('keeps decimal points together: 3.14', () => {
+    const { tokens } = tokenizePassage('Pi is 3.14 approx.', 'en');
+    expect(tokens.map((t) => t.text)).toContain('3.14');
+  });
+
+  it('still BREAKS at hyphens per UAX #29 default', () => {
+    const { tokens } = tokenizePassage('A well-known fact.', 'en');
+    const words = tokens.map((t) => t.text);
+    expect(words).toContain('well');
+    expect(words).toContain('known');
+    expect(words).not.toContain('well-known');
+  });
+});
+
 describe('tokenizePassage — Spanish', () => {
   it('tokenizes Spanish with question mark sentence boundaries', () => {
     const { sentences, tokens } = tokenizePassage('¿Cómo estás? Estoy bien.', 'es-MX');

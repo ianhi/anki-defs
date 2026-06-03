@@ -52,7 +52,22 @@ export interface TokenizeResult {
   tokens: ReaderToken[];
 }
 
-const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
+// UAX #29-aware word regex (subset).
+//
+//   - WB5: ALetter × ALetter — runs of letters/marks/digits stay together
+//     (handled by [\p{L}\p{M}\p{N}]).
+//   - WB6/7: ALetter (MidLetter|Single_Quote) ALetter — keep contractions
+//     and Romance-language elisions together: "don't", "l'avenir", "we're",
+//     "I'll". Covers ' (U+0027) and ’ (U+2019, "right single quotation mark"
+//     which iOS/macOS auto-insert).
+//   - WB11/12: Numeric (MidNum|MidNumLet) Numeric — keep numeric formatting
+//     together: "1,000", "3.14".
+//   - Hyphens between letters: UAX #29 default DOES break ("well-known"
+//     → "well" + "known"). We follow the spec here, not common intuition.
+//
+// Bangla / Spanish / Kurmanji are unaffected — those scripts don't use
+// internal apostrophes or numeric separators inside vocabulary words.
+const WORD_RE = /[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}]|['’](?=[\p{L}\p{M}])|[.,](?=\p{N}))*/gu;
 
 // Any character in the Brahmic/Indic block range. Used to decide whether
 // the runtime's potentially-broken Indic word-segmentation matters for
