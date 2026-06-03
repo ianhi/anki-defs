@@ -6,22 +6,35 @@ import json
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from ...config import DATA_DIR
 from .. import ai, card_extraction, session
+# Re-export utilities from services/_utils.py so existing route imports
+# (`from ._helpers import compute_cost`) keep working. The redundant
+# `as X` form is required for Pyright/PEP 484 to treat these as
+# re-exports rather than private imports.
+from .._utils import MODEL_PRICING as MODEL_PRICING
+from .._utils import compute_cost as compute_cost
+from .._utils import format_http_error as format_http_error
+from .._utils import parse_json_with_healing as parse_json_with_healing
 
 if TYPE_CHECKING:
     from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
-with open(DATA_DIR / "model-pricing.json", encoding="utf-8") as _f:
-    MODEL_PRICING: dict[str, dict[str, float]] = json.load(_f)
+# A streaming response holds its HTTP connection open until the worker
+# finishes. Cap the total lifetime so a bug elsewhere can't park a
+# connection forever. Generous: even 30 sentences × 2s of AI = under 5
+# minutes.
+STREAM_MAX_SECONDS = 10 * 60
+# How long _generate waits on the queue between liveness checks.
+STREAM_POLL_SECONDS = 5
 
 # Bidirectional MIME <-> extension mapping
 _EXT_TO_MIME = {
@@ -37,50 +50,8 @@ def ext_to_mime(ext: str) -> str:
     return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
 
 
-def compute_cost(usage: dict[str, Any]) -> float:
-    model = usage.get("model", "")
-    pricing = MODEL_PRICING.get(model)
-    if not pricing:
-        return 0.0
-    return (
-        usage.get("inputTokens", 0) * pricing["input"]
-        + usage.get("outputTokens", 0) * pricing["output"]
-    ) / 1_000_000
-
-
 def sse_event(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event)}\n\n"
-
-
-def format_http_error(exc: httpx.HTTPError) -> str:
-    """Format an httpx error into a user-facing message with contextual hints."""
-    if isinstance(exc, httpx.HTTPStatusError):
-        status = exc.response.status_code
-        detail = (exc.response.text or "").strip()
-        try:
-            data = exc.response.json()
-            if isinstance(data, dict):
-                err = data.get("error")
-                if isinstance(err, dict) and err.get("message"):
-                    detail = err["message"]
-                elif isinstance(err, str):
-                    detail = err
-        except (ValueError, json.JSONDecodeError):
-            pass
-        if len(detail) > 500:
-            detail = detail[:500] + "\u2026"
-        hint = ""
-        if status in (401, 403):
-            hint = " \u2014 check your API key in Settings."
-        elif status == 429:
-            hint = " \u2014 rate limited; wait a moment or check your plan."
-        elif status == 400:
-            hint = (
-                " \u2014 the request was rejected"
-                " (bad model name or invalid API key)."
-            )
-        return f"AI provider returned HTTP {status}{hint}\n\n{detail}"
-    return f"Network error talking to the AI provider: {exc}"
 
 
 def strip_article(word: str, language: dict[str, Any]) -> str | None:
@@ -117,33 +88,6 @@ def check_words_parallel(
     return results
 
 
-def parse_json_with_healing(
-    raw: str,
-    usage_cb: Callable[[dict[str, Any]], None] | None = None,
-) -> Any:
-    """Parse AI JSON, retrying once via a healing prompt on malformed output.
-
-    Records retry usage and invokes ``usage_cb`` when a retry happens.
-    Raises ``json.JSONDecodeError`` if both attempts fail.
-    """
-    try:
-        return ai.parse_json_response(raw)
-    except (json.JSONDecodeError, ValueError):
-        log.warning("JSON parse failed, retrying with healing prompt")
-        retry = ai.get_json_completion(
-            "Fix the following malformed JSON. "
-            "Return ONLY valid JSON, nothing else.",
-            raw,
-        )
-        retry_usage = retry.get("usage")
-        if retry_usage:
-            cost = compute_cost(retry_usage)
-            session.record_usage(retry_usage, cost)
-            if usage_cb:
-                usage_cb(retry_usage)
-        return ai.parse_json_response(retry.get("text", ""))
-
-
 def parse_cards_with_healing(
     raw: str,
     usage_cb: Callable[[dict[str, Any]], None] | None = None,
@@ -155,27 +99,55 @@ def parse_cards_with_healing(
 
 def sse_stream(
     response_obj: Any,
-    worker_fn: Callable[[queue.Queue[str | None]], None],
+    worker_fn: Callable[[queue.Queue[str | None], threading.Event], None],
 ) -> Iterator[str]:
-    """Run ``worker_fn`` in a daemon thread, streaming SSE events via a queue."""
+    """Run ``worker_fn`` in a daemon thread, streaming SSE events via a queue.
+
+    The worker receives a ``threading.Event`` that becomes set when the
+    client disconnects (the bottle generator's ``GeneratorExit`` triggers
+    the cleanup). Workers should check ``cancel.is_set()`` before doing
+    expensive work (e.g. before calling the AI) so that a disconnected
+    request doesn't keep burning paid API time.
+    """
     response_obj.content_type = "text/event-stream"
     response_obj.set_header("Cache-Control", "no-cache")
 
     q: queue.Queue[str | None] = queue.Queue()
+    cancel = threading.Event()
 
     def _wrapper() -> None:
         try:
-            worker_fn(q)
+            worker_fn(q, cancel)
         finally:
             q.put(None)
 
-    threading.Thread(target=_wrapper, daemon=True).start()
+    worker_thread = threading.Thread(target=_wrapper, daemon=True)
+    worker_thread.start()
 
     def _generate() -> Iterator[str]:
-        while True:
-            item = q.get()
-            if item is None:
-                break
-            yield item
+        # Bounded loop: poll the queue with a timeout so a worker that
+        # dies without putting the None sentinel (or hangs in an external
+        # call past our deadline) can't leave the generator blocked
+        # forever. We also break if the overall lifetime is exceeded.
+        deadline = time.monotonic() + STREAM_MAX_SECONDS
+        try:
+            while time.monotonic() < deadline:
+                try:
+                    item = q.get(timeout=STREAM_POLL_SECONDS)
+                except queue.Empty:
+                    if not worker_thread.is_alive():
+                        # Worker died without signalling; surface as
+                        # error and exit.
+                        log.warning("SSE worker exited without sentinel")
+                        yield sse_event({"type": "error", "data": "stream worker died"})
+                        return
+                    continue
+                if item is None:
+                    return
+                yield item
+            log.warning("SSE stream exceeded max lifetime; closing")
+            yield sse_event({"type": "error", "data": "stream timeout"})
+        finally:
+            cancel.set()
 
     return _generate()

@@ -14,9 +14,10 @@ import {
   EyeOff,
   Brain,
 } from 'lucide-react';
-import type { CardPreview as CardPreviewType } from 'shared';
+import type { CardPreview as CardPreviewType, ComprehensibilityEvent } from 'shared';
 import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
 import { ankiApi, chatApi, translateApi } from '@/lib/api';
+import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { createLogger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
@@ -155,7 +156,8 @@ export function Reader({ onBack }: ReaderProps) {
   const [lookup, setLookup] = useState<LookupState | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
-  const [isCheckingComprehensibility, setIsCheckingComprehensibility] = useState(false);
+  const comprehensibilityStream = useStreamingFetch<ComprehensibilityEvent>();
+  const isCheckingComprehensibility = comprehensibilityStream.isRunning;
   const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
   const [comprehensibilityProgress, setComprehensibilityProgress] = useState<{
     cacheKnown: number;
@@ -167,7 +169,6 @@ export function Reader({ onBack }: ReaderProps) {
   const [history, setHistory] = useState<number[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
   const translateControllerRef = useRef<AbortController | null>(null);
-  const comprehensibilityControllerRef = useRef<AbortController | null>(null);
 
   const tokenized: TokenizeResult = useMemo(() => {
     if (!isReading || !passage) return { sentences: [], tokens: [] };
@@ -193,7 +194,6 @@ export function Reader({ onBack }: ReaderProps) {
     return () => {
       controllerRef.current?.abort();
       translateControllerRef.current?.abort();
-      comprehensibilityControllerRef.current?.abort();
     };
   }, []);
 
@@ -300,19 +300,12 @@ export function Reader({ onBack }: ReaderProps) {
     const forms = Array.from(seen.values());
     if (forms.length === 0) return;
 
-    comprehensibilityControllerRef.current?.abort();
-    const controller = new AbortController();
-    comprehensibilityControllerRef.current = controller;
-    setIsCheckingComprehensibility(true);
     setComprehensibilityError(null);
     setComprehensibilityProgress(null);
-    void (async () => {
-      try {
-        for await (const event of ankiApi.comprehensibility(
-          { forms, deck: defaultDeck },
-          controller.signal
-        )) {
-          if (controller.signal.aborted) return;
+    comprehensibilityStream.run(
+      (signal) => ankiApi.comprehensibility({ forms, deck: defaultDeck }, signal),
+      {
+        onEvent: (event) => {
           switch (event.type) {
             case 'cache_check':
               setComprehensibilityProgress(event.data);
@@ -330,22 +323,14 @@ export function Reader({ onBack }: ReaderProps) {
               setComprehensibilityError(event.data);
               break;
           }
-        }
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        if (err instanceof Error && err.name === 'AbortError') return;
-        log.error('Comprehensibility check failed', err);
-        setComprehensibilityError(err instanceof Error ? err.message : 'Check failed');
-      } finally {
-        if (comprehensibilityControllerRef.current === controller) {
-          comprehensibilityControllerRef.current = null;
-        }
-        if (!controller.signal.aborted) {
-          setIsCheckingComprehensibility(false);
-          setComprehensibilityProgress(null);
-        }
+        },
+        onError: (msg) => {
+          log.error('Comprehensibility check failed', msg);
+          setComprehensibilityError(msg);
+        },
+        onSettled: () => setComprehensibilityProgress(null),
       }
-    })();
+    );
   }, [
     showComprehensibility,
     comprehensibility,
@@ -355,6 +340,7 @@ export function Reader({ onBack }: ReaderProps) {
     passage,
     defaultDeck,
     setComprehensibilityCache,
+    comprehensibilityStream,
   ]);
 
   const handleRead = () => {

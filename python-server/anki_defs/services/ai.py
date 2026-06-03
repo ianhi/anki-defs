@@ -443,10 +443,8 @@ def lemmatize_batch(
     drops fall back to themselves. Usage is recorded to session for
     cost tracking.
     """
-    # Local imports to avoid pulling route helpers into services/ai.py
-    # at module load (would create a cycle since chat.py imports ai).
     from . import session
-    from .routes._helpers import compute_cost, parse_json_with_healing
+    from ._utils import compute_cost, parse_json_with_healing
 
     system_prompt, user_message = get_lemmatize_batch_prompt(forms, language)
     result = get_json_completion(system_prompt, user_message)

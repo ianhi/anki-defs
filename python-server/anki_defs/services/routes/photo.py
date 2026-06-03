@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import queue
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -318,7 +319,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     "data": f"Failed to generate cards for: {words}",
                 }))
 
-        def worker(q: queue.Queue[str | None]) -> None:
+        def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     ai.reload_prompts()

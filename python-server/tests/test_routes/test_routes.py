@@ -363,6 +363,62 @@ class TestComprehensibility:
         assert resp.status_code == 400
 
 
+class TestLemmaIndex:
+    def test_lemmatize_new_surfaces_persists_and_skips_known(self, monkeypatch):
+        from anki_defs.services import ai, lemma_index
+
+        # Empty out the per-process state for an isolated assertion.
+        lemma_index._index.clear()
+        lemma_index._degraded.discard("Bangla")
+
+        captured_persisted: list[dict[str, str]] = []
+        monkeypatch.setattr(
+            lemma_index,
+            "add_lemmas_to_db_cache",
+            lambda deck, mapping: captured_persisted.append(dict(mapping)),
+        )
+
+        def fake_lemmatize_batch(forms, language):
+            # Map each surface to surface + "_l" so we can tell apart.
+            return {f["surface"]: f["surface"] + "_l" for f in forms}, None
+
+        monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
+
+        # First pass: index two new surfaces.
+        new = lemma_index.lemmatize_new_surfaces("Bangla", {"a", "b"}, None)
+        assert new == {"a": "a_l", "b": "b_l"}
+        assert captured_persisted == [{"a": "a_l", "b": "b_l"}]
+        assert lemma_index.lemma_values("Bangla") == {"a_l", "b_l"}
+        assert not lemma_index.is_degraded("Bangla")
+
+        # Second pass: only 'c' is new; 'a' is skipped.
+        captured_persisted.clear()
+        new = lemma_index.lemmatize_new_surfaces("Bangla", {"a", "b", "c"}, None)
+        assert new == {"c": "c_l"}
+        assert captured_persisted == [{"c": "c_l"}]
+
+    def test_partial_chunk_failure_marks_degraded(self, monkeypatch):
+        from anki_defs.services import ai, lemma_index
+
+        lemma_index._index.clear()
+        lemma_index._degraded.discard("X")
+        monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
+
+        calls = {"n": 0}
+
+        def fake_lemmatize_batch(forms, language):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise RuntimeError("simulated chunk failure")
+            return {f["surface"]: f["surface"] for f in forms}, None
+
+        monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
+        # Force 3 chunks of 150.
+        big = {f"s{i}" for i in range(300)}
+        lemma_index.lemmatize_new_surfaces("X", big, None)
+        assert lemma_index.is_degraded("X")
+
+
 class TestLanguages:
     def test_get_languages(self, client):
         resp = client.get("/api/anki/languages")

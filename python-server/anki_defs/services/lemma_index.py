@@ -1,0 +1,117 @@
+"""Persistent surface→lemma index per deck.
+
+The Anki word cache stores whatever surface form a card's headword field
+holds (often inflected: ``বাজারে`` instead of the lemma ``বাজার``). When
+the comprehensibility check encounters a surface in a passage, the
+matching cache entry might exist under a different inflection, so a
+strict surface-equality check would underreport "known" words.
+
+This module lemmatizes Anki surfaces via the existing batch AI prompt and
+persists the mapping. The lemma values are union'd into the in-memory
+word cache so a lookup by either the surface OR its lemma hits. Only
+*new* surfaces (not yet in the persisted index) are sent to the AI on
+each refresh — the cost is paid once per deck.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import httpx
+
+from . import ai
+from .session import add_lemmas_to_db_cache, load_lemma_cache
+
+log = logging.getLogger(__name__)
+
+# Cap on surfaces per AI call. Mirrors MAX_LEMMA_BATCH_FORMS in
+# shared/types.ts.
+_LEMMATIZE_CHUNK = 150
+
+# Persisted surface→lemma per deck, loaded once at import.
+_index: dict[str, dict[str, str]] = load_lemma_cache()
+
+# Decks whose last lemma-indexing attempt was incomplete.
+_degraded: set[str] = set()
+
+
+def lemma_values(deck: str) -> set[str]:
+    """Lower-cased set of all lemma values currently indexed for the deck.
+
+    Caller is expected to union this into their word-cache set so
+    comprehensibility hits regardless of whether the lookup is for a
+    surface or a lemma form.
+    """
+    return {lemma.lower() for lemma in _index.get(deck, {}).values()}
+
+
+def is_degraded(deck: str) -> bool:
+    """Whether the last indexing pass for ``deck`` was incomplete."""
+    return deck in _degraded
+
+
+def lemmatize_new_surfaces(
+    deck: str,
+    surfaces: set[str],
+    language: dict[str, Any] | None,
+) -> dict[str, str]:
+    """Lemmatize surfaces not already in the persisted index.
+
+    Persists new (surface, lemma) pairs and updates the in-memory index.
+    Returns the newly-added mapping. If indexing fails (partially or
+    fully) the deck is marked degraded so callers can surface that fact
+    to the user.
+    """
+    existing = _index.setdefault(deck, {})
+    new = sorted(s for s in surfaces if s not in existing)
+    if not new:
+        _degraded.discard(deck)
+        return {}
+
+    try:
+        new_lemmas, partial = _lemmatize_in_chunks(new, language)
+    except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
+        log.warning("Lemma indexing failed for %s: %s", deck, e)
+        _degraded.add(deck)
+        return {}
+
+    if new_lemmas:
+        # Persist before mutating in-memory: a process death between the
+        # two should leave the on-disk state authoritative.
+        add_lemmas_to_db_cache(deck, new_lemmas)
+        existing.update(new_lemmas)
+
+    if partial:
+        _degraded.add(deck)
+    else:
+        _degraded.discard(deck)
+    return new_lemmas
+
+
+def _lemmatize_in_chunks(
+    surfaces: list[str], language: dict[str, Any] | None
+) -> tuple[dict[str, str], bool]:
+    """Run ``ai.lemmatize_batch`` over chunks, returning (mapping, partial)."""
+    result: dict[str, str] = {}
+    chunks = [
+        [{"surface": s, "sentence": ""} for s in surfaces[i : i + _LEMMATIZE_CHUNK]]
+        for i in range(0, len(surfaces), _LEMMATIZE_CHUNK)
+    ]
+    if not chunks:
+        return result, False
+    partial = False
+    max_workers = min(8, len(chunks))
+    fn: Callable[[list[dict[str, str]], Any], Any] = ai.lemmatize_batch
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(fn, chunk, language) for chunk in chunks]
+        for f in futures:
+            try:
+                chunk_map, _ = f.result()
+                result.update(chunk_map)
+            except (httpx.HTTPError, RuntimeError, ValueError) as e:
+                log.warning("Lemma chunk failed: %s", e)
+                partial = True
+    return result, partial

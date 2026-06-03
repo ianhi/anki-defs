@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import queue
+import threading
 from collections.abc import Iterator
 from typing import Any
 
@@ -44,8 +45,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
             response.status = 400
             return iter([sse_event({"type": "error", "data": "newMessage is required"})])
 
-        def worker(q: queue.Queue[str | None]) -> None:
+        def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
+                if cancel.is_set():
+                    return
                 if os.environ.get("ANKI_DEFS_DEV"):
                     ai.reload_prompts()
                 settings = get_settings()
@@ -62,6 +65,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     user_context=user_context,
                     mode=mode,
                 )
+
+                if cancel.is_set():
+                    return
 
                 if selection.mode == "sentence-translate":
                     _sentence_translate(q, selection.system_prompt, selection.user_message)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import threading
 from collections.abc import Iterator
 from typing import Any, cast
 from urllib.parse import unquote
@@ -287,12 +288,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         settings = get_settings()
         target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
 
-        def worker(q: queue.Queue[str | None]) -> None:
+        def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
-                # TTL-respecting refresh. add_word_to_cache is already
-                # called on every successful note add, so the cache stays
-                # current through normal use; we don't need to force-pull
-                # the whole deck on every comprehensibility click.
+                if cancel.is_set():
+                    return
                 anki_connect.refresh_word_cache_for(target_deck)
                 cache = anki_connect.get_cached_words(target_deck)
                 degraded = anki_connect.is_lemma_index_degraded(target_deck)
@@ -305,6 +304,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         lemmas[surface] = surface
                     else:
                         forms_needing_ai.append(entry)
+
+                if cancel.is_set():
+                    return
 
                 total = len(forms)
                 cache_known = total - len(forms_needing_ai)
@@ -320,9 +322,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
                 unknown_surfaces: list[str] = []
                 usage: dict[str, Any] | None = None
-                if forms_needing_ai:
+                if forms_needing_ai and not cancel.is_set():
                     language = ai.get_language_for_deck(target_deck)
                     ai_lemmas, usage = ai.lemmatize_batch(forms_needing_ai, language)
+                    if cancel.is_set():
+                        return
                     lemmas.update(ai_lemmas)
                     for entry in forms_needing_ai:
                         surface = entry["surface"]

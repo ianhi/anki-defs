@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -170,7 +171,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 })
             ])
 
-        def worker(q: Any) -> None:
+        def worker(q: Any, cancel: threading.Event) -> None:
             try:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     ai.reload_prompts()
