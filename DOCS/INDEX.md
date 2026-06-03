@@ -15,4 +15,3 @@ Each subproject has its own `DOCS/` directory:
 
 - [client/DOCS/](../client/DOCS/file-map.md) -- Frontend file map and patterns
 - [shared/DOCS/](../shared/DOCS/types-reference.md) -- Type definitions reference
-- [android/DOCS/](../android/DOCS/file-map.md) -- Android file map and patterns

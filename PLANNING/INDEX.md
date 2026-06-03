@@ -8,31 +8,28 @@
 
 ### Needs design/discussion first
 
-4. **Reader mode (tap-to-define)** — Paste text, tap words for definitions. Big
+1. **Reader mode (tap-to-define)** — Paste text, tap words for definitions. Big
    feature, needs UI planning. PDF/image import builds on this.
 
 ### Medium effort
 
-5. **Migrate Android to JSON-first pipeline** — Still uses old two-call streaming.
-   Should match web's single JSON call.
-6. **Unmarked sentence mode** — Auto-detect unknown words in a sentence, generate
+2. **Unmarked sentence mode** — Auto-detect unknown words in a sentence, generate
    cards only for those. Different from sentence translation.
-7. **Per-message streaming indicator** — Loading indicator only shows on last
+3. **Per-message streaming indicator** — Loading indicator only shows on last
    message during concurrent streaming.
-8. **TTS follow-ups** — Wire MMS-TTS for Kurmanji + DRY shared audio-generator
+4. **TTS follow-ups** — Wire MMS-TTS for Kurmanji + DRY shared audio-generator
    closure across both backends. See [tts-followups.md](tts-followups.md).
 
 ### Low priority / future
 
-10. Gemini grounding with web search ($35/1K — opt-in only)
-11. Bangla disambiguation for homonyms
+5. Gemini grounding with web search ($35/1K — opt-in only)
+6. Bangla disambiguation for homonyms
 
 ## Component status
 
 | Component                                           | Status  | Notes                                                                                                         |
 | --------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
 | Web app (`client/` + `python-server/`)              | Working | Bottle + React, 3 AI providers, browser TTS + opt-in embedded MP3 audio, auto note-type creation per language |
-| Android (`android/`)                                | Working | Still on old two-call pipeline                                                                                |
 | Anki add-on (`anki-addon/`)                         | Working | Bottle WSGI in daemon thread, `@main_thread` bridge for collection access. Tested via Tailscale from phone.   |
 | Photo-to-flashcards                                 | Working | Camera/upload → crop → extract vocab → generate examples → add to Anki. Gemini vision, chunked batching.      |
 | Photo cloze                                         | Working | Two-stage pipeline: vision transcribe → LLM cloze extract. Review/edit UI with per-item add-to-Anki.          |
@@ -65,9 +62,7 @@
 
 [security-audit.md](security-audit.md) ·
 [team-workflow.md](team-workflow.md) ·
-[repo-structure.md](repo-structure.md) ·
 [anki-addon.md](anki-addon.md) ·
-[android-backend.md](android-backend.md) ·
 [quick-translate.md](quick-translate.md)
 
 ## For agents
@@ -76,4 +71,4 @@
 - Update docs in the same commit as code changes.
 - Both python-server and anki-addon use Bottle (WSGI). Route handlers should
   be nearly identical — only the Anki adapter import differs.
-- Subproject plans: `android/PLANNING/`, `client/PLANNING/`, `shared/PLANNING/`
+- Subproject plans: `client/PLANNING/`, `shared/PLANNING/`

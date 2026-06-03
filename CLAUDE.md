@@ -1,7 +1,7 @@
 # anki-defs -- Vocabulary Flashcard Tool
 
 Multi-platform app for creating Anki flashcards from AI-generated vocabulary definitions.
-One React frontend, multiple backends (web/desktop, Android, future Anki add-on).
+One React frontend, multiple backends (web/desktop, Anki add-on).
 
 ## Architecture
 
@@ -9,11 +9,10 @@ The React frontend is THE frontend for all platforms. Each platform provides its
 that serves the frontend and implements the same HTTP API.
 
 ```
-client/              -- React frontend (shared by ALL platforms)
+client/              -- React frontend (shared by all backends)
 shared/              -- TypeScript types + prompt templates (API contract: shared/types.ts)
-python-server/       -- Backend #1: Python FastAPI + AnkiConnect (desktop/web)
-android/             -- Backend #2: Kotlin + NanoHTTPd + AnkiDroid ContentProvider
-anki-addon/          -- Backend #3: Python inside Anki Desktop (shares services with python-server)
+python-server/       -- Backend #1: Python Bottle + AnkiConnect (desktop/web)
+anki-addon/          -- Backend #2: Python inside Anki Desktop (shares services with python-server)
 docs/                -- Astro Starlight documentation site (GitHub Pages)
 scripts/             -- Build/install scripts (build-addon.sh, install-dev.sh)
 ```
@@ -30,10 +29,6 @@ npm run check:py                 # Ruff + pyright + pytest (Python)
 cd python-server
 uv sync --group dev
 uv run ruff check . && uv run pyright && uv run pytest tests/ -v
-
-# Android
-cd android && export ANDROID_HOME=~/Android/Sdk && export JAVA_HOME=/usr
-./gradlew assembleDebug
 
 # Anki add-on
 cd anki-addon
@@ -75,7 +70,7 @@ files outside your stated scope.
   auth protects all `/api/*` routes -- localhost requests are exempt, remote requests
   require `Authorization: Bearer <token>`. Token auto-generated on first startup.
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
-- CORS restricted to localhost origins. Android NanoHTTPd binds to `127.0.0.1`.
+- CORS restricted to localhost origins.
 - Anki add-on binds to `0.0.0.0` with bearer token auth (same pattern as python-server).
 - Note deletion requires the `auto-generated` tag -- prevents deleting hand-crafted cards.
 - See `PLANNING/security-audit.md` for the full audit and findings.

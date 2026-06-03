@@ -37,7 +37,7 @@
 - `useSettings.ts` -- Zustand settings store (persisted)
 - `useSessionCards.ts` -- Session card tracking + pending queue
 - `useTokenUsage.ts` -- Token/cost accumulation
-- `usePlatform.ts` -- Platform detection (web/android/anki-addon)
+- `usePlatform.ts` -- Platform detection (web / anki-addon)
 
 ## Lib (`src/lib/`)
 

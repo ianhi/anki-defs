@@ -25,7 +25,7 @@ branches. Never let multiple agents commit directly to main.
 
 1. **Launch** agents with `isolation: "worktree"`. Each gets its own branch and working copy.
 2. **Scope** each agent to non-overlapping directories when possible (e.g., one agent owns
-   `client/`, another owns `ankiconnect-server/`). State the scope in the agent prompt.
+   `client/`, another owns `python-server/`). State the scope in the agent prompt.
 3. **Merge** completed agent branches one at a time on main:
    ```
    git merge <agent-branch> --no-ff
@@ -39,14 +39,13 @@ branches. Never let multiple agents commit directly to main.
 
 ### Scoping guidelines
 
-| Agent scope   | Owns                                          | Must not touch                                   |
-| ------------- | --------------------------------------------- | ------------------------------------------------ |
-| Frontend      | `client/`, `client/PLANNING/`, `client/DOCS/` | `ankiconnect-server/`, `android/`, `anki-addon/` |
-| Backend (web) | `ankiconnect-server/`, its PLANNING/DOCS      | `client/`, `android/`, `anki-addon/`             |
-| Android       | `android/`, its PLANNING/DOCS                 | `client/`, `ankiconnect-server/`, `anki-addon/`  |
-| Anki add-on   | `anki-addon/`, its PLANNING/DOCS              | `client/`, `ankiconnect-server/`, `android/`     |
-| Docs          | `docs/`                                       | Everything else                                  |
-| Shared types  | `shared/`                                     | Backend internals                                |
+| Agent scope   | Owns                                          | Must not touch                  |
+| ------------- | --------------------------------------------- | ------------------------------- |
+| Frontend      | `client/`, `client/PLANNING/`, `client/DOCS/` | `python-server/`, `anki-addon/` |
+| Backend (web) | `python-server/`, its PLANNING/DOCS           | `client/`, `anki-addon/`        |
+| Anki add-on   | `anki-addon/`, its PLANNING/DOCS              | `client/`, `python-server/`     |
+| Docs          | `docs/`                                       | Everything else                 |
+| Shared types  | `shared/`                                     | Backend internals               |
 
 If an agent needs to change files outside its scope (e.g., `shared/types.ts`), it should
 note the needed change in its output and let the coordinator handle it.

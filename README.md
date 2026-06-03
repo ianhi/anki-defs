@@ -44,10 +44,6 @@ Open http://localhost:5173, enter your API key in Settings, and start looking up
 
 Runs inside Anki Desktop -- no AnkiConnect needed. See [anki-addon/README.md](anki-addon/README.md) for install instructions.
 
-### Android
-
-Coming soon. The Android app uses a WebView with the same React frontend and talks to AnkiDroid directly.
-
 ## Getting Started
 
 1. **Add an API key.** Click the gear icon to open Settings. Choose an AI provider (Gemini is cheapest) and paste your API key.
@@ -109,47 +105,39 @@ All settings are accessible via the gear icon in the header.
 
 ## Architecture (for contributors)
 
-One React frontend, three backends. The frontend calls relative `/api/*` URLs and does not know which backend is serving it.
+One React frontend, two backends. The frontend calls relative `/api/*` URLs and does not know which backend is serving it.
 
 ```
-┌─────────────────────────────────────────────────────┐
-│              client/ -- React Frontend              │
-│         (shared by ALL platforms via /api/*)         │
-│                                                     │
-│   shared/ -- TypeScript types (API contract)        │
-└────────────────────────┬────────────────────────────┘
-                         │
-           ┌─────────────┼─────────────┐
-           │             │             │
-┌──────────┴───┐ ┌───────┴──────┐ ┌────┴───────────┐
-│ankiconnect-  │ │  android/    │ │  anki-addon/   │
-│   server/    │ │              │ │                │
-│              │ │              │ │                │
-│  Express.js  │ │  NanoHTTPd   │ │  Python HTTP   │
-│  AnkiConnect │ │ ContentProv. │ │  Direct Anki   │
-│  Multi-AI    │ │  Gemini API  │ │  DB access     │
-│              │ │              │ │                │
-│ Desktop/Web  │ │   Android    │ │  Anki Desktop  │
-└──────────────┘ └──────────────┘ └────────────────┘
+┌─────────────────────────────────────────┐
+│      client/ -- React Frontend          │
+│  (shared by both backends via /api/*)    │
+│                                         │
+│  shared/ -- TypeScript types (contract) │
+└─────────────────┬───────────────────────┘
+                  │
+        ┌─────────┴──────────┐
+        │                    │
+┌───────┴────────┐  ┌────────┴────────┐
+│ python-server/ │  │   anki-addon/   │
+│                │  │                 │
+│  Bottle + Py   │  │   Bottle + Py   │
+│  AnkiConnect   │  │  Direct mw.col  │
+│  Multi-AI      │  │   Multi-AI      │
+│  Desktop/Web   │  │  Anki Desktop   │
+└────────────────┘  └─────────────────┘
 ```
 
-- **Desktop/Web** (`ankiconnect-server/`): Express server proxies AI APIs and talks to Anki via AnkiConnect
-- **Android** (`android/`): Local HTTP server in-app, WebView loads the React frontend, talks to AnkiDroid via ContentProvider
-- **Anki Add-on** (`anki-addon/`): Python backend running inside Anki's process with direct database access
+- **Desktop/Web** (`python-server/`): Bottle (WSGI) server proxies AI APIs and talks to Anki via AnkiConnect.
+- **Anki Add-on** (`anki-addon/`): Same Bottle server running inside Anki's process with direct collection access.
+
+Both backends share the route handlers in `python-server/anki_defs/services/routes/`; the addon symlinks them in at install time.
 
 ## Development
 
 ```bash
-npm run dev          # Run client + server with hot reload
+npm run dev          # Run client + python-server with hot reload
 npm run check        # TypeScript + ESLint + Prettier
-```
-
-For Android:
-
-```bash
-cd android
-export ANDROID_HOME=~/Android/Sdk
-./gradlew assembleDebug
+npm run check:py     # Ruff + pyright + pytest
 ```
 
 For the Anki add-on:
@@ -166,10 +154,8 @@ See [CLAUDE.md](./CLAUDE.md) for architecture details and coding conventions.
 
 **Frontend**: React 19, Vite, Tailwind CSS v4, TanStack Query, Zustand
 
-**Backend**: Express 5, TypeScript, SSE streaming, SQLite, yanki-connect
+**Backend**: Python 3.11, Bottle (WSGI), SSE streaming, SQLite, AnkiConnect HTTP
 
-**Android**: Kotlin, Jetpack Compose, Gemini API, AnkiDroid ContentProvider
-
-**Anki Add-on**: Python (stdlib only), non-blocking socket server, direct Anki collection access
+**Anki Add-on**: Same Bottle server running inside Anki, direct collection access
 
 **AI**: Claude, Gemini, and OpenRouter with unified streaming interface and structured card extraction

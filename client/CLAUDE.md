@@ -1,6 +1,6 @@
 # Client -- React Frontend
 
-Shared frontend for all platforms. Runs in browser (web) and WebView (Android).
+Shared frontend for all backends. Runs in the browser (web + Anki addon webview).
 
 ## Tech Stack
 
@@ -20,8 +20,7 @@ Shared frontend for all platforms. Runs in browser (web) and WebView (Android).
 
 - **You own**: `client/` (React frontend)
 - **You consume**: `shared/types.ts` (API contract -- do not modify without coordinating)
-- **You do NOT touch**: `python-server/`, `android/`
-- **Platform awareness**: Frontend must work in both browser and Android WebView. Use platform detection for conditional rendering -- never hardcode backend assumptions.
+- **You do NOT touch**: `python-server/`, `anki-addon/`
 - If you need an API change, note it clearly in your output.
 
 ## Dev Commands

@@ -69,4 +69,4 @@ Two-stage pipeline for creating cloze cards from textbook exercise photos.
 ## Other
 
 - `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model
-- `PlatformInfo` -- `{ platform: 'web' | 'android', ankiAvailable?, hasPermission? }`
+- `PlatformInfo` -- `{ platform: 'web' | 'anki-addon', ankiAvailable?, hasPermission? }`

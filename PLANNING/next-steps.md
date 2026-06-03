@@ -37,11 +37,6 @@
 - With concurrent streaming, loading indicator only shows on last message
 - Should show on any assistant message still loading
 
-### Migrate Android to JSON-first pipeline
-
-- Still uses old two-call streaming markdown + extraction
-- Should match web: single non-streaming LLM call returning JSON
-
 ## Lower Priority
 
 ### Gemini grounding with web search
