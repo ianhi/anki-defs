@@ -31,10 +31,16 @@ interface ReaderStore extends ReaderPersistedState {
   reset: () => void;
 }
 
+// Default test passage so the textarea isn't empty on first load.
+// Real Bangla Wikipedia text — confirmed to tokenize correctly (verified
+// in tokenize.test.ts and against তথা at index 60).
+const DEFAULT_TEST_PASSAGE =
+  'চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ। চর্যার রচনার সঠিক সময়কাল নিয়ে ইতিহাস গবেষকদের মধ্যে মতবিরোধ আছে। বৌদ্ধ ধর্মের গূঢ় অর্থ সাংকেতিক রূপের আশ্রয়ে ব্যাখ্যার উদ্দেশ্যেই তাঁরা পদগুলি রচনা করেছিলেন। বাংলা সাধন সংগীতের শাখাটির সূত্রপাতও এই চর্যাপদ থেকেই হয়। এই বিবেচনায় এটি ধর্মগ্রন্থজাতীয় রচনা। একই সঙ্গে সমকালীন বাংলার সামাজিক ও প্রাকৃতিক চিত্রাবলি এই পদগুলিতে উজ্জ্বল। এর সাহিত্যগুণ আজও চিত্তাকর্ষক।';
+
 const useReaderStore = create<ReaderStore>()(
   persist(
     (set) => ({
-      passage: '',
+      passage: DEFAULT_TEST_PASSAGE,
       isReading: false,
       setPassage: (passage) => set({ passage }),
       setIsReading: (isReading) => set({ isReading }),
@@ -404,7 +410,10 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
         type="button"
         onClick={() => onTokenTap(tok.start)}
         className={cn(
-          'inline rounded px-0.5 -mx-0.5 transition-colors cursor-pointer',
+          // inline-block keeps each word as a non-breaking, cleanly hit-testable
+          // box (display: inline buttons have flaky tap targets, especially
+          // with padding/negative margins).
+          'inline-block rounded px-0.5 transition-colors cursor-pointer align-baseline',
           'hover:bg-yellow-100 dark:hover:bg-yellow-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
           isAdded &&

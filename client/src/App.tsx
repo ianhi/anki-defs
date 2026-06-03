@@ -69,7 +69,7 @@ function MainApp() {
   const [showHelp, setShowHelp] = useState(false);
   const [showPhoto, setShowPhoto] = useState(() => localStorage.getItem('showPhoto') === 'true');
   const [showPdf, setShowPdf] = useState(false);
-  const [showReader, setShowReader] = useState(false);
+  const [showReader, setShowReader] = useState(() => localStorage.getItem('showReader') === 'true');
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
@@ -179,7 +179,11 @@ function MainApp() {
             <Button
               variant={showReader ? 'secondary' : 'ghost'}
               size="icon"
-              onClick={() => setShowReader((v) => !v)}
+              onClick={() => {
+                const next = !showReader;
+                setShowReader(next);
+                localStorage.setItem('showReader', String(next));
+              }}
               title="Reader mode"
             >
               <BookOpen className="h-4 w-4" />
@@ -195,7 +199,12 @@ function MainApp() {
         <NoteTypeHealth />
         <ErrorBoundary>
           {showReader ? (
-            <Reader onBack={() => setShowReader(false)} />
+            <Reader
+              onBack={() => {
+                setShowReader(false);
+                localStorage.setItem('showReader', 'false');
+              }}
+            />
           ) : showPdf ? (
             <PdfPage onBack={() => setShowPdf(false)} />
           ) : showPhoto ? (
