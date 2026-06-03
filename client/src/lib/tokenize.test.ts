@@ -151,18 +151,20 @@ describe('Indic-segmenter probe and fallback', () => {
     // Simulate broken Indic + CJK passage. Regex would collapse "中国学生"
     // into a single token; Intl.Segmenter should split it.
     const realSegmenter = Intl.Segmenter;
-    const spy = vi
-      .spyOn(Intl, 'Segmenter')
-      .mockImplementation(function (this: unknown, locale, options) {
-        const real = new realSegmenter(locale, options);
-        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
-          return {
-            segment: (input: string) =>
-              [...real.segment(input)].filter((s) => s.segment !== 'তথা')[Symbol.iterator](),
-          } as unknown as Intl.Segmenter;
-        }
-        return real;
-      });
+    const spy = vi.spyOn(Intl, 'Segmenter').mockImplementation(function (
+      this: unknown,
+      locale,
+      options
+    ) {
+      const real = new realSegmenter(locale, options);
+      if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+        return {
+          segment: (input: string) =>
+            [...real.segment(input)].filter((s) => s.segment !== 'তথা')[Symbol.iterator](),
+        } as unknown as Intl.Segmenter;
+      }
+      return real;
+    });
     _resetIndicProbeForTests();
     expect(indicSegmenterWorks()).toBe(false);
 

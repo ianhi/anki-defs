@@ -68,8 +68,20 @@ const INDIC_RE = /[ऀ-ൿ]/;
 // better than a 100-character single token. Covers:
 //   CJK Unified Ideographs (Han), Hiragana, Katakana, Hangul,
 //   CJK symbols & punctuation, Thai, Lao, Khmer, Myanmar.
-const NON_WHITESPACE_SCRIPT_RE =
-  /[　-ヿ㐀-䶿一-鿿가-힯฀-๿຀-໿ក-៿က-႟]/;
+// eslint-disable-next-line no-misleading-character-class
+const NON_WHITESPACE_SCRIPT_RE = new RegExp(
+  '[' +
+    '　-〿' + // CJK symbols & punctuation (incl. ideographic space)
+    '぀-ヿ' + // Hiragana + Katakana
+    '㐀-䶿' + // CJK ext-A
+    '一-鿿' + // CJK unified ideographs
+    '가-힯' + // Hangul
+    '฀-๿' + // Thai
+    '຀-໿' + // Lao
+    'ក-៿' + // Khmer
+    'က-႟' + // Myanmar
+    ']'
+);
 
 let _indicSegmenterWorksCache: boolean | null = null;
 
@@ -175,8 +187,7 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
   const hasNonWhitespaceScript = NON_WHITESPACE_SCRIPT_RE.test(passage);
   const hasIndic = INDIC_RE.test(passage);
   const useRegex =
-    !segmenterAvailable ||
-    (!hasNonWhitespaceScript && hasIndic && !indicSegmenterWorks());
+    !segmenterAvailable || (!hasNonWhitespaceScript && hasIndic && !indicSegmenterWorks());
 
   const tokens: ReaderToken[] = [];
   for (let i = 0; i < sentences.length; i++) {
