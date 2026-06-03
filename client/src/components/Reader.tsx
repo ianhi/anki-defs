@@ -426,8 +426,12 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
             onTokenTap(tok.start);
           }
         }}
+        style={{ display: 'inline-block', verticalAlign: 'baseline' }}
         className={cn(
-          'rounded px-0.5 transition-colors cursor-pointer',
+          // inline-block (set via style for high specificity) guarantees a
+          // real layout box that Firefox can hit-test. Bare inline spans
+          // with short Indic-script content sometimes fail hit-tests.
+          'rounded px-1 py-0.5 -my-0.5 transition-colors cursor-pointer',
           'hover:bg-yellow-100 dark:hover:bg-yellow-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
           isAdded &&
