@@ -145,12 +145,11 @@ export function CardPreview({
   const [generatingMC, setGeneratingMC] = useState(false);
 
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
   const defaultCardTypes = useSettingsStore((s) => s.settings.defaultCardTypes);
   const settingsVocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
-  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
-  const cardLanguage = resolveDeckLanguage(defaultDeck) ?? targetLanguage;
+  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
+  const cardLanguage = resolveActiveLanguage(defaultDeck);
   const [selectedTypes, setSelectedTypes] = useState<Set<CardType>>(
     () => new Set(defaultCardTypes)
   );

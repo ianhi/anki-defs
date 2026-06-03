@@ -118,14 +118,11 @@ export function Reader({ onBack }: ReaderProps) {
   const setTranslationCache = useReaderStore((s) => s.setTranslationCache);
 
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
-  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
   const { data: languages } = useLanguages();
 
-  // Same resolution order MessageInput uses: per-deck mapping (walks ::
-  // ancestors) → global targetLanguage fallback.
-  const language = resolveDeckLanguage(defaultDeck) ?? targetLanguage;
+  const language = resolveActiveLanguage(defaultDeck);
   const activeLang = languages?.find((l) => l.code === language);
   const expectedScript = activeLang?.script;
 

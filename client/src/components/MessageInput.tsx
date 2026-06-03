@@ -47,13 +47,12 @@ export function MessageInput({
   const [cursorPos, setCursorPos] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
   const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
   const autoDetectEnglish = useSettingsStore((s) => s.settings.autoDetectEnglish);
-  const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
+  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const { data: languages } = useLanguages();
 
-  const activeLangCode = resolveDeckLanguage(defaultDeck) ?? targetLanguage;
+  const activeLangCode = resolveActiveLanguage(defaultDeck);
   const activeLang = languages?.find((l) => l.code === activeLangCode);
   const targetLanguageLabel = activeLang?.nativeName || activeLang?.name || activeLangCode;
   const effectivePlaceholder = placeholder ?? `${targetLanguageLabel} word or sentence...`;

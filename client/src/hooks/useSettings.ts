@@ -12,6 +12,14 @@ interface SettingsState {
   setDefaultDeck: (deck: string) => void;
   setDeckLanguage: (deck: string, languageCode: string) => void;
   resolveDeckLanguage: (deck: string) => string | undefined;
+  /**
+   * Full resolution chain used by anything that needs "the language for
+   * this deck right now": per-deck mapping (walks `::` ancestors), then
+   * the global `targetLanguage` as a final fallback. Prefer this over
+   * raw `resolveDeckLanguage` unless you specifically need to know
+   * whether the deck has an explicit override (e.g. the language picker).
+   */
+  resolveActiveLanguage: (deck: string) => string;
   loadSettings: (settings: Settings) => void;
   updateSettings: (updates: Partial<Settings>) => Promise<void>;
   fetchSettings: () => Promise<void>;
@@ -51,6 +59,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       parts.pop();
     }
     return undefined;
+  },
+
+  resolveActiveLanguage: (deck) => {
+    return get().resolveDeckLanguage(deck) ?? get().settings.targetLanguage;
   },
 
   loadSettings: (settings) =>
