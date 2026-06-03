@@ -393,6 +393,9 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
     () => sessionCards.getWordsByLemma(),
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // TEMP DEBUG: shows last-tapped token directly on the page so we can
+  // verify whether onClick is reaching us without needing DevTools.
+  const [debugTap, setDebugTap] = useState<string>('(none yet)');
 
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
@@ -412,7 +415,8 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
         data-tok-start={tok.start}
         data-tok-text={tok.text}
         onClick={(e) => {
-          log.debug('token click', { start: tok.start, text: tok.text });
+          console.log('[Reader] token click', { start: tok.start, text: tok.text });
+          setDebugTap(`${tok.text} @${tok.start} (${new Date().toLocaleTimeString()})`);
           e.stopPropagation();
           onTokenTap(tok.start);
         }}
@@ -441,9 +445,14 @@ function TokenizedView({ passage, tokenized, activeTokenStart, onTokenTap }: Tok
   }
 
   return (
-    <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
-      {nodes}
-    </div>
+    <>
+      <div className="sticky top-0 z-10 bg-yellow-100 dark:bg-yellow-500/20 border border-yellow-400 dark:border-yellow-500/40 rounded px-2 py-1 text-xs font-mono">
+        DEBUG last tap: <span data-testid="debug-tap">{debugTap}</span>
+      </div>
+      <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
+        {nodes}
+      </div>
+    </>
   );
 }
 
