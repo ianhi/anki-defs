@@ -90,7 +90,14 @@ export interface ComprehensibilityResponse {
 export type ComprehensibilityEvent =
   | {
       type: 'cache_check';
-      data: { total: number; cacheKnown: number; needingAi: number };
+      data: {
+        total: number;
+        cacheKnown: number;
+        needingAi: number;
+        /** True if the deck's persisted lemma index is incomplete — the
+         *  user's known% may be undercounted. */
+        lemmaIndexDegraded: boolean;
+      };
     }
   | { type: 'done'; data: ComprehensibilityResponse }
   | { type: 'error'; data: string };

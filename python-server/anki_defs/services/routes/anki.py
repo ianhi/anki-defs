@@ -289,10 +289,13 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         def worker(q: queue.Queue[str | None]) -> None:
             try:
-                # Force-refresh the cache: the user is explicitly asking
-                # for an accurate count, so don't trust a stale TTL.
-                anki_connect.refresh_word_cache_for(target_deck, force=True)
+                # TTL-respecting refresh. add_word_to_cache is already
+                # called on every successful note add, so the cache stays
+                # current through normal use; we don't need to force-pull
+                # the whole deck on every comprehensibility click.
+                anki_connect.refresh_word_cache_for(target_deck)
                 cache = anki_connect.get_cached_words(target_deck)
+                degraded = anki_connect.is_lemma_index_degraded(target_deck)
 
                 lemmas: dict[str, str] = {}
                 forms_needing_ai: list[dict[str, str]] = []
@@ -311,6 +314,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         "total": total,
                         "cacheKnown": cache_known,
                         "needingAi": len(forms_needing_ai),
+                        "lemmaIndexDegraded": degraded,
                     },
                 }))
 

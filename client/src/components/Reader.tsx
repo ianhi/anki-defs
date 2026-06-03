@@ -161,6 +161,7 @@ export function Reader({ onBack }: ReaderProps) {
     cacheKnown: number;
     needingAi: number;
     total: number;
+    lemmaIndexDegraded: boolean;
   } | null>(null);
   const cacheRef = useRef<Map<number, LookupState>>(new Map());
   const [history, setHistory] = useState<number[]>([]);
@@ -685,6 +686,16 @@ interface TokenProps {
   onTokenTap: (tokenStart: number) => void;
 }
 
+// Exclusive marker priority. A freshly-added word counts as known
+// immediately, even if the comprehensibility check hasn't re-run, so it
+// wins over the unknown marker.
+function tokenMarkerClass(isActive: boolean, isAdded: boolean, isUnknown: boolean): string {
+  if (isActive) return '';
+  if (isAdded) return 'underline decoration-dotted decoration-green-600/70 underline-offset-4';
+  if (isUnknown) return 'underline decoration-wavy decoration-red-500/60 underline-offset-4';
+  return '';
+}
+
 const Token = memo(function Token({
   text,
   tokenStart,
@@ -709,13 +720,7 @@ const Token = memo(function Token({
         'hover:bg-yellow-100 dark:hover:bg-yellow-500/20',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
-        // Mutually exclusive: a freshly-added word is now "known", so
-        // suppress the unknown marker even if comprehensibility hasn't
-        // re-run yet.
-        !isActive &&
-          (isAdded
-            ? 'underline decoration-dotted decoration-green-600/70 underline-offset-4'
-            : isUnknown && 'underline decoration-wavy decoration-red-500/60 underline-offset-4')
+        tokenMarkerClass(isActive, isAdded, isUnknown)
       )}
     >
       {text}
@@ -921,7 +926,12 @@ function TranslationCell({ text, isTranslating, className }: TranslationCellProp
 interface ComprehensibilityToggleProps {
   enabled: boolean;
   isLoading: boolean;
-  progress: { cacheKnown: number; needingAi: number; total: number } | null;
+  progress: {
+    cacheKnown: number;
+    needingAi: number;
+    total: number;
+    lemmaIndexDegraded: boolean;
+  } | null;
   result: { total: number; knownCount: number } | null;
   onToggle: () => void;
 }

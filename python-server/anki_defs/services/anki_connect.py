@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import base64
 import logging
+import threading
 import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -55,6 +57,15 @@ _merge_lemmas_into_word_cache()
 
 _last_cache_refresh_per_deck: dict[str, int] = {}
 _CACHE_TTL_MS = 5 * 60 * 1000  # 5 minutes
+
+# Serializes concurrent refreshes for the same root deck. Two Bottle worker
+# threads can race into _refresh_word_cache; without this, both would
+# notesInfo + AI-lemmatize the same surfaces.
+_refresh_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+
+# Decks whose last lemma-indexing attempt failed (partially or fully).
+# Surfaced to clients so the user knows the result is approximate.
+_lemma_index_degraded: set[str] = set()
 
 # Cap on how many surfaces we lemmatize in one AI call (mirrors
 # MAX_LEMMA_BATCH_FORMS in shared/types.ts).
@@ -618,12 +629,18 @@ def _refresh_word_cache(deck_name: str | None = None, force: bool = False) -> No
         return
 
     root_deck = _get_root_deck(deck_name)
-    now = int(time.time() * 1000)
-    last = _last_cache_refresh_per_deck.get(root_deck, 0)
-    if not force and now - last < _CACHE_TTL_MS:
-        return
-    _last_cache_refresh_per_deck[root_deck] = now
+    with _refresh_locks[root_deck]:
+        # Re-check the TTL after taking the lock: a sibling thread may
+        # have just finished refreshing this deck while we waited.
+        now = int(time.time() * 1000)
+        last = _last_cache_refresh_per_deck.get(root_deck, 0)
+        if not force and now - last < _CACHE_TTL_MS:
+            return
+        _last_cache_refresh_per_deck[root_deck] = now
+        _do_refresh_locked(root_deck)
 
+
+def _do_refresh_locked(root_deck: str) -> None:
     escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
 
     # Anki's `deck:NAME` matches only the named deck, not its descendants;
@@ -674,15 +691,20 @@ def _refresh_word_cache(deck_name: str | None = None, force: bool = False) -> No
     if to_lemmatize:
         try:
             language = ai.get_language_for_deck(root_deck)
-            new_lemmas = _lemmatize_in_chunks(to_lemmatize, language)
+            new_lemmas, partial = _lemmatize_in_chunks(to_lemmatize, language)
             if new_lemmas:
-                existing_lemmas.update(new_lemmas)
+                # Persist before mutating in-memory: if the process dies
+                # we'd rather lose an in-memory update than have on-disk
+                # state lag what the user observed.
                 add_lemmas_to_db_cache(root_deck, new_lemmas)
+                existing_lemmas.update(new_lemmas)
+            if partial:
+                _lemma_index_degraded.add(root_deck)
+            else:
+                _lemma_index_degraded.discard(root_deck)
         except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
-            # Don't fail the whole refresh if lemmatization fails — the
-            # raw-surface cache is still useful, comprehensibility just
-            # falls back to per-request lemmatization.
             log.warning("Lemma indexing failed for %s: %s", root_deck, e)
+            _lemma_index_degraded.add(root_deck)
 
     final_cache = set(words)
     for lemma in existing_lemmas.values():
@@ -712,12 +734,12 @@ def _refresh_word_cache(deck_name: str | None = None, force: bool = False) -> No
 
 def _lemmatize_in_chunks(
     surfaces: list[str], language: dict[str, Any] | None
-) -> dict[str, str]:
-    """Batch-lemmatize ``surfaces`` in chunks. Returns surface→lemma.
+) -> tuple[dict[str, str], bool]:
+    """Batch-lemmatize ``surfaces`` in chunks. Returns (surface→lemma, partial).
 
-    Chunks are run in parallel via a thread pool — each chunk is one AI
-    call, and the pool keeps total latency low even for thousands of
-    surfaces.
+    ``partial`` is True if at least one chunk failed — callers can use
+    this to mark the deck's lemma index as degraded so the user knows
+    coverage is incomplete.
     """
     result: dict[str, str] = {}
     chunks = [
@@ -725,7 +747,8 @@ def _lemmatize_in_chunks(
         for i in range(0, len(surfaces), _LEMMATIZE_CHUNK)
     ]
     if not chunks:
-        return result
+        return result, False
+    partial = False
     max_workers = min(8, len(chunks))
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = [pool.submit(ai.lemmatize_batch, chunk, language) for chunk in chunks]
@@ -735,7 +758,8 @@ def _lemmatize_in_chunks(
                 result.update(chunk_map)
             except (httpx.HTTPError, RuntimeError, ValueError) as e:
                 log.warning("Lemma chunk failed: %s", e)
-    return result
+                partial = True
+    return result, partial
 
 
 
@@ -747,6 +771,11 @@ def get_cached_words(deck_name: str) -> set[str]:
     """
     root_deck = _get_root_deck(deck_name)
     return _word_cache.get(root_deck, set())
+
+
+def is_lemma_index_degraded(deck_name: str) -> bool:
+    """Whether the last lemma-indexing pass for ``deck_name`` was incomplete."""
+    return _get_root_deck(deck_name) in _lemma_index_degraded
 
 
 def refresh_word_cache_for(deck_name: str, force: bool = False) -> None:
