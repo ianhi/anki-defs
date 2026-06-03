@@ -1,0 +1,103 @@
+import { describe, it, expect } from 'vitest';
+import { tokenizePassage, capSentenceAroundToken } from './tokenize';
+
+describe('tokenizePassage — Bangla', () => {
+  it('splits a simple Bangla sentence into word-like tokens', () => {
+    const { tokens } = tokenizePassage('আমি ভাত খাই।', 'bn-IN');
+    expect(tokens.map((t) => t.text)).toEqual(['আমি', 'ভাত', 'খাই']);
+    expect(tokens.every((t) => t.sentenceIndex === 0)).toBe(true);
+  });
+
+  it('keeps conjuncts (যুক্তাক্ষর) intact — does not split at hasanta', () => {
+    const { tokens } = tokenizePassage('ক্ষমা অন্তর বিদ্যালয়ে যাচ্ছি।', 'bn-IN');
+    expect(tokens.map((t) => t.text)).toEqual(['ক্ষমা', 'অন্তর', 'বিদ্যালয়ে', 'যাচ্ছি']);
+  });
+
+  it('keeps nukta letters intact (য়, ড়, ঢ়)', () => {
+    const { tokens } = tokenizePassage('সে যায় বাড়ি।', 'bn-IN');
+    expect(tokens.map((t) => t.text)).toEqual(['সে', 'যায়', 'বাড়ি']);
+  });
+
+  it('recognizes দাঁড়ি (।) as a sentence terminator', () => {
+    const { sentences, tokens } = tokenizePassage('আমি বই পড়ি। তুমি কী করো?', 'bn-IN');
+    expect(sentences.length).toBe(2);
+    const firstSentenceTokens = tokens.filter((t) => t.sentenceIndex === 0);
+    const secondSentenceTokens = tokens.filter((t) => t.sentenceIndex === 1);
+    expect(firstSentenceTokens.map((t) => t.text)).toEqual(['আমি', 'বই', 'পড়ি']);
+    expect(secondSentenceTokens.map((t) => t.text)).toEqual(['তুমি', 'কী', 'করো']);
+  });
+
+  it('splits sentences across newlines', () => {
+    const { sentences } = tokenizePassage('আমি বই পড়ি।\nতুমি কী করো?', 'bn-IN');
+    expect(sentences.length).toBe(2);
+  });
+
+  it('emits absolute char offsets that slice back to original token text', () => {
+    const passage = 'আমি ভাত খাই।';
+    const { tokens } = tokenizePassage(passage, 'bn-IN');
+    for (const tok of tokens) {
+      expect(passage.slice(tok.start, tok.end)).toBe(tok.text);
+    }
+  });
+
+  it('handles a passage with no terminator as one sentence', () => {
+    const { sentences, tokens } = tokenizePassage('একটি ছোট বাক্য কোনো বিরাম নেই', 'bn-IN');
+    expect(sentences.length).toBe(1);
+    expect(tokens.length).toBe(6);
+  });
+
+  it('handles mixed Bangla + Latin scripts in one sentence', () => {
+    const { tokens } = tokenizePassage('আমি Python শিখছি।', 'bn-IN');
+    expect(tokens.map((t) => t.text)).toEqual(['আমি', 'Python', 'শিখছি']);
+  });
+});
+
+describe('tokenizePassage — Spanish', () => {
+  it('tokenizes Spanish with question mark sentence boundaries', () => {
+    const { sentences, tokens } = tokenizePassage('¿Cómo estás? Estoy bien.', 'es-MX');
+    expect(sentences.length).toBe(2);
+    expect(tokens.map((t) => t.text)).toContain('Cómo');
+    expect(tokens.map((t) => t.text)).toContain('estás');
+    expect(tokens.map((t) => t.text)).toContain('bien');
+  });
+});
+
+describe('tokenizePassage — empty / edge', () => {
+  it('returns empty arrays for empty input', () => {
+    const { sentences, tokens } = tokenizePassage('', 'bn-IN');
+    expect(sentences).toEqual([]);
+    expect(tokens).toEqual([]);
+  });
+
+  it('emits no tokens for punctuation-only input', () => {
+    const { tokens } = tokenizePassage('।।।  ?', 'bn-IN');
+    expect(tokens).toEqual([]);
+  });
+});
+
+describe('capSentenceAroundToken', () => {
+  it('returns the original sentence when under the cap', () => {
+    const passage = 'আমি ভাত খাই।';
+    const { sentences, tokens } = tokenizePassage(passage, 'bn-IN');
+    const sentence = sentences[0]!;
+    const token = tokens[1]!;
+    expect(capSentenceAroundToken(passage, sentence, token)).toBe(sentence.text);
+  });
+
+  it('caps a long Bangla sentence around the tapped token', () => {
+    const filler = 'বিরাম '.repeat(100);
+    const passage = `${filler}ক্ষমা ${filler}`;
+    const tokenStart = filler.length;
+    const sentence = { text: passage, start: 0, end: passage.length };
+    const token = {
+      text: 'ক্ষমা',
+      start: tokenStart,
+      end: tokenStart + 'ক্ষমা'.length,
+      sentenceIndex: 0,
+      isWordLike: true as const,
+    };
+    const result = capSentenceAroundToken(passage, sentence, token);
+    expect(result.length).toBeLessThan(passage.length);
+    expect(result).toContain('ক্ষমা');
+  });
+});
