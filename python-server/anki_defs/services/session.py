@@ -67,6 +67,13 @@ def _init_tables(db: sqlite3.Connection) -> None:
             PRIMARY KEY (word, deck)
         );
 
+        CREATE TABLE IF NOT EXISTS lemma_cache (
+            surface TEXT NOT NULL,
+            lemma TEXT NOT NULL,
+            deck TEXT NOT NULL,
+            PRIMARY KEY (surface, deck)
+        );
+
         CREATE TABLE IF NOT EXISTS usage_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             inputTokens INTEGER NOT NULL,
@@ -292,6 +299,36 @@ def replace_deck_cache(deck: str, words: set[str]) -> None:
     db.executemany(
         "INSERT OR IGNORE INTO word_cache (word, deck) VALUES (?, ?)",
         [(w, deck) for w in words],
+    )
+    db.commit()
+
+
+# --- Lemma cache persistence ---
+# Maps surface forms (as seen in Anki) to their dictionary lemma.
+# Lets comprehensibility hit known words even when the cached entry is
+# an inflected form and the lookup is by lemma (or vice versa).
+
+def load_lemma_cache() -> dict[str, dict[str, str]]:
+    """Load the persisted surface→lemma map, grouped by deck."""
+    db = _get_db()
+    rows = db.execute("SELECT surface, lemma, deck FROM lemma_cache").fetchall()
+    cache: dict[str, dict[str, str]] = {}
+    for row in rows:
+        deck = row["deck"]
+        if deck not in cache:
+            cache[deck] = {}
+        cache[deck][row["surface"]] = row["lemma"]
+    return cache
+
+
+def add_lemmas_to_db_cache(deck: str, mapping: dict[str, str]) -> None:
+    """Insert or replace surface→lemma pairs for a deck."""
+    if not mapping:
+        return
+    db = _get_db()
+    db.executemany(
+        "INSERT OR REPLACE INTO lemma_cache (surface, lemma, deck) VALUES (?, ?, ?)",
+        [(s, l, deck) for s, l in mapping.items()],
     )
     db.commit()
 

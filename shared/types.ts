@@ -87,6 +87,14 @@ export interface ComprehensibilityResponse {
   usage?: TokenUsage;
 }
 
+export type ComprehensibilityEvent =
+  | {
+      type: 'cache_check';
+      data: { total: number; cacheKnown: number; needingAi: number };
+    }
+  | { type: 'done'; data: ComprehensibilityResponse }
+  | { type: 'error'; data: string };
+
 // Distractor for MC cloze cards
 export interface Distractor {
   word: string;

@@ -157,6 +157,11 @@ export function Reader({ onBack }: ReaderProps) {
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [isCheckingComprehensibility, setIsCheckingComprehensibility] = useState(false);
   const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
+  const [comprehensibilityProgress, setComprehensibilityProgress] = useState<{
+    cacheKnown: number;
+    needingAi: number;
+    total: number;
+  } | null>(null);
   const cacheRef = useRef<Map<number, LookupState>>(new Map());
   const [history, setHistory] = useState<number[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
@@ -299,30 +304,47 @@ export function Reader({ onBack }: ReaderProps) {
     comprehensibilityControllerRef.current = controller;
     setIsCheckingComprehensibility(true);
     setComprehensibilityError(null);
-    ankiApi
-      .comprehensibility({ forms, deck: defaultDeck }, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setComprehensibilityCache({
-          passage,
-          deck: defaultDeck,
-          total: result.total,
-          knownCount: result.knownCount,
-          unknownSurfaces: result.unknownSurfaces,
-        });
-      })
-      .catch((err) => {
+    setComprehensibilityProgress(null);
+    void (async () => {
+      try {
+        for await (const event of ankiApi.comprehensibility(
+          { forms, deck: defaultDeck },
+          controller.signal
+        )) {
+          if (controller.signal.aborted) return;
+          switch (event.type) {
+            case 'cache_check':
+              setComprehensibilityProgress(event.data);
+              break;
+            case 'done':
+              setComprehensibilityCache({
+                passage,
+                deck: defaultDeck,
+                total: event.data.total,
+                knownCount: event.data.knownCount,
+                unknownSurfaces: event.data.unknownSurfaces,
+              });
+              break;
+            case 'error':
+              setComprehensibilityError(event.data);
+              break;
+          }
+        }
+      } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof Error && err.name === 'AbortError') return;
         log.error('Comprehensibility check failed', err);
         setComprehensibilityError(err instanceof Error ? err.message : 'Check failed');
-      })
-      .finally(() => {
+      } finally {
         if (comprehensibilityControllerRef.current === controller) {
           comprehensibilityControllerRef.current = null;
         }
-        if (!controller.signal.aborted) setIsCheckingComprehensibility(false);
-      });
+        if (!controller.signal.aborted) {
+          setIsCheckingComprehensibility(false);
+          setComprehensibilityProgress(null);
+        }
+      }
+    })();
   }, [
     showComprehensibility,
     comprehensibility,
@@ -562,6 +584,7 @@ export function Reader({ onBack }: ReaderProps) {
               <ComprehensibilityToggle
                 enabled={showComprehensibility}
                 isLoading={isCheckingComprehensibility}
+                progress={comprehensibilityProgress}
                 result={comprehensibility}
                 onToggle={() => {
                   setShowComprehensibility(!showComprehensibility);
@@ -686,12 +709,13 @@ const Token = memo(function Token({
         'hover:bg-yellow-100 dark:hover:bg-yellow-500/20',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
-        isAdded &&
-          !isActive &&
-          'underline decoration-dotted decoration-muted-foreground/60 underline-offset-4',
-        isUnknown &&
-          !isActive &&
-          'underline decoration-wavy decoration-red-500/60 underline-offset-4'
+        // Mutually exclusive: a freshly-added word is now "known", so
+        // suppress the unknown marker even if comprehensibility hasn't
+        // re-run yet.
+        !isActive &&
+          (isAdded
+            ? 'underline decoration-dotted decoration-green-600/70 underline-offset-4'
+            : isUnknown && 'underline decoration-wavy decoration-red-500/60 underline-offset-4')
       )}
     >
       {text}
@@ -897,6 +921,7 @@ function TranslationCell({ text, isTranslating, className }: TranslationCellProp
 interface ComprehensibilityToggleProps {
   enabled: boolean;
   isLoading: boolean;
+  progress: { cacheKnown: number; needingAi: number; total: number } | null;
   result: { total: number; knownCount: number } | null;
   onToggle: () => void;
 }
@@ -904,18 +929,36 @@ interface ComprehensibilityToggleProps {
 function ComprehensibilityToggle({
   enabled,
   isLoading,
+  progress,
   result,
   onToggle,
 }: ComprehensibilityToggleProps) {
-  const pct =
+  const finalPct =
     result && result.total > 0 ? Math.round((result.knownCount / result.total) * 100) : null;
-  const label = enabled
-    ? result
-      ? `Known: ${pct}% (${result.knownCount}/${result.total})`
-      : isLoading
-        ? 'Checking…'
-        : 'Comprehensibility on'
-    : 'Highlight unknown words';
+  const partialPct =
+    progress && progress.total > 0
+      ? Math.round((progress.cacheKnown / progress.total) * 100)
+      : null;
+
+  let trailing: ReactNode = null;
+  let label = 'Show which words are not yet in your Anki deck';
+  if (enabled) {
+    if (finalPct !== null && result) {
+      label = `Known: ${finalPct}% (${result.knownCount} of ${result.total} unique words)`;
+      trailing = <span className="tabular-nums">{finalPct}%</span>;
+    } else if (progress) {
+      label = `${progress.cacheKnown}/${progress.total} from your deck, looking up ${progress.needingAi} more…`;
+      trailing = (
+        <span className="inline-flex items-center gap-1 tabular-nums">
+          <span>{partialPct}%</span>
+          <Loader2 className="h-3 w-3 animate-spin" />
+        </span>
+      );
+    } else if (isLoading) {
+      label = 'Checking…';
+      trailing = <Loader2 className="h-3 w-3 animate-spin" />;
+    }
+  }
   return (
     <button
       type="button"
@@ -931,11 +974,8 @@ function ComprehensibilityToggle({
       )}
     >
       <Brain className="h-3.5 w-3.5" />
-      {isLoading ? (
-        <Loader2 className="h-3 w-3 animate-spin" />
-      ) : enabled && pct !== null ? (
-        <span className="tabular-nums">{pct}%</span>
-      ) : null}
+      <span>Highlight unknown</span>
+      {trailing}
     </button>
   );
 }
@@ -947,41 +987,60 @@ interface TranslationModeToggleProps {
 }
 
 function TranslationModeToggle({ mode, isLoading, onChange }: TranslationModeToggleProps) {
-  const opts: Array<{ value: TranslationMode; icon: typeof EyeOff; label: string }> = [
-    { value: 'off', icon: EyeOff, label: 'Translation off' },
-    { value: 'inline', icon: Rows3, label: 'English under each sentence' },
-    { value: 'parallel', icon: Columns2, label: 'English alongside (side-by-side)' },
+  const opts: Array<{
+    value: TranslationMode;
+    icon: typeof EyeOff;
+    short: string;
+    long: string;
+  }> = [
+    { value: 'off', icon: EyeOff, short: 'Off', long: 'No English translation' },
+    {
+      value: 'inline',
+      icon: Rows3,
+      short: 'Below',
+      long: 'English under each sentence',
+    },
+    {
+      value: 'parallel',
+      icon: Columns2,
+      short: 'Side',
+      long: 'English in a parallel column',
+    },
   ];
 
   return (
-    <div
-      className="inline-flex items-center rounded-md border border-border bg-background overflow-hidden"
-      role="group"
-      aria-label="Translation display mode"
-    >
-      <div className="flex items-center gap-1 px-2 text-xs text-muted-foreground">
+    <div className="inline-flex items-center gap-2">
+      <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         <Languages className="h-3.5 w-3.5" />
+        <span>English:</span>
         {isLoading && <Loader2 className="h-3 w-3 animate-spin" />}
       </div>
-      {opts.map(({ value, icon: Icon, label }) => {
-        const active = mode === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onChange(value)}
-            title={label}
-            aria-label={label}
-            aria-pressed={active}
-            className={cn(
-              'px-2 py-1.5 transition-colors',
-              active ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:bg-muted'
-            )}
-          >
-            <Icon className="h-4 w-4" />
-          </button>
-        );
-      })}
+      <div
+        className="inline-flex items-center rounded-md border border-border bg-background overflow-hidden"
+        role="group"
+        aria-label="Translation display mode"
+      >
+        {opts.map(({ value, icon: Icon, short, long }) => {
+          const active = mode === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onChange(value)}
+              title={long}
+              aria-label={long}
+              aria-pressed={active}
+              className={cn(
+                'flex items-center gap-1 px-2 py-1.5 text-xs transition-colors',
+                active ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:bg-muted'
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{short}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

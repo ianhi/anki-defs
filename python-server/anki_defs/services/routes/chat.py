@@ -19,7 +19,6 @@ from ._helpers import (
     compute_cost,
     format_http_error,
     parse_cards_with_healing,
-    parse_json_with_healing,
     sse_event,
     sse_stream,
 )
@@ -29,47 +28,6 @@ log = logging.getLogger(__name__)
 
 # Mirrors shared/types.ts MAX_LEMMA_BATCH_FORMS. Keep in sync.
 MAX_LEMMA_BATCH = 150
-
-
-def _lemmatize_batch_impl(
-    forms: list[dict[str, str]],
-    language: dict[str, Any] | None,
-) -> tuple[dict[str, str], dict[str, Any] | None]:
-    """Lemmatize a batch of (surface, sentence?) forms via one AI call.
-
-    Returns ``(lemmas, usage)`` where ``lemmas`` maps surface → lemma.
-    Surfaces that fail to parse fall back to themselves. Used both by the
-    ``/api/chat/lemmatize-batch`` endpoint and the comprehensibility
-    orchestrator.
-    """
-    system_prompt, user_message = ai.get_lemmatize_batch_prompt(forms, language)
-    result = ai.get_json_completion(system_prompt, user_message)
-    raw_response = result.get("text", "")
-    usage = result.get("usage")
-    if usage:
-        session.record_usage(usage, compute_cost(usage))
-
-    try:
-        parsed = parse_json_with_healing(raw_response)
-    except (json.JSONDecodeError, ValueError):
-        log.error("lemmatize-batch: JSON parse failed even after healing")
-        parsed = None
-
-    ai_lemmas: dict[str, str] = {}
-    if isinstance(parsed, dict):
-        candidate = parsed.get("lemmas")
-        if isinstance(candidate, dict):
-            for k, v in candidate.items():
-                if isinstance(k, str) and isinstance(v, str):
-                    ai_lemmas[k] = v
-
-    lemmas: dict[str, str] = {}
-    for entry in forms:
-        surface = entry.get("surface", "")
-        if not surface:
-            continue
-        lemmas[surface] = ai_lemmas.get(surface) or surface
-    return lemmas, usage
 
 
 def register(app: Any, anki: AnkiBackend) -> None:
@@ -168,7 +126,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             settings = get_settings()
             target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
             language = ai.get_language_for_deck(target_deck)
-            lemmas, usage = _lemmatize_batch_impl(forms, language)
+            lemmas, usage = ai.lemmatize_batch(forms, language)
             return {"lemmas": lemmas, "usage": usage}
         except httpx.HTTPError as e:
             log.error("lemmatize_batch HTTP error: %s", e)

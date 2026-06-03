@@ -433,6 +433,51 @@ def get_lemmatize_batch_prompt(
     return system_prompt, user_message
 
 
+def lemmatize_batch(
+    forms: list[dict[str, str]],
+    language: dict[str, Any] | None,
+) -> tuple[dict[str, str], dict[str, Any] | None]:
+    """Lemmatize a batch of (surface, sentence?) forms via one AI call.
+
+    Returns ``(lemmas, usage)`` mapping surface → lemma. Surfaces the AI
+    drops fall back to themselves. Usage is recorded to session for
+    cost tracking.
+    """
+    # Local imports to avoid pulling route helpers into services/ai.py
+    # at module load (would create a cycle since chat.py imports ai).
+    from . import session
+    from .routes._helpers import compute_cost, parse_json_with_healing
+
+    system_prompt, user_message = get_lemmatize_batch_prompt(forms, language)
+    result = get_json_completion(system_prompt, user_message)
+    raw_response = result.get("text", "")
+    usage = result.get("usage")
+    if usage:
+        session.record_usage(usage, compute_cost(usage))
+
+    try:
+        parsed = parse_json_with_healing(raw_response)
+    except (json.JSONDecodeError, ValueError):
+        log.error("lemmatize_batch: JSON parse failed even after healing")
+        parsed = None
+
+    ai_lemmas: dict[str, str] = {}
+    if isinstance(parsed, dict):
+        candidate = parsed.get("lemmas")
+        if isinstance(candidate, dict):
+            for k, v in candidate.items():
+                if isinstance(k, str) and isinstance(v, str):
+                    ai_lemmas[k] = v
+
+    lemmas: dict[str, str] = {}
+    for entry in forms:
+        surface = entry.get("surface", "")
+        if not surface:
+            continue
+        lemmas[surface] = ai_lemmas.get(surface) or surface
+    return lemmas, usage
+
+
 def get_translate_passage_prompt(
     sentences: list[str],
     passage: str,

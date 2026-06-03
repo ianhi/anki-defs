@@ -23,17 +23,17 @@ import type {
   LemmatizeBatchRequest,
   LemmatizeBatchResponse,
   ComprehensibilityRequest,
-  ComprehensibilityResponse,
+  ComprehensibilityEvent,
 } from 'shared';
 export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
 
-async function* streamSSE(
+async function* streamSSE<E = SSEEvent>(
   url: string,
   body: unknown,
   signal?: AbortSignal
-): AsyncGenerator<SSEEvent, void, unknown> {
+): AsyncGenerator<E, void, unknown> {
   const response = await fetch(`${API_BASE}${url}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -66,7 +66,7 @@ async function* streamSSE(
         const data = line.slice(6);
         if (data === '[DONE]') return;
         try {
-          yield JSON.parse(data) as SSEEvent;
+          yield JSON.parse(data) as E;
         } catch {
           if (import.meta.env.DEV) console.debug('[API] Failed to parse SSE event:', data);
         }
@@ -189,11 +189,7 @@ export const ankiApi = {
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),
   sync: () => fetchJson<{ success: boolean }>('/anki/sync', { method: 'POST' }),
   comprehensibility: (req: ComprehensibilityRequest, signal?: AbortSignal) =>
-    fetchJson<ComprehensibilityResponse>('/anki/comprehensibility', {
-      method: 'POST',
-      body: JSON.stringify(req),
-      signal,
-    }),
+    streamSSE<ComprehensibilityEvent>('/anki/comprehensibility', req, signal),
   checkHealth: () => fetchJson<{ issues: NoteTypeIssue[] }>('/anki/health-check'),
   updateTemplates: (
     modelName: string,

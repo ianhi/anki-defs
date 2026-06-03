@@ -273,11 +273,27 @@ class TestLemmatizeBatch:
         assert resp.status_code == 400
 
 
+def _parse_sse_events(body: bytes | str) -> list[dict]:
+    """Parse an SSE response body into a list of {type, data} events."""
+    import json as _json
+
+    text = body.decode() if isinstance(body, bytes) else body
+    events: list[dict] = []
+    for chunk in text.split("\n\n"):
+        chunk = chunk.strip()
+        if not chunk.startswith("data:"):
+            continue
+        payload = chunk[len("data:"):].strip()
+        if payload:
+            events.append(_json.loads(payload))
+    return events
+
+
 class TestComprehensibility:
     def test_cache_hits_skip_ai(self, client, monkeypatch):
         from anki_defs.services import ai, anki_connect
 
-        # All surfaces are already in the cache → AI must NOT be called.
+        monkeypatch.setattr(anki_connect, "refresh_word_cache_for", lambda *a, **k: None)
         monkeypatch.setattr(
             anki_connect, "get_cached_words", lambda deck: {"বাজার", "যাওয়া"}
         )
@@ -297,16 +313,17 @@ class TestComprehensibility:
         )
         assert resp.status_code == 200
         assert called["ai"] is False
-        assert resp.json["total"] == 2
-        assert resp.json["knownCount"] == 2
-        assert resp.json["unknownSurfaces"] == []
+        events = _parse_sse_events(resp.body)
+        assert any(e["type"] == "cache_check" and e["data"]["cacheKnown"] == 2 for e in events)
+        done = next(e for e in events if e["type"] == "done")
+        assert done["data"]["total"] == 2
+        assert done["data"]["knownCount"] == 2
+        assert done["data"]["unknownSurfaces"] == []
 
     def test_lemmatizes_misses_then_rechecks_cache(self, client, monkeypatch):
         from anki_defs.services import ai, anki_connect
 
-        # বাজার is in the cache as a lemma. বাজারে is the inflected surface
-        # that should be lemmatized → বাজার → matches the cache. যাচ্ছি's
-        # lemma যাওয়া is NOT in the cache, so it stays unknown.
+        monkeypatch.setattr(anki_connect, "refresh_word_cache_for", lambda *a, **k: None)
         monkeypatch.setattr(anki_connect, "get_cached_words", lambda deck: {"বাজার"})
 
         def fake_json(system, user):
@@ -327,10 +344,15 @@ class TestComprehensibility:
             },
         )
         assert resp.status_code == 200
-        assert resp.json["total"] == 2
-        assert resp.json["knownCount"] == 1
-        assert resp.json["unknownSurfaces"] == ["যাচ্ছি"]
-        assert resp.json["lemmas"]["বাজারে"] == "বাজার"
+        events = _parse_sse_events(resp.body)
+        cache = next(e for e in events if e["type"] == "cache_check")
+        assert cache["data"]["cacheKnown"] == 0
+        assert cache["data"]["needingAi"] == 2
+        done = next(e for e in events if e["type"] == "done")
+        assert done["data"]["total"] == 2
+        assert done["data"]["knownCount"] == 1
+        assert done["data"]["unknownSurfaces"] == ["যাচ্ছি"]
+        assert done["data"]["lemmas"]["বাজারে"] == "বাজার"
 
     def test_rejects_empty_forms(self, client):
         resp = client.post_json(

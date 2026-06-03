@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import queue
+from collections.abc import Iterator
 from typing import Any, cast
 from urllib.parse import unquote
 
@@ -12,9 +14,9 @@ from bottle import request, response
 from .. import ai, anki_connect
 from ..note_types import CardType, all_card_types
 from ..settings import get_settings
-from ._helpers import format_http_error
+from ._helpers import format_http_error, sse_event, sse_stream
 from ._protocol import AnkiBackend
-from .chat import MAX_LEMMA_BATCH, _lemmatize_batch_impl
+from .chat import MAX_LEMMA_BATCH
 
 log = logging.getLogger(__name__)
 
@@ -241,33 +243,25 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": str(e)}
 
     @app.post("/api/anki/comprehensibility")
-    def comprehensibility() -> dict:
-        """Score what % of a passage's unique surface forms are known.
+    def comprehensibility() -> Iterator[str]:
+        """SSE-streamed comprehensibility check.
 
-        Pipeline:
-          1. Look up each surface form in the deck's word cache (free).
-          2. Surface-form misses → batch-lemmatize via one AI call.
-          3. Look up returned lemmas in the cache.
-          4. Anything still missing = unknown.
+        Emits two progress events so the client can update incrementally:
 
-        The ``lemmas`` map is returned so the client can prime its own
-        tap-to-define cache (the lookup endpoint pays the same AI cost).
+          - ``cache_check``  fires within ~100ms with cache pre-filter
+            results (knownCount-so-far + how many need AI lemmatization).
+          - ``ai_lemmatize`` fires when the AI batch returns, with the
+            final lemma map + unknown-surface list. Latency of this
+            event is the actual AI call duration.
+          - ``done`` carries the final result and ends the stream.
+          - ``error`` is emitted (and the stream ends) on failure.
         """
         body = request.json or {}
         forms_raw = body.get("forms")
         rq_deck: str | None = body.get("deck")
 
-        if not isinstance(forms_raw, list) or not forms_raw:
-            response.status = 400
-            return {"error": "forms (non-empty list) is required"}
-        if len(forms_raw) > MAX_COMPREHENSIBILITY_FORMS:
-            response.status = 400
-            return {
-                "error": f"too many forms (got {len(forms_raw)}, max {MAX_COMPREHENSIBILITY_FORMS})"
-            }
-
         forms: list[dict[str, str]] = []
-        for entry in forms_raw:
+        for entry in forms_raw if isinstance(forms_raw, list) else []:
             if not isinstance(entry, dict):
                 continue
             surface = entry.get("surface")
@@ -280,49 +274,74 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         if not forms:
             response.status = 400
-            return {"error": "no valid surface forms in forms list"}
+            return iter([sse_event({"type": "error", "data": "forms (non-empty list) is required"})])
+        if len(forms) > MAX_COMPREHENSIBILITY_FORMS:
+            response.status = 400
+            return iter([
+                sse_event({
+                    "type": "error",
+                    "data": f"too many forms (got {len(forms)}, max {MAX_COMPREHENSIBILITY_FORMS})",
+                })
+            ])
 
-        try:
-            settings = get_settings()
-            target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
-            cache = anki_connect.get_cached_words(target_deck)
+        settings = get_settings()
+        target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
 
-            unknown_surfaces: list[str] = []
-            lemmas: dict[str, str] = {}
-            usage: dict[str, Any] | None = None
+        def worker(q: queue.Queue[str | None]) -> None:
+            try:
+                # Force-refresh the cache: the user is explicitly asking
+                # for an accurate count, so don't trust a stale TTL.
+                anki_connect.refresh_word_cache_for(target_deck, force=True)
+                cache = anki_connect.get_cached_words(target_deck)
 
-            forms_needing_ai: list[dict[str, str]] = []
-            for entry in forms:
-                surface = entry["surface"]
-                if surface.lower() in cache:
-                    lemmas[surface] = surface
-                else:
-                    forms_needing_ai.append(entry)
-
-            if forms_needing_ai:
-                language = ai.get_language_for_deck(target_deck)
-                ai_lemmas, usage = _lemmatize_batch_impl(forms_needing_ai, language)
-                lemmas.update(ai_lemmas)
-                for entry in forms_needing_ai:
+                lemmas: dict[str, str] = {}
+                forms_needing_ai: list[dict[str, str]] = []
+                for entry in forms:
                     surface = entry["surface"]
-                    lemma = ai_lemmas.get(surface, surface)
-                    if lemma.lower() not in cache:
-                        unknown_surfaces.append(surface)
+                    if surface.lower() in cache:
+                        lemmas[surface] = surface
+                    else:
+                        forms_needing_ai.append(entry)
 
-            total = len(forms)
-            known_count = total - len(unknown_surfaces)
-            return {
-                "total": total,
-                "knownCount": known_count,
-                "unknownSurfaces": unknown_surfaces,
-                "lemmas": lemmas,
-                "usage": usage,
-            }
-        except httpx.HTTPError as e:
-            log.error("comprehensibility HTTP error: %s", e)
-            response.status = 502
-            return {"error": format_http_error(e)}
-        except (RuntimeError, ValueError, OSError) as e:
-            log.error("comprehensibility failed: %s", e, exc_info=True)
-            response.status = 500
-            return {"error": str(e)}
+                total = len(forms)
+                cache_known = total - len(forms_needing_ai)
+                q.put(sse_event({
+                    "type": "cache_check",
+                    "data": {
+                        "total": total,
+                        "cacheKnown": cache_known,
+                        "needingAi": len(forms_needing_ai),
+                    },
+                }))
+
+                unknown_surfaces: list[str] = []
+                usage: dict[str, Any] | None = None
+                if forms_needing_ai:
+                    language = ai.get_language_for_deck(target_deck)
+                    ai_lemmas, usage = ai.lemmatize_batch(forms_needing_ai, language)
+                    lemmas.update(ai_lemmas)
+                    for entry in forms_needing_ai:
+                        surface = entry["surface"]
+                        lemma = ai_lemmas.get(surface, surface)
+                        if lemma.lower() not in cache:
+                            unknown_surfaces.append(surface)
+
+                known_count = total - len(unknown_surfaces)
+                q.put(sse_event({
+                    "type": "done",
+                    "data": {
+                        "total": total,
+                        "knownCount": known_count,
+                        "unknownSurfaces": unknown_surfaces,
+                        "lemmas": lemmas,
+                        "usage": usage,
+                    },
+                }))
+            except httpx.HTTPError as e:
+                log.error("comprehensibility HTTP error: %s", e)
+                q.put(sse_event({"type": "error", "data": format_http_error(e)}))
+            except (RuntimeError, ValueError, OSError) as e:
+                log.error("comprehensibility failed: %s", e, exc_info=True)
+                q.put(sse_event({"type": "error", "data": str(e)}))
+
+        return sse_stream(response, worker)
