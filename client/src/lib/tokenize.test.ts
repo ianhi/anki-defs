@@ -147,6 +147,33 @@ describe('Indic-segmenter probe and fallback', () => {
     FakeSegmenter.mockRestore();
   });
 
+  it('uses Intl.Segmenter for CJK passages even if Indic probe is broken (regex would collapse runs)', () => {
+    // Simulate broken Indic + CJK passage. Regex would collapse "中国学生"
+    // into a single token; Intl.Segmenter should split it.
+    const realSegmenter = Intl.Segmenter;
+    const spy = vi
+      .spyOn(Intl, 'Segmenter')
+      .mockImplementation(function (this: unknown, locale, options) {
+        const real = new realSegmenter(locale, options);
+        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+          return {
+            segment: (input: string) =>
+              [...real.segment(input)].filter((s) => s.segment !== 'তথা')[Symbol.iterator](),
+          } as unknown as Intl.Segmenter;
+        }
+        return real;
+      });
+    _resetIndicProbeForTests();
+    expect(indicSegmenterWorks()).toBe(false);
+
+    // Chinese passage. Node's Intl.Segmenter handles it.
+    const { tokens } = tokenizePassage('我是学生', 'zh-CN');
+    // Multiple tokens, NOT one giant "我是学生".
+    expect(tokens.length).toBeGreaterThan(1);
+    expect(tokens.map((t) => t.text).join('')).toContain('学生');
+    spy.mockRestore();
+  });
+
   it('uses Intl.Segmenter (not regex) for non-Indic passages even if Indic probe is broken', () => {
     // Force the probe to "broken" state without breaking real Segmenter.
     const realSegmenter = Intl.Segmenter;

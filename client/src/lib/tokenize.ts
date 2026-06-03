@@ -61,6 +61,16 @@ const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
 // Telugu (0C00–0C7F), Kannada (0C80–0CFF), Malayalam (0D00–0D7F).
 const INDIC_RE = /[ऀ-ൿ]/;
 
+// Scripts where words are NOT whitespace-separated. The regex fallback
+// would collapse a whole run into a single token here (e.g. "中国学生"
+// becomes one token instead of "中国" + "学生"). For these scripts we
+// MUST use Intl.Segmenter even if its output is imperfect — anything is
+// better than a 100-character single token. Covers:
+//   CJK Unified Ideographs (Han), Hiragana, Katakana, Hangul,
+//   CJK symbols & punctuation, Thai, Lao, Khmer, Myanmar.
+const NON_WHITESPACE_SCRIPT_RE =
+  /[　-ヿ㐀-䶿一-鿿가-힯฀-๿຀-໿ក-៿က-႟]/;
+
 let _indicSegmenterWorksCache: boolean | null = null;
 
 /**
@@ -154,9 +164,19 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
   }
 
   // Pick word-segmentation strategy once for the whole passage.
+  //
+  //   1. Intl.Segmenter unavailable  → regex (only option)
+  //   2. Passage has CJK/Thai/etc.   → Intl.Segmenter (regex would collapse
+  //      whole runs without whitespace into a single useless token)
+  //   3. Passage has Indic & probe failed → regex (recovers dropped words
+  //      like তথা on Firefox)
+  //   4. Otherwise                   → Intl.Segmenter (the better path)
   const segmenterAvailable = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+  const hasNonWhitespaceScript = NON_WHITESPACE_SCRIPT_RE.test(passage);
   const hasIndic = INDIC_RE.test(passage);
-  const useRegex = !segmenterAvailable || (hasIndic && !indicSegmenterWorks());
+  const useRegex =
+    !segmenterAvailable ||
+    (!hasNonWhitespaceScript && hasIndic && !indicSegmenterWorks());
 
   const tokens: ReaderToken[] = [];
   for (let i = 0; i < sentences.length; i++) {
