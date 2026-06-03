@@ -38,6 +38,20 @@ export interface RelemmatizeResponse {
   definition: string;
 }
 
+// Reader passage translation
+export const MAX_TRANSLATE_BATCH_SENTENCES = 50;
+
+export interface TranslatePassageRequest {
+  sentences: string[];
+  passage?: string;
+  language?: string;
+}
+
+export interface TranslatePassageResponse {
+  translations: string[];
+  usage?: TokenUsage;
+}
+
 // Distractor for MC cloze cards
 export interface Distractor {
   word: string;

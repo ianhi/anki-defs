@@ -32,6 +32,9 @@ export interface SentenceRange {
   start: number;
   /** Exclusive end char index into the original passage. */
   end: number;
+  /** Word-like tokens within this sentence, pre-grouped so consumers
+   *  don't need to filter the flat `tokens` list per sentence. */
+  tokens: ReaderToken[];
 }
 
 export interface ReaderToken {
@@ -83,7 +86,6 @@ const INDIC_RE = /[ऀ-ൿ]/;
 // better than a 100-character single token. Covers:
 //   CJK Unified Ideographs (Han), Hiragana, Katakana, Hangul,
 //   CJK symbols & punctuation, Thai, Lao, Khmer, Myanmar.
-// eslint-disable-next-line no-misleading-character-class
 const NON_WHITESPACE_SCRIPT_RE = new RegExp(
   '[' +
     '　-〿' + // CJK symbols & punctuation (incl. ideographic space)
@@ -183,11 +185,12 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
         text: seg.segment,
         start: seg.index,
         end: seg.index + seg.segment.length,
+        tokens: [],
       });
     }
   }
   if (sentences.length === 0) {
-    sentences.push({ text: passage, start: 0, end: passage.length });
+    sentences.push({ text: passage, start: 0, end: passage.length, tokens: [] });
   }
 
   // Pick word-segmentation strategy once for the whole passage.
@@ -211,13 +214,15 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
     const hits = useRegex ? wordsByRegex(sentence.text) : wordsBySegmenter(sentence.text, locale);
     for (const hit of hits) {
       const absStart = sentence.start + hit.index;
-      tokens.push({
+      const token: ReaderToken = {
         text: hit.text,
         start: absStart,
         end: absStart + hit.text.length,
         sentenceIndex: i,
         isWordLike: true,
-      });
+      };
+      tokens.push(token);
+      sentence.tokens.push(token);
     }
   }
 

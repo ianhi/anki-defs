@@ -18,7 +18,8 @@ import type {
   PdfScoutResponse,
   PdfExtractRequest,
   TtsVoiceInfo,
-  TokenUsage,
+  TranslatePassageRequest,
+  TranslatePassageResponse,
 } from 'shared';
 export type { TtsVoiceInfo };
 
@@ -231,14 +232,11 @@ export const chatApi = {
 
 // Translation API
 export const translateApi = {
-  passage: (request: {
-    sentences: string[];
-    passage?: string;
-    language?: string;
-  }): Promise<{ translations: string[]; usage?: TokenUsage }> =>
-    fetchJson<{ translations: string[]; usage?: TokenUsage }>('/translate/passage', {
+  passage: (req: TranslatePassageRequest, signal?: AbortSignal) =>
+    fetchJson<TranslatePassageResponse>('/translate/passage', {
       method: 'POST',
-      body: JSON.stringify(request),
+      body: JSON.stringify(req),
+      signal,
     }),
 };
 

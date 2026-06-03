@@ -132,7 +132,7 @@ describe('capSentenceAroundToken', () => {
     const filler = 'বিরাম '.repeat(100);
     const passage = `${filler}ক্ষমা ${filler}`;
     const tokenStart = filler.length;
-    const sentence = { text: passage, start: 0, end: passage.length };
+    const sentence = { text: passage, start: 0, end: passage.length, tokens: [] };
     const token = {
       text: 'ক্ষমা',
       start: tokenStart,

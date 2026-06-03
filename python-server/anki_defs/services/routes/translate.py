@@ -9,10 +9,13 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai
-from ._helpers import format_http_error
+from .. import ai, session
+from ._helpers import compute_cost, format_http_error, parse_json_with_healing
 
 log = logging.getLogger(__name__)
+
+# Mirrors shared/types.ts MAX_TRANSLATE_BATCH_SENTENCES. Keep in sync.
+MAX_BATCH = 50
 
 
 def register(app: Any) -> None:
@@ -23,25 +26,18 @@ def register(app: Any) -> None:
         passage: str = body.get("passage", "")
         language_code: str | None = body.get("language")
 
-        if not isinstance(sentences, list) or not sentences:
+        if not isinstance(sentences, list) or not sentences or not all(
+            isinstance(s, str) for s in sentences
+        ):
             response.status = 400
-            return {"error": "sentences (non-empty list) is required"}
-        if not all(isinstance(s, str) for s in sentences):
-            response.status = 400
-            return {"error": "every sentence must be a string"}
-        if len(sentences) > 50:
-            # Cap batch size — keeps prompt cost bounded and quality high.
+            return {"error": "sentences must be a non-empty list of strings"}
+        if len(sentences) > MAX_BATCH:
             response.status = 400
             return {
-                "error": f"too many sentences (got {len(sentences)}, max 50)"
+                "error": f"too many sentences (got {len(sentences)}, max {MAX_BATCH})"
             }
 
-        # Resolve language. Falls back to default deck's language if unset.
-        language = (
-            ai.get_language_by_code(language_code)
-            if language_code
-            else None
-        )
+        language = ai.get_language_by_code(language_code) if language_code else None
 
         try:
             system_prompt, user_message = ai.get_translate_passage_prompt(
@@ -53,10 +49,13 @@ def register(app: Any) -> None:
             raw_response = result.get("text", "")
             usage = result.get("usage")
 
+            if usage:
+                session.record_usage(usage, compute_cost(usage))
+
             try:
-                parsed = ai.parse_json_response(raw_response)
-            except (json.JSONDecodeError, ValueError) as e:
-                log.error("translate_passage: failed to parse AI response: %s", e)
+                parsed = parse_json_with_healing(raw_response)
+            except (json.JSONDecodeError, ValueError):
+                log.error("translate_passage: AI JSON parse failed even after healing")
                 response.status = 502
                 return {"error": "AI returned malformed JSON"}
 
@@ -69,9 +68,9 @@ def register(app: Any) -> None:
                 response.status = 502
                 return {"error": "AI response missing translations list"}
 
-            # Coerce all entries to strings. Pad or truncate to match input
-            # length so the client can blindly index by sentenceIndex.
             translations = [str(t) if t is not None else "" for t in translations]
+            # Pad/truncate to input length so the client can index by sentenceIndex
+            # without bounds checks.
             if len(translations) < len(sentences):
                 translations.extend([""] * (len(sentences) - len(translations)))
             elif len(translations) > len(sentences):

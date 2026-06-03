@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import React from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import Markdown from 'react-markdown';
@@ -14,6 +14,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import type { CardPreview as CardPreviewType } from 'shared';
+import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
 import { chatApi, translateApi } from '@/lib/api';
 import { createLogger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
@@ -30,12 +31,8 @@ import { CardPreview } from './CardPreview';
 const log = createLogger('Reader');
 
 type TranslationMode = 'off' | 'inline' | 'parallel';
+type ParallelSide = 'source' | 'translation';
 
-/**
- * Cached translation result. We persist the bound passage + language so we
- * can invalidate on edit: if the live passage/language no longer matches
- * what was translated, the cache is ignored.
- */
 interface TranslationCache {
   passage: string;
   language: string;
@@ -58,9 +55,6 @@ interface ReaderStore extends ReaderPersistedState {
   reset: () => void;
 }
 
-// Default test passage so the textarea isn't empty on first load.
-// Real Bangla Wikipedia text — confirmed to tokenize correctly (verified
-// in tokenize.test.ts and against তথা at index 60).
 const DEFAULT_TEST_PASSAGE =
   'চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ। চর্যার রচনার সঠিক সময়কাল নিয়ে ইতিহাস গবেষকদের মধ্যে মতবিরোধ আছে। বৌদ্ধ ধর্মের গূঢ় অর্থ সাংকেতিক রূপের আশ্রয়ে ব্যাখ্যার উদ্দেশ্যেই তাঁরা পদগুলি রচনা করেছিলেন। বাংলা সাধন সংগীতের শাখাটির সূত্রপাতও এই চর্যাপদ থেকেই হয়। এই বিবেচনায় এটি ধর্মগ্রন্থজাতীয় রচনা। একই সঙ্গে সমকালীন বাংলার সামাজিক ও প্রাকৃতিক চিত্রাবলি এই পদগুলিতে উজ্জ্বল। এর সাহিত্যগুণ আজও চিত্তাকর্ষক।';
 
@@ -71,9 +65,7 @@ const useReaderStore = create<ReaderStore>()(
       isReading: false,
       translationMode: 'off',
       translationCache: null,
-      setPassage: (passage) =>
-        // Editing the passage invalidates any cached translations.
-        set({ passage, translationCache: null }),
+      setPassage: (passage) => set({ passage, translationCache: null }),
       setIsReading: (isReading) => set({ isReading }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
@@ -137,40 +129,38 @@ export function Reader({ onBack }: ReaderProps) {
   const [lookup, setLookup] = useState<LookupState | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
-  // Mobile-only sub-toggle for parallel mode: which column is currently shown.
-  const [mobileParallelSide, setMobileParallelSide] = useState<'source' | 'translation'>('source');
-  // Cache of completed lookups, keyed by tokenStart. Re-tapping the same
-  // word in the same passage skips the API call entirely. Cleared on
-  // passage edit.
   const cacheRef = useRef<Map<number, LookupState>>(new Map());
-  // History of word lookups, newest first. Each entry is the tokenStart key
-  // (which can be resolved back to a token + cached result).
   const [history, setHistory] = useState<number[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
+  const translateControllerRef = useRef<AbortController | null>(null);
 
-  // Tokenize when entering reading mode (or when passage / language changes).
   const tokenized: TokenizeResult = useMemo(() => {
     if (!isReading || !passage) return { sentences: [], tokens: [] };
     return tokenizePassage(passage, language);
   }, [isReading, passage, language]);
 
-  // Script-mismatch warning (memoized — passage is the heavy input).
+  // Lookup cache is keyed by absolute char offset, which becomes meaningless
+  // when the passage text changes (same offset = different word). Clear on
+  // any passage/language change so a re-tap can't return a stale result.
+  useEffect(() => {
+    cacheRef.current.clear();
+    setHistory([]);
+    setLookup(null);
+  }, [passage, language]);
+
   const mismatchWarning = useMemo(
     () =>
       passage.trim().length >= 5 ? checkScriptMismatch(passage, expectedScript, defaultDeck) : null,
     [passage, expectedScript, defaultDeck]
   );
 
-  // Abort any in-flight stream when leaving Reader.
   useEffect(() => {
     return () => {
       controllerRef.current?.abort();
+      translateControllerRef.current?.abort();
     };
   }, []);
 
-  // Compute the translation array (or null if we have no cache aligned to
-  // the current passage/language). We DON'T trust the cache if the passage
-  // or language has changed.
   const translations = useMemo<string[] | null>(() => {
     if (!translationCache) return null;
     if (translationCache.passage !== passage) return null;
@@ -181,15 +171,11 @@ export function Reader({ onBack }: ReaderProps) {
     return translationCache.translations;
   }, [translationCache, passage, language, tokenized.sentences.length]);
 
-  // Lazy-load translations the first time the user enables a translation
-  // mode (or after invalidation). Bounded by sentence count to keep prompt
-  // costs sane.
   useEffect(() => {
     if (translationMode === 'off') return;
     if (translations !== null) return;
     if (!isReading) return;
     if (tokenized.sentences.length === 0) return;
-    if (isTranslating) return;
     if (!language) {
       setTranslationError(
         'No language is configured for this deck. Set one in Settings before enabling translation.'
@@ -199,24 +185,22 @@ export function Reader({ onBack }: ReaderProps) {
 
     const sentenceTexts = tokenized.sentences.map((s) => s.text.trim()).filter(Boolean);
     if (sentenceTexts.length === 0) return;
-    // Server-side cap is 50. Mirror it client-side so we can give a clearer
-    // error rather than the generic 400.
-    if (sentenceTexts.length > 50) {
+    if (sentenceTexts.length > MAX_TRANSLATE_BATCH_SENTENCES) {
       setTranslationError(
-        `This passage has ${sentenceTexts.length} sentences; the translator caps at 50. Edit it shorter or split it up.`
+        `This passage has ${sentenceTexts.length} sentences; the translator caps at ${MAX_TRANSLATE_BATCH_SENTENCES}. Edit it shorter or split it up.`
       );
       return;
     }
 
+    translateControllerRef.current?.abort();
+    const controller = new AbortController();
+    translateControllerRef.current = controller;
     setIsTranslating(true);
     setTranslationError(null);
     translateApi
-      .passage({
-        sentences: sentenceTexts,
-        passage,
-        language,
-      })
+      .passage({ sentences: sentenceTexts, passage, language }, controller.signal)
       .then((result) => {
+        if (controller.signal.aborted) return;
         setTranslationCache({
           passage,
           language,
@@ -225,10 +209,17 @@ export function Reader({ onBack }: ReaderProps) {
         });
       })
       .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
         log.error('Translate failed', err);
         setTranslationError(err instanceof Error ? err.message : 'Translation failed');
       })
-      .finally(() => setIsTranslating(false));
+      .finally(() => {
+        if (translateControllerRef.current === controller) {
+          translateControllerRef.current = null;
+        }
+        if (!controller.signal.aborted) setIsTranslating(false);
+      });
   }, [
     translationMode,
     translations,
@@ -236,7 +227,6 @@ export function Reader({ onBack }: ReaderProps) {
     tokenized.sentences,
     passage,
     language,
-    isTranslating,
     setTranslationCache,
   ]);
 
@@ -365,8 +355,6 @@ export function Reader({ onBack }: ReaderProps) {
 
   const handleHistoryTap = useCallback(
     (tokenStart: number) => {
-      // Same as token tap, but always uses the cache (history entries
-      // always have a cached result).
       handleTokenTap(tokenStart);
     },
     [handleTokenTap]
@@ -379,15 +367,12 @@ export function Reader({ onBack }: ReaderProps) {
       if (!token) return;
       const sentence = tokenized.sentences[token.sentenceIndex];
       const sentenceText = sentence ? capSentenceAroundToken(passage, sentence, token) : token.text;
-      // Bypass cache on retry.
       cacheRef.current.delete(token.start);
       void runLookup(token.start, token.text, sentenceText, context);
     },
     [lookup, tokenized, passage, runLookup]
   );
 
-  // Resolve a tokenStart to a display label for history chips. Prefer the
-  // live token (handles passages that change), fall back to the cached word.
   const tokenWordFor = useCallback(
     (tokenStart: number): string => {
       const tok = tokenized.tokens.find((t) => t.start === tokenStart);
@@ -441,8 +426,6 @@ export function Reader({ onBack }: ReaderProps) {
     );
   }
 
-  // Sheet expanded when a lookup is active; collapsed otherwise so the
-  // bottom of the passage stays tappable on mobile.
   const isPanelExpanded = lookup !== null;
 
   return (
@@ -450,8 +433,6 @@ export function Reader({ onBack }: ReaderProps) {
       <div
         className={cn(
           'flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6',
-          // Reserve bottom space only when the sheet is expanded so collapsed
-          // state doesn't gate the lower text from being tapped.
           isPanelExpanded ? 'pb-[52vh] md:pb-6 md:pr-[360px]' : 'pb-24 md:pb-6 md:pr-[360px]'
         )}
       >
@@ -487,16 +468,12 @@ export function Reader({ onBack }: ReaderProps) {
                 className="mt-1"
                 onClick={() => {
                   setTranslationError(null);
-                  // Force re-fetch by clearing cache.
                   setTranslationCache(null);
                 }}
               >
                 Retry
               </Button>
             </div>
-          )}
-          {translationMode === 'parallel' && (
-            <MobileParallelToggle side={mobileParallelSide} onChange={setMobileParallelSide} />
           )}
           <SentenceView
             passage={passage}
@@ -506,7 +483,6 @@ export function Reader({ onBack }: ReaderProps) {
             translationMode={translationMode}
             translations={translations}
             isTranslating={isTranslating}
-            mobileParallelSide={mobileParallelSide}
           />
         </div>
       </div>
@@ -547,21 +523,22 @@ interface TokenizedViewProps {
 
 interface TokenProps {
   text: string;
+  tokenStart: number;
   isActive: boolean;
   isAdded: boolean;
-  onTap: () => void;
+  onTokenTap: (tokenStart: number) => void;
 }
 
-function Token({ text, isActive, isAdded, onTap }: TokenProps) {
+const Token = memo(function Token({ text, tokenStart, isActive, isAdded, onTokenTap }: TokenProps) {
   return (
     <span
       role="button"
       tabIndex={0}
-      onClick={onTap}
+      onClick={() => onTokenTap(tokenStart)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onTap();
+          onTokenTap(tokenStart);
         }
       }}
       className={cn(
@@ -577,51 +554,12 @@ function Token({ text, isActive, isAdded, onTap }: TokenProps) {
       {text}
     </span>
   );
-}
+});
 
 interface SentenceViewProps extends TokenizedViewProps {
   translationMode: TranslationMode;
   translations: string[] | null;
   isTranslating: boolean;
-  mobileParallelSide: 'source' | 'translation';
-}
-
-/**
- * Build the React nodes for one sentence's tokens, preserving whitespace
- * and punctuation between word tokens.
- */
-function renderSentenceTokens(
-  passage: string,
-  sentenceStart: number,
-  sentenceEnd: number,
-  sentenceIndex: number,
-  tokenized: TokenizeResult,
-  activeTokenStart: number | null,
-  addedWords: Set<string>,
-  onTokenTap: (tokenStart: number) => void
-): React.ReactNode[] {
-  const nodes: React.ReactNode[] = [];
-  let cursor = sentenceStart;
-  for (const tok of tokenized.tokens) {
-    if (tok.sentenceIndex !== sentenceIndex) continue;
-    if (tok.start > cursor) {
-      nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, tok.start)}</span>);
-    }
-    nodes.push(
-      <Token
-        key={`tok-${tok.start}`}
-        text={tok.text}
-        isActive={activeTokenStart === tok.start}
-        isAdded={addedWords.has(tok.text.toLowerCase().trim())}
-        onTap={() => onTokenTap(tok.start)}
-      />
-    );
-    cursor = tok.end;
-  }
-  if (cursor < sentenceEnd) {
-    nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, sentenceEnd)}</span>);
-  }
-  return nodes;
 }
 
 function SentenceView({
@@ -632,7 +570,6 @@ function SentenceView({
   translationMode,
   translations,
   isTranslating,
-  mobileParallelSide,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
   const addedWords = useMemo(
@@ -640,103 +577,167 @@ function SentenceView({
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // No sentence boundaries (empty passage etc.) — fall back to a flat render.
   if (tokenized.sentences.length === 0) return null;
-
-  const showSource = translationMode !== 'parallel' || mobileParallelSide === 'source';
-  const showTranslation =
-    translationMode !== 'off' &&
-    (translationMode === 'inline' || mobileParallelSide === 'translation');
-
-  // Parallel mode on desktop = both columns visible. Mobile = one at a time
-  // controlled by mobileParallelSide. Tailwind md: breakpoint handles the
-  // override.
-  const isParallel = translationMode === 'parallel';
+  if (translationMode === 'parallel') {
+    return (
+      <ParallelView
+        passage={passage}
+        sentences={tokenized.sentences}
+        activeTokenStart={activeTokenStart}
+        addedWords={addedWords}
+        onTokenTap={onTokenTap}
+        translations={translations}
+        isTranslating={isTranslating}
+      />
+    );
+  }
 
   return (
-    <div
-      className={cn(
-        isParallel
-          ? // Mobile: stack. Desktop: 2-col grid with both visible.
-            'md:grid md:grid-cols-2 md:gap-x-6 md:gap-y-3'
-          : 'space-y-3'
-      )}
-    >
-      {tokenized.sentences.map((sentence, idx) => {
-        const sentenceNodes = renderSentenceTokens(
-          passage,
-          sentence.start,
-          sentence.end,
-          idx,
-          tokenized,
-          activeTokenStart,
-          addedWords,
-          onTokenTap
-        );
-        const translation = translations?.[idx];
-
-        if (isParallel) {
-          return (
-            <React.Fragment key={idx}>
-              {/* Source column */}
-              <div
-                className={cn(
-                  'whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground',
-                  // Mobile: hide source when user is viewing translation column.
-                  !showSource && 'hidden md:block'
-                )}
-              >
-                {sentenceNodes}
-              </div>
-              {/* Translation column */}
-              <div
-                className={cn(
-                  'text-base leading-relaxed text-muted-foreground',
-                  !showTranslation && 'hidden md:block'
-                )}
-              >
-                {translation ? (
-                  translation
-                ) : isTranslating ? (
-                  <SentenceLoadingShimmer />
-                ) : (
-                  <span className="italic opacity-50">—</span>
-                )}
-              </div>
-            </React.Fragment>
-          );
-        }
-
-        // Inline (or off) mode: stacked.
-        return (
-          <div key={idx} className="space-y-1">
-            <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
-              {sentenceNodes}
-            </div>
-            {translationMode === 'inline' && (
-              <div className="text-sm italic text-muted-foreground leading-relaxed pl-3 border-l-2 border-border">
-                {translation ? (
-                  translation
-                ) : isTranslating ? (
-                  <SentenceLoadingShimmer />
-                ) : (
-                  <span className="opacity-50">—</span>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+    <div className="space-y-3">
+      {tokenized.sentences.map((sentence, idx) => (
+        <div key={sentence.start} className="space-y-1">
+          <SentenceProse
+            passage={passage}
+            sentence={sentence}
+            activeTokenStart={activeTokenStart}
+            addedWords={addedWords}
+            onTokenTap={onTokenTap}
+          />
+          {translationMode === 'inline' && (
+            <TranslationCell
+              text={translations?.[idx]}
+              isTranslating={isTranslating}
+              className="text-sm italic text-muted-foreground leading-relaxed pl-3 border-l-2 border-border"
+            />
+          )}
+        </div>
+      ))}
     </div>
   );
 }
 
-function SentenceLoadingShimmer() {
+interface ParallelViewProps {
+  passage: string;
+  sentences: TokenizeResult['sentences'];
+  activeTokenStart: number | null;
+  addedWords: Set<string>;
+  onTokenTap: (tokenStart: number) => void;
+  translations: string[] | null;
+  isTranslating: boolean;
+}
+
+function ParallelView({
+  passage,
+  sentences,
+  activeTokenStart,
+  addedWords,
+  onTokenTap,
+  translations,
+  isTranslating,
+}: ParallelViewProps) {
+  const [mobileSide, setMobileSide] = useState<ParallelSide>('source');
+  const showSource = mobileSide === 'source';
+  const showTranslation = mobileSide === 'translation';
+
   return (
-    <span className="inline-flex items-center gap-2 text-muted-foreground/70">
-      <Loader2 className="h-3 w-3 animate-spin" />
-      <span className="text-xs">Translating…</span>
-    </span>
+    <>
+      <MobileParallelToggle side={mobileSide} onChange={setMobileSide} />
+      <div className="md:grid md:grid-cols-2 md:gap-x-6 md:gap-y-3">
+        {sentences.map((sentence, idx) => (
+          <Fragment key={sentence.start}>
+            <SentenceProse
+              passage={passage}
+              sentence={sentence}
+              activeTokenStart={activeTokenStart}
+              addedWords={addedWords}
+              onTokenTap={onTokenTap}
+              className={cn(!showSource && 'hidden md:block')}
+            />
+            <TranslationCell
+              text={translations?.[idx]}
+              isTranslating={isTranslating}
+              className={cn(
+                'text-base leading-relaxed text-muted-foreground',
+                !showTranslation && 'hidden md:block'
+              )}
+            />
+          </Fragment>
+        ))}
+      </div>
+    </>
+  );
+}
+
+interface SentenceProseProps {
+  passage: string;
+  sentence: TokenizeResult['sentences'][number];
+  activeTokenStart: number | null;
+  addedWords: Set<string>;
+  onTokenTap: (tokenStart: number) => void;
+  className?: string;
+}
+
+function SentenceProse({
+  passage,
+  sentence,
+  activeTokenStart,
+  addedWords,
+  onTokenTap,
+  className,
+}: SentenceProseProps) {
+  const nodes: ReactNode[] = [];
+  let cursor = sentence.start;
+  for (const tok of sentence.tokens) {
+    if (tok.start > cursor) {
+      nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, tok.start)}</span>);
+    }
+    nodes.push(
+      <Token
+        key={tok.start}
+        text={tok.text}
+        tokenStart={tok.start}
+        isActive={activeTokenStart === tok.start}
+        isAdded={addedWords.has(tok.text.toLowerCase().trim())}
+        onTokenTap={onTokenTap}
+      />
+    );
+    cursor = tok.end;
+  }
+  if (cursor < sentence.end) {
+    nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, sentence.end)}</span>);
+  }
+  return (
+    <div
+      className={cn(
+        'whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground',
+        className
+      )}
+    >
+      {nodes}
+    </div>
+  );
+}
+
+interface TranslationCellProps {
+  text: string | undefined;
+  isTranslating: boolean;
+  className?: string;
+}
+
+function TranslationCell({ text, isTranslating, className }: TranslationCellProps) {
+  return (
+    <div className={className}>
+      {text ? (
+        text
+      ) : isTranslating ? (
+        <span className="inline-flex items-center gap-2 text-muted-foreground/70">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          <span className="text-xs">Translating…</span>
+        </span>
+      ) : (
+        <span className="italic opacity-50">—</span>
+      )}
+    </div>
   );
 }
 
@@ -787,13 +788,11 @@ function TranslationModeToggle({ mode, isLoading, onChange }: TranslationModeTog
 }
 
 interface MobileParallelToggleProps {
-  side: 'source' | 'translation';
-  onChange: (side: 'source' | 'translation') => void;
+  side: ParallelSide;
+  onChange: (side: ParallelSide) => void;
 }
 
 function MobileParallelToggle({ side, onChange }: MobileParallelToggleProps) {
-  // Only visible on mobile (parallel = stacked-side-toggle there);
-  // on desktop both columns are shown so this is hidden.
   return (
     <div
       className="md:hidden inline-flex rounded-md border border-border overflow-hidden text-xs"
