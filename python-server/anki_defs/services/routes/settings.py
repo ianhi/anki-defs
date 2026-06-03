@@ -103,3 +103,23 @@ def register(app: Any) -> None:
     def list_tts_providers() -> dict:
         """Static metadata for every registered TTS provider — drives the UI."""
         return {"providers": tts.list_providers()}
+
+    @app.get("/api/tts/voices")
+    def list_tts_voices() -> dict:
+        """Available voices for a provider+locale, for the voice-picker UI.
+
+        Query params:
+        - ``provider`` (required): provider id (``google``, ``kurdishtts`` …).
+        - ``locale`` (required): BCP-47 code, e.g. ``es-US``.
+
+        Returns ``{"voices": [{id, displayName, gender, category}, ...]}``.
+        Providers without a discovery endpoint return ``[]`` — the UI then
+        falls back to the plain text input.
+        """
+        provider_id = request.query.get("provider") or ""
+        locale = request.query.get("locale") or ""
+        if not provider_id or not locale:
+            return {"voices": []}
+        return {
+            "voices": tts.list_available_voices(provider_id, locale)
+        }

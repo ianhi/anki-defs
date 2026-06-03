@@ -1,12 +1,19 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsApi, ttsApi, type TtsProviderInfo, type TtsProviderConfigField } from '@/lib/api';
+import {
+  settingsApi,
+  ttsApi,
+  type TtsProviderInfo,
+  type TtsProviderConfigField,
+  type TtsVoiceInfo,
+} from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useDecks, useLanguages, useNoteTypeHealth } from '@/hooks/useAnki';
 import { Input } from './ui/Input';
 import { Select } from './ui/Select';
 import { Label } from './ui/Label';
 import { Button } from './ui/Button';
+import { Badge } from './ui/Badge';
 import type {
   AIProvider,
   CardType,
@@ -435,6 +442,219 @@ function voicePlaceholder(providerId: string): string {
   return VOICE_PLACEHOLDER[providerId] ?? 'voice ids (comma-separated)';
 }
 
+// Tier display order — Chirp3 HD first because it's what learners want.
+// Categories not in this list sort alphabetically after.
+const TIER_ORDER = [
+  'Chirp3 HD',
+  'Chirp HD',
+  'Neural2',
+  'Studio',
+  'Polyglot',
+  'News',
+  'WaveNet',
+  'Standard',
+];
+
+function tierRank(category: string): number {
+  const idx = TIER_ORDER.indexOf(category);
+  return idx === -1 ? TIER_ORDER.length : idx;
+}
+
+function genderBadge(gender: TtsVoiceInfo['gender']): string {
+  if (gender === 'female') return '♀';
+  if (gender === 'male') return '♂';
+  return '';
+}
+
+interface VoicePickerProps {
+  providerId: TtsProviderId;
+  locale: string;
+  selected: string[];
+  onChange: (voices: string[]) => void;
+}
+
+// Curated 3F+3M pool, mirroring the deck-augment Spanish pipeline. Only
+// surfaces when all six are available for the locale.
+const CHIRP3_BALANCED_SET = ['Kore', 'Aoede', 'Sulafat', 'Charon', 'Fenrir', 'Orus'];
+
+function VoicePicker({ providerId, locale, selected, onChange }: VoicePickerProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['tts-voices', providerId, locale],
+    queryFn: () => ttsApi.getVoices(providerId, locale),
+    enabled: expanded,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+
+  const voices = useMemo(() => data?.voices ?? [], [data?.voices]);
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const toggle = (id: string) => {
+    const next = selectedSet.has(id) ? selected.filter((v) => v !== id) : [...selected, id];
+    onChange(next);
+  };
+
+  const { byCategory, categories } = useMemo(() => {
+    const map = new Map<string, TtsVoiceInfo[]>();
+    for (const v of voices) {
+      const list = map.get(v.category) ?? [];
+      list.push(v);
+      map.set(v.category, list);
+    }
+    const cats = Array.from(map.keys()).sort((a, b) => {
+      const r = tierRank(a) - tierRank(b);
+      return r !== 0 ? r : a.localeCompare(b);
+    });
+    return { byCategory: map, categories: cats };
+  }, [voices]);
+
+  const { chirp3, balancedVoices } = useMemo(() => {
+    const c = byCategory.get('Chirp3 HD') ?? [];
+    return {
+      chirp3: c,
+      balancedVoices: c.filter((v) => CHIRP3_BALANCED_SET.includes(v.displayName)).map((v) => v.id),
+    };
+  }, [byCategory]);
+
+  const pickBalanced = () => {
+    if (balancedVoices.length === 0) return;
+    const keepNonChirp3 = selected.filter((id) => !chirp3.some((v) => v.id === id));
+    onChange([...keepNonChirp3, ...balancedVoices]);
+  };
+
+  return (
+    <div className="ml-[1rem] space-y-1">
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {selected.map((id) => (
+            <Badge key={id} variant="secondary" className="gap-1 font-normal px-1.5 py-0.5">
+              {id}
+              <button
+                type="button"
+                onClick={() => onChange(selected.filter((v) => v !== id))}
+                className="opacity-60 hover:opacity-100"
+                aria-label={`Remove ${id}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="text-primary underline-offset-2 hover:underline"
+        >
+          {expanded ? 'Hide voices' : 'Browse voices'}
+        </button>
+        <span className="text-muted-foreground">·</span>
+        <button
+          type="button"
+          onClick={() => setShowRaw((s) => !s)}
+          className="text-muted-foreground hover:underline"
+        >
+          {showRaw ? 'Hide raw' : 'Edit as text'}
+        </button>
+      </div>
+
+      {showRaw && (
+        <Input
+          type="text"
+          value={selected.join(', ')}
+          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+            onChange(
+              e.target.value
+                .split(',')
+                .map((v) => v.trim())
+                .filter(Boolean)
+            )
+          }
+          placeholder={voicePlaceholder(providerId)}
+          className="text-xs"
+        />
+      )}
+
+      {expanded && (
+        <div className="rounded-md border border-border p-2 space-y-2">
+          {isLoading && <p className="text-xs text-muted-foreground">Loading voices…</p>}
+          {isError && (
+            <p className="text-xs text-destructive">
+              Couldn&apos;t load voices. Check your API key + provider availability.
+            </p>
+          )}
+          {!isLoading && !isError && voices.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No voices listed for <span className="font-mono">{locale}</span>. Use &quot;Edit as
+              text&quot; to enter voice ids manually.
+            </p>
+          )}
+          {balancedVoices.length === CHIRP3_BALANCED_SET.length && (
+            <button
+              type="button"
+              onClick={pickBalanced}
+              className="text-xs text-primary hover:underline"
+            >
+              Quick pick: balanced Chirp3 HD set (3F + 3M)
+            </button>
+          )}
+          {categories.map((cat) => {
+            const list = byCategory.get(cat) ?? [];
+            const allIds = list.map((v) => v.id);
+            const allSelected = allIds.every((id) => selectedSet.has(id));
+            const toggleGroup = () => {
+              if (allSelected) {
+                onChange(selected.filter((id) => !allIds.includes(id)));
+              } else {
+                const union = new Set(selected);
+                allIds.forEach((id) => union.add(id));
+                onChange(Array.from(union));
+              }
+            };
+            return (
+              <div key={cat} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium">{cat}</span>
+                  <button
+                    type="button"
+                    onClick={toggleGroup}
+                    className="text-[10px] text-muted-foreground hover:underline"
+                  >
+                    {allSelected ? 'clear' : 'select all'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-0.5">
+                  {list.map((v) => (
+                    <label
+                      key={v.id}
+                      className="flex items-center gap-1.5 text-xs cursor-pointer"
+                      title={v.id}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(v.id)}
+                        onChange={() => toggle(v.id)}
+                        className="h-3 w-3"
+                      />
+                      <span className="truncate">
+                        {v.displayName}{' '}
+                        <span className="text-muted-foreground">{genderBadge(v.gender)}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function providerSupports(provider: TtsProviderInfo, languageCode: string): boolean {
   if (provider.supportedLanguages === '*') return true;
   if (provider.supportedLanguages.includes(languageCode)) return true;
@@ -689,21 +909,11 @@ function TtsSection({
                         </Select>
                       </div>
                       {pickedProvider?.available && (
-                        <Input
-                          type="text"
-                          value={voicesForLang.join(', ')}
-                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                            setVoices(
-                              current as TtsProviderId,
-                              code,
-                              e.target.value
-                                .split(',')
-                                .map((v) => v.trim())
-                                .filter(Boolean)
-                            )
-                          }
-                          placeholder={voicePlaceholder(current)}
-                          className="text-xs ml-[1rem]"
+                        <VoicePicker
+                          providerId={current as TtsProviderId}
+                          locale={code}
+                          selected={voicesForLang}
+                          onChange={(voices) => setVoices(current as TtsProviderId, code, voices)}
                         />
                       )}
                     </div>

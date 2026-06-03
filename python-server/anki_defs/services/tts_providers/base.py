@@ -66,6 +66,19 @@ class TtsProvider(ABC):
         self, settings: dict[str, Any], language_code: str | None = None
     ) -> dict[str, Any]: ...
 
+    def list_voices(
+        self, settings: dict[str, Any], locale: str
+    ) -> list[dict[str, Any]]:
+        """Available voices for *locale* as ``[{id, displayName, gender, category}]``.
+
+        Default: empty list. Providers with a discovery endpoint (Google
+        Cloud TTS's ``/v1/voices``) override this so the UI can show
+        checkboxes instead of free-form text. ``category`` is a coarse
+        tier tag (``"Chirp3 HD"``, ``"Neural2"``, …) the UI uses to group;
+        ``gender`` is ``"female" | "male" | "neutral"`` or absent.
+        """
+        return []
+
     @abstractmethod
     def synthesize(
         self,

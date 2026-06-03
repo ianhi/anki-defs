@@ -168,6 +168,25 @@ def check_available(
     return provider.check_available(settings, language_code)
 
 
+def list_available_voices(
+    provider_id: str, locale: str, settings: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Ask *provider_id* what voices it has for *locale*.
+
+    Drives the Settings voice-picker UI: providers with a discovery
+    endpoint (Google) return a list of ``{id, displayName, gender,
+    category}`` dicts; others return ``[]`` and the UI falls back to the
+    plain text input.
+    """
+    if settings is None:
+        settings = get_settings()
+    try:
+        provider = _resolve_provider_id(provider_id)
+    except ValueError:
+        return []
+    return provider.list_voices(settings, locale)
+
+
 def list_providers() -> list[dict[str, Any]]:
     return [p.metadata() for p in tts_providers.ALL_PROVIDERS]
 

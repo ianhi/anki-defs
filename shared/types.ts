@@ -219,6 +219,16 @@ export const DEFAULT_SETTINGS: Settings = {
 // python-server/anki_defs/services/tts_providers/base.py.
 export type TtsProviderId = 'google' | 'mms' | 'kurdishtts' | 'openai';
 
+// Voice listing returned by GET /api/tts/voices?provider=&locale= — drives
+// the Settings voice-picker checkboxes. Providers without a discovery
+// endpoint return [] and the UI falls back to a plain text input.
+export interface TtsVoiceInfo {
+  id: string;
+  displayName: string;
+  gender?: 'female' | 'male' | 'neutral' | null;
+  category: string; // e.g. "Chirp3 HD", "Neural2", "WaveNet"
+}
+
 // Model options per provider
 export interface ModelOption {
   value: string;
@@ -422,7 +432,7 @@ export interface TokenUsage {
 
 // Platform detection
 export interface PlatformInfo {
-  platform: 'web' | 'android';
+  platform: 'web' | 'anki-addon';
   ankiAvailable?: boolean;
   hasPermission?: boolean;
 }

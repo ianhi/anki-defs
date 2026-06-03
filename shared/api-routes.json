@@ -1,67 +1,229 @@
 {
-  "description": "Canonical list of required API routes. All backends MUST implement required routes. Optional routes are platform-specific.",
-  "routes": [
-    { "method": "GET", "path": "/api/health" },
-    { "method": "GET", "path": "/api/platform" },
-    { "method": "GET", "path": "/api/anki/decks" },
-    { "method": "GET", "path": "/api/anki/models" },
-    { "method": "GET", "path": "/api/anki/models/:name/fields" },
-    { "method": "POST", "path": "/api/anki/search" },
-    { "method": "POST", "path": "/api/anki/notes" },
-    { "method": "GET", "path": "/api/anki/notes/:id" },
-    { "method": "DELETE", "path": "/api/anki/notes/:id" },
-    { "method": "GET", "path": "/api/anki/status" },
-    { "method": "POST", "path": "/api/chat/stream" },
-    { "method": "POST", "path": "/api/chat/relemmatize" },
-    { "method": "POST", "path": "/api/chat/distractors" },
-    { "method": "GET", "path": "/api/settings" },
-    { "method": "PUT", "path": "/api/settings" }
-  ],
-  "optional": [
-    {
-      "method": "POST",
-      "path": "/api/anki/sync",
-      "note": "Not applicable on Android (AnkiDroid syncs independently)"
-    },
-    {
-      "method": "GET",
-      "path": "/api/session",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "POST",
-      "path": "/api/session/cards",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/session/cards/:id",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "POST",
-      "path": "/api/session/pending",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/session/pending/:id",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "POST",
-      "path": "/api/session/pending/:id/promote",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "POST",
-      "path": "/api/session/clear",
-      "note": "Session management not yet implemented on Android"
-    },
-    {
-      "method": "GET",
-      "path": "/api/tts/check",
-      "note": "Cloud TTS availability check — not applicable on Android"
-    }
-  ]
+  "description": "Canonical list of API routes shared by all backends (python-server and anki-addon). Both backends register the same routes module (python-server/anki_defs/services/routes/), so every route here is implemented by both. Grouped by feature for readability.",
+  "groups": {
+    "platform": [
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "description": "Liveness check; returns ok status."
+      },
+      {
+        "method": "GET",
+        "path": "/api/platform",
+        "description": "Returns backend platform identifier and capabilities."
+      }
+    ],
+    "anki": [
+      { "method": "GET", "path": "/api/anki/decks", "description": "List all Anki deck names." },
+      {
+        "method": "GET",
+        "path": "/api/anki/models",
+        "description": "List all Anki note type (model) names."
+      },
+      {
+        "method": "GET",
+        "path": "/api/anki/models/:name/fields",
+        "description": "Get field names for a given note type."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/search",
+        "description": "Search notes via Anki query syntax."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "description": "Create a new note in the specified deck/model."
+      },
+      {
+        "method": "GET",
+        "path": "/api/anki/notes/:id",
+        "description": "Fetch a single note by id."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/anki/notes/:id",
+        "description": "Delete a note (requires auto-generated tag)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/sync",
+        "description": "Trigger Anki sync with AnkiWeb."
+      },
+      {
+        "method": "GET",
+        "path": "/api/anki/status",
+        "description": "Connection/status check for the Anki backend."
+      },
+      {
+        "method": "GET",
+        "path": "/api/anki/languages",
+        "description": "List configured per-deck languages."
+      },
+      {
+        "method": "GET",
+        "path": "/api/anki/health-check",
+        "description": "Deeper health probe (collection accessible, models present)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/update-templates",
+        "description": "Update card templates/CSS for managed note types."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "description": "Merge new fields into existing note types (non-destructive)."
+      }
+    ],
+    "chat": [
+      {
+        "method": "POST",
+        "path": "/api/chat/stream",
+        "description": "SSE stream: generate vocabulary card definitions from a prompt."
+      },
+      {
+        "method": "POST",
+        "path": "/api/chat/distractors",
+        "description": "Generate multiple-choice distractors for a card."
+      },
+      {
+        "method": "POST",
+        "path": "/api/chat/relemmatize",
+        "description": "Re-run lemmatization on an existing card."
+      }
+    ],
+    "photo": [
+      {
+        "method": "GET",
+        "path": "/api/photo/examples",
+        "description": "List example photo filenames for the photo-to-cards flow."
+      },
+      {
+        "method": "GET",
+        "path": "/api/photo/examples/:filename",
+        "description": "Fetch a specific example photo by filename."
+      },
+      {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "description": "Extract vocabulary candidates from an uploaded photo."
+      },
+      {
+        "method": "POST",
+        "path": "/api/photo/cloze-transcribe",
+        "description": "Transcribe a photo into cloze-ready sentences."
+      },
+      {
+        "method": "POST",
+        "path": "/api/photo/cloze-extract",
+        "description": "Extract cloze cards from a transcribed photo."
+      },
+      {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "description": "Generate finished card previews from photo extraction results."
+      }
+    ],
+    "pdf": [
+      {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "description": "Scout a PDF for chapter structure and candidate ranges."
+      },
+      {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "description": "Extract vocabulary/phrases from a PDF page range."
+      }
+    ],
+    "prompts": [
+      {
+        "method": "POST",
+        "path": "/api/prompts/preview",
+        "description": "Render a prompt template with supplied variables (no AI call)."
+      }
+    ],
+    "session": [
+      {
+        "method": "GET",
+        "path": "/api/session",
+        "description": "Get current session state (cards, pending, metadata)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/cards",
+        "description": "Add a card to the current session."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/session/cards/:id",
+        "description": "Remove a card from the current session."
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/pending",
+        "description": "Add a pending (not-yet-finalized) card to the session."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/session/pending/:id",
+        "description": "Remove a pending card from the session."
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/pending/:id/promote",
+        "description": "Promote a pending card into a finalized session card."
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/clear",
+        "description": "Clear all cards and pending entries from the session."
+      },
+      {
+        "method": "GET",
+        "path": "/api/session/usage",
+        "description": "Get token/cost usage totals for the session."
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/usage/reset",
+        "description": "Reset session usage counters."
+      },
+      {
+        "method": "GET",
+        "path": "/api/session/history",
+        "description": "Get historical session/usage entries."
+      }
+    ],
+    "settings": [
+      {
+        "method": "GET",
+        "path": "/api/settings",
+        "description": "Get current non-secret settings (API keys masked)."
+      },
+      {
+        "method": "PUT",
+        "path": "/api/settings",
+        "description": "Update settings; secrets routed to system keyring."
+      }
+    ],
+    "tts": [
+      {
+        "method": "GET",
+        "path": "/api/tts/check",
+        "description": "Check availability/credentials for configured TTS providers."
+      },
+      {
+        "method": "GET",
+        "path": "/api/tts/providers",
+        "description": "List supported TTS providers."
+      },
+      {
+        "method": "GET",
+        "path": "/api/tts/voices",
+        "description": "List available voices for a given provider/language."
+      }
+    ]
+  }
 }

@@ -271,3 +271,37 @@ def test_kurdishtts_is_now_implemented() -> None:
 
     assert kurdishtts.PROVIDER.PROVIDER_ID == "kurdishtts"
     assert kurdishtts.PROVIDER.AVAILABLE is True
+
+
+def test_list_available_voices_returns_empty_for_unknown_provider() -> None:
+    assert tts.list_available_voices("bogus", "es-US", {}) == []
+
+
+def test_list_available_voices_returns_empty_for_kurdishtts() -> None:
+    """Providers without a discovery endpoint default to empty (UI falls back to text input)."""
+    assert tts.list_available_voices("kurdishtts", "kmr", {}) == []
+
+
+def test_google_voice_category_chirp3_hd() -> None:
+    from anki_defs.services.tts_providers.google import _voice_category
+
+    assert _voice_category("es-US-Chirp3-HD-Kore") == "Chirp3 HD"
+    assert _voice_category("en-US-Neural2-A") == "Neural2"
+    assert _voice_category("en-US-Wavenet-B") == "WaveNet"
+    assert _voice_category("en-US-Standard-A") == "Standard"
+    assert _voice_category("en-US-Studio-B") == "Studio"
+    assert _voice_category("en-US-Polyglot-1") == "Polyglot"
+    assert _voice_category("xx-YY-Unknown-A") == "Other"
+
+
+def test_google_voice_display_name_extracts_variant() -> None:
+    from anki_defs.services.tts_providers.google import _voice_display_name
+
+    assert _voice_display_name("es-US-Chirp3-HD-Kore") == "Kore"
+    assert _voice_display_name("en-US-Wavenet-B") == "B"
+
+
+def test_google_list_voices_returns_empty_without_api_key() -> None:
+    from anki_defs.services.tts_providers.google import PROVIDER
+
+    assert PROVIDER.list_voices({}, "es-US") == []

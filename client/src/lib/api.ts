@@ -17,7 +17,9 @@ import type {
   PdfScoutRequest,
   PdfScoutResponse,
   PdfExtractRequest,
+  TtsVoiceInfo,
 } from 'shared';
+export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
 
@@ -124,6 +126,10 @@ export const ttsApi = {
     );
   },
   getProviders: () => fetchJson<{ providers: TtsProviderInfo[] }>('/tts/providers'),
+  getVoices: (provider: string, locale: string) => {
+    const qs = new URLSearchParams({ provider, locale });
+    return fetchJson<{ voices: TtsVoiceInfo[] }>(`/tts/voices?${qs.toString()}`);
+  },
 };
 
 export interface TtsProviderConfigField {

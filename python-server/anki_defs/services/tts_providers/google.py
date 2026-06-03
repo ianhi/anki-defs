@@ -63,6 +63,44 @@ class GoogleTtsProvider(TtsProvider):
         except httpx.HTTPError as exc:
             return {"available": False, "error": format_http_error(exc)}
 
+    def list_voices(
+        self, settings: dict[str, Any], locale: str
+    ) -> list[dict[str, Any]]:
+        """Fetch + normalize voices from the Cloud TTS ``/v1/voices`` endpoint.
+
+        Filters by the requested locale (server-side via ``languageCode``)
+        and assigns a coarse ``category`` (``"Chirp3 HD"``, ``"Neural2"``,
+        ``"Studio"``, ``"Wavenet"``, ``"Standard"``, …) by parsing the voice
+        name. The UI uses this to group voices into tiers so the user can
+        pick a multi-voice pool with one click instead of typing voice ids.
+        """
+        api_key = self._api_key(settings)
+        if not api_key:
+            return []
+        try:
+            resp = self._get_client().get(
+                _VOICES_URL,
+                params={"key": api_key, "languageCode": locale},
+            )
+            resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            log.warning("Google TTS list_voices failed: %s", format_http_error(exc))
+            return []
+        out: list[dict[str, Any]] = []
+        for v in resp.json().get("voices", []):
+            name = v.get("name")
+            if not name:
+                continue
+            out.append(
+                {
+                    "id": name,
+                    "displayName": _voice_display_name(name),
+                    "gender": _normalize_gender(v.get("ssmlGender")),
+                    "category": _voice_category(name),
+                }
+            )
+        return out
+
     def synthesize(
         self,
         text: str,
@@ -93,6 +131,51 @@ class GoogleTtsProvider(TtsProvider):
         resp.raise_for_status()
         audio_b64 = resp.json()["audioContent"]
         return base64.b64decode(audio_b64)
+
+
+# Recognized tier prefixes in Google Cloud TTS voice names. Order matters:
+# longer prefixes first so "Chirp3-HD-" wins over "Chirp3-" (Chirp3 has
+# multiple subtiers).
+_VOICE_TIERS: tuple[tuple[str, str], ...] = (
+    ("Chirp3-HD", "Chirp3 HD"),
+    ("Chirp-HD", "Chirp HD"),
+    ("Neural2", "Neural2"),
+    ("Studio", "Studio"),
+    ("Polyglot", "Polyglot"),
+    ("News", "News"),
+    ("Wavenet", "WaveNet"),
+    ("Standard", "Standard"),
+)
+
+
+def _voice_category(name: str) -> str:
+    """Coarse tier tag from a voice name (``es-US-Chirp3-HD-Kore`` → ``Chirp3 HD``)."""
+    for prefix, label in _VOICE_TIERS:
+        if f"-{prefix}-" in name:
+            return label
+    return "Other"
+
+
+_KNOWN_GENDERS = {"female", "male", "neutral"}
+
+
+def _normalize_gender(raw: str | None) -> str | None:
+    """Map Cloud TTS ``ssmlGender`` to ``"female" | "male" | "neutral"`` or ``None``.
+
+    The API returns ``SSML_VOICE_GENDER_UNSPECIFIED`` for some Chirp3 voices;
+    we treat anything outside the known set as ``None`` so the UI just hides
+    the badge instead of rendering garbage.
+    """
+    if not raw:
+        return None
+    lowered = raw.lower()
+    return lowered if lowered in _KNOWN_GENDERS else None
+
+
+def _voice_display_name(name: str) -> str:
+    """Short label for the UI: the variant suffix (``Kore``, ``B``, …)."""
+    parts = name.split("-")
+    return parts[-1] if parts else name
 
 
 PROVIDER = GoogleTtsProvider()

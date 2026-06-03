@@ -117,11 +117,13 @@ ffmpeg dependency needed).
 Settings field `ttsVoicesByProviderLanguage` holds a per-(provider,
 locale) voice pool; `tts.pick_voice` randomly chooses one per call;
 `audio_filename` includes the chosen voice in its hash so each voice
-gets its own cached file. UI: comma-separated voices input under each
-per-language row.
+gets its own cached file.
 
-Implemented per the official API spec. Supports v3/v4 model selection,
-per-language voice pools (random selection across the pool — see §6),
-configurable speed (0.25–4.0). Endpoint returns WAV; we honour that via
-the per-provider `OUTPUT_EXT` field (Anki plays WAV directly, no
-ffmpeg dependency needed).
+UI: each per-language row has a `VoicePicker` (in `Settings.tsx`) with
+removable chips for the current pool, an expandable browse panel showing
+checkboxes grouped by tier (Chirp3 HD first), and a one-click "balanced
+Chirp3 HD set (3F + 3M)" preset. Voice list is fetched from
+`GET /api/tts/voices?provider=&locale=`, which calls
+`provider.list_voices(settings, locale)`; Google implements it via the
+Cloud TTS `/v1/voices` endpoint, others default to `[]` and the UI
+falls back to an "Edit as text" textarea.
