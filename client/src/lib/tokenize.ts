@@ -1,20 +1,28 @@
 /**
  * Tokenization for Reader mode.
  *
- * Sentences: Intl.Segmenter (locale-aware, handles দাঁড়ি / Latin
- * punctuation / CJK uniformly).
+ * Preferred path is Intl.Segmenter — it handles every script correctly
+ * including ones without whitespace (CJK, Thai, Lao, Burmese, Khmer) and
+ * understands word-internal punctuation (don't, well-known) better than
+ * a regex.
  *
- * Words: Unicode-property regex \p{L}/\p{M}/\p{N}. We do NOT use
- * Intl.Segmenter for words because its Bangla word-segmentation differs
- * between ICU versions — Firefox's ICU drops some Bangla tokens (e.g.
- * তথা) that Node's ICU returns. The regex is deterministic across all
- * browsers and works correctly for Bangla conjuncts/nukta because
- * combining marks are explicitly in the character class.
+ * Firefox's bundled ICU4X currently ships incomplete dictionary data for
+ * several Brahmic/Indic scripts (Bengali, Devanagari, Tamil, …), so
+ * Intl.Segmenter('bn-IN', { granularity: 'word' }) silently drops some
+ * valid words (e.g. তথা). Chrome/V8 and Node ship full data and segment
+ * Bangla correctly.
  *
- * Returns sentence ranges and word-like tokens with absolute char offsets
- * into the original passage. Whitespace/punctuation is NOT emitted as
- * tokens; consumers should slice the original passage for the gaps between
- * tokens so original formatting is preserved.
+ * Strategy: probe Intl.Segmenter once at module load against a known
+ * Bangla string. If it underproduces, mark Indic-script segmentation as
+ * broken in this runtime and fall back to a Unicode-property regex for
+ * passages that contain Indic characters. Everywhere else, prefer
+ * Intl.Segmenter.
+ *
+ * The regex fallback uses \p{L}\p{M}\p{N} — letters, combining marks,
+ * digits — which correctly preserves Bangla conjuncts (hasanta is \p{M}),
+ * nukta letters, and vowel signs. It does not split on apostrophes or
+ * hyphens, so it would mis-tokenize "don't" or "well-known"; not a
+ * concern for the Indic-script case where the regex actually runs.
  */
 
 export interface SentenceRange {
@@ -44,24 +52,91 @@ export interface TokenizeResult {
   tokens: ReaderToken[];
 }
 
-// Unicode-property word regex. \p{L}=letter, \p{M}=combining mark (vowel
-// signs, hasanta), \p{N}=digit. Deterministic across runtimes — does not
-// depend on the bundled ICU dictionary data the way Intl.Segmenter does.
 const WORD_RE = /[\p{L}\p{M}\p{N}]+/gu;
+
+// Any character in the Brahmic/Indic block range. Used to decide whether
+// the runtime's potentially-broken Indic word-segmentation matters for
+// this passage. Devanagari (0900–097F), Bengali (0980–09FF), Gurmukhi
+// (0A00–0A7F), Gujarati (0A80–0AFF), Oriya (0B00–0B7F), Tamil (0B80–0BFF),
+// Telugu (0C00–0C7F), Kannada (0C80–0CFF), Malayalam (0D00–0D7F).
+const INDIC_RE = /[ऀ-ൿ]/;
+
+let _indicSegmenterWorksCache: boolean | null = null;
+
+/**
+ * One-time probe: does this runtime's Intl.Segmenter actually segment
+ * Bangla into words? If the dictionary data is missing it will return
+ * fewer than 3 word-like segments for a three-word string. Result is
+ * cached for the process lifetime.
+ *
+ * Exported for tests.
+ */
+export function indicSegmenterWorks(): boolean {
+  if (_indicSegmenterWorksCache !== null) return _indicSegmenterWorksCache;
+  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') {
+    _indicSegmenterWorksCache = false;
+    return false;
+  }
+  try {
+    const seg = new Intl.Segmenter('bn-IN', { granularity: 'word' });
+    // Three obvious Bangla words separated by ASCII spaces. Firefox drops
+    // the middle one (তথা); Chrome/Node return all three.
+    const probe = 'ক তথা খ';
+    let wordCount = 0;
+    for (const s of seg.segment(probe)) {
+      if (s.isWordLike) wordCount++;
+    }
+    _indicSegmenterWorksCache = wordCount === 3;
+    return _indicSegmenterWorksCache;
+  } catch {
+    _indicSegmenterWorksCache = false;
+    return false;
+  }
+}
+
+/** Test hook: reset the probe cache. */
+export function _resetIndicProbeForTests(): void {
+  _indicSegmenterWorksCache = null;
+}
+
+interface WordHit {
+  text: string;
+  index: number;
+}
+
+function wordsByRegex(sentenceText: string): WordHit[] {
+  const out: WordHit[] = [];
+  for (const m of sentenceText.matchAll(WORD_RE)) {
+    out.push({ text: m[0], index: m.index ?? 0 });
+  }
+  return out;
+}
+
+function wordsBySegmenter(sentenceText: string, locale: string): WordHit[] {
+  const seg = new Intl.Segmenter(locale, { granularity: 'word' });
+  const out: WordHit[] = [];
+  for (const s of seg.segment(sentenceText)) {
+    if (s.isWordLike) out.push({ text: s.segment, index: s.index });
+  }
+  return out;
+}
 
 /**
  * Tokenize a passage into sentences and word-like tokens.
  *
  * @param passage  The raw text.
  * @param language  BCP-47 tag (e.g. bn-IN, es-MX). Falls back to
- *                  navigator.language if undefined. Only used for sentence
- *                  segmentation (words use a Unicode regex, see file
- *                  header).
+ *                  navigator.language if undefined. Used for sentence
+ *                  segmentation always, and for word segmentation when
+ *                  Intl.Segmenter is the active path.
  */
 export function tokenizePassage(passage: string, language?: string): TokenizeResult {
   if (!passage) return { sentences: [], tokens: [] };
   const locale = language || globalThis.navigator?.language || 'en';
 
+  // Sentence segmentation always via Intl.Segmenter — sentence rules
+  // (whitespace + sentence-terminator punctuation like দাঁড়ি) are not
+  // dictionary-based and work reliably across implementations.
   const sentences: SentenceRange[] = [];
   if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
     const sentenceSegmenter = new Intl.Segmenter(locale, { granularity: 'sentence' });
@@ -78,18 +153,26 @@ export function tokenizePassage(passage: string, language?: string): TokenizeRes
     sentences.push({ text: passage, start: 0, end: passage.length });
   }
 
+  // Pick word-segmentation strategy once for the whole passage.
+  const segmenterAvailable =
+    typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+  const hasIndic = INDIC_RE.test(passage);
+  const useRegex =
+    !segmenterAvailable || (hasIndic && !indicSegmenterWorks());
+
   const tokens: ReaderToken[] = [];
   for (let i = 0; i < sentences.length; i++) {
     const sentence = sentences[i];
     if (!sentence) continue;
-    WORD_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = WORD_RE.exec(sentence.text)) !== null) {
-      const absStart = sentence.start + match.index;
+    const hits = useRegex
+      ? wordsByRegex(sentence.text)
+      : wordsBySegmenter(sentence.text, locale);
+    for (const hit of hits) {
+      const absStart = sentence.start + hit.index;
       tokens.push({
-        text: match[0],
+        text: hit.text,
         start: absStart,
-        end: absStart + match[0].length,
+        end: absStart + hit.text.length,
         sentenceIndex: i,
         isWordLike: true,
       });

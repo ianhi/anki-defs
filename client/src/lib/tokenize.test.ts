@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { tokenizePassage, capSentenceAroundToken } from './tokenize';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import {
+  tokenizePassage,
+  capSentenceAroundToken,
+  indicSegmenterWorks,
+  _resetIndicProbeForTests,
+} from './tokenize';
 
 describe('tokenizePassage — Bangla', () => {
   it('splits a simple Bangla sentence into word-like tokens', () => {
@@ -99,5 +104,70 @@ describe('capSentenceAroundToken', () => {
     const result = capSentenceAroundToken(passage, sentence, token);
     expect(result.length).toBeLessThan(passage.length);
     expect(result).toContain('ক্ষমা');
+  });
+});
+
+describe('Indic-segmenter probe and fallback', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    _resetIndicProbeForTests();
+  });
+
+  it("reports the probe as working in Node (we ship full ICU)", () => {
+    expect(indicSegmenterWorks()).toBe(true);
+  });
+
+  it('falls back to the regex when Intl.Segmenter drops Indic words (simulated Firefox)', () => {
+    // Simulate the Firefox bug: Intl.Segmenter for bn-IN drops তথা.
+    const realSegmenter = Intl.Segmenter;
+    const FakeSegmenter = vi
+      .spyOn(Intl, 'Segmenter')
+      .mockImplementation(function (this: unknown, locale, options) {
+        const real = new realSegmenter(locale, options);
+        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+          return {
+            segment: (input: string) => {
+              // Drop any segment whose text is তথা — mimicking the bug.
+              const segs = [...real.segment(input)];
+              return segs.filter((s) => s.segment !== 'তথা')[Symbol.iterator]();
+            },
+          } as unknown as Intl.Segmenter;
+        }
+        return real;
+      });
+    _resetIndicProbeForTests();
+    expect(indicSegmenterWorks()).toBe(false);
+
+    // tokenizePassage should now use the regex path and recover তথা.
+    const { tokens } = tokenizePassage('কাব্য তথা সাহিত্য', 'bn-IN');
+    expect(tokens.map((t) => t.text)).toEqual(['কাব্য', 'তথা', 'সাহিত্য']);
+
+    FakeSegmenter.mockRestore();
+  });
+
+  it('uses Intl.Segmenter (not regex) for non-Indic passages even if Indic probe is broken', () => {
+    // Force the probe to "broken" state without breaking real Segmenter.
+    const realSegmenter = Intl.Segmenter;
+    const spy = vi
+      .spyOn(Intl, 'Segmenter')
+      .mockImplementation(function (this: unknown, locale, options) {
+        const real = new realSegmenter(locale, options);
+        if (options?.granularity === 'word' && String(locale).startsWith('bn')) {
+          return {
+            segment: (input: string) => [...real.segment(input)].filter(
+              (s) => s.segment !== 'তথা'
+            )[Symbol.iterator](),
+          } as unknown as Intl.Segmenter;
+        }
+        return real;
+      });
+    _resetIndicProbeForTests();
+    expect(indicSegmenterWorks()).toBe(false);
+
+    // Spanish passage — no Indic chars, so regex path NOT taken.
+    const { tokens } = tokenizePassage('¿Cómo estás? Estoy bien.', 'es-MX');
+    expect(tokens.map((t) => t.text)).toContain('Cómo');
+    expect(tokens.map((t) => t.text)).toContain('estás');
+    spy.mockRestore();
   });
 });
