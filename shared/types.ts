@@ -198,6 +198,12 @@ export interface Settings {
   apiToken: string;
   translationPrefix: string;
   autoDetectEnglish: boolean;
+  // Comprehensibility: lemmatize the *deck's* headwords via AI so an inflected
+  // card (e.g. `বাজারে`) matches a passage's lemma (`বাজার`). OFF by default —
+  // for decks that already store dictionary forms this is a redundant one-time
+  // AI cost (each word maps to itself). Passage words are lemmatized regardless;
+  // this only governs the deck side. Enable for decks with inflected headwords.
+  aiDeckLemmatization: boolean;
   // Per-deck language settings
   deckLanguages: Record<string, string>; // Maps deck names to language codes
   customLanguages: CustomLanguage[]; // User-defined languages without .json files
@@ -260,6 +266,7 @@ export const DEFAULT_SETTINGS: Settings = {
   translationPrefix: 'bn:',
   targetLanguage: 'bn-IN',
   autoDetectEnglish: true,
+  aiDeckLemmatization: false,
   deckLanguages: {},
   customLanguages: [],
   defaultCardTypes: ['vocab'],

@@ -669,8 +669,17 @@ def _do_refresh_locked(root_deck: str) -> None:
 
     replace_deck_cache(root_deck, words)
 
-    language = ai.get_language_for_deck(root_deck)
-    new_lemmas = lemma_index.lemmatize_new_surfaces(root_deck, words, language)
+    # Deck-side lemmatization is opt-in (settings.aiDeckLemmatization). It costs
+    # one AI call per ~150 new surfaces and only helps decks whose headwords are
+    # stored *inflected*. For a deck that already stores lemmas it maps each word
+    # to itself — redundant paid work. When off we still union any lemmas already
+    # cached from a previous run (already paid for), but make no new AI calls.
+    # Passage words are lemmatized regardless, in the comprehensibility route.
+    if get_settings().get("aiDeckLemmatization"):
+        language = ai.get_language_for_deck(root_deck)
+        new_lemmas = lemma_index.lemmatize_new_surfaces(root_deck, words, language)
+    else:
+        new_lemmas = {}
 
     final_cache = words | lemma_index.lemma_values(root_deck)
     _word_cache[root_deck] = final_cache

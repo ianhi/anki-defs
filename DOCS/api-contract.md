@@ -135,11 +135,11 @@ configuration forms. `available: false` providers are stubs not yet wired up.
 
 Cost-safety surface. None of these make AI calls.
 
-| Method | Endpoint              | Description                                                       |
-| ------ | --------------------- | ---------------------------------------------------------------- |
-| GET    | `/api/ai/circuit`     | Circuit-breaker state + actionable `notice` when tripped         |
-| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)   |
-| GET    | `/api/usage/series`   | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`) |
+| Method | Endpoint                | Description                                                             |
+| ------ | ----------------------- | ----------------------------------------------------------------------- |
+| GET    | `/api/ai/circuit`       | Circuit-breaker state + actionable `notice` when tripped                |
+| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)           |
+| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`) |
 
 The circuit breaker (`services/ai_circuit.py`) sits at the single AI dispatch
 chokepoint (`services/ai.py`). It trips on three sliding windows — short

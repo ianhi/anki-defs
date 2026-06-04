@@ -121,7 +121,7 @@ cost-sensitive and guard it on **three** levels:
   guard) so an error or abort cannot re-fire it. The `useStreamingFetch` hook returns a stable
   memoized object for this reason. This is the exact bug that caused the storm.
 - **Estimate before fanning out.** Any operation that may make more than ~5 AI calls (e.g. a
-  first-time deck lemma-index build) must estimate the count *without* calling AI and ask the
+  first-time deck lemma-index build) must estimate the count _without_ calling AI and ask the
   user to confirm before proceeding.
 
 **Before committing code that can make AI calls, ask:** Can this loop? What stops it on error?

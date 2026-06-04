@@ -1469,6 +1469,26 @@ export function Settings() {
               />
             </div>
 
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="ai-deck-lemmatization">AI-lemmatize deck (comprehensibility)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Off: matches passage words against your deck as-is. On: spends AI to lemmatize
+                  deck headwords once — only helps decks that store inflected forms. Leave off if
+                  your cards already use dictionary forms.
+                </p>
+              </div>
+              <input
+                id="ai-deck-lemmatization"
+                type="checkbox"
+                checked={localSettings.aiDeckLemmatization}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('aiDeckLemmatization', e.target.checked)
+                }
+                className="mt-1 h-4 w-4 shrink-0 rounded border-input"
+              />
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="en-bn-prefix">Translation prefix</Label>
               <Input

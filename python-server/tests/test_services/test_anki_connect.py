@@ -230,3 +230,40 @@ class TestCreateCardMcCloze:
         assert note["modelName"] == "anki-defs-bn-IN-mc-cloze"
         assert note["fields"]["Answer"] == "বাজার"
         assert note["fields"]["Explanation"] == "expl"
+
+
+class TestDeckLemmatizationGating:
+    """settings.aiDeckLemmatization gates the deck-side AI lemmatization."""
+
+    def _refresh(self, monkeypatch, *, enabled: bool):
+        notes = {
+            1: {"fields": {"Word": {"value": "বাজারে"}}},
+        }
+
+        def fake_invoke(action: str, **params: Any) -> Any:
+            if action == "findNotes":
+                return list(notes)
+            if action == "notesInfo":
+                return [notes[n] for n in params["notes"]]
+            return None
+
+        called = {"count": 0}
+
+        def fake_lemmatize(deck, surfaces, language):  # noqa: ANN001
+            called["count"] += 1
+            return {}
+
+        monkeypatch.setattr(anki_connect, "_invoke", fake_invoke)
+        monkeypatch.setattr(anki_connect, "get_settings", lambda: {"aiDeckLemmatization": enabled})
+        monkeypatch.setattr(anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG)
+        monkeypatch.setattr(anki_connect.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
+        monkeypatch.setattr(anki_connect.lemma_index, "lemma_values", lambda deck: set())
+        monkeypatch.setattr(anki_connect, "replace_deck_cache", lambda deck, words: None)
+        anki_connect._do_refresh_locked("Bangla")
+        return called["count"]
+
+    def test_off_skips_ai_lemmatization(self, monkeypatch):
+        assert self._refresh(monkeypatch, enabled=False) == 0
+
+    def test_on_runs_ai_lemmatization(self, monkeypatch):
+        assert self._refresh(monkeypatch, enabled=True) == 1

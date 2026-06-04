@@ -172,3 +172,31 @@ state. Free cross-passage memory, single source of truth.
 - Multi-token phrase selection
 - Image/PDF input
 - Per-passage progress tracking beyond the global session-cards marker
+
+## Cost safety (landed)
+
+A client SSE reconnect loop in the comprehensibility check once produced
+thousands of unintended Gemini calls. Fixed structurally (commit
+`feat(cost-safety)`):
+
+- **Circuit breaker** (`services/ai_circuit.py`) at the single AI dispatch
+  chokepoint — short/medium/long sliding windows, hourly latch, env-tunable,
+  with an actionable `to_notice()` payload. Proven by offline storm-replay tests.
+- **Storm fix**: `useStreamingFetch` returns a stable memoized object; the
+  comprehensibility effect has an attempt-key brake (no auto-retry on error).
+- **Key-logging redaction** + httpx silencing.
+- **Deck-side lemmatization is now opt-in** (`settings.aiDeckLemmatization`,
+  default off). For decks that already store dictionary forms it was redundant
+  paid work; passage words are still lemmatized regardless.
+
+### Follow-ups (remaining)
+
+- **Tripped-breaker banner UI** + global `/api/ai/circuit` poll.
+- **>5–10 request confirmation gate** before a first-time deck index build.
+- **Usage dashboard page** (`/api/usage/series`, CSS bar charts) — requests /
+  cost / tokens by time bucket.
+- **Rule-based (code) lemmatization** for Bangla as a free alternative to AI
+  lemmatization. Bangla inflectional morphology (case/number/postposition
+  suffixes, hasanta conjuncts) is regular enough to strip with a suffix-rule
+  table or a library, eliminating AI cost for the deck side entirely. Investigate
+  available Bangla lemmatizers / stemmers before hand-rolling.

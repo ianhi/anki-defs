@@ -13,6 +13,7 @@
   "translationPrefix": "bn:",
   "targetLanguage": "bn-IN",
   "autoDetectEnglish": true,
+  "aiDeckLemmatization": false,
   "deckLanguages": {},
   "customLanguages": [],
   "defaultCardTypes": ["vocab"],
