@@ -11,6 +11,43 @@ import uuid
 logging.basicConfig(level=logging.INFO, format="%(name)s %(levelname)s: %(message)s")
 log = logging.getLogger(__name__)
 
+
+class _RedactSecretsFilter(logging.Filter):
+    """Strip ``key=``/``api_key=`` query params and bearer tokens from logs.
+
+    Defense in depth: httpx logs the full request URL at INFO, which for
+    Gemini includes ``?key=<API_KEY>``. We silence httpx below, but any
+    other logger that echoes a URL or header is scrubbed here too.
+    """
+
+    import re as _re
+
+    _patterns = [
+        (_re.compile(r"(?i)([?&](?:key|api_key|token|access_token)=)[^&\s\"']+"), r"\1<redacted>"),
+        (_re.compile(r"(?i)(authorization:\s*bearer\s+)\S+"), r"\1<redacted>"),
+    ]
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        redacted = msg
+        for pat, repl in self._patterns:
+            redacted = pat.sub(repl, redacted)
+        if redacted != msg:
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
+# httpx/httpcore log every request URL at INFO — that line carried the Gemini
+# API key in plaintext and dominated log volume (millions of lines). Quiet
+# them to WARNING; the circuit breaker and route handlers log what matters.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
+
+# Apply the redaction filter to the root handler so nothing slips through.
+for _h in logging.getLogger().handlers:
+    _h.addFilter(_RedactSecretsFilter())
+
 import bottle  # noqa: E402
 from bottle import Bottle, HTTPResponse, request, response, static_file  # noqa: E402
 
@@ -29,6 +66,7 @@ from .services.routes import (  # noqa: E402
     session,
     settings,
     translate,
+    usage,
 )
 from .services.settings import get_settings, save_settings  # noqa: E402
 
@@ -129,6 +167,7 @@ prompts.register(app)
 session.register(app)
 translate.register(app)
 settings.register(app)
+usage.register(app)
 
 # --- Static file serving (production) ---
 

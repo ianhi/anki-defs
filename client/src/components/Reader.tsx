@@ -157,7 +157,12 @@ export function Reader({ onBack }: ReaderProps) {
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
   const comprehensibilityStream = useStreamingFetch<ComprehensibilityEvent>();
+  const { run: runComprehensibility } = comprehensibilityStream;
   const isCheckingComprehensibility = comprehensibilityStream.isRunning;
+  // Guards the auto-check effect to exactly one attempt per (passage, deck).
+  // Without this, an errored or aborted run leaves the result cache empty,
+  // so the effect's success guard never engages and it retries forever.
+  const comprehensibilityAttemptRef = useRef<string | null>(null);
   const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
   const [comprehensibilityProgress, setComprehensibilityProgress] = useState<{
     cacheKnown: number;
@@ -279,7 +284,11 @@ export function Reader({ onBack }: ReaderProps) {
   }, [comprehensibility]);
 
   useEffect(() => {
-    if (!showComprehensibility) return;
+    if (!showComprehensibility) {
+      // Re-enabling after a disable is a fresh, user-initiated attempt.
+      comprehensibilityAttemptRef.current = null;
+      return;
+    }
     if (comprehensibility !== null) return;
     if (!isReading) return;
     if (tokenized.tokens.length === 0) return;
@@ -287,6 +296,13 @@ export function Reader({ onBack }: ReaderProps) {
       setComprehensibilityError('No deck selected; pick one before enabling this.');
       return;
     }
+
+    // One attempt per passage+deck. An error does NOT auto-retry — the user
+    // re-triggers by toggling off/on. This is the brake the original loop
+    // lacked; the circuit breaker is the server-side backstop.
+    const attemptKey = `${defaultDeck} ${passage}`;
+    if (comprehensibilityAttemptRef.current === attemptKey) return;
+    comprehensibilityAttemptRef.current = attemptKey;
 
     // Dedupe surface forms (case-insensitive) and attach the sentence each
     // form first appeared in for AI disambiguation.
@@ -302,7 +318,7 @@ export function Reader({ onBack }: ReaderProps) {
 
     setComprehensibilityError(null);
     setComprehensibilityProgress(null);
-    comprehensibilityStream.run(
+    runComprehensibility(
       (signal) => ankiApi.comprehensibility({ forms, deck: defaultDeck }, signal),
       {
         onEvent: (event) => {
@@ -340,7 +356,7 @@ export function Reader({ onBack }: ReaderProps) {
     passage,
     defaultDeck,
     setComprehensibilityCache,
-    comprehensibilityStream,
+    runComprehensibility,
   ]);
 
   const handleRead = () => {

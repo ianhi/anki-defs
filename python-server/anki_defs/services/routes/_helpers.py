@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from .. import ai, card_extraction, session
+from .. import card_extraction
+
 # Re-export utilities from services/_utils.py so existing route imports
 # (`from ._helpers import compute_cost`) keep working. The redundant
 # `as X` form is required for Pyright/PEP 484 to treat these as

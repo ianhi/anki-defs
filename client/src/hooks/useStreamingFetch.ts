@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /**
  * Encapsulates the abort-previous-then-start pattern used by every
@@ -75,5 +75,11 @@ export function useStreamingFetch<E>() {
     []
   );
 
-  return { run, abort, isRunning };
+  // Return a STABLE object. `run` and `abort` never change; the identity
+  // only flips when `isRunning` does (twice per request). Returning a fresh
+  // object literal every render is a footgun: a consumer that lists this
+  // value in a useEffect dependency array would re-fire the effect on every
+  // render. That is exactly what produced an unbounded abort-and-restart
+  // request loop in the Reader's comprehensibility check.
+  return useMemo(() => ({ run, abort, isRunning }), [run, abort, isRunning]);
 }

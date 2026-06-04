@@ -200,6 +200,11 @@ def clear_all() -> None:
 
 # --- Usage tracking ---
 
+def now_ms() -> int:
+    """Current wall-clock time in epoch milliseconds (matches usage_log)."""
+    return int(time.time() * 1000)
+
+
 def record_usage(usage: dict[str, Any], cost: float) -> None:
     with _db_lock:
         db = _get_db()
@@ -233,6 +238,47 @@ def get_usage_totals() -> dict[str, Any]:
         "totalCost": 0,
         "requestCount": 0,
     }
+
+
+def get_usage_series(bucket_ms: int, since_ms: int) -> list[dict[str, Any]]:
+    """Usage grouped into fixed time buckets, for the dashboard charts.
+
+    Each row is one bucket: its start time (epoch ms) plus the request
+    count, token totals, and cost within it. Empty buckets are omitted —
+    the client fills gaps so the axis stays continuous.
+    """
+    db = _get_db()
+    rows = db.execute(
+        """SELECT (createdAt / ?) * ? AS bucketStart,
+                  COUNT(*) AS requestCount,
+                  COALESCE(SUM(inputTokens), 0) AS inputTokens,
+                  COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                  COALESCE(SUM(cost), 0) AS cost
+           FROM usage_log
+           WHERE createdAt >= ?
+           GROUP BY bucketStart
+           ORDER BY bucketStart""",
+        (bucket_ms, bucket_ms, since_ms),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_usage_breakdown(since_ms: int) -> list[dict[str, Any]]:
+    """Per-provider/model usage totals since ``since_ms`` (cost-ranked)."""
+    db = _get_db()
+    rows = db.execute(
+        """SELECT provider, model,
+                  COUNT(*) AS requestCount,
+                  COALESCE(SUM(inputTokens), 0) AS inputTokens,
+                  COALESCE(SUM(outputTokens), 0) AS outputTokens,
+                  COALESCE(SUM(cost), 0) AS cost
+           FROM usage_log
+           WHERE createdAt >= ?
+           GROUP BY provider, model
+           ORDER BY cost DESC""",
+        (since_ms,),
+    ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def clear_usage() -> None:
@@ -328,7 +374,7 @@ def add_lemmas_to_db_cache(deck: str, mapping: dict[str, str]) -> None:
     db = _get_db()
     db.executemany(
         "INSERT OR REPLACE INTO lemma_cache (surface, lemma, deck) VALUES (?, ?, ?)",
-        [(s, l, deck) for s, l in mapping.items()],
+        [(s, lem, deck) for s, lem in mapping.items()],
     )
     db.commit()
 

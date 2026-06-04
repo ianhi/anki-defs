@@ -103,6 +103,31 @@ files outside your stated scope.
   it contains private helpers that should be shared. Extract them into a shared module _first_,
   then import from both the old and new code. Never copy-paste private functions between files.
 
+## Cost Safety (paid AI calls)
+
+Every paid AI request costs real money. A single runaway loop once produced thousands of
+unintended Gemini calls in one session. Treat any code that can trigger AI calls as
+cost-sensitive and guard it on **three** levels:
+
+- **The circuit breaker is mandatory and non-bypassable.** All paid provider calls MUST go
+  through `services/ai.py`'s dispatch functions (`get_completion`, `get_json_completion`,
+  `get_text_completion`, vision dispatches), which call `ai_circuit.record_and_check()`. Never
+  call a `providers/*` module directly from a route or service — that bypasses the breaker.
+  The breaker trips on short/medium/long sliding windows and surfaces an actionable notice
+  (`ai_circuit.AICircuitTripped.to_notice()`); do not swallow it as a generic error.
+- **No client effect may auto-retry an AI request on failure.** A `useEffect` that starts a
+  request must (a) depend only on stable values — never on a hook's returned object literal,
+  which changes identity every render — and (b) have a brake (an attempt-key ref or success
+  guard) so an error or abort cannot re-fire it. The `useStreamingFetch` hook returns a stable
+  memoized object for this reason. This is the exact bug that caused the storm.
+- **Estimate before fanning out.** Any operation that may make more than ~5 AI calls (e.g. a
+  first-time deck lemma-index build) must estimate the count *without* calling AI and ask the
+  user to confirm before proceeding.
+
+**Before committing code that can make AI calls, ask:** Can this loop? What stops it on error?
+Does it pass through the breaker? Would the Usage dashboard (`/api/usage/series`) show a spike
+I didn't intend? If you can't answer all four, it isn't safe to merge.
+
 ## Shared Internals (reuse these, don't reinvent)
 
 **Python server** (`python-server/anki_defs/`):

@@ -131,6 +131,22 @@ configuration forms. `available: false` providers are stubs not yet wired up.
 | POST   | `/usage/reset`         | Reset token usage counters                     |
 | GET    | `/history`             | Search word history                            |
 
+### Cost-Guard Routes (`/api/ai`, `/api/usage`)
+
+Cost-safety surface. None of these make AI calls.
+
+| Method | Endpoint              | Description                                                       |
+| ------ | --------------------- | ---------------------------------------------------------------- |
+| GET    | `/api/ai/circuit`     | Circuit-breaker state + actionable `notice` when tripped         |
+| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)   |
+| GET    | `/api/usage/series`   | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`) |
+
+The circuit breaker (`services/ai_circuit.py`) sits at the single AI dispatch
+chokepoint (`services/ai.py`). It trips on three sliding windows — short
+(25/10s), medium (120/5min), long (200/hr, **latches** until reset) — and is
+env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`. `/api/usage/series`
+returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`.
+
 ### PDF Routes (`/api/pdf`)
 
 PDF-to-cards pipeline. The client parses the PDF with pdfjs and sends
@@ -211,6 +227,10 @@ The `/api/chat/stream` endpoint sends discriminated union events (`SSEEvent` in 
 | `usage`        | `TokenUsage`  | Token usage and cost data                 |
 | `done`         | `null`        | Stream complete                           |
 | `error`        | `string`      | Error message (shown in assistant bubble) |
+
+The comprehensibility SSE (`/api/anki/comprehensibility`) additionally emits
+`cache_check`, and `circuit_open` (data = the breaker's actionable `notice`
+payload) when a run is blocked by the cost circuit breaker.
 
 ## Settings Storage
 

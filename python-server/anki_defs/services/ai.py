@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from ..config import LANGUAGES_DIR, PROMPTS_DIR
-from . import providers
+from . import ai_circuit, providers
 from .settings import get_settings
 
 log = logging.getLogger(__name__)
@@ -535,6 +535,7 @@ def _provider_name() -> str:
 
 def get_completion(system_prompt: str, user_message: str) -> str:
     log.debug("getCompletion using provider: %s", _provider_name())
+    ai_circuit.record_and_check()
     provider = _get_provider_module()
     return provider.get_completion(system_prompt, user_message)
 
@@ -546,6 +547,7 @@ def get_json_completion(
     max_output_tokens: int = 4096,
 ) -> dict[str, Any]:
     log.debug("getJsonCompletion using provider: %s", _provider_name())
+    ai_circuit.record_and_check()
     provider = _get_provider_module()
     return provider.get_json_completion(
         system_prompt, user_message, max_output_tokens=max_output_tokens
@@ -554,6 +556,7 @@ def get_json_completion(
 
 def get_text_completion(system_prompt: str, user_message: str) -> dict[str, Any]:
     log.debug("getTextCompletion using provider: %s", _provider_name())
+    ai_circuit.record_and_check()
     provider = _get_provider_module()
     return provider.get_text_completion(system_prompt, user_message)
 
@@ -593,6 +596,7 @@ def get_vision_extraction(
     else:
         log.info("Photo extract with no user instructions")
 
+    ai_circuit.record_and_check()
     result = providers.gemini.get_vision_json_completion(
         system_prompt, user_message, image_base64, mime_type
     )
@@ -637,6 +641,7 @@ def get_cloze_transcription(
     user_message = template.get(
         "user_template", "Transcribe this textbook exercise page."
     )
+    ai_circuit.record_and_check()
     result = providers.gemini.get_vision_text_completion(
         system_prompt, user_message, image_base64, mime_type
     )
