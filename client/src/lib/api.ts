@@ -24,6 +24,9 @@ import type {
   LemmatizeBatchResponse,
   ComprehensibilityRequest,
   ComprehensibilityEvent,
+  CircuitStatus,
+  UsageRange,
+  UsageSeriesResponse,
 } from 'shared';
 export type { TtsVoiceInfo };
 
@@ -324,6 +327,19 @@ export const sessionApi = {
       `/session/history${qs ? `?${qs}` : ''}`
     );
   },
+};
+
+// Cost circuit breaker + usage dashboard
+export const costApi = {
+  getCircuit: () => fetchJson<CircuitStatus>('/ai/circuit'),
+
+  resetCircuit: () =>
+    fetchJson<{ ok: boolean; status: CircuitStatus }>('/ai/circuit/reset', {
+      method: 'POST',
+    }),
+
+  getUsageSeries: (range: UsageRange) =>
+    fetchJson<UsageSeriesResponse>(`/usage/series?range=${range}`),
 };
 
 // Photo API

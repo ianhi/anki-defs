@@ -18,6 +18,7 @@ import type { CardPreview as CardPreviewType, ComprehensibilityEvent } from 'sha
 import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
 import { ankiApi, chatApi, translateApi } from '@/lib/api';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
+import { useRefreshCircuit } from '@/hooks/useCircuitStatus';
 import { createLogger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
@@ -159,6 +160,7 @@ export function Reader({ onBack }: ReaderProps) {
   const comprehensibilityStream = useStreamingFetch<ComprehensibilityEvent>();
   const { run: runComprehensibility } = comprehensibilityStream;
   const isCheckingComprehensibility = comprehensibilityStream.isRunning;
+  const refreshCircuit = useRefreshCircuit();
   // Guards the auto-check effect to exactly one attempt per (passage, deck).
   // Without this, an errored or aborted run leaves the result cache empty,
   // so the effect's success guard never engages and it retries forever.
@@ -335,6 +337,12 @@ export function Reader({ onBack }: ReaderProps) {
                 unknownSurfaces: event.data.unknownSurfaces,
               });
               break;
+            case 'circuit_open':
+              // Cost breaker tripped. Surface the actionable message here and
+              // refresh the global banner so it appears immediately.
+              setComprehensibilityError(event.data.message);
+              refreshCircuit();
+              break;
             case 'error':
               setComprehensibilityError(event.data);
               break;
@@ -357,6 +365,7 @@ export function Reader({ onBack }: ReaderProps) {
     defaultDeck,
     setComprehensibilityCache,
     runComprehensibility,
+    refreshCircuit,
   ]);
 
   const handleRead = () => {

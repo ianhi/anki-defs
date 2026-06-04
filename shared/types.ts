@@ -100,7 +100,78 @@ export type ComprehensibilityEvent =
       };
     }
   | { type: 'done'; data: ComprehensibilityResponse }
+  | { type: 'circuit_open'; data: CircuitNotice }
   | { type: 'error'; data: string };
+
+// --- Cost circuit breaker ---
+
+/** Plain-language, actionable payload shown to the user when the AI cost
+ *  circuit breaker blocks a request. Built by `AICircuitTripped.to_notice()`. */
+export interface CircuitNotice {
+  title: string;
+  message: string;
+  advice: string[];
+  severity: 'warning' | 'critical';
+  /** Seconds until auto-reset, or null when latched (manual reset required). */
+  retryAfter: number | null;
+  latched: boolean;
+  window: string;
+}
+
+export interface CircuitWindowState {
+  name: string;
+  seconds: number;
+  limit: number;
+  count: number;
+}
+
+/** Response of `GET /api/ai/circuit`. */
+export interface CircuitStatus {
+  open: boolean;
+  latched: boolean;
+  retryAfter: number | null;
+  reason: string | null;
+  notice: CircuitNotice | null;
+  tripCount: number;
+  windows: CircuitWindowState[];
+}
+
+// --- Usage dashboard ---
+
+export interface UsageBucket {
+  bucketStart: number;
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+}
+
+export interface UsageBreakdownRow {
+  provider: string;
+  model: string;
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+}
+
+export type UsageRange = 'hour' | 'day' | 'week' | 'month';
+
+/** Response of `GET /api/usage/series`. */
+export interface UsageSeriesResponse {
+  range: UsageRange;
+  bucketMs: number;
+  windowMs: number;
+  nowMs: number;
+  series: UsageBucket[];
+  breakdown: UsageBreakdownRow[];
+  totals: {
+    requestCount: number;
+    inputTokens: number;
+    outputTokens: number;
+    cost: number;
+  };
+}
 
 // Distractor for MC cloze cards
 export interface Distractor {
