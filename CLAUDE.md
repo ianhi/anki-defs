@@ -143,7 +143,12 @@ cost-sensitive and guard it on **three** levels:
   memoized object for this reason. This is the exact bug that caused the storm.
 - **Estimate before fanning out.** Any operation that may make more than ~5 AI calls (e.g. a
   first-time deck lemma-index build) must estimate the count _without_ calling AI and ask the
-  user to confirm before proceeding.
+  user to confirm before proceeding (`estimateOnly` on photo/PDF routes, `indexBuildCalls` +
+  `confirmIndexBuild` for the lemma index; the server skips unconfirmed builds).
+- **Bulk work declares a plan.** A bulk operation calls `ai_circuit.work_plan(calls, label)` and
+  passes the handle to every `gateway.call`; it is admitted whole or refused before any paid
+  call (allowance 300 calls / 30 min). Calls without the handle, or beyond the declared count,
+  are storm-metered as usual, and everything counts toward the hourly latch (400/h).
 
 **Before committing code that can make AI calls, ask:** Can this loop? What stops it on error?
 Does it pass through the breaker? Would the Usage dashboard (`/api/usage/series`) show a spike
@@ -154,6 +159,10 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 **Python server** (`python-server/anki_defs/`):
 
 - `services/gateway.py` — the only path to a paid provider (see Cost Safety).
+- `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
+  parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
+  add-on does not ship it and fails to import (guarded by
+  `anki-addon/tests/test_app_builds.py`).
 - `services/_utils.py` — `UsageAccumulator` sums usage across several calls (never overwrite
   one call's usage with another's); `price_tokens()`.
 - `routes/common.py` — health/platform routes and the breaker-trip → 429 plugin; both
