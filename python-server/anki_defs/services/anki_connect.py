@@ -17,6 +17,8 @@ from typing import Any
 import httpx
 
 from . import ai, lemma_index, note_types, tts
+from .ai_circuit import AICircuitTripped
+from .gateway import AICancelled
 from .note_types import CardType, build_card_fields, embed_audio_fields, render_note_type
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
@@ -589,7 +591,11 @@ def test_connection() -> bool:
 
 # --- Word cache ---
 
-def _refresh_word_cache(deck_name: str | None = None, force: bool = False) -> None:
+def _refresh_word_cache(
+    deck_name: str | None = None,
+    force: bool = False,
+    cancel: threading.Event | None = None,
+) -> None:
     """Refresh the word cache for ``deck_name`` (or the default deck).
 
     Per-deck TTL: a refresh for deck A doesn't suppress a needed refresh
@@ -624,10 +630,10 @@ def _refresh_word_cache(deck_name: str | None = None, force: bool = False) -> No
             "first-call" if last == 0 else f"{age_ms}ms",
         )
         _last_cache_refresh_per_deck[root_deck] = now
-        _do_refresh_locked(root_deck)
+        _do_refresh_locked(root_deck, cancel)
 
 
-def _do_refresh_locked(root_deck: str) -> None:
+def _do_refresh_locked(root_deck: str, cancel: threading.Event | None = None) -> None:
     escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
 
     # Anki's `deck:NAME` matches only the named deck, not its descendants;
@@ -677,7 +683,9 @@ def _do_refresh_locked(root_deck: str) -> None:
     # Passage words are lemmatized regardless, in the comprehensibility route.
     if get_settings().get("aiDeckLemmatization"):
         language = ai.get_language_for_deck(root_deck)
-        new_lemmas = lemma_index.lemmatize_new_surfaces(root_deck, words, language)
+        new_lemmas = lemma_index.lemmatize_new_surfaces(
+            root_deck, words, language, cancel=cancel
+        )
     else:
         new_lemmas = {}
 
@@ -721,7 +729,9 @@ def is_lemma_index_degraded(deck_name: str) -> bool:
     return lemma_index.is_degraded(_get_root_deck(deck_name))
 
 
-def refresh_word_cache_for(deck_name: str, force: bool = False) -> None:
+def refresh_word_cache_for(
+    deck_name: str, force: bool = False, cancel: threading.Event | None = None
+) -> None:
     """Refresh the cache for ``deck_name`` (callers outside this module).
 
     The connection-time refresh only covers the *default* deck. Callers
@@ -729,7 +739,10 @@ def refresh_word_cache_for(deck_name: str, force: bool = False) -> None:
     should call this first.
     """
     try:
-        _refresh_word_cache(deck_name, force=force)
+        _refresh_word_cache(deck_name, force=force, cancel=cancel)
+    except (AICircuitTripped, AICancelled):
+        # AICircuitTripped is a RuntimeError; never mask it as a warning.
+        raise
     except (httpx.HTTPError, RuntimeError) as e:
         log.warning("Word cache refresh failed for %s: %s", deck_name, e)
 

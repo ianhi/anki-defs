@@ -9,8 +9,9 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, session
-from ._helpers import compute_cost, format_http_error, parse_json_with_healing
+from .. import ai
+from .._utils import UsageAccumulator
+from ._helpers import format_http_error, parse_json_with_healing
 
 log = logging.getLogger(__name__)
 
@@ -45,15 +46,15 @@ def register(app: Any) -> None:
                 passage=passage or "\n".join(sentences),
                 language=language,
             )
-            result = ai.get_json_completion(system_prompt, user_message)
+            result = ai.get_json_completion(
+                system_prompt, user_message, purpose="translate-passage"
+            )
             raw_response = result.get("text", "")
-            usage = result.get("usage")
-
-            if usage:
-                session.record_usage(usage, compute_cost(usage))
+            acc = UsageAccumulator()
+            acc.add(result.get("usage"))
 
             try:
-                parsed = parse_json_with_healing(raw_response)
+                parsed = parse_json_with_healing(raw_response, acc.add)
             except (json.JSONDecodeError, ValueError):
                 log.error("translate_passage: AI JSON parse failed even after healing")
                 response.status = 502
@@ -76,7 +77,7 @@ def register(app: Any) -> None:
             elif len(translations) > len(sentences):
                 translations = translations[: len(sentences)]
 
-            return {"translations": translations, "usage": usage}
+            return {"translations": translations, "usage": acc.total()}
         except httpx.HTTPError as e:
             log.error("translate_passage HTTP error: %s", e)
             response.status = 502

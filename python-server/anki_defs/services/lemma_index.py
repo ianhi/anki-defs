@@ -16,6 +16,7 @@ each refresh — the cost is paid once per deck.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -24,6 +25,7 @@ import httpx
 
 from . import ai
 from .ai_circuit import AICircuitTripped
+from .gateway import AICancelled
 from .session import add_lemmas_to_db_cache, load_lemma_cache
 
 log = logging.getLogger(__name__)
@@ -58,6 +60,7 @@ def lemmatize_new_surfaces(
     deck: str,
     surfaces: set[str],
     language: dict[str, Any] | None,
+    cancel: threading.Event | None = None,
 ) -> dict[str, str]:
     """Lemmatize surfaces not already in the persisted index.
 
@@ -73,7 +76,9 @@ def lemmatize_new_surfaces(
         return {}
 
     try:
-        new_lemmas, partial = _lemmatize_in_chunks(new, language)
+        new_lemmas, partial = _lemmatize_in_chunks(new, language, cancel)
+    except AICancelled:
+        raise
     except AICircuitTripped:
         # The breaker is the user's signal — propagate it loudly rather than
         # masking it as a quiet "degraded" state.
@@ -97,7 +102,9 @@ def lemmatize_new_surfaces(
 
 
 def _lemmatize_in_chunks(
-    surfaces: list[str], language: dict[str, Any] | None
+    surfaces: list[str],
+    language: dict[str, Any] | None,
+    cancel: threading.Event | None = None,
 ) -> tuple[dict[str, str], bool]:
     """Run ``ai.lemmatize_batch`` over chunks, returning (mapping, partial)."""
     result: dict[str, str] = {}
@@ -109,14 +116,14 @@ def _lemmatize_in_chunks(
         return result, False
     partial = False
     max_workers = min(8, len(chunks))
-    fn: Callable[[list[dict[str, str]], Any], Any] = ai.lemmatize_batch
+    fn: Callable[..., Any] = ai.lemmatize_batch
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = [pool.submit(fn, chunk, language) for chunk in chunks]
+        futures = [pool.submit(fn, chunk, language, cancel) for chunk in chunks]
         for f in futures:
             try:
                 chunk_map, _ = f.result()
                 result.update(chunk_map)
-            except AICircuitTripped:
+            except (AICircuitTripped, AICancelled):
                 raise
             except (httpx.HTTPError, RuntimeError, ValueError) as e:
                 log.warning("Lemma chunk failed: %s", e)

@@ -230,7 +230,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 f"Template A (user's current):\n```\n{current}\n```\n\n"
                 f"Template B (latest official):\n```\n{proposed}\n```"
             )
-            result = ai.get_text_completion(prompt, user_msg)
+            result = ai.get_text_completion(prompt, user_msg, purpose="template-merge")
             merged = result.get("text", "").strip()
             # Strip markdown code fences if the model wraps the output
             if merged.startswith("```") and merged.endswith("```"):
@@ -294,7 +294,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             try:
                 if cancel.is_set():
                     return
-                anki_connect.refresh_word_cache_for(target_deck)
+                anki_connect.refresh_word_cache_for(target_deck, cancel=cancel)
                 cache = anki_connect.get_cached_words(target_deck)
                 degraded = anki_connect.is_lemma_index_degraded(target_deck)
 
@@ -326,7 +326,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 usage: dict[str, Any] | None = None
                 if forms_needing_ai and not cancel.is_set():
                     language = ai.get_language_for_deck(target_deck)
-                    ai_lemmas, usage = ai.lemmatize_batch(forms_needing_ai, language)
+                    ai_lemmas, usage = ai.lemmatize_batch(
+                        forms_needing_ai, language, cancel
+                    )
                     if cancel.is_set():
                         return
                     lemmas.update(ai_lemmas)

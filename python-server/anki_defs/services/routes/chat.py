@@ -13,11 +13,10 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction, session
+from .. import ai, card_extraction
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
-    compute_cost,
     format_http_error,
     parse_cards_with_healing,
     sse_event,
@@ -70,10 +69,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     return
 
                 if selection.mode == "sentence-translate":
-                    _sentence_translate(q, selection.system_prompt, selection.user_message)
+                    _sentence_translate(
+                        q, selection.system_prompt, selection.user_message, cancel
+                    )
                     return
 
-                _json_pipeline(q, anki, selection, target_deck, highlighted_words)
+                _json_pipeline(q, anki, selection, target_deck, highlighted_words, cancel)
             except (RuntimeError, ValueError, OSError) as e:
                 log.error("Stream worker error: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
@@ -95,7 +96,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
             system_prompt, user_message = ai.get_distractor_prompt(
                 word, sentence, definition
             )
-            result = ai.get_json_completion(system_prompt, user_message)
+            result = ai.get_json_completion(
+                system_prompt, user_message, purpose="distractors"
+            )
             raw_response = result.get("text", "")
 
             try:
@@ -159,7 +162,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
             language = ai.get_language_for_deck(target_deck)
             prompt = ai.get_relemmatize_prompt(word, sentence, language)
-            resp = ai.get_completion(prompt, word)
+            resp = ai.get_completion(prompt, word, purpose="relemmatize")
 
             try:
                 parsed = json.loads(resp)
@@ -181,14 +184,17 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
 
 def _sentence_translate(
-    q: queue.Queue[str | None], system_prompt: str, user_message: str,
+    q: queue.Queue[str | None],
+    system_prompt: str,
+    user_message: str,
+    cancel: threading.Event,
 ) -> None:
     try:
-        result = ai.get_text_completion(system_prompt, user_message)
+        result = ai.get_text_completion(
+            system_prompt, user_message, purpose="sentence-translate", cancel=cancel
+        )
         usage = result.get("usage")
         if usage:
-            cost = compute_cost(usage)
-            session.record_usage(usage, cost)
             q.put(sse_event({"type": "usage", "data": usage}))
         q.put(sse_event({"type": "text", "data": result.get("text", "")}))
     except httpx.HTTPError as e:
@@ -206,6 +212,7 @@ def _json_pipeline(
     selection: Any,
     target_deck: str,
     highlighted_words: list[str] | None,
+    cancel: threading.Event,
 ) -> None:
     is_english_to_target = selection.mode.startswith("english-to-target")
     has_highlighted = bool(highlighted_words and len(highlighted_words) > 0)
@@ -222,21 +229,22 @@ def _json_pipeline(
 
     try:
         result = ai.get_json_completion(
-            selection.system_prompt, selection.user_message
+            selection.system_prompt,
+            selection.user_message,
+            purpose="chat-cards",
+            cancel=cancel,
         )
         raw_response = result.get("text", "")
         usage = result.get("usage")
 
         if usage:
-            cost = compute_cost(usage)
-            session.record_usage(usage, cost)
             q.put(sse_event({"type": "usage", "data": usage}))
 
         def _emit_usage(u: dict[str, Any]) -> None:
             q.put(sse_event({"type": "usage", "data": u}))
 
         try:
-            cards = parse_cards_with_healing(raw_response, _emit_usage)
+            cards = parse_cards_with_healing(raw_response, _emit_usage, cancel=cancel)
         except (json.JSONDecodeError, ValueError):
             q.put(sse_event({
                 "type": "error",

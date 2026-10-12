@@ -50,6 +50,7 @@ export function sentenceToCloze(sentence: string, startIndex = 1): { text: strin
 }
 
 export function formatCost(usage: TokenUsage): string {
+  if (usage.priced === false) return '—'; // unknown price is not "free"
   const cost = computeCost(usage);
   if (cost === 0) return '';
   if (cost < 0.001) return '<$0.001';

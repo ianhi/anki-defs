@@ -65,6 +65,7 @@ def register(app: Any) -> None:
             "inputTokens": sum(int(b["inputTokens"]) for b in series),
             "outputTokens": sum(int(b["outputTokens"]) for b in series),
             "cost": sum(float(b["cost"]) for b in series),
+            "unpricedCount": sum(int(b["unpricedCount"]) for b in series),
         }
         return {
             "range": range_key,

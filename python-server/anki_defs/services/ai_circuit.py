@@ -1,7 +1,10 @@
 """Global circuit breaker for outbound *paid* AI requests.
 
-Every paid provider call funnels through ``ai.py``'s dispatch functions,
-which call :func:`record_and_check` here BEFORE making the network request.
+Every paid provider call funnels through ``gateway.py``, which calls
+:func:`record_and_check` here BEFORE making the network request. Paid TTS
+synthesis is metered the same way under its own ``"tts"`` meter (separate
+sliding windows, so a bulk card batch with audio cannot trip the AI breaker
+and vice versa).
 The breaker tracks call timestamps across three sliding windows
 (short / medium / long). If any window exceeds its limit the breaker trips
 OPEN: subsequent calls fail fast with :class:`AICircuitTripped` until a
@@ -114,115 +117,143 @@ def _window(name: str, seconds: float, limit: int, cooldown: float) -> Window:
     return Window(name=name, seconds=seconds, limit=limit, cooldown=cooldown)
 
 
-# Ordered longest-last so eviction below uses WINDOWS[-1].seconds as horizon.
+# Ordered longest-last so eviction below uses windows[-1].seconds as horizon.
 WINDOWS: tuple[Window, ...] = (
     _window("short", seconds=10, limit=25, cooldown=60),
     _window("medium", seconds=300, limit=120, cooldown=300),
     _window("long", seconds=3600, limit=200, cooldown=LATCH),
 )
-_HORIZON = max(w.seconds for w in WINDOWS)
 
-_lock = threading.Lock()
-_calls: deque[float] = deque()  # monotonic timestamps of accepted calls
-_open_until: float = 0.0  # monotonic deadline; LATCH while latched
-_last_trip: AICircuitTripped | None = None
-_trip_total = 0  # cumulative trips since process start (observability)
+# TTS fragments are cheap and a single bulk card creation legitimately makes
+# many sequential calls, so the TTS meter has its own, higher limits. The
+# long window still latches: thousands of TTS calls in an hour is a loop.
+TTS_WINDOWS: tuple[Window, ...] = (
+    _window("tts_short", seconds=10, limit=60, cooldown=60),
+    _window("tts_medium", seconds=300, limit=600, cooldown=300),
+    _window("tts_long", seconds=3600, limit=2000, cooldown=LATCH),
+)
+
+
+class _Breaker:
+    """Sliding-window state for one meter."""
+
+    def __init__(self, windows: tuple[Window, ...]) -> None:
+        self.windows = windows
+        self.horizon = max(w.seconds for w in windows)
+        self.lock = threading.Lock()
+        self.calls: deque[float] = deque()  # monotonic timestamps of accepted calls
+        self.open_until = 0.0  # monotonic deadline; LATCH while latched
+        self.last_trip: AICircuitTripped | None = None
+        self.trip_total = 0  # cumulative trips since process start (observability)
+
+    def reset(self) -> None:
+        with self.lock:
+            self.calls.clear()
+            self.open_until = 0.0
+            self.last_trip = None
+
+
+_breakers: dict[str, _Breaker] = {
+    "ai": _Breaker(WINDOWS),
+    "tts": _Breaker(TTS_WINDOWS),
+}
 
 
 def _clock(now: float | None) -> float:
     return time.monotonic() if now is None else now
 
 
-def record_and_check(now: float | None = None) -> None:
-    """Account for one outbound AI call and trip if a window is exceeded.
+def record_and_check(now: float | None = None, meter: str = "ai") -> None:
+    """Account for one outbound paid call and trip if a window is exceeded.
 
-    Call this immediately before each paid provider request. Raises
-    :class:`AICircuitTripped` if the breaker is open (either because this
-    call crosses a threshold or because a prior trip is still cooling down).
-    The ``now`` argument is for tests; production passes nothing.
+    Call this immediately before each paid provider request (the gateway
+    does; nothing else should). Raises :class:`AICircuitTripped` if the
+    breaker is open (either because this call crosses a threshold or because
+    a prior trip is still cooling down). ``meter`` selects the independent
+    window set (``"ai"`` or ``"tts"``). The ``now`` argument is for tests;
+    production passes nothing.
     """
-    global _open_until, _last_trip, _trip_total
+    b = _breakers[meter]
 
-    with _lock:
+    with b.lock:
         t = _clock(now)
 
         # Open (cooling down or latched)? Fail fast WITHOUT recording — a
         # blocked call makes no network request, so it must not count toward
         # the windows.
-        if t < _open_until:
-            assert _last_trip is not None
-            raise _last_trip
+        if t < b.open_until:
+            assert b.last_trip is not None
+            raise b.last_trip
 
         # A short/medium cooldown has elapsed: close the breaker but KEEP the
         # call history. Clearing it here would reset the longer windows every
         # time a shorter one cools down, so the hourly latch could never
         # accumulate. History drains on its own via eviction below.
-        if _open_until:
-            _open_until = 0.0
-            _last_trip = None
+        if b.open_until:
+            b.open_until = 0.0
+            b.last_trip = None
 
         # Evict timestamps older than the longest window.
-        horizon = t - _HORIZON
-        while _calls and _calls[0] < horizon:
-            _calls.popleft()
+        horizon = t - b.horizon
+        while b.calls and b.calls[0] < horizon:
+            b.calls.popleft()
 
         # Check each window counting *this* call as the (n+1)th.
-        for w in WINDOWS:
+        for w in b.windows:
             cutoff = t - w.seconds
-            count = sum(1 for ts in _calls if ts >= cutoff) + 1
+            count = sum(1 for ts in b.calls if ts >= cutoff) + 1
             if count > w.limit:
                 retry_after = w.cooldown
-                _open_until = LATCH if retry_after == LATCH else t + retry_after
-                _last_trip = AICircuitTripped(w.name, count, w.limit, w.seconds, retry_after)
-                _trip_total += 1
+                b.open_until = LATCH if retry_after == LATCH else t + retry_after
+                b.last_trip = AICircuitTripped(w.name, count, w.limit, w.seconds, retry_after)
+                b.trip_total += 1
                 log.error(
-                    "AI circuit breaker TRIPPED: %s window saw %d calls "
-                    "(limit %d / %ds). Blocking further AI calls (%s).",
+                    "%s circuit breaker TRIPPED: %s window saw %d calls "
+                    "(limit %d / %ds). Blocking further calls (%s).",
+                    meter.upper(),
                     w.name,
                     count,
                     w.limit,
                     int(w.seconds),
                     "latched" if retry_after == LATCH else f"cooldown {int(retry_after)}s",
                 )
-                raise _last_trip
+                raise b.last_trip
 
-        _calls.append(t)
+        b.calls.append(t)
 
 
 def status(now: float | None = None) -> dict[str, object]:
-    """Return a JSON-serializable snapshot of breaker state for the UI."""
-    with _lock:
+    """Return a JSON-serializable snapshot of the AI breaker state for the UI."""
+    b = _breakers["ai"]
+    with b.lock:
         t = _clock(now)
-        is_open = t < _open_until
+        is_open = t < b.open_until
         windows = []
-        for w in WINDOWS:
+        for w in b.windows:
             cutoff = t - w.seconds
             windows.append(
                 {
                     "name": w.name,
                     "seconds": w.seconds,
                     "limit": w.limit,
-                    "count": sum(1 for ts in _calls if ts >= cutoff),
+                    "count": sum(1 for ts in b.calls if ts >= cutoff),
                 }
             )
         retry_after: float | None = None
-        if is_open and _open_until != LATCH:
-            retry_after = max(0.0, _open_until - t)
+        if is_open and b.open_until != LATCH:
+            retry_after = max(0.0, b.open_until - t)
         return {
             "open": is_open,
-            "latched": is_open and _open_until == LATCH,
+            "latched": is_open and b.open_until == LATCH,
             "retryAfter": retry_after,
-            "reason": str(_last_trip) if (is_open and _last_trip) else None,
-            "notice": _last_trip.to_notice() if (is_open and _last_trip) else None,
-            "tripCount": _trip_total,
+            "reason": str(b.last_trip) if (is_open and b.last_trip) else None,
+            "notice": b.last_trip.to_notice() if (is_open and b.last_trip) else None,
+            "tripCount": b.trip_total,
             "windows": windows,
         }
 
 
 def reset() -> None:
-    """Clear all state and close the breaker (manual recovery / tests)."""
-    global _open_until, _last_trip
-    with _lock:
-        _calls.clear()
-        _open_until = 0.0
-        _last_trip = None
+    """Clear all state on every meter and close the breakers (manual recovery / tests)."""
+    for b in _breakers.values():
+        b.reset()

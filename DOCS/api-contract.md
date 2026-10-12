@@ -145,11 +145,26 @@ Cost-safety surface. None of these make AI calls.
 | POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)           |
 | GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`) |
 
-The circuit breaker (`services/ai_circuit.py`) sits at the single AI dispatch
-chokepoint (`services/ai.py`). It trips on three sliding windows — short
+Every paid call (AI completion or TTS synthesis) goes through the metered
+gateway (`services/gateway.py`), the only module allowed to reach provider
+network code (enforced by `tests/test_services/test_gateway_enforcement.py`).
+In order it: honours the caller's cancel event (aborted SSE streams make no
+further paid calls), consults the circuit breaker, calls the provider,
+normalizes usage and cost once, and records exactly one `usage_log` row per
+provider call. Routes never record usage themselves. `usage` objects in
+responses/SSE events carry `cost` (USD or `null`) and `priced`; an unpriced
+model is `priced: false`, never a silent $0. A provider-reported cost
+(OpenRouter `usage.cost`) is authoritative. TTS is metered under its own
+`tts` meter (separate, higher windows; rows have `meter: "tts"`, unpriced).
+
+The circuit breaker (`services/ai_circuit.py`) is called only by the gateway.
+It trips on three sliding windows — short
 (25/10s), medium (120/5min), long (200/hr, **latches** until reset) — and is
 env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`. `/api/usage/series`
-returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`.
+returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
+series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
+cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage`
+(AI meter only) also returns `unpricedCount`.
 
 ### PDF Routes (`/api/pdf`)
 

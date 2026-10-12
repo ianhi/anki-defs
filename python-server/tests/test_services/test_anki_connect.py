@@ -249,7 +249,7 @@ class TestDeckLemmatizationGating:
 
         called = {"count": 0}
 
-        def fake_lemmatize(deck, surfaces, language):  # noqa: ANN001
+        def fake_lemmatize(deck, surfaces, language, cancel=None):  # noqa: ANN001
             called["count"] += 1
             return {}
 

@@ -8,15 +8,15 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from anki_defs.services import ai
+from anki_defs.services import ai, gateway, providers
 
 
 def _capture_vision_call(language: dict[str, Any] | None) -> tuple[str, str]:
     fake_result = {"text": "[]", "usage": None}
     provider_mock = MagicMock(return_value=fake_result)
     with (
-        patch.object(ai.providers.gemini, "get_vision_json_completion", provider_mock),
-        patch.object(ai.ai_circuit, "record_and_check", MagicMock()),
+        patch.object(providers.gemini, "get_vision_json_completion", provider_mock),
+        patch.object(gateway.ai_circuit, "record_and_check", MagicMock()),
     ):
         ai.get_vision_extraction("aGVsbG8=", "image/jpeg", "", language)
     system_prompt: str = provider_mock.call_args.args[0]

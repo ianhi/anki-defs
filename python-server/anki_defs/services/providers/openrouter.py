@@ -104,6 +104,10 @@ def get_json_completion(
             "provider": "openrouter",
             "model": model,
         }
+        # OpenRouter reports the exact USD charge; the gateway treats it as
+        # authoritative over the static pricing table.
+        if isinstance(usage_data.get("cost"), (int, float)):
+            usage["cost"] = usage_data["cost"]
 
     return {"text": text, "usage": usage}
 
