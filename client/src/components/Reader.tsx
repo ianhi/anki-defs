@@ -28,6 +28,7 @@ import { useLanguages } from '@/hooks/useAnki';
 import { tokenizePassage, capSentenceAroundToken } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
+import { pendingIndexBuildCalls } from '@/lib/indexBuild';
 import { Button } from './ui/Button';
 import { CardPreview } from './CardPreview';
 
@@ -165,6 +166,9 @@ export function Reader({ onBack }: ReaderProps) {
   // Without this, an errored or aborted run leaves the result cache empty,
   // so the effect's success guard never engages and it retries forever.
   const comprehensibilityAttemptRef = useRef<string | null>(null);
+  // AI calls of a deck index build the server skipped awaiting confirmation. Kept
+  // after the stream settles; only the button below acts on it.
+  const [pendingIndexCalls, setPendingIndexCalls] = useState<number | null>(null);
   const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
   const [comprehensibilityProgress, setComprehensibilityProgress] = useState<{
     cacheKnown: number;
@@ -285,6 +289,80 @@ export function Reader({ onBack }: ReaderProps) {
     return new Set(comprehensibility.unknownSurfaces.map((s) => s.toLowerCase()));
   }, [comprehensibility]);
 
+  // Runs one comprehensibility check. `confirmIndexBuild` is true only when the
+  // user tapped the 'build deck index' button; the auto-run effect never sets it.
+  const startCheck = useCallback(
+    (confirmIndexBuild: boolean) => {
+      if (!defaultDeck) return;
+      // Dedupe surface forms (case-insensitive) and attach the sentence each
+      // form first appeared in for AI disambiguation.
+      const seen = new Map<string, { surface: string; sentence: string }>();
+      for (const tok of tokenized.tokens) {
+        const key = tok.text.toLowerCase();
+        if (seen.has(key)) continue;
+        const sentence = tokenized.sentences[tok.sentenceIndex]?.text.trim() ?? '';
+        seen.set(key, { surface: tok.text, sentence });
+      }
+      const forms = Array.from(seen.values());
+      if (forms.length === 0) return;
+
+      setComprehensibilityError(null);
+      setComprehensibilityProgress(null);
+      setPendingIndexCalls(null);
+      runComprehensibility(
+        (signal) =>
+          ankiApi.comprehensibility(
+            { forms, deck: defaultDeck, ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}) },
+            signal
+          ),
+        {
+          onEvent: (event) => {
+            switch (event.type) {
+              case 'cache_check':
+                setComprehensibilityProgress(event.data);
+                setPendingIndexCalls(pendingIndexBuildCalls(event.data.indexBuildCalls));
+                break;
+              case 'done':
+                setComprehensibilityCache({
+                  passage,
+                  deck: defaultDeck,
+                  total: event.data.total,
+                  knownCount: event.data.knownCount,
+                  unknownSurfaces: event.data.unknownSurfaces,
+                });
+                break;
+              case 'circuit_open':
+                // Cost breaker tripped. Surface the actionable message here and
+                // refresh the global banner so it appears immediately.
+                setComprehensibilityError(event.data.message);
+                refreshCircuit();
+                break;
+              case 'error':
+                setComprehensibilityError(event.data);
+                break;
+              default:
+                assertNever(event);
+            }
+          },
+          onError: (msg) => {
+            log.error('Comprehensibility check failed', msg);
+            setComprehensibilityError(msg);
+          },
+          onSettled: () => setComprehensibilityProgress(null),
+        }
+      );
+    },
+    [
+      tokenized.tokens,
+      tokenized.sentences,
+      passage,
+      defaultDeck,
+      setComprehensibilityCache,
+      runComprehensibility,
+      refreshCircuit,
+    ]
+  );
+
   useEffect(() => {
     if (!showComprehensibility) {
       // Re-enabling after a disable is a fresh, user-initiated attempt.
@@ -306,57 +384,7 @@ export function Reader({ onBack }: ReaderProps) {
     if (comprehensibilityAttemptRef.current === attemptKey) return;
     comprehensibilityAttemptRef.current = attemptKey;
 
-    // Dedupe surface forms (case-insensitive) and attach the sentence each
-    // form first appeared in for AI disambiguation.
-    const seen = new Map<string, { surface: string; sentence: string }>();
-    for (const tok of tokenized.tokens) {
-      const key = tok.text.toLowerCase();
-      if (seen.has(key)) continue;
-      const sentence = tokenized.sentences[tok.sentenceIndex]?.text.trim() ?? '';
-      seen.set(key, { surface: tok.text, sentence });
-    }
-    const forms = Array.from(seen.values());
-    if (forms.length === 0) return;
-
-    setComprehensibilityError(null);
-    setComprehensibilityProgress(null);
-    runComprehensibility(
-      (signal) => ankiApi.comprehensibility({ forms, deck: defaultDeck }, signal),
-      {
-        onEvent: (event) => {
-          switch (event.type) {
-            case 'cache_check':
-              setComprehensibilityProgress(event.data);
-              break;
-            case 'done':
-              setComprehensibilityCache({
-                passage,
-                deck: defaultDeck,
-                total: event.data.total,
-                knownCount: event.data.knownCount,
-                unknownSurfaces: event.data.unknownSurfaces,
-              });
-              break;
-            case 'circuit_open':
-              // Cost breaker tripped. Surface the actionable message here and
-              // refresh the global banner so it appears immediately.
-              setComprehensibilityError(event.data.message);
-              refreshCircuit();
-              break;
-            case 'error':
-              setComprehensibilityError(event.data);
-              break;
-            default:
-              assertNever(event);
-          }
-        },
-        onError: (msg) => {
-          log.error('Comprehensibility check failed', msg);
-          setComprehensibilityError(msg);
-        },
-        onSettled: () => setComprehensibilityProgress(null),
-      }
-    );
+    startCheck(false);
   }, [
     showComprehensibility,
     comprehensibility,
@@ -365,9 +393,7 @@ export function Reader({ onBack }: ReaderProps) {
     tokenized.sentences,
     passage,
     defaultDeck,
-    setComprehensibilityCache,
-    runComprehensibility,
-    refreshCircuit,
+    startCheck,
   ]);
 
   const handleRead = () => {
@@ -543,6 +569,25 @@ export function Reader({ onBack }: ReaderProps) {
                 Paste a passage in your target language, then tap any word for a definition.
               </span>
             </div>
+            {showComprehensibility && (
+              // Reserved line: appears when the user switches the feature on, so
+              // filling it later never moves the text below.
+              <div className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground">
+                {pendingIndexCalls !== null && (
+                  <>
+                    <span>Deck index not built ({pendingIndexCalls} AI calls)</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isCheckingComprehensibility}
+                      onClick={() => startCheck(true)}
+                    >
+                      Build index
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             {mismatchWarning && <MismatchBanner message={mismatchWarning.message} />}
             <textarea
               value={passage}

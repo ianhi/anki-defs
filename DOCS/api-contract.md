@@ -205,7 +205,7 @@ reserved}`), `refusal` (the last refused plan's notice for two minutes, else `nu
 asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). `POST
 /api/anki/comprehensibility` skips a deck lemma-index build of more than 5 calls (deck marked
 degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
-(the Reader client does not yet offer this). `/api/usage/series`
+(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it). `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage`
