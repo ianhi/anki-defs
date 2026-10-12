@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from bottle import Bottle
@@ -89,3 +89,33 @@ def test_tripped_breaker_surfaces_notice(
         resp = tripped_client.post_json(path, body, expect_errors=True)
     assert resp.status_code == 429
     assert resp.json["notice"] == notice
+
+
+def test_refused_plan_reaches_the_client_before_any_paid_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from anki_defs.services import providers
+
+    def boom(*_a: Any, **_k: Any) -> None:
+        raise AssertionError("a refused plan must not reach the provider")
+
+    monkeypatch.setattr(providers.openrouter, "complete", boom)
+    app = Bottle()
+    common.register(app, "web")
+    photo.register(app, cast(Any, _NoAnki()))
+    client: Any = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
+
+    # Enough pairs for more chunk calls than the bulk allowance holds.
+    pairs = [{"word": f"w{i}", "definition": "d"} for i in range(5 * ai_circuit.PLAN_WINDOW.limit)]
+    estimate = client.post_json("/api/photo/generate", {"pairs": pairs, "estimateOnly": True})
+    assert estimate.json == {"plannedCalls": ai_circuit.PLAN_WINDOW.limit}
+
+    resp = client.post_json("/api/photo/generate", {"pairs": pairs + pairs[:1]})
+    events = [
+        json.loads(line[len("data: ") :])
+        for line in resp.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    [event] = [e for e in events if e["type"] == "circuit_open"]
+    assert event["data"]["title"] == "That job is bigger than the AI allowance"
+    assert event["data"]["advice"]

@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from . import ai, lemma_index, note_types, tts
+from .ai_circuit import AICircuitTripped
 from .gateway import AICancelled
 from .note_types import CardType, build_card_fields, embed_audio_fields, render_note_type
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
@@ -581,7 +582,7 @@ def test_connection() -> bool:
         # Refresh word cache on successful connection
         try:
             _refresh_word_cache()
-        except (httpx.HTTPError, RuntimeError) as e:
+        except (httpx.HTTPError, RuntimeError, AICircuitTripped) as e:
             log.warning("Word cache refresh failed: %s", e)
         return True
     except (httpx.HTTPError, RuntimeError):
@@ -594,6 +595,7 @@ def _refresh_word_cache(
     deck_name: str | None = None,
     force: bool = False,
     cancel: threading.Event | None = None,
+    confirm_index: bool = False,
 ) -> None:
     """Refresh the word cache for ``deck_name`` (or the default deck).
 
@@ -628,7 +630,7 @@ def _refresh_word_cache(
             force,
             "first-call" if last == 0 else f"{age_ms}ms",
         )
-        _do_refresh_locked(root_deck, cancel)
+        _do_refresh_locked(root_deck, cancel, confirm_index)
         # Stamp only after a successful refresh: a failed one (AnkiConnect
         # down, breaker, cancel) raised above, so the next request retries
         # instead of serving stale/empty data for the whole TTL. One attempt
@@ -636,7 +638,9 @@ def _refresh_word_cache(
         _last_cache_refresh_per_deck[root_deck] = int(time.time() * 1000)
 
 
-def _do_refresh_locked(root_deck: str, cancel: threading.Event | None = None) -> None:
+def _do_refresh_locked(
+    root_deck: str, cancel: threading.Event | None = None, confirm_index: bool = False
+) -> None:
     escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
 
     # Anki's `deck:NAME` matches only the named deck, not its descendants;
@@ -687,7 +691,7 @@ def _do_refresh_locked(root_deck: str, cancel: threading.Event | None = None) ->
     if get_settings().get("aiDeckLemmatization"):
         language = ai.get_language_for_deck(root_deck)
         new_lemmas = lemma_index.lemmatize_new_surfaces(
-            root_deck, words, language, cancel=cancel
+            root_deck, words, language, cancel=cancel, confirmed=confirm_index
         )
     else:
         new_lemmas = {}
@@ -732,8 +736,16 @@ def is_lemma_index_degraded(deck_name: str) -> bool:
     return lemma_index.is_degraded(_get_root_deck(deck_name))
 
 
+def pending_lemma_index_calls(deck_name: str) -> int:
+    """AI calls a skipped (unconfirmed) lemma-index build for the deck would make."""
+    return lemma_index.pending_calls(_get_root_deck(deck_name))
+
+
 def refresh_word_cache_for(
-    deck_name: str, force: bool = False, cancel: threading.Event | None = None
+    deck_name: str,
+    force: bool = False,
+    cancel: threading.Event | None = None,
+    confirm_index: bool = False,
 ) -> None:
     """Refresh the cache for ``deck_name`` (callers outside this module).
 
@@ -742,7 +754,7 @@ def refresh_word_cache_for(
     should call this first.
     """
     try:
-        _refresh_word_cache(deck_name, force=force, cancel=cancel)
+        _refresh_word_cache(deck_name, force=force, cancel=cancel, confirm_index=confirm_index)
     except AICancelled:
         raise
     except (httpx.HTTPError, RuntimeError) as e:

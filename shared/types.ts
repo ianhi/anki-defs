@@ -53,6 +53,15 @@ export interface TranslatePassageResponse {
   usage?: TokenUsage;
 }
 
+/** A bulk job expected to make more AI calls than this needs the user's confirmation
+ *  before it starts. Mirrors CONFIRM_ABOVE_CALLS in python-server ai_circuit.py. */
+export const CONFIRM_ABOVE_CALLS = 5;
+
+/** Response of a bulk route called with `estimateOnly: true`: no AI call is made. */
+export interface PlannedCallsResponse {
+  plannedCalls: number;
+}
+
 // Batch lemmatization for Reader comprehensibility check.
 export const MAX_LEMMA_BATCH_FORMS = 150;
 
@@ -76,6 +85,10 @@ export interface LemmatizeBatchResponse {
 export interface ComprehensibilityRequest {
   forms: LemmaForm[];
   deck?: string;
+  /** The user approved the AI-call count a deck index build reported in
+   *  `cache_check.indexBuildCalls`; without it a build above
+   *  CONFIRM_ABOVE_CALLS calls is skipped. */
+  confirmIndexBuild?: boolean;
 }
 
 export interface ComprehensibilityResponse {
@@ -110,6 +123,16 @@ export interface CircuitWindowState {
   count: number;
 }
 
+/** Allowance for declared bulk jobs ("work plans"), separate from the storm windows. */
+export interface CircuitPlanAllowance {
+  seconds: number;
+  limit: number;
+  /** Plan calls made inside the window. */
+  used: number;
+  /** Calls reserved by plans that are still running. */
+  reserved: number;
+}
+
 /** Response of `GET /api/ai/circuit`. */
 export interface CircuitStatus {
   open: boolean;
@@ -118,7 +141,13 @@ export interface CircuitStatus {
   reason: string | null;
   notice: CircuitNotice | null;
   tripCount: number;
+  /** AI storm windows; the last one is the latched hourly ceiling and counts plan calls too. */
   windows: CircuitWindowState[];
+  plan: CircuitPlanAllowance;
+  /** Notice of a bulk job refused in the last two minutes, else null. The breaker is not open. */
+  refusal: CircuitNotice | null;
+  /** Limits of the separate TTS meter (no live counts). */
+  ttsWindows: Array<Omit<CircuitWindowState, 'count'>>;
 }
 
 // --- Usage dashboard ---
@@ -488,6 +517,8 @@ export interface PdfExtractRequest {
   }>;
   tags: string[]; // merged tags applied to every card from this extract
   deck?: string;
+  /** Return `PlannedCallsResponse` instead of streaming; makes no AI call. */
+  estimateOnly?: boolean;
 }
 
 // Photo-to-cloze types. Two-stage pipeline:

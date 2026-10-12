@@ -31,6 +31,10 @@ export type CacheCheckEvent = {
     /** True if the deck's persisted lemma index is incomplete — the
      *  user's known% may be undercounted. */
     lemmaIndexDegraded: boolean;
+    /** Present only when a deck index build was skipped awaiting the user's
+     *  confirmation: the number of AI calls it would make. Re-send the request
+     *  with `confirmIndexBuild: true` to run it. */
+    indexBuildCalls?: number;
   };
 };
 /** comprehensibility only: `done` carries the result instead of null. */

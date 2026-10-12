@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import models
+from . import ai_circuit, models
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +118,7 @@ def parse_json_with_healing(
     usage_cb: Callable[[dict[str, Any]], None] | None = None,
     *,
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> Any:
     """Parse AI JSON, retrying once via a healing prompt on malformed output.
 
@@ -139,6 +140,7 @@ def parse_json_with_healing(
             raw,
             purpose="json-heal",
             cancel=cancel,
+            plan=plan,
         )
         retry_usage = retry.get("usage")
         if retry_usage and usage_cb:

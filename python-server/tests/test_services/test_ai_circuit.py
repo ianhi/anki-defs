@@ -73,10 +73,11 @@ class TestWindows:
         t = 1000.0
         count = 0
         # Pace to dodge short(25/10s)/medium(120/5m) so the long window is the
-        # one that trips: 18 s spacing → ≤1 per short window, ≤17 per medium.
-        while count < 200:
+        # one that trips: 8 s spacing → ≤2 per short window, ≤38 per medium,
+        # yet the whole hourly limit still fits inside one hour.
+        while count < ai_circuit.WINDOWS[-1].limit:
             ai_circuit.record_and_check(now=t)
-            t += 18.0
+            t += 8.0
             count += 1
         with pytest.raises(AICircuitTripped) as exc:
             ai_circuit.record_and_check(now=t)
@@ -121,3 +122,68 @@ class TestStormWouldHaveBeenStopped:
                 break
         # Tripped after at most the short-window limit, i.e. within ~5 s.
         assert allowed <= 25
+
+
+class TestWorkPlans:
+    """Declared bulk plans: admitted whole, attributed explicitly, never a bypass."""
+
+    T0 = 1000.0
+
+    def test_declared_plan_of_60_calls_burst_completes(self):
+        # 60 calls inside one second would trip the short window if unplanned.
+        plan = ai_circuit.declare_plan(60, "gallery", now=self.T0)
+        for i in range(60):
+            ai_circuit.record_and_check(now=self.T0 + i * 0.01, plan=plan)
+        assert plan.used == 60
+
+    def test_calls_without_the_handle_still_trip_during_a_plan(self):
+        # The incident replay must still block while a plan is active.
+        ai_circuit.declare_plan(60, "gallery", now=self.T0)
+        allowed, blocked = _drive(6.0, 60, start=self.T0)
+        assert allowed <= ai_circuit.WINDOWS[0].limit
+        assert blocked > 0
+
+    def test_calls_beyond_the_declared_count_are_not_covered(self):
+        plan = ai_circuit.declare_plan(3, "tiny", now=self.T0)
+        outcomes: list[object] = []
+        for i in range(40):
+            try:
+                ai_circuit.record_and_check(now=self.T0 + i * 0.01, plan=plan)
+                outcomes.append(True)
+            except AICircuitTripped as e:
+                outcomes.append(e.window)
+        assert plan.used == 3
+        assert outcomes.count(True) == 3 + ai_circuit.WINDOWS[0].limit
+        assert "short" in outcomes
+
+    def test_plan_larger_than_the_allowance_is_refused_with_no_calls(self):
+        with pytest.raises(ai_circuit.PlanRefused) as exc:
+            ai_circuit.declare_plan(ai_circuit.PLAN_WINDOW.limit + 1, "huge", now=self.T0)
+        notice = exc.value.to_notice()
+        assert "huge" in str(notice["message"]) and notice["latched"] is False
+        status = ai_circuit.status(now=self.T0)
+        assert status["open"] is False
+        assert status["windows"][-1]["count"] == 0  # type: ignore[index]
+        assert status["refusal"] == notice
+
+    def test_repeated_plans_cannot_pass_the_hourly_ceiling(self):
+        limit = ai_circuit.PLAN_WINDOW.limit
+        ceiling = ai_circuit.WINDOWS[-1].limit
+        assert limit * 2 > ceiling
+        first = ai_circuit.declare_plan(limit, "a", now=self.T0)
+        for i in range(limit):
+            ai_circuit.record_and_check(now=self.T0 + i, plan=first)
+        # The plan allowance has aged out, but the hour still holds those
+        # calls: a second full plan no longer fits under the ceiling.
+        later = self.T0 + ai_circuit.PLAN_WINDOW.seconds + limit + 10
+        with pytest.raises(ai_circuit.PlanRefused) as exc:
+            ai_circuit.declare_plan(limit, "b", now=later)
+        assert exc.value.window == "long"
+        # What does fit is admitted; once the hour is full, any call latches.
+        rest = ai_circuit.declare_plan(ceiling - limit, "c", now=later)
+        for i in range(ceiling - limit):
+            ai_circuit.record_and_check(now=later + i, plan=rest)
+        with pytest.raises(AICircuitTripped) as trip:
+            ai_circuit.record_and_check(now=later + 600)
+        assert trip.value.window == "long"
+        assert trip.value.retry_after == ai_circuit.LATCH

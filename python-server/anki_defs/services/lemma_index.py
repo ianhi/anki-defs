@@ -16,6 +16,7 @@ each refresh — the cost is paid once per deck.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from . import ai
+from . import ai, ai_circuit
 from .gateway import AICancelled
 from .session import add_lemmas_to_db_cache, load_lemma_cache
 
@@ -38,6 +39,22 @@ _index: dict[str, dict[str, str]] = load_lemma_cache()
 
 # Decks whose last lemma-indexing attempt was incomplete.
 _degraded: set[str] = set()
+
+# Decks whose build is waiting for the user to confirm its AI-call count
+# (more than ai_circuit.CONFIRM_ABOVE_CALLS); deck -> calls it is waiting on.
+_pending: dict[str, int] = {}
+
+
+def pending_calls(deck: str) -> int:
+    """AI calls the deck's skipped index build is waiting to make (0 = none)."""
+    return _pending.get(deck, 0)
+
+
+def planned_calls(deck: str, surfaces: set[str]) -> int:
+    """AI calls indexing ``surfaces`` would take now. Pure: no AI, no I/O."""
+    existing = _index.get(deck, {})
+    new = sum(1 for s in surfaces if s not in existing)
+    return math.ceil(new / _LEMMATIZE_CHUNK)
 
 
 def lemma_values(deck: str) -> set[str]:
@@ -60,8 +77,14 @@ def lemmatize_new_surfaces(
     surfaces: set[str],
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
+    confirmed: bool = False,
 ) -> dict[str, str]:
     """Lemmatize surfaces not already in the persisted index.
+
+    A build of more than ``ai_circuit.CONFIRM_ABOVE_CALLS`` calls is NOT started unless
+    ``confirmed``: the deck is marked degraded and the call count is left in
+    :func:`pending_calls` for the caller to report. Otherwise the build runs
+    under a declared work plan, refused up front if it does not fit.
 
     Persists new (surface, lemma) pairs and updates the in-memory index.
     Returns the newly-added mapping. If indexing fails (partially or
@@ -72,10 +95,20 @@ def lemmatize_new_surfaces(
     new = sorted(s for s in surfaces if s not in existing)
     if not new:
         _degraded.discard(deck)
+        _pending.pop(deck, None)
         return {}
 
+    calls = math.ceil(len(new) / _LEMMATIZE_CHUNK)
+    if calls > ai_circuit.CONFIRM_ABOVE_CALLS and not confirmed:
+        log.info("Lemma index for %s needs ~%d AI calls; waiting for confirmation", deck, calls)
+        _pending[deck] = calls
+        _degraded.add(deck)
+        return {}
+    _pending.pop(deck, None)
+
     try:
-        new_lemmas, partial = _lemmatize_in_chunks(new, language, cancel)
+        with ai_circuit.work_plan(ai_circuit.padded(calls), f"Indexing deck {deck}") as plan:
+            new_lemmas, partial = _lemmatize_in_chunks(new, language, cancel, plan)
     except AICancelled:
         raise
     except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
@@ -100,6 +133,7 @@ def _lemmatize_in_chunks(
     surfaces: list[str],
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> tuple[dict[str, str], bool]:
     """Run ``ai.lemmatize_batch`` over chunks, returning (mapping, partial)."""
     result: dict[str, str] = {}
@@ -110,10 +144,10 @@ def _lemmatize_in_chunks(
     if not chunks:
         return result, False
     partial = False
-    max_workers = min(8, len(chunks))
+    max_workers = min(ai_circuit.BULK_WORKERS, len(chunks))
     fn: Callable[..., Any] = ai.lemmatize_batch
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = [pool.submit(fn, chunk, language, cancel) for chunk in chunks]
+        futures = [pool.submit(fn, chunk, language, cancel, plan) for chunk in chunks]
         for f in futures:
             try:
                 chunk_map, _ = f.result()
