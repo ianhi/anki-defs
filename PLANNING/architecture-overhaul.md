@@ -50,9 +50,7 @@ on the branch (tag `phase1-gateway`), awaiting the smoke test before `main`.**
 Not built: there is no Usage dashboard in the client that renders
 `/api/usage/series`, so TTS rows are not shown separately yet. Known follow-ups: there are no
 streaming completions today, so an in-flight call is never interrupted (only
-the next one is prevented); `make_audio_generator` still catches `Exception`
-and hides a tripped TTS breaker; chat/pdf/photo SSE routes still report a
-breaker trip as a generic `error` event (P5). **Needs a real key:** whether
+the next one is prevented). **Needs a real key:** whether
 each endpoint honours `json_object`, real vision responses, whether Gemini
 thinking tokens eat the 16384 vision budget, real `usage.cost`.
 
@@ -111,6 +109,21 @@ Tests: registry parses; dropdown read from it; capability guard blocks wrong
 model with clear error; pricing fallback works.
 
 ## P3 — Tailscale-safe network + sealed secrets
+
+**Status (2026-10-12, on the overhaul branch):** done — shared guard, Vite
+`xfwd` with the forwarded address believed only from a loopback socket peer
+and taken from the RIGHT-most entry (the left-most is client-controlled; this
+plan originally said left-most, which was wrong), `/api/auth/token` + Settings
+section + CLI (loopback only), last-4 token logging, owner-only secret files
+at startup (`meta.json` best-effort: skipped when owned by another user;
+stale `~/.config/bangla-anki` is warned about, never deleted), shared log
+redaction incl. tracebacks, build-time CSP injected by Vite (no CSP in dev),
+`ANKI_DEFS_BIND`, add-on build vendors Bottle and refuses `meta.json` /
+`user_files/`. Pre-existing hole closed on the way: Bottle's
+`request.remote_addr` trusted `X-Forwarded-For`, so a remote client could
+claim loopback. **Not verified:** CSP and token UI in a real browser (pdf.js
+worker under CSP in particular), add-on changes in real Anki. Existing add-on
+installs get a new token on first start (token store unified).
 
 **Neither server binds away Tailscale; we fix _who can act_, not where it
 listens.**
@@ -171,6 +184,12 @@ perms sweep, build-addon guard.
 
 ## P4 — Cancellation & lifecycle correctness
 
+**Status (2026-10-12):** client half done — CardPreview removes a card only
+on a definitive 404 `Note not found`; session refresh merges unconfirmed
+local ops, failed writes show "Not saved · Retry". Gateway cancellation done
+in Phase 1. In progress: word-cache TTL, provider client swap, add-on note 404. Not covered: `clearCards` is not tracked as an op; the in-chat card badge
+does not show a failed session write (only the session panel does).
+
 - **Cancel between billable units** — _moved to Phase 1, enforced in the
   gateway_: `gateway.call(spec, cancel=event)` checks `cancel.is_set()` before
   the breaker and before the network, so no SSE worker (`pdf.py:_run_*`,
@@ -194,6 +213,14 @@ Tests: cancel-mid-batch (fixture that yields after N calls); client-swap race;
 
 ## P5 — Contract as code
 
+**Status (2026-10-12):** done — `scripts/export-api-contract.py` (6 routes
+were missing from the hand-kept list), `shared/events.ts` `ServerEvent` union
+with exhaustive handlers, breaker trips uniform (`circuit_open` from
+`sse_stream`, 429 `{error, notice}` from `routes/common.py`),
+`AICircuitTripped` no longer a `RuntimeError` (about ten `except RuntimeError`
+sites were swallowing it), notice copy points at the reset action,
+`StreamStartError` implemented as `ApiError{status, body}`.
+
 - `scripts/export-api-contract.py` builds the app via the existing
   `register(app, anki)` functions with a stub backend and walks `app.routes`
   (no decorator/source parsing) → writes
@@ -213,6 +240,14 @@ Tests: contract export idempotence in CI; events union exhaustiveness;
 circuit-trip-surfaced-per-route test (the exact audit gap).
 
 ## P6 — Prompt engine guarantees
+
+**Status (2026-10-12):** done — locale-owned `definitionExamples` /
+`disambiguationExample`, `meaningFound` signal → `not_found` stream event,
+explicit distractor language (worded "same language as the target word": the
+distractor route carries no deck/language), custom-language defaults for
+`phraseRules` / `clozeExtractionRules`. **Unverified:** the newly written
+es-MX, ta-IN and kmr examples (need a native-speaker check; kmr
+disambiguation left empty), and whether the wording works on a real model.
 
 - **Placeholder validator test** (closes the class): render every prompt ×
   every language file (plus the custom-language default) → assert no `{{`

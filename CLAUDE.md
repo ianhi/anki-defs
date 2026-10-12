@@ -73,6 +73,13 @@ files outside your stated scope.
   A `*.ts.net` name counts only if it resolves to loopback/Tailscale addresses (Funnel sites
   share that suffix). Extra hostnames go in `ANKI_DEFS_ALLOWED_HOSTS`.
 - Never add a second copy of this logic to a server — adapt the shared guard.
+- Never use Bottle's `request.remote_addr` for a trust decision — it believes a
+  client-supplied `X-Forwarded-For`. Use the socket peer (`REMOTE_ADDR`) through
+  `request_guard.effective_peer`, which honours the header only from a loopback proxy (Vite dev).
+- The API token is managed at `/api/auth/token` (Settings → Preferences, or
+  `python -m anki_defs token [--rotate]`); it answers loopback peers only.
+- `ANKI_DEFS_BIND` overrides the bind host. Secret files are forced to owner-only at startup
+  (`services/secure_files.py`); logs pass through `services/log_redaction.py`.
 - CORS echoes an allowlisted Origin only; never `*`.
 - The settings API never returns or accepts `apiToken` (`SERVER_OWNED_FIELDS`).
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
@@ -122,6 +129,11 @@ cost-sensitive and guard it on **three** levels:
   fails the build if you do. Routes never call `session.record_usage` themselves. The breaker
   surfaces an actionable notice (`ai_circuit.AICircuitTripped.to_notice()`); do not swallow
   it as a generic error.
+- **A breaker trip is reported in exactly two places.** `sse_stream` turns it into a
+  `circuit_open` event; `routes/common.py`'s plugin turns it into HTTP 429 `{error, notice}`.
+  `AICircuitTripped` deliberately does not subclass `RuntimeError`: route code must not catch
+  it, and any broad catch around an AI or TTS call must re-raise it. On the client, trips go to
+  the breaker banner through the API layer's listener — never a retry.
 - **SSE workers pass their `cancel` event into every AI call** so an aborted stream stops
   spending. An unknown price is `priced: false` / cost `None`, never a silent `$0`.
 - **No client effect may auto-retry an AI request on failure.** A `useEffect` that starts a
@@ -144,6 +156,10 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 - `services/gateway.py` — the only path to a paid provider (see Cost Safety).
 - `services/_utils.py` — `UsageAccumulator` sums usage across several calls (never overwrite
   one call's usage with another's); `price_tokens()`.
+- `routes/common.py` — health/platform routes and the breaker-trip → 429 plugin; both
+  backends call `common.register`.
+- `scripts/export-api-contract.py` — generates `shared/api-routes.json` from the registered
+  routes. Run it when routes change; `npm run check:py` fails on drift.
 - `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
   streaming.
 - `services/ai.py` — Prompt loading, rendering, provider dispatch. Add new prompts here.
@@ -157,6 +173,9 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 
 **Client** (`client/src/`):
 
+- `shared/events.ts` — the one `ServerEvent` union and per-route subsets. Stream handlers are
+  exhaustive switches ending in `assertNever`; add new server events here first.
+- `lib/api.ts` — `ApiError{status, body}` for non-OK responses (server message verbatim).
 - `lib/api.ts` — `streamSSE()` handles SSE fetch+parse for any endpoint. Wrap it, don't
   rewrite the buffer/line-splitting logic.
 - `lib/utils.ts` — `generateId()`, `cn()`, `markdownBoldToHtml()`, `sentenceToCloze()`.
