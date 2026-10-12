@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -23,15 +24,68 @@ with open(DATA_DIR / "model-pricing.json", encoding="utf-8") as _f:
     MODEL_PRICING: dict[str, dict[str, float]] = json.load(_f)
 
 
-def compute_cost(usage: dict[str, Any]) -> float:
-    model = usage.get("model", "")
+def price_tokens(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """USD cost from the static pricing table, or ``None`` if the model is unknown.
+
+    ``None`` (never ``0.0``) is what keeps an unpriced model from being
+    silently reported as free.
+    """
     pricing = MODEL_PRICING.get(model)
     if not pricing:
-        return 0.0
-    return (
-        usage.get("inputTokens", 0) * pricing["input"]
-        + usage.get("outputTokens", 0) * pricing["output"]
-    ) / 1_000_000
+        return None
+    return (input_tokens * pricing["input"] + output_tokens * pricing["output"]) / 1_000_000
+
+
+class UsageAccumulator:
+    """The one place usage dicts are added together.
+
+    Routes and services that combine usage from several provider calls (a
+    primary call plus a heal retry, a multi-batch worker) feed each call's
+    usage into :meth:`add` and read the sum from :meth:`total`. Adding —
+    never overwriting — is the whole point: the pdf-scout route once
+    replaced the primary usage with the heal usage. Thread-safe, because
+    the lemma fan-out adds from pool threads.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._input = 0
+        self._output = 0
+        self._cost = 0.0
+        self._priced = True
+        self._provider = ""
+        self._model = ""
+        self._count = 0
+
+    def add(self, usage: dict[str, Any] | None) -> None:
+        if not usage:
+            return
+        with self._lock:
+            self._input += int(usage.get("inputTokens", 0) or 0)
+            self._output += int(usage.get("outputTokens", 0) or 0)
+            cost = usage.get("cost")
+            if usage.get("priced", cost is not None) and cost is not None:
+                self._cost += float(cost)
+            else:
+                self._priced = False
+            if self._count == 0:
+                self._provider = str(usage.get("provider", ""))
+                self._model = str(usage.get("model", ""))
+            self._count += 1
+
+    def total(self) -> dict[str, Any] | None:
+        """Summed usage, or ``None`` if nothing was added."""
+        with self._lock:
+            if self._count == 0:
+                return None
+            return {
+                "inputTokens": self._input,
+                "outputTokens": self._output,
+                "provider": self._provider,
+                "model": self._model,
+                "cost": self._cost if self._priced else None,
+                "priced": self._priced,
+            }
 
 
 def format_http_error(exc: httpx.HTTPError) -> str:
@@ -65,16 +119,19 @@ def format_http_error(exc: httpx.HTTPError) -> str:
 def parse_json_with_healing(
     raw: str,
     usage_cb: Callable[[dict[str, Any]], None] | None = None,
+    *,
+    cancel: threading.Event | None = None,
 ) -> Any:
     """Parse AI JSON, retrying once via a healing prompt on malformed output.
 
-    Records retry usage and invokes ``usage_cb`` when a retry happens.
+    The retry goes through the gateway like any other call, so its usage is
+    recorded there; ``usage_cb`` receives the retry's usage so the caller can
+    stream it or add it to a :class:`UsageAccumulator`.
     Raises ``json.JSONDecodeError`` if both attempts fail.
     """
-    # Lazy imports break what would otherwise be a load-time cycle:
-    # ai.py wants compute_cost from this module, and this function calls
-    # ai.parse_json_response.
-    from . import ai, session
+    # Lazy import breaks what would otherwise be a load-time cycle
+    # (ai.py imports this module).
+    from . import ai
 
     try:
         return ai.parse_json_response(raw)
@@ -83,11 +140,10 @@ def parse_json_with_healing(
         retry = ai.get_json_completion(
             "Fix the following malformed JSON. Return ONLY valid JSON, nothing else.",
             raw,
+            purpose="json-heal",
+            cancel=cancel,
         )
         retry_usage = retry.get("usage")
-        if retry_usage:
-            cost = compute_cost(retry_usage)
-            session.record_usage(retry_usage, cost)
-            if usage_cb:
-                usage_cb(retry_usage)
+        if retry_usage and usage_cb:
+            usage_cb(retry_usage)
         return ai.parse_json_response(retry.get("text", ""))

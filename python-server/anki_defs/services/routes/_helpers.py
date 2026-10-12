@@ -16,13 +16,13 @@ import httpx
 from .. import card_extraction
 
 # Re-export utilities from services/_utils.py so existing route imports
-# (`from ._helpers import compute_cost`) keep working. The redundant
+# (`from ._helpers import format_http_error`) keep working. The redundant
 # `as X` form is required for Pyright/PEP 484 to treat these as
 # re-exports rather than private imports.
 from .._utils import MODEL_PRICING as MODEL_PRICING
-from .._utils import compute_cost as compute_cost
 from .._utils import format_http_error as format_http_error
 from .._utils import parse_json_with_healing as parse_json_with_healing
+from ..gateway import AICancelled
 
 if TYPE_CHECKING:
     from ._protocol import AnkiBackend
@@ -92,9 +92,11 @@ def check_words_parallel(
 def parse_cards_with_healing(
     raw: str,
     usage_cb: Callable[[dict[str, Any]], None] | None = None,
+    *,
+    cancel: threading.Event | None = None,
 ) -> list[dict[str, Any]]:
     """Parse AI JSON into validated card dicts, healing once on failure."""
-    parsed = parse_json_with_healing(raw, usage_cb)
+    parsed = parse_json_with_healing(raw, usage_cb, cancel=cancel)
     return card_extraction.validate_card_responses(parsed)
 
 
@@ -119,6 +121,8 @@ def sse_stream(
     def _wrapper() -> None:
         try:
             worker_fn(q, cancel)
+        except AICancelled:
+            log.info("SSE worker stopped: client disconnected before a paid call")
         finally:
             q.put(None)
 

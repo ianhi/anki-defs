@@ -134,7 +134,7 @@ class TestTranslate:
         # Mock the AI provider to return a deterministic JSON response.
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {
                 "text": '{"translations": ["The first sentence.", "The second sentence."]}',
                 "usage": {"inputTokens": 100, "outputTokens": 20, "provider": "test"},
@@ -159,7 +159,7 @@ class TestTranslate:
     def test_passage_pads_short_responses(self, client, monkeypatch):
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             # AI returned 1 translation for 2 sentences — should be padded.
             return {"text": '{"translations": ["Only one."]}', "usage": None}
 
@@ -174,7 +174,7 @@ class TestTranslate:
     def test_passage_truncates_long_responses(self, client, monkeypatch):
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {
                 "text": '{"translations": ["A.", "B.", "C.", "D."]}',
                 "usage": None,
@@ -207,7 +207,7 @@ class TestTranslate:
     def test_passage_handles_malformed_ai_response(self, client, monkeypatch):
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {"text": "not json at all", "usage": None}
 
         monkeypatch.setattr(ai, "get_json_completion", fake_json)
@@ -223,7 +223,7 @@ class TestLemmatizeBatch:
     def test_returns_map(self, client, monkeypatch):
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {
                 "text": '{"lemmas": {"বাজারে": "বাজার", "যাচ্ছি": "যাওয়া"}}',
                 "usage": {"inputTokens": 50, "outputTokens": 10, "provider": "test"},
@@ -246,7 +246,7 @@ class TestLemmatizeBatch:
     def test_falls_back_to_surface_when_ai_drops_a_form(self, client, monkeypatch):
         from anki_defs.services import ai
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {
                 "text": '{"lemmas": {"বাজারে": "বাজার"}}',  # missing যাচ্ছি
                 "usage": None,
@@ -299,7 +299,7 @@ class TestComprehensibility:
         )
         called = {"ai": False}
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             called["ai"] = True
             return {"text": "{}", "usage": None}
 
@@ -326,7 +326,7 @@ class TestComprehensibility:
         monkeypatch.setattr(anki_connect, "refresh_word_cache_for", lambda *a, **k: None)
         monkeypatch.setattr(anki_connect, "get_cached_words", lambda deck: {"বাজার"})
 
-        def fake_json(system, user):
+        def fake_json(system, user, **_kw):
             return {
                 "text": '{"lemmas": {"বাজারে": "বাজার", "যাচ্ছি": "যাওয়া"}}',
                 "usage": {"inputTokens": 50, "outputTokens": 10, "provider": "test"},
@@ -378,7 +378,7 @@ class TestLemmaIndex:
             lambda deck, mapping: captured_persisted.append(dict(mapping)),
         )
 
-        def fake_lemmatize_batch(forms, language):
+        def fake_lemmatize_batch(forms, language, cancel=None):
             # Map each surface to surface + "_l" so we can tell apart.
             return {f["surface"]: f["surface"] + "_l" for f in forms}, None
 
@@ -406,7 +406,7 @@ class TestLemmaIndex:
 
         calls = {"n": 0}
 
-        def fake_lemmatize_batch(forms, language):
+        def fake_lemmatize_batch(forms, language, cancel=None):
             calls["n"] += 1
             if calls["n"] == 2:
                 raise RuntimeError("simulated chunk failure")

@@ -93,6 +93,18 @@ def _init_tables(db: sqlite3.Connection) -> None:
             if "duplicate column" not in str(e):
                 raise
 
+    # Migration: usage_log gains `priced` (0 = cost unknown, never a real $0)
+    # and `meter` ('ai' completions vs 'tts' synthesis).
+    for ddl in (
+        "ALTER TABLE usage_log ADD COLUMN priced INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE usage_log ADD COLUMN meter TEXT NOT NULL DEFAULT 'ai'",
+    ):
+        try:
+            db.execute(ddl)
+        except sqlite3.OperationalError as e:
+            if "duplicate column" not in str(e):
+                raise
+
     # Migration: rename banglaDefinition → nativeDefinition
     for table in ("cards", "pending"):
         cols = [row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()]
@@ -205,18 +217,26 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def record_usage(usage: dict[str, Any], cost: float) -> None:
+def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai") -> None:
+    """Append one usage row. ``cost=None`` means unpriced (stored as 0, priced=0).
+
+    Only ``gateway.py`` should call this: it is what guarantees exactly one
+    row per provider call.
+    """
     with _db_lock:
         db = _get_db()
         db.execute(
-            """INSERT INTO usage_log (inputTokens, outputTokens, provider, model, cost, createdAt)
-            VALUES (?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO usage_log
+                   (inputTokens, outputTokens, provider, model, cost, priced, meter, createdAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 usage.get("inputTokens", 0),
                 usage.get("outputTokens", 0),
                 usage.get("provider", ""),
                 usage.get("model", ""),
-                cost,
+                cost if cost is not None else 0.0,
+                0 if cost is None else 1,
+                meter,
                 int(time.time() * 1000),
             ),
         )
@@ -229,14 +249,16 @@ def get_usage_totals() -> dict[str, Any]:
         """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
                   COALESCE(SUM(outputTokens), 0) as totalOutputTokens,
                   COALESCE(SUM(cost), 0) as totalCost,
-                  COUNT(*) as requestCount
-           FROM usage_log"""
+                  COUNT(*) as requestCount,
+                  COALESCE(SUM(1 - priced), 0) as unpricedCount
+           FROM usage_log WHERE meter = 'ai'"""
     ).fetchone()
     return dict(row) if row else {
         "totalInputTokens": 0,
         "totalOutputTokens": 0,
         "totalCost": 0,
         "requestCount": 0,
+        "unpricedCount": 0,
     }
 
 
@@ -253,7 +275,8 @@ def get_usage_series(bucket_ms: int, since_ms: int) -> list[dict[str, Any]]:
                   COUNT(*) AS requestCount,
                   COALESCE(SUM(inputTokens), 0) AS inputTokens,
                   COALESCE(SUM(outputTokens), 0) AS outputTokens,
-                  COALESCE(SUM(cost), 0) AS cost
+                  COALESCE(SUM(cost), 0) AS cost,
+                  COALESCE(SUM(1 - priced), 0) AS unpricedCount
            FROM usage_log
            WHERE createdAt >= ?
            GROUP BY bucketStart
@@ -267,14 +290,15 @@ def get_usage_breakdown(since_ms: int) -> list[dict[str, Any]]:
     """Per-provider/model usage totals since ``since_ms`` (cost-ranked)."""
     db = _get_db()
     rows = db.execute(
-        """SELECT provider, model,
+        """SELECT meter, provider, model,
                   COUNT(*) AS requestCount,
                   COALESCE(SUM(inputTokens), 0) AS inputTokens,
                   COALESCE(SUM(outputTokens), 0) AS outputTokens,
-                  COALESCE(SUM(cost), 0) AS cost
+                  COALESCE(SUM(cost), 0) AS cost,
+                  COALESCE(SUM(1 - priced), 0) AS unpricedCount
            FROM usage_log
            WHERE createdAt >= ?
-           GROUP BY provider, model
+           GROUP BY meter, provider, model
            ORDER BY cost DESC""",
         (since_ms,),
     ).fetchall()

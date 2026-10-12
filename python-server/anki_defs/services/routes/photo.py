@@ -15,12 +15,12 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction, session
+from .. import ai, card_extraction
+from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
     MIME_TO_EXT,
     check_words_parallel,
-    compute_cost,
     ext_to_mime,
     format_http_error,
     parse_cards_with_healing,
@@ -118,9 +118,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 image_base64, mime_type, instructions, language
             )
             usage = result.get("usage")
-            if usage:
-                cost = compute_cost(usage)
-                session.record_usage(usage, cost)
 
             pairs = result["pairs"]
             if deck and pairs:
@@ -181,9 +178,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
         try:
             result = ai.get_cloze_transcription(image_base64, mime_type)
             usage = result.get("usage")
-            if usage:
-                cost = compute_cost(usage)
-                session.record_usage(usage, cost)
             return {
                 "transcription": result["transcription"],
                 "usage": usage,
@@ -219,14 +213,14 @@ def register(app: Any, anki: AnkiBackend) -> None:
             system_prompt, user_message = ai.build_cloze_extract_prompt(
                 transcription, language, transliteration
             )
-            result = ai.get_json_completion(system_prompt, user_message)
+            result = ai.get_json_completion(
+                system_prompt, user_message, purpose="cloze-extract"
+            )
             raw = result.get("text", "")
-            usage = result.get("usage")
-            if usage:
-                cost = compute_cost(usage)
-                session.record_usage(usage, cost)
+            acc = UsageAccumulator()
+            acc.add(result.get("usage"))
 
-            parsed = parse_json_with_healing(raw)
+            parsed = parse_json_with_healing(raw, acc.add)
             if not isinstance(parsed, dict):
                 parsed = {"items": parsed if isinstance(parsed, list) else []}
             items = parsed.get("items", []) or []
@@ -235,7 +229,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {
                 "items": items,
                 "unsupported": unsupported,
-                "usage": usage,
+                "usage": acc.total(),
             }
         except httpx.HTTPStatusError as e:
             log.error("Cloze extract HTTP error: %s", e)
@@ -271,6 +265,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             target_deck: str,
             language: dict[str, Any],
             transliteration: bool,
+            cancel: threading.Event,
         ) -> None:
             try:
                 system_prompt, user_message = (
@@ -278,19 +273,22 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         chunk, language, transliteration
                     )
                 )
-                result = ai.get_json_completion(system_prompt, user_message)
+                result = ai.get_json_completion(
+                    system_prompt,
+                    user_message,
+                    purpose="photo-generate",
+                    cancel=cancel,
+                )
                 raw = result.get("text", "")
                 usage = result.get("usage")
 
                 if usage:
-                    cost = compute_cost(usage)
-                    session.record_usage(usage, cost)
                     q.put(sse_event({"type": "usage", "data": usage}))
 
                 def _emit_usage(u: dict[str, Any]) -> None:
                     q.put(sse_event({"type": "usage", "data": u}))
 
-                cards = parse_cards_with_healing(raw, _emit_usage)
+                cards = parse_cards_with_healing(raw, _emit_usage, cancel=cancel)
                 card_extraction.inject_textbook_definitions(cards, chunk)
 
                 card_words = [
@@ -348,6 +346,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                             target_deck,
                             language,
                             transliteration,
+                            cancel,
                         )
                         for chunk in chunks
                     ]

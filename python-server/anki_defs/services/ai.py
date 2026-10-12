@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 from typing import Any
 
 from ..config import LANGUAGES_DIR, PROMPTS_DIR
-from . import ai_circuit, providers
+from . import gateway
+from ._utils import UsageAccumulator
 from .settings import get_settings
 
 log = logging.getLogger(__name__)
@@ -436,25 +438,26 @@ def get_lemmatize_batch_prompt(
 def lemmatize_batch(
     forms: list[dict[str, str]],
     language: dict[str, Any] | None,
+    cancel: threading.Event | None = None,
 ) -> tuple[dict[str, str], dict[str, Any] | None]:
     """Lemmatize a batch of (surface, sentence?) forms via one AI call.
 
-    Returns ``(lemmas, usage)`` mapping surface → lemma. Surfaces the AI
-    drops fall back to themselves. Usage is recorded to session for
-    cost tracking.
+    Returns ``(lemmas, usage)`` mapping surface → lemma; ``usage`` sums the
+    primary call and any heal retry. Surfaces the AI drops fall back to
+    themselves. Recording is done by the gateway.
     """
-    from . import session
-    from ._utils import compute_cost, parse_json_with_healing
+    from ._utils import parse_json_with_healing
 
     system_prompt, user_message = get_lemmatize_batch_prompt(forms, language)
-    result = get_json_completion(system_prompt, user_message)
+    result = get_json_completion(
+        system_prompt, user_message, purpose="lemmatize-batch", cancel=cancel
+    )
     raw_response = result.get("text", "")
-    usage = result.get("usage")
-    if usage:
-        session.record_usage(usage, compute_cost(usage))
+    acc = UsageAccumulator()
+    acc.add(result.get("usage"))
 
     try:
-        parsed = parse_json_with_healing(raw_response)
+        parsed = parse_json_with_healing(raw_response, acc.add, cancel=cancel)
     except (json.JSONDecodeError, ValueError):
         log.error("lemmatize_batch: JSON parse failed even after healing")
         parsed = None
@@ -473,7 +476,7 @@ def lemmatize_batch(
         if not surface:
             continue
         lemmas[surface] = ai_lemmas.get(surface) or surface
-    return lemmas, usage
+    return lemmas, acc.total()
 
 
 def get_translate_passage_prompt(
@@ -515,29 +518,17 @@ def get_distractor_prompt(word: str, sentence: str, definition: str) -> tuple[st
     return system_prompt, user_message
 
 
-# --- Provider dispatch ---
-
-def _get_provider_module() -> Any:
-    """Get the provider module based on current settings."""
-    settings = get_settings()
-    provider = settings.get("aiProvider", "claude")
-    if provider == "claude":
-        return providers.claude
-    elif provider == "openrouter":
-        return providers.openrouter
-    else:
-        return providers.gemini
+# --- Provider dispatch (all paid calls go through services/gateway.py) ---
 
 
-def _provider_name() -> str:
-    return get_settings().get("aiProvider", "claude")
-
-
-def get_completion(system_prompt: str, user_message: str) -> str:
-    log.debug("getCompletion using provider: %s", _provider_name())
-    ai_circuit.record_and_check()
-    provider = _get_provider_module()
-    return provider.get_completion(system_prompt, user_message)
+def get_completion(
+    system_prompt: str,
+    user_message: str,
+    *,
+    purpose: str = "completion",
+    cancel: threading.Event | None = None,
+) -> str:
+    return get_text_completion(system_prompt, user_message, purpose=purpose, cancel=cancel)["text"]
 
 
 def get_json_completion(
@@ -545,26 +536,30 @@ def get_json_completion(
     user_message: str,
     *,
     max_output_tokens: int = 4096,
+    purpose: str = "json",
+    cancel: threading.Event | None = None,
 ) -> dict[str, Any]:
-    log.debug("getJsonCompletion using provider: %s", _provider_name())
-    ai_circuit.record_and_check()
-    provider = _get_provider_module()
-    return provider.get_json_completion(
-        system_prompt, user_message, max_output_tokens=max_output_tokens
+    """Metered JSON completion -> ``{"text", "usage"}`` (usage already recorded)."""
+    spec = gateway.CallSpec(
+        "json", system_prompt, user_message, purpose, max_tokens=max_output_tokens
     )
+    return gateway.call(spec, cancel).as_dict()
 
 
-def get_text_completion(system_prompt: str, user_message: str) -> dict[str, Any]:
-    log.debug("getTextCompletion using provider: %s", _provider_name())
-    ai_circuit.record_and_check()
-    provider = _get_provider_module()
-    return provider.get_text_completion(system_prompt, user_message)
+def get_text_completion(
+    system_prompt: str,
+    user_message: str,
+    *,
+    purpose: str = "text",
+    cancel: threading.Event | None = None,
+) -> dict[str, Any]:
+    """Metered plain-text completion -> ``{"text", "usage"}`` (usage already recorded)."""
+    spec = gateway.CallSpec("text", system_prompt, user_message, purpose)
+    return gateway.call(spec, cancel).as_dict()
 
 
 def reset_clients() -> None:
-    providers.claude.reset_client()
-    providers.gemini.reset_client()
-    providers.openrouter.reset_client()
+    gateway.reset_clients()
     from . import tts as _tts
 
     _tts.reset_clients()
@@ -582,6 +577,7 @@ def get_vision_extraction(
     mime_type: str,
     instructions: str = "",
     language: dict[str, Any] | None = None,
+    cancel: threading.Event | None = None,
 ) -> dict[str, Any]:
     """Extract vocab pairs from an image using Gemini vision API.
 
@@ -602,10 +598,14 @@ def get_vision_extraction(
     else:
         log.info("Photo extract with no user instructions")
 
-    ai_circuit.record_and_check()
-    result = providers.gemini.get_vision_json_completion(
-        system_prompt, user_message, image_base64, mime_type
+    spec = gateway.CallSpec(
+        "vision_json",
+        system_prompt,
+        user_message,
+        "photo-extract",
+        images=(gateway.ImageInput(image_base64, mime_type),),
     )
+    result = gateway.call(spec, cancel).as_dict()
     raw = result.get("text", "")
     parsed = parse_json_response(raw)
 
@@ -636,7 +636,7 @@ def get_vision_extraction(
 
 
 def get_cloze_transcription(
-    image_base64: str, mime_type: str
+    image_base64: str, mime_type: str, cancel: threading.Event | None = None
 ) -> dict[str, Any]:
     """Transcribe a fill-in-the-blank exercise image to structured text.
 
@@ -647,10 +647,14 @@ def get_cloze_transcription(
     user_message = template.get(
         "user_template", "Transcribe this textbook exercise page."
     )
-    ai_circuit.record_and_check()
-    result = providers.gemini.get_vision_text_completion(
-        system_prompt, user_message, image_base64, mime_type
+    spec = gateway.CallSpec(
+        "vision_text",
+        system_prompt,
+        user_message,
+        "cloze-transcribe",
+        images=(gateway.ImageInput(image_base64, mime_type),),
     )
+    result = gateway.call(spec, cancel).as_dict()
     return {
         "transcription": result.get("text", "").strip(),
         "usage": result.get("usage"),

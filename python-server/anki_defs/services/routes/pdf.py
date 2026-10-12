@@ -20,11 +20,11 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction, session
+from .. import ai, card_extraction
+from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
-    compute_cost,
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
@@ -77,20 +77,16 @@ def register(app: Any, anki: AnkiBackend) -> None:
             # Default 4096 truncates at ~40 sections.
             max_tokens = max(4096, len(sections) * 120)
             result = ai.get_json_completion(
-                system_prompt, user_message, max_output_tokens=max_tokens
+                system_prompt,
+                user_message,
+                max_output_tokens=max_tokens,
+                purpose="pdf-scout",
             )
             raw = result.get("text", "")
-            usage = result.get("usage")
-            if usage:
-                cost = compute_cost(usage)
-                session.record_usage(usage, cost)
+            acc = UsageAccumulator()
+            acc.add(result.get("usage"))
 
-            def _record_heal(u: dict[str, Any]) -> None:
-                nonlocal usage
-                session.record_usage(u, compute_cost(u))
-                usage = u  # overwrite so client sees combined
-
-            parsed = parse_json_with_healing(raw, _record_heal)
+            parsed = parse_json_with_healing(raw, acc.add)
             scouted_raw = parsed.get("sections") if isinstance(parsed, dict) else parsed
             if not isinstance(scouted_raw, list):
                 raise ValueError("Scout response missing sections array")
@@ -133,7 +129,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     "Scout classified %d/%d sections (AI output truncated)",
                     n_classified, n_total,
                 )
-            return {"sections": merged, "usage": usage}
+            return {"sections": merged, "usage": acc.total()}
         except httpx.HTTPStatusError as e:
             log.error("PDF scout HTTP error: %s", e)
             response.status = e.response.status_code
@@ -187,6 +183,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     transliteration=transliteration,
                     tags=tags,
                     anki=anki,
+                    cancel=cancel,
                 )
                 if content_type in ("vocab", "glossary"):
                     _run_vocab(ctx, primary_text)
@@ -216,6 +213,7 @@ class _ExtractCtx:
     transliteration: bool
     tags: list[str]
     anki: AnkiBackend
+    cancel: threading.Event
 
 
 def _join_supporting_text(supporting: list[dict[str, Any]], prefer: tuple[str, ...]) -> str:
@@ -228,13 +226,14 @@ def _join_supporting_text(supporting: list[dict[str, Any]], prefer: tuple[str, .
 def _emit_usage(ctx: _ExtractCtx, usage: dict[str, Any] | None) -> None:
     if not usage:
         return
-    session.record_usage(usage, compute_cost(usage))
     ctx.q.put(sse_event({"type": "usage", "data": usage}))
 
 
 def _ai_json(ctx: _ExtractCtx, system_prompt: str, user_message: str) -> str:
     """Run a JSON completion, stream usage, return raw text."""
-    result = ai.get_json_completion(system_prompt, user_message)
+    result = ai.get_json_completion(
+        system_prompt, user_message, purpose="pdf-extract", cancel=ctx.cancel
+    )
     _emit_usage(ctx, result.get("usage"))
     return result.get("text", "")
 
@@ -269,7 +268,7 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
         batch = pairs[i : i + _VOCAB_BATCH_SIZE]
         sys2, usr2 = ai.build_photo_generate_prompt(batch, ctx.language, ctx.transliteration)
         cards = parse_cards_with_healing(
-            _ai_json(ctx, sys2, usr2), lambda u: _emit_usage(ctx, u)
+            _ai_json(ctx, sys2, usr2), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
         )
         card_extraction.inject_textbook_definitions(cards, batch)
         _stream_previews(ctx, cards)
@@ -295,7 +294,7 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
             passage_text, glossary_text, ctx.language, ctx.transliteration
         )
         cards = parse_cards_with_healing(
-            _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u)
+            _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
         )
         _stream_previews(ctx, cards)
     else:
@@ -305,6 +304,6 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
                 passage_text, batch_text, ctx.language, ctx.transliteration
             )
             cards = parse_cards_with_healing(
-                _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u)
+                _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
             )
             _stream_previews(ctx, cards)
