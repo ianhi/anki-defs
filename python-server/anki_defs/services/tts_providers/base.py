@@ -16,7 +16,7 @@ Config schema
 render a per-provider settings form. Secrets are NOT in this schema:
 they live as top-level settings fields (e.g. ``kurdishttsApiKey``) so
 they round-trip through the existing keyring path, mirroring how the AI
-providers each pull ``geminiApiKey`` etc. directly from settings.
+transport pulls ``openRouterApiKey`` directly from settings.
 """
 
 from __future__ import annotations

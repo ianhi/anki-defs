@@ -73,7 +73,11 @@ from .services.routes import (  # noqa: E402
     translate,
     usage,
 )
-from .services.settings import get_settings, save_settings  # noqa: E402
+from .services.settings import (  # noqa: E402
+    get_settings,
+    run_startup_migrations,
+    save_settings,
+)
 
 # Migrate config dir from old name and load .env files
 migrate_config_dir()
@@ -194,6 +198,7 @@ def run(host: str = "0.0.0.0", port: int = 3001) -> None:
     """Run the server with a threaded WSGI backend."""
     from wsgiref.simple_server import WSGIRequestHandler, make_server
 
+    run_startup_migrations()
     ensure_api_token()
 
     class QuietHandler(WSGIRequestHandler):

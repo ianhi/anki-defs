@@ -20,6 +20,7 @@ from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
     MIME_TO_EXT,
+    capability_400,
     check_words_parallel,
     ext_to_mime,
     format_http_error,
@@ -95,6 +96,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": "Not found"}
 
     @app.post("/api/photo/extract")
+    @capability_400
     def extract() -> dict:
         upload = request.files.get("image")  # type: ignore[attr-defined]
         deck: str = request.forms.get("deck", "")  # type: ignore[attr-defined]
@@ -162,6 +164,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": f"Failed to extract vocab from image: {e}"}
 
     @app.post("/api/photo/cloze-transcribe")
+    @capability_400
     def cloze_transcribe() -> dict:
         upload = request.files.get("image")  # type: ignore[attr-defined]
         if not upload:

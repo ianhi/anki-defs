@@ -7,7 +7,10 @@ from anki_defs.services.settings import get_settings, mask_key, save_settings
 
 def test_defaults_loaded():
     settings = get_settings()
-    assert settings["aiProvider"] == "gemini"
+    assert "aiProvider" not in settings
+    assert settings["openRouterModel"] == "deepseek/deepseek-v3.2"
+    assert settings["openRouterVisionModel"] == "google/gemini-3.8-flash"
+    assert settings["ttsGoogleApiKey"] == ""
     assert settings["defaultDeck"] == "Bangla"
     assert settings["noteTypePrefix"] == "anki-defs"
     assert settings["targetLanguage"] == "bn-IN"
@@ -19,28 +22,37 @@ def test_save_and_load(tmp_path, monkeypatch):
     from anki_defs import config
 
     settings_file = config.SETTINGS_FILE
-    save_settings({"aiProvider": "gemini"})
+    save_settings({"openRouterModel": "google/gemma-4-31b-it"})
     assert settings_file.exists()
 
     settings = get_settings()
-    assert settings["aiProvider"] == "gemini"
+    assert settings["openRouterModel"] == "google/gemma-4-31b-it"
     # Defaults still present
     assert settings["defaultDeck"] == "Bangla"
 
 
 def test_env_overrides(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key-1234")
-    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-1234")
+    monkeypatch.setenv("OPENROUTER_VISION_MODEL", "google/gemma-4-31b-it")
     settings = get_settings()
-    assert settings["geminiApiKey"] == "test-key-1234"
-    assert settings["aiProvider"] == "gemini"
+    assert settings["openRouterApiKey"] == "test-key-1234"
+    assert settings["openRouterVisionModel"] == "google/gemma-4-31b-it"
 
 
 def test_env_overrides_file_settings(monkeypatch):
-    save_settings({"geminiApiKey": "file-key"})
-    monkeypatch.setenv("GEMINI_API_KEY", "env-key")
+    save_settings({"openRouterApiKey": "file-key"})
+    monkeypatch.setenv("OPENROUTER_API_KEY", "env-key")
     settings = get_settings()
-    assert settings["geminiApiKey"] == "env-key"
+    assert settings["openRouterApiKey"] == "env-key"
+
+
+def test_removed_provider_env_vars_are_ignored(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    settings = get_settings()
+    for gone in ("geminiApiKey", "claudeApiKey", "aiProvider", "geminiModel"):
+        assert gone not in settings
 
 
 def test_mask_key():
@@ -61,7 +73,7 @@ class TestMigration:
                 "clozeFieldMapping": {"Text": "Text"},
                 "mcClozeNoteType": "MC",
                 "mcClozeFieldMapping": {},
-                "aiProvider": "gemini",
+                "openRouterModel": "x/y",
             }
         )
         assert "defaultModel" not in result
@@ -70,7 +82,7 @@ class TestMigration:
         assert "clozeFieldMapping" not in result
         assert "mcClozeNoteType" not in result
         assert "mcClozeFieldMapping" not in result
-        assert result["aiProvider"] == "gemini"
+        assert result["openRouterModel"] == "x/y"
 
     def test_renames_bn_to_bn_in(self):
         from anki_defs.services.settings_base import _migrate_settings
@@ -113,7 +125,7 @@ def test_file_permissions():
 
     from anki_defs import config
 
-    save_settings({"aiProvider": "claude"})
+    save_settings({"openRouterModel": "x/y"})
     mode = os.stat(config.SETTINGS_FILE).st_mode
     assert mode & stat.S_IRWXG == 0  # No group access
     assert mode & stat.S_IRWXO == 0  # No other access

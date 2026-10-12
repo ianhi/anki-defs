@@ -1,12 +1,9 @@
 {
-  "aiProvider": "gemini",
-  "claudeApiKey": "",
-  "geminiApiKey": "",
-  "geminiModel": "gemini-2.5-flash",
   "showTransliteration": false,
   "leftHanded": false,
   "openRouterApiKey": "",
   "openRouterModel": "deepseek/deepseek-v3.2",
+  "openRouterVisionModel": "google/gemini-3.8-flash",
   "defaultDeck": "Bangla",
   "ankiConnectUrl": "http://localhost:8765",
   "apiToken": "",
@@ -30,5 +27,6 @@
   "ttsVoicesByProviderLanguage": {},
   "kurdishttsApiKey": "",
   "ttsOpenaiApiKey": "",
-  "onboardingComplete": false
+  "onboardingComplete": false,
+  "ttsGoogleApiKey": ""
 }

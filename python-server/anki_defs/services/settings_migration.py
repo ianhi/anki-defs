@@ -1,0 +1,145 @@
+"""One-time migration off the direct Gemini / Claude providers.
+
+OpenRouter became the only AI transport, so the settings that served the
+other providers are gone. This module is the ONLY code that still knows
+their names. On startup (each platform adapter calls
+:func:`migrate_removed_provider_settings`):
+
+1. If none of the removed settings exist anywhere, do nothing (idempotent).
+2. Otherwise back up the settings and the session DB to a timestamped
+   directory under ``<config dir>/backups/``. If the backup fails, nothing is
+   changed and the migration is retried on the next start.
+3. The old ``geminiApiKey`` also served Google Cloud TTS, so it is copied to
+   ``ttsGoogleApiKey`` (unless that is already set).
+4. The removed settings are dropped from stored settings and the keyring.
+
+Key values are never logged, and never written into the backup unless the
+platform already keeps them in the settings file (keyring-stored secrets are
+not exported). ``scripts/restore-settings-backup.py`` restores a backup.
+
+Platform-agnostic: storage is reached through callbacks, like
+``settings_base``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import sqlite3
+import stat
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from ..config import CONFIG_DIR, DB_FILE
+from . import settings_base
+
+log = logging.getLogger(__name__)
+
+REMOVED_SETTINGS = ("aiProvider", "claudeApiKey", "geminiApiKey", "geminiModel")
+REMOVED_SECRETS = ("claudeApiKey", "geminiApiKey")
+BACKUP_DIRNAME = "backups"
+SETTINGS_BACKUP_NAME = "settings.json"
+DB_BACKUP_NAME = "session.db"
+
+
+def backup_user_data(snapshot_settings: Callable[[Path], None]) -> Path:
+    """Copy settings (via ``snapshot_settings(dest_file)``) and the session DB.
+
+    Returns the new backup directory. Raises ``OSError`` / ``sqlite3.Error``.
+    """
+    root = CONFIG_DIR / BACKUP_DIRNAME
+    dest = root / ("pre-openrouter-" + time.strftime("%Y%m%d-%H%M%S"))
+    suffix = 1
+    while dest.exists():  # two runs inside one second
+        suffix += 1
+        dest = root / f"pre-openrouter-{time.strftime('%Y%m%d-%H%M%S')}-{suffix}"
+    dest.mkdir(parents=True, mode=stat.S_IRWXU)
+
+    snapshot_settings(dest / SETTINGS_BACKUP_NAME)
+    os.chmod(dest / SETTINGS_BACKUP_NAME, stat.S_IRUSR | stat.S_IWUSR)
+
+    if DB_FILE.exists():
+        # sqlite3's online backup is safe while the DB is open (WAL mode).
+        src = sqlite3.connect(str(DB_FILE))
+        try:
+            dst = sqlite3.connect(str(dest / DB_BACKUP_NAME))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+        os.chmod(dest / DB_BACKUP_NAME, stat.S_IRUSR | stat.S_IWUSR)
+    return dest
+
+
+def copy_settings_file(src: Path) -> Callable[[Path], None]:
+    """Snapshot callback for platforms whose settings are a JSON file."""
+
+    def _snapshot(dest: Path) -> None:
+        if src.exists():
+            shutil.copy2(src, dest)
+        else:
+            dest.write_text("{}", encoding="utf-8")
+
+    return _snapshot
+
+
+def dump_settings_dict(read_stored: Callable[[], dict[str, Any]]) -> Callable[[Path], None]:
+    """Snapshot callback for platforms whose settings live in a config store."""
+
+    def _snapshot(dest: Path) -> None:
+        dest.write_text(json.dumps(read_stored(), indent=2), encoding="utf-8")
+
+    return _snapshot
+
+
+def migrate_removed_provider_settings(
+    *,
+    read_stored: Callable[[], dict[str, Any]],
+    write_stored: Callable[[dict[str, Any]], None],
+    fallback_read: Callable[[str], str],
+    fallback_write: Callable[[str, str], None],
+    snapshot_settings: Callable[[Path], None],
+) -> bool:
+    """Run the migration; return True if it changed anything."""
+    stored = read_stored()
+    gemini_key = settings_base.read_secret("geminiApiKey", fallback_read) or str(
+        stored.get("geminiApiKey") or ""
+    )
+    present = [f for f in REMOVED_SETTINGS if f in stored]
+    present += [
+        f
+        for f in REMOVED_SECRETS
+        if f not in present and settings_base.read_secret(f, fallback_read)
+    ]
+    if not present:
+        return False
+
+    try:
+        backup_dir = backup_user_data(snapshot_settings)
+    except (OSError, sqlite3.Error):
+        log.error(
+            "Settings migration skipped: could not back up settings/session DB "
+            "(nothing was changed; will retry next start)",
+            exc_info=True,
+        )
+        return False
+    log.info("Backed up settings and session DB to %s before migrating", backup_dir)
+
+    if gemini_key and not settings_base.read_secret("ttsGoogleApiKey", fallback_read):
+        settings_base.write_secret("ttsGoogleApiKey", gemini_key, fallback_write)
+        log.info("Copied the Gemini API key to ttsGoogleApiKey (Google Cloud TTS)")
+
+    for field in REMOVED_SECRETS:
+        settings_base.write_secret(field, "", fallback_write)
+    # Re-read: fallback_write may have changed the stored settings.
+    stored = read_stored()
+    for field in REMOVED_SETTINGS:
+        stored.pop(field, None)
+    write_stored(stored)
+    log.info("Removed obsolete AI provider settings: %s", ", ".join(sorted(present)))
+    return True

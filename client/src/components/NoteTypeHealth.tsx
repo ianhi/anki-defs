@@ -1,6 +1,6 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
-import { MODEL_PRICING } from 'shared';
+import { DEFAULT_TEXT_MODEL, MODEL_PRICING } from 'shared';
 import { Button } from './ui/Button';
 import { ankiApi } from '@/lib/api';
 import { useNoteTypeHealth, useUpdateTemplates } from '@/hooks/useAnki';
@@ -87,12 +87,11 @@ function TemplateEditor({
   onChange: (value: string) => void;
 }) {
   const [merging, setMerging] = useState(false);
-  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
+  const model = useSettingsStore((s) => s.settings.openRouterModel);
   const hasUserChanges = current.trim() !== '' && current.trim() !== proposed.trim();
   const costEstimate = useMemo(
-    () =>
-      hasUserChanges ? estimateMergeCost(current, proposed, geminiModel || 'gemini-2.5-flash') : '',
-    [hasUserChanges, current, proposed, geminiModel]
+    () => (hasUserChanges ? estimateMergeCost(current, proposed, model || DEFAULT_TEXT_MODEL) : ''),
+    [hasUserChanges, current, proposed, model]
   );
 
   const handleAIMerge = async () => {

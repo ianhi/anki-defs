@@ -44,7 +44,9 @@ class AnkiDefsAddon:
         """Called when user profile is loaded (collection available)."""
         from .handlers import register_routes
         from .server.app import app, configure_auth
+        from .services.settings_service import run_startup_migrations
 
+        run_startup_migrations()
         config = self._ensure_api_token()
         port = config.get("port", PORT)
 

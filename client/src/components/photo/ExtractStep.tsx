@@ -29,7 +29,7 @@ interface IdentifiedPair extends VocabPair {
 interface ExtractStepProps {
   imageUrl: string;
   imageBlob: Blob;
-  geminiModel: string;
+  model: string;
   extractUsage: TokenUsage | null;
   onExtract: (blob: Blob, instructions: string) => Promise<VocabPair[]>;
   onGenerate: (pairs: VocabPair[]) => void;
@@ -41,7 +41,7 @@ interface ExtractStepProps {
 export function ExtractStep({
   imageUrl,
   imageBlob,
-  geminiModel,
+  model,
   extractUsage,
   onExtract,
   onGenerate,
@@ -82,8 +82,8 @@ export function ExtractStep({
   const newCount = pairs.length - duplicateCount;
 
   const generateCostEstimate = useMemo(
-    () => estimateGenerateCost(selectedCount, geminiModel || 'gemini-2.5-flash'),
-    [selectedCount, geminiModel]
+    () => estimateGenerateCost(selectedCount, model),
+    [selectedCount, model]
   );
 
   const getImageBlob = useCallback(async (): Promise<Blob | null> => {

@@ -16,7 +16,10 @@ class TestSharedSettingsDefaults:
             data = json.load(f)
 
         # Check key fields match the Settings type from shared/types.ts
-        assert "aiProvider" in data
+        assert "openRouterModel" in data
+        assert "aiProvider" not in data
+        assert "geminiApiKey" not in data
+        assert "ttsGoogleApiKey" in data
         assert "defaultDeck" in data
         assert "noteTypePrefix" in data
         assert "targetLanguage" in data

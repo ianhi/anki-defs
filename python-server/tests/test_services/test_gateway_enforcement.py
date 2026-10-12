@@ -5,11 +5,11 @@ gateway. This test walks every module under ``anki_defs`` (pure AST, nothing
 is imported or executed, no network) and fails if code outside the gateway
 could bypass it. The rules, derived from how the provider modules are laid out:
 
-1. **AI providers.** ``services/providers/{claude,gemini,openrouter}.py``
+1. **AI providers.** ``services/providers/openrouter.py``
    expose their network functions (``get_*_completion``) as module-level
    functions, so any import of the ``providers`` package or one of its
-   modules (``from . import providers``, ``from .providers import gemini``,
-   ``from ..providers.gemini import parse_response``, ``import
+   modules (``from . import providers``, ``from .providers import openrouter``,
+   ``from ..providers.openrouter import complete``, ``import
    anki_defs.services.providers``) outside ``gateway.py`` is a violation.
    Modules inside ``services/providers/`` itself are exempt.
 2. **Paid TTS.** ``tts_providers/*`` expose billable synthesis as the
@@ -128,9 +128,9 @@ def test_guard_detects_violations() -> None:
     fake = PKG_ROOT / "services" / "routes" / "evil.py"
     cases = {
         "from .. import providers\n": "providers",
-        "from ..providers import gemini\n": "providers",
-        "from ..providers.gemini import parse_response\n": "providers",
-        "import anki_defs.services.providers.claude\n": "providers",
+        "from ..providers import openrouter\n": "providers",
+        "from ..providers.openrouter import complete\n": "providers",
+        "import anki_defs.services.providers.openrouter\n": "providers",
         "def f(p):\n    return p.synthesize('x', 'en', {}, None)\n": "synthesize",
         "import httpx\nhttpx.post('https://x')\n": "httpx",
         "import httpx\nc = httpx.Client()\n": "httpx",

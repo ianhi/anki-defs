@@ -1,0 +1,15 @@
+{
+  "id": "gen-fixture-text",
+  "model": "deepseek/deepseek-v3.2",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"translations\": [\"The first sentence.\", \"The second sentence.\"]}"
+      }
+    }
+  ],
+  "usage": { "prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120 }
+}

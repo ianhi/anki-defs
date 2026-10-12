@@ -237,8 +237,6 @@ export interface AnkiNote {
 }
 
 // Settings types
-export type AIProvider = 'claude' | 'gemini' | 'openrouter';
-
 export type CardType = 'vocab' | 'cloze' | 'mcCloze';
 
 export interface CustomLanguage {
@@ -256,12 +254,11 @@ export interface VocabCardTemplates {
 }
 
 export interface Settings {
-  aiProvider: AIProvider;
-  claudeApiKey: string;
-  geminiApiKey: string;
-  geminiModel: string;
   openRouterApiKey: string;
   openRouterModel: string;
+  // Model for photo / cloze-transcribe (image input). Must have the registry's `vision`
+  // capability; the server answers 400 otherwise.
+  openRouterVisionModel: string;
   showTransliteration: boolean;
   leftHanded: boolean;
   defaultDeck: string;
@@ -309,6 +306,9 @@ export interface Settings {
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
   ttsOpenaiApiKey: string;
+  // Google Cloud Text-to-Speech key (Cloud TTS API enabled on its project). Separate from
+  // the AI transport: OpenRouter is the only AI provider.
+  ttsGoogleApiKey: string;
   onboardingComplete: boolean;
 }
 
@@ -321,15 +321,30 @@ export const CARD_DATA_FIELDS = [
 ] as const;
 export type CardDataField = (typeof CARD_DATA_FIELDS)[number];
 
+// Model registry. Source of truth: shared/data/models.json (also read by the
+// Python backends). Pricing is USD per million tokens; `null` means unpriced.
+import modelRegistry from './data/models.json' with { type: 'json' };
+
+export type ModelCapability = 'text' | 'json' | 'vision';
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  capabilities: ModelCapability[];
+  maxOutputTokens: number;
+  pricing: { input: number; output: number } | null;
+}
+
+export const MODEL_REGISTRY = modelRegistry.models as ModelInfo[];
+export const DEFAULT_TEXT_MODEL: string = modelRegistry.defaults.text;
+export const DEFAULT_VISION_MODEL: string = modelRegistry.defaults.vision;
+
 export const DEFAULT_SETTINGS: Settings = {
-  aiProvider: 'gemini',
-  claudeApiKey: '',
-  geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
   showTransliteration: false,
   leftHanded: false,
   openRouterApiKey: '',
-  openRouterModel: 'google/gemini-2.5-flash',
+  openRouterModel: DEFAULT_TEXT_MODEL,
+  openRouterVisionModel: DEFAULT_VISION_MODEL,
   defaultDeck: 'Bangla',
   ankiConnectUrl: 'http://localhost:8765',
   translationPrefix: 'bn:',
@@ -352,6 +367,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsVoicesByProviderLanguage: {},
   kurdishttsApiKey: '',
   ttsOpenaiApiKey: '',
+  ttsGoogleApiKey: '',
   onboardingComplete: false,
 };
 
@@ -375,32 +391,20 @@ export interface ModelOption {
   label: string;
 }
 
-export const GEMINI_MODELS: ModelOption[] = [
-  { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
-  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
-];
+/** Registry models offering `capability`, as dropdown options. */
+export function modelOptions(capability: ModelCapability): ModelOption[] {
+  return MODEL_REGISTRY.filter((m) => m.capabilities.includes(capability)).map((m) => ({
+    value: m.id,
+    label: m.name,
+  }));
+}
 
-// Bengali-appropriate picks, ordered by benchmark evidence:
-// DeepSeek V3.2 (85.2 bn) and MiniMax-M2.5 (85.7 bn) have recorded Bengali scores;
-// Gemini 3.5 Flash is top-3 on the Kaggle Bengali leaderboard; Gemma 4 31B is strong
-// on multilingual but Bengali-unverified; Haiku 5.5 unverified for Bengali.
-export const OPENROUTER_MODELS: ModelOption[] = [
-  { value: 'deepseek/deepseek-v3.2', label: 'DeepSeek V3.2' },
-  { value: 'minimax/minimax-m2.5', label: 'MiniMax M2.5' },
-  { value: 'google/gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
-  { value: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-  { value: 'google/gemma-4-31b-it', label: 'Gemma 4 31B' },
-  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)' },
-  { value: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
-];
+export const OPENROUTER_MODELS: ModelOption[] = modelOptions('text');
 
-// Pricing per million tokens (input/output) in USD
-// Source of truth: shared/data/model-pricing.json
-import modelPricing from './data/model-pricing.json' with { type: 'json' };
-export const MODEL_PRICING: Record<string, { input: number; output: number }> = modelPricing;
+// Pricing per million tokens (input/output) in USD, derived from the registry.
+export const MODEL_PRICING: Record<string, { input: number; output: number }> = Object.fromEntries(
+  MODEL_REGISTRY.flatMap((m) => (m.pricing ? [[m.id, m.pricing] as const] : []))
+);
 
 export function computeCost(usage: TokenUsage): number {
   const pricing = MODEL_PRICING[usage.model || ''];
@@ -570,7 +574,7 @@ export interface CreateNoteRequest {
 export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
-  provider: AIProvider;
+  provider: string;
   model?: string;
   /** USD cost computed server-side; null when the model is unpriced. Absent on older payloads. */
   cost?: number | null;

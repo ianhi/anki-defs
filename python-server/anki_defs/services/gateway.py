@@ -7,15 +7,19 @@ the cost guards live in exactly one place and cannot be bypassed by a route:
    :class:`AICancelled` with zero side effects (breaker untouched, no network,
    nothing recorded). SSE workers pass the event ``sse_stream`` gives them, so
    an aborted stream stops making paid calls.
-2. **Circuit breaker.** ``ai_circuit.record_and_check()`` runs BEFORE the
+2. **Capability guard.** The model for the capability (``openRouterModel`` /
+   ``openRouterVisionModel``, defaulting from the registry) must support it,
+   else :class:`~.models.ModelCapabilityError` (reported as HTTP 400) before
+   the breaker or network is touched.
+3. **Circuit breaker.** ``ai_circuit.record_and_check()`` runs BEFORE the
    provider is touched. ``AICircuitTripped`` propagates unchanged so callers
    can surface ``to_notice()``.
-3. **Provider call** (``services/providers/*`` or ``tts_providers/*``).
-4. **Usage normalization + costing**, once, here. Cost is ``None`` with
-   ``priced=False`` when the model is not in the pricing data and the
+4. **Provider call** (``services/providers/openrouter.py`` or ``tts_providers/*``).
+5. **Usage normalization + costing**, once, here. Cost is ``None`` with
+   ``priced=False`` when the model is not in the registry and the
    provider reported no cost; it is never a silent ``0``. A provider-reported
    ``cost`` (OpenRouter's ``usage.cost``) is authoritative.
-5. **Recording** to the session store, exactly once per provider call.
+6. **Recording** to the session store, exactly once per provider call.
 
 ``tests/test_services/test_gateway_enforcement.py`` fails the build if any
 other module imports ``services.providers`` or calls a TTS provider's
@@ -31,7 +35,7 @@ import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
-from . import ai_circuit, providers, session
+from . import ai_circuit, models, providers, session
 from ._utils import price_tokens
 from .settings import get_settings
 
@@ -88,43 +92,75 @@ def _check_cancel(cancel: threading.Event | None) -> None:
         raise AICancelled("call cancelled before it started")
 
 
-def provider_name(capability: Capability) -> str:
-    """Provider id for a capability: vision always uses Gemini (as before);
-    everything else follows the ``aiProvider`` setting."""
-    if capability in ("vision_text", "vision_json"):
-        return "gemini"
-    return str(get_settings().get("aiProvider", "claude"))
+DEFAULT_TEXT_MAX_TOKENS = 4096
+DEFAULT_VISION_MAX_TOKENS = 16384
+
+_VISION_CAPS = ("vision_text", "vision_json")
 
 
-def _provider_module(provider: str) -> Any:
-    if provider == "claude":
-        return providers.claude
-    if provider == "openrouter":
-        return providers.openrouter
-    return providers.gemini
+def resolve_model(capability: Capability) -> tuple[str, str]:
+    """(model id, name of the setting it came from) for a capability.
+
+    Vision calls use ``openRouterVisionModel`` so photo routes work without
+    switching the text model; an empty setting falls back to the registry
+    default.
+    """
+    settings = get_settings()
+    if capability in _VISION_CAPS:
+        field, kind = "openRouterVisionModel", "vision"
+    else:
+        field, kind = "openRouterModel", "text"
+    return str(settings.get(field) or models.default_model(kind)), field
 
 
-def _invoke(provider: str, spec: CallSpec) -> dict[str, Any]:
-    mod = _provider_module(provider)
-    cap = spec.capability
-    if cap in ("vision_text", "vision_json"):
+def _check_model(capability: Capability, model: str, setting: str) -> None:
+    """Raise :class:`models.ModelCapabilityError` before any side effect."""
+    if capability in _VISION_CAPS:
+        models.check_capability(model, "vision", setting)
+    if capability in ("json", "vision_json"):
+        models.check_capability(model, "json", setting)
+
+
+def _max_tokens(spec: CallSpec, model: str) -> int:
+    is_vision = spec.capability in _VISION_CAPS
+    default = DEFAULT_VISION_MAX_TOKENS if is_vision else DEFAULT_TEXT_MAX_TOKENS
+    wanted = spec.max_tokens if spec.max_tokens is not None else default
+    info = models.get_model(model)
+    return min(wanted, info.max_output_tokens) if info else wanted
+
+
+def _invoke(spec: CallSpec, model: str) -> dict[str, Any]:
+    """THE transport seam: one billable request -> ``{"text", "usage"}``.
+
+    OpenRouter is the only transport today. A future local transport (e.g.
+    Ollama) plugs in here, selected by the model id, without touching the
+    guards in :func:`call` or any caller.
+    """
+    json_mode = spec.capability in ("json", "vision_json")
+    if spec.capability in _VISION_CAPS:
         if len(spec.images) != 1:
             raise ValueError("vision calls need exactly one image")
         img = spec.images[0]
-        fn = (
-            mod.get_vision_json_completion
-            if cap == "vision_json"
-            else mod.get_vision_text_completion
+        return providers.openrouter.complete(
+            model,
+            spec.system,
+            spec.user,
+            max_tokens=_max_tokens(spec, model),
+            json_mode=json_mode,
+            image_base64=img.base64,
+            mime_type=img.mime_type,
         )
-        return fn(spec.system, spec.user, img.base64, img.mime_type)
-    fn = mod.get_json_completion if cap == "json" else mod.get_text_completion
-    if spec.max_tokens is not None:
-        return fn(spec.system, spec.user, max_output_tokens=spec.max_tokens)
-    return fn(spec.system, spec.user)
+    return providers.openrouter.complete(
+        model,
+        spec.system,
+        spec.user,
+        max_tokens=_max_tokens(spec, model),
+        json_mode=json_mode,
+    )
 
 
 def normalize_usage(
-    raw: dict[str, Any] | None, provider: str
+    raw: dict[str, Any] | None, provider: str = "openrouter"
 ) -> tuple[dict[str, Any], float | None, bool]:
     """Provider usage -> (usage dict, cost, priced). The single costing site."""
     raw = raw or {}
@@ -166,11 +202,12 @@ def _record(usage: dict[str, Any], cost: float | None, meter: str, purpose: str)
 def call(spec: CallSpec, cancel: threading.Event | None = None) -> CallResult:
     """Run one metered AI completion. See the module docstring for the order."""
     _check_cancel(cancel)
-    provider = provider_name(spec.capability)
-    log.debug("gateway.call %s via %s (%s)", spec.purpose, provider, spec.capability)
+    model, setting = resolve_model(spec.capability)
+    _check_model(spec.capability, model, setting)  # 400-class: no breaker hit, no spend
+    log.debug("gateway.call %s via openrouter:%s (%s)", spec.purpose, model, spec.capability)
     ai_circuit.record_and_check()
-    raw = _invoke(provider, spec)
-    usage, cost, priced = normalize_usage(raw.get("usage"), provider)
+    raw = _invoke(spec, model)
+    usage, cost, priced = normalize_usage(raw.get("usage"))
     _record(usage, cost, "ai", spec.purpose)
     return CallResult(
         text=raw.get("text", "") or "",
@@ -212,6 +249,4 @@ def synthesize_speech(
 
 def reset_clients() -> None:
     """Drop cached HTTP clients (settings changed). Not a billable operation."""
-    providers.claude.reset_client()
-    providers.gemini.reset_client()
     providers.openrouter.reset_client()
