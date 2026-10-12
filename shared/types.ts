@@ -5,6 +5,7 @@ export interface Message {
   content: string; // User messages may contain **word** markers for focused words
   timestamp: number;
   cardPreviews?: CardPreview[];
+  notFoundNotices?: string[]; // Non-error "no card generated" messages (word had no meaning/equivalent)
   tokenUsage?: TokenUsage;
   refinements?: string[];
   originalQuery?: string;
@@ -600,6 +601,7 @@ export interface PlatformInfo {
 // SSE event types (discriminated union for type safety)
 export type SSEEvent =
   | { type: 'card_preview'; data: CardPreview }
+  | { type: 'not_found'; data: { word: string; message: string } }
   | { type: 'text'; data: string }
   | { type: 'usage'; data: TokenUsage }
   | { type: 'done'; data: null }

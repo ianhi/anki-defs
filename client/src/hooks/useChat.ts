@@ -138,6 +138,18 @@ export function useChat() {
                 )
               );
               break;
+            case 'not_found':
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === assistantMsgId
+                    ? {
+                        ...msg,
+                        notFoundNotices: [...(msg.notFoundNotices || []), event.data.message],
+                      }
+                    : msg
+                )
+              );
+              break;
             case 'usage':
               useTokenUsage.getState().addUsage(event.data);
               setMessages((prev) =>
@@ -219,6 +231,7 @@ export function useChat() {
                 ...msg,
                 content: '',
                 cardPreviews: undefined,
+                notFoundNotices: undefined,
                 tokenUsage: undefined,
                 error: undefined,
                 refinements,
@@ -249,6 +262,18 @@ export function useChat() {
                     ? {
                         ...msg,
                         cardPreviews: [...(msg.cardPreviews || []), event.data],
+                      }
+                    : msg
+                )
+              );
+              break;
+            case 'not_found':
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === assistantMsgId
+                    ? {
+                        ...msg,
+                        notFoundNotices: [...(msg.notFoundNotices || []), event.data.message],
                       }
                     : msg
                 )
