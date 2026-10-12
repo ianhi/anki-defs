@@ -29,6 +29,10 @@
     "relemmatize": "Mexican Spanish Lemmatization Rules:\n- Verbs: Convert to infinitive. comí→comer, hablaba→hablar, dijéramos→decir, cómpralo→comprar, llevándolo→llevar. Reflexives keep -se: lavarse, irse.\n- Nouns: Use masculine singular. gatos→gato, gatas→gato, profesoras→profesor. Inherently feminine nouns stay feminine: mesa, casa, mano.\n- Adjectives: Use masculine singular. buenas→bueno, rojas→rojo, felices→feliz.\n- Articles, prepositions, pronouns: leave as-is."
   },
 
+  "definitionExamples": "\nGood exampleSentence: \"La niña **llora**.\"\nBad exampleSentence: \"llorar - echar lágrimas\"",
+
+  "disambiguationExample": " (e.g. \"bank\" in \"the river bank\" = orilla, not banco)",
+
   "sentenceAnalysis": {
     "skipParticles": "el, la, los, las, un, una, unos, unas, lo, al, del, a, de, en, por, para, con, sin, sobre, entre, desde, hasta, hacia, contra, según, tras, ante, bajo, y, e, o, u, pero, sino, que, si, porque, como, cuando, aunque, yo, tú, él, ella, usted, nosotros, nosotras, ustedes, ellos, ellas, me, te, se, lo, la, le, nos, los, las, les, mi, tu, su, mis, tus, sus, este, esta, ese, esa, aquel, aquella, esto, eso, aquello, no, sí, ya, muy, más, menos, también, tampoco, etc."
   },

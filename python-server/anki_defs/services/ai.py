@@ -66,6 +66,22 @@ def _default_language(code: str, name: str) -> dict[str, Any]:
         },
         "lemmaExamples": {"inline": "", "relemmatize": "Use the dictionary/base form."},
         "sentenceAnalysis": {"skipParticles": ""},
+        # No few-shot examples for a custom language: the prompt reads fine without them.
+        "definitionExamples": "",
+        "disambiguationExample": "",
+        "phraseRules": (
+            "**Phrase entries**: Vocabulary sections may contain idioms and multi-word "
+            f"expressions alongside single words. Treat these as phrase entries -- keep the "
+            f"full {name} phrase as written, do NOT lemmatize or strip words from it."
+        ),
+        "clozeExtractionRules": (
+            "**Cloze extraction (fill-in-the-blank textbook exercises):**\n"
+            "- Answers must fit the blank grammatically: apply any tense, case, or "
+            "agreement the sentence or exercise heading requires.\n"
+            "- When the exercise heading names a tense or form, apply it to all answers.\n"
+            "- For generated hints (when the textbook gave none): use the dictionary form "
+            "as a single-word hint."
+        ),
         "translationGuidelines": (
             f"- Pick the MOST NATURAL {name} word \u2014 what a native speaker "
             f"would actually say in conversation.\n"
@@ -233,6 +249,10 @@ def _render_prompt(
     sentence_cfg = lang.get("sentenceAnalysis", {})
     result = result.replace("{{skipParticles}}", sentence_cfg.get("skipParticles", ""))
     result = result.replace("{{translationGuidelines}}", lang.get("translationGuidelines", ""))
+    result = result.replace("{{definitionExamples}}", lang.get("definitionExamples", ""))
+    result = result.replace(
+        "{{disambiguationExample}}", lang.get("disambiguationExample", "")
+    )
     result = result.replace("{{phraseRules}}", lang.get("phraseRules", ""))
     result = result.replace("{{clozeExtractionRules}}", lang.get("clozeExtractionRules", ""))
     # Global substitutions
