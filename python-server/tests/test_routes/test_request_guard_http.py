@@ -8,6 +8,14 @@ from webtest import TestApp
 from anki_defs.main import app
 
 
+@pytest.fixture(autouse=True)
+def _dns(monkeypatch):
+    from anki_defs.services import request_guard as g
+
+    g._verdict_cache.clear()
+    monkeypatch.setattr(g, "_resolve", lambda h: ["100.100.1.2"])
+
+
 def client(peer: str = "127.0.0.1") -> TestApp:
     return TestApp(app, extra_environ={"REMOTE_ADDR": peer})
 

@@ -54,6 +54,8 @@ TOKEN = "addon-token"
 def _configure(monkeypatch):
     monkeypatch.setattr(guard.socket, "gethostname", lambda: "pop-os")
     monkeypatch.delenv(guard.ALLOWED_HOSTS_ENV, raising=False)
+    guard._verdict_cache.clear()
+    monkeypatch.setattr(guard, "_resolve", lambda h: ["100.101.1.1"])
     monkeypatch.setattr(app_mod, "_get_token", lambda: TOKEN)
     # Route that does not touch Anki.
     if not any(r.rule == "/api/_guard_probe" for r in app_mod.app.routes):

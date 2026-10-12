@@ -20,6 +20,8 @@ import hmac
 import ipaddress
 import os
 import socket
+import threading
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -88,14 +90,54 @@ def _extra_hosts() -> set[str]:
     return {h.strip().lower() for h in raw.split(",") if h.strip()}
 
 
+# --- *.ts.net verification -------------------------------------------------
+# Tailscale Funnel lets anyone publish a public site under *.ts.net, so the
+# suffix alone proves nothing. A .ts.net name is trusted only if every address
+# it resolves to is loopback or Tailscale CGNAT (i.e. it is a tailnet node).
+
+_ALLOWED_TTL = 300.0
+_REFUSED_TTL = 60.0
+_CACHE_MAX = 256
+_verdict_cache: dict[str, tuple[bool, float]] = {}
+_cache_lock = threading.Lock()
+
+
+def _resolve(hostname: str) -> list[str]:
+    """Resolve to address strings; patchable in tests. Empty on failure."""
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except (socket.gaierror, OSError):
+        return []
+    return [str(info[4][0]) for info in infos]
+
+
+def _ts_net_resolves_locally(hostname: str) -> bool:
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _verdict_cache.get(hostname)
+        if cached and cached[1] > now:
+            return cached[0]
+    addrs = _resolve(hostname)
+    ok = bool(addrs) and all(is_loopback_ip(a) or is_tailscale_ip(a) for a in addrs)
+    ttl = _ALLOWED_TTL if ok else _REFUSED_TTL
+    with _cache_lock:
+        if len(_verdict_cache) >= _CACHE_MAX:
+            for key in [k for k, (_, exp) in _verdict_cache.items() if exp <= now]:
+                del _verdict_cache[key]
+            while len(_verdict_cache) >= _CACHE_MAX:
+                del _verdict_cache[next(iter(_verdict_cache))]
+        _verdict_cache[hostname] = (ok, now + ttl)
+    return ok
+
+
 def is_host_allowed(hostname: str) -> bool:
     if not hostname:
         return False
-    if hostname in _LOOPBACK_NAMES or hostname.endswith(".ts.net"):
+    if hostname in _LOOPBACK_NAMES or is_tailscale_ip(hostname):
         return True
-    if is_tailscale_ip(hostname):
+    if hostname in _own_hostnames() or hostname in _extra_hosts():
         return True
-    return hostname in _own_hostnames() or hostname in _extra_hosts()
+    return hostname.endswith(".ts.net") and _ts_net_resolves_locally(hostname)
 
 
 def origin_hostname(origin: str) -> str:

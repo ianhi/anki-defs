@@ -9,13 +9,17 @@
 **Update 2026-10-11 (Phase 0 request guard)**: Both servers now run one shared guard,
 `python-server/anki_defs/services/request_guard.py` (add-on gets it as
 `_services/request_guard.py`). On every `/api/*` request, in order: Host allowlist
-(`localhost`, `127.0.0.1`, `::1`, machine hostname, `*.ts.net`, Tailscale CGNAT IP, plus
-`ANKI_DEFS_ALLOWED_HOSTS`) which stops DNS rebinding; Origin allowlist (any port, `null` is
+(`localhost`, `127.0.0.1`, `::1`, machine hostname, Tailscale CGNAT IP, `*.ts.net` names that
+resolve only to loopback/CGNAT addresses, plus `ANKI_DEFS_ALLOWED_HOSTS` as a resolution-free
+override) which stops DNS rebinding; Origin allowlist (any port, `null` is
 foreign) which stops browser CSRF from loopback/Tailscale peers; `Sec-Fetch-Site: cross-site`
 refused; then the bearer token (constant-time compare) for peers that are neither loopback nor
 Tailscale. CORS now echoes only an allowlisted Origin (with `Vary: Origin`); the add-on's
 `Access-Control-Allow-Origin: *` is gone and foreign preflights get 403. Bind addresses are
-unchanged. Not yet covered: X-Forwarded-For handling, CSP, token logging.
+unchanged. The `.ts.net` suffix alone is not trusted because Tailscale Funnel publishes public
+sites under it: a name is allowed only if `getaddrinfo` returns at least one address and all are
+loopback or 100.64.0.0/10 (verdicts cached 5 min allowed / 1 min refused, max 256 entries;
+unresolvable is refused). Not yet covered: X-Forwarded-For handling, CSP, token logging.
 
 ---
 
