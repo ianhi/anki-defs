@@ -4,7 +4,10 @@ import type {
   CreateNoteRequest,
   RelemmatizeRequest,
   RelemmatizeResponse,
-  SSEEvent,
+  ChatStreamEvent,
+  PhotoGenerateEvent,
+  PdfExtractEvent,
+  CircuitNotice,
   SessionState,
   SessionCard,
   PendingCard,
@@ -32,14 +35,58 @@ export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
 
-/** Throw an Error carrying the server's `{error}` message verbatim (e.g. 400 capability notices). */
-async function throwHttpError(response: Response): Promise<never> {
-  const body = await response.json().catch(() => null);
-  const message = body && typeof body.error === 'string' && body.error ? body.error : null;
-  throw new Error(message ?? `Request failed (${response.status})`);
+/** A non-OK HTTP response. `message` is the server's `{error}` verbatim; `body` is the parsed JSON (or null). */
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(status: number, body: unknown, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+  }
 }
 
-async function* streamSSE<E = SSEEvent>(
+/** Is `value` the payload of `AICircuitTripped.to_notice()`? */
+function isCircuitNotice(value: unknown): value is CircuitNotice {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as CircuitNotice).title === 'string' &&
+    Array.isArray((value as CircuitNotice).advice)
+  );
+}
+
+/** The breaker notice carried by a 429 `ApiError` (`{error, notice}`), else null. */
+export function circuitNoticeFrom(err: unknown): CircuitNotice | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null;
+  const notice = (err.body as { notice?: unknown } | null)?.notice;
+  return isCircuitNotice(notice) ? notice : null;
+}
+
+// The breaker banner (App) registers here so a trip seen by ANY call - a 429
+// or a `circuit_open` stream event - refreshes it from one place. Never retries.
+let circuitTripListener: ((notice: CircuitNotice) => void) | null = null;
+
+export function setCircuitTripListener(listener: ((notice: CircuitNotice) => void) | null) {
+  circuitTripListener = listener;
+}
+
+/** Throw an ApiError carrying the server's `{error}` message verbatim (e.g. 400 capability notices). */
+async function throwHttpError(response: Response): Promise<never> {
+  const body: unknown = await response.json().catch(() => null);
+  const serverMessage = (body as { error?: unknown } | null)?.error;
+  const message =
+    typeof serverMessage === 'string' && serverMessage
+      ? serverMessage
+      : `Request failed (${response.status})`;
+  const err = new ApiError(response.status, body, message);
+  const notice = circuitNoticeFrom(err);
+  if (notice) circuitTripListener?.(notice);
+  throw err;
+}
+
+async function* streamSSE<E extends { type: string }>(
   url: string,
   body: unknown,
   signal?: AbortSignal
@@ -74,7 +121,11 @@ async function* streamSSE<E = SSEEvent>(
         const data = line.slice(6);
         if (data === '[DONE]') return;
         try {
-          yield JSON.parse(data) as E;
+          const event = JSON.parse(data) as E;
+          if (event.type === 'circuit_open') {
+            circuitTripListener?.((event as unknown as { data: CircuitNotice }).data);
+          }
+          yield event;
         } catch {
           if (import.meta.env.DEV) console.debug('[API] Failed to parse SSE event:', data);
         }
@@ -177,15 +228,12 @@ export const ankiApi = {
       body: JSON.stringify(note),
     });
     if (resp.status === 409) {
-      const data = await resp.json();
+      const data = await resp.clone().json();
       if (data.migrationRequired) {
         throw new MigrationRequiredError(data.migrations);
       }
     }
-    if (!resp.ok) {
-      const error = await resp.json().catch(() => ({ error: 'Request failed' }));
-      throw new Error(error.error || 'Request failed');
-    }
+    if (!resp.ok) await throwHttpError(resp);
     return resp.json() as Promise<{ noteId: number; modelName: string }>;
   },
   getNote: (id: number) => fetchJson<{ note: AnkiNote }>(`/anki/notes/${id}`).then((r) => r.note),
@@ -241,7 +289,7 @@ export const chatApi = {
     mode?: 'english-to-target',
     signal?: AbortSignal
   ) =>
-    streamSSE(
+    streamSSE<ChatStreamEvent>(
       '/chat/stream',
       { newMessage: message, deck, highlightedWords, userContext, mode },
       signal
@@ -365,7 +413,7 @@ export const photoApi = {
   },
 
   generate: (pairs: VocabPair[], deck: string, signal?: AbortSignal) =>
-    streamSSE('/photo/generate', { pairs, deck }, signal),
+    streamSSE<PhotoGenerateEvent>('/photo/generate', { pairs, deck }, signal),
 
   clozeTranscribe: async (blob: Blob): Promise<PhotoClozeTranscribeResponse> => {
     const formData = new FormData();
@@ -400,5 +448,6 @@ export const pdfApi = {
   scout: (req: PdfScoutRequest) =>
     fetchJson<PdfScoutResponse>('/pdf/scout', { method: 'POST', body: JSON.stringify(req) }),
 
-  extract: (req: PdfExtractRequest, signal?: AbortSignal) => streamSSE('/pdf/extract', req, signal),
+  extract: (req: PdfExtractRequest, signal?: AbortSignal) =>
+    streamSSE<PdfExtractEvent>('/pdf/extract', req, signal),
 };

@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { parseHighlightedWords, getCleanText } from '@/lib/focus';
 import { useSettingsStore } from '@/hooks/useSettings';
 import type { Message } from 'shared';
+import { assertNever } from 'shared';
 import { useTokenUsage } from './useTokenUsage';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
 
@@ -168,6 +169,14 @@ export function useChat() {
             case 'error':
               setMessageError(setMessages, assistantMsgId, event.data);
               break;
+            case 'circuit_open':
+              // The banner (shown by the API layer) has the full notice.
+              setMessageError(setMessages, assistantMsgId, event.data.message);
+              break;
+            case 'done':
+              break;
+            default:
+              assertNever(event);
           }
         }
       } catch (err) {
@@ -284,6 +293,14 @@ export function useChat() {
             case 'error':
               setMessageError(setMessages, assistantMsgId, event.data);
               break;
+            case 'circuit_open':
+              // The banner (shown by the API layer) has the full notice.
+              setMessageError(setMessages, assistantMsgId, event.data.message);
+              break;
+            case 'done':
+              break;
+            default:
+              assertNever(event);
           }
         }
       } catch (err) {

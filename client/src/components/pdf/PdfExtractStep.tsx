@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CardPreview as CardPreviewType, PdfExtractRequest, ScoutedSection } from 'shared';
+import { assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { CardPreview } from '../CardPreview';
 import { pdfApi } from '@/lib/api';
@@ -63,6 +64,7 @@ export function PdfExtractStep({
     const selected = scouted.filter((s) => selectedIds.has(s.id));
     const byId = new Map(scouted.map((s) => [s.id, s]));
     const collected: CardPreviewType[] = [];
+    let tripped = false;
 
     (async () => {
       for (let i = 0; i < selected.length; i++) {
@@ -73,14 +75,28 @@ export function PdfExtractStep({
         const req = buildRequest(section, byId, outline, tags, defaultDeck);
         try {
           for await (const event of pdfApi.extract(req, controller.signal)) {
-            if (event.type === 'card_preview') {
-              collected.push(event.data);
-              setPreviews([...collected]);
-            } else if (event.type === 'error') {
-              setErrors((prev) => [...prev, `${section.heading}: ${event.data}`]);
+            switch (event.type) {
+              case 'card_preview':
+                collected.push(event.data);
+                setPreviews([...collected]);
+                break;
+              case 'error':
+                setErrors((prev) => [...prev, `${section.heading}: ${event.data}`]);
+                break;
+              case 'circuit_open':
+                // Breaker tripped: stop fanning out to the remaining sections.
+                tripped = true;
+                setErrors((prev) => [...prev, `${section.heading}: ${event.data.message}`]);
+                break;
+              case 'skipped': // informational
+              case 'usage':
+              case 'done':
+                break;
+              default:
+                assertNever(event);
             }
-            // 'skipped' events are informational — just continue
           }
+          if (tripped) break;
         } catch (e) {
           if (controller.signal.aborted) return;
           setErrors((prev) => [
