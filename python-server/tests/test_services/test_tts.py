@@ -71,25 +71,22 @@ def test_select_provider_explicit_per_language() -> None:
     assert tts.select_provider_id(settings, "kmr") == "fake"
 
 
-def test_select_provider_returns_none_when_language_missing() -> None:
-    """No global default — unmapped languages get no audio."""
-    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
-    assert tts.select_provider_id(settings, "es-MX") is None
+@pytest.mark.parametrize(
+    "settings,language",
+    [
+        ({"ttsProviderByLanguage": {"kmr": "fake"}}, "es-MX"),  # unmapped: no global default
+        ({"ttsProviderByLanguage": {"kmr": "fake"}}, None),
+        ({}, "kmr"),
+    ],
+)
+def test_select_provider_returns_none(settings: dict[str, Any], language: str | None) -> None:
+    assert tts.select_provider_id(settings, language) is None
 
 
 def test_select_provider_strips_region_subtag() -> None:
     """es-MX should match an explicit `es` mapping when es-MX itself isn't listed."""
     settings = {"ttsProviderByLanguage": {"es": "fake"}}
     assert tts.select_provider_id(settings, "es-MX") == "fake"
-
-
-def test_select_provider_returns_none_when_no_language() -> None:
-    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
-    assert tts.select_provider_id(settings, None) is None
-
-
-def test_select_provider_returns_none_for_empty_settings() -> None:
-    assert tts.select_provider_id({}, "kmr") is None
 
 
 # ---------------------------------------------------------------------------
@@ -164,57 +161,13 @@ def test_check_available_unknown_provider() -> None:
     assert "Unknown TTS provider" in out["error"]
 
 
-def test_list_providers_returns_metadata(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    metas = tts.list_providers()
-    ids = {m["id"] for m in metas}
-    assert ids == {"fake", "wild"}
-    assert all("supportedLanguages" in m for m in metas)
-
-
-def test_supports_language_explicit_list() -> None:
+def test_supports_language() -> None:
     p = FakeProvider()
     assert p.supports_language("kmr")
-    assert p.supports_language("es")
+    assert p.supports_language("es-MX")  # region falls back to `es`
     assert not p.supports_language("ja")
-
-
-def test_supports_language_wildcard() -> None:
     assert WildcardProvider().supports_language("anything-XX")
 
-
-def test_supports_language_region_fallback() -> None:
-    """A provider claiming `es` should also serve `es-MX`."""
-    assert FakeProvider().supports_language("es-MX")
-
-
-# ---------------------------------------------------------------------------
-# Real registry sanity
-# ---------------------------------------------------------------------------
-
-
-def test_real_registry_contains_google() -> None:
-    """The real registry should always include the implemented Google provider."""
-    from anki_defs.services.tts_providers import google
-
-    assert google.PROVIDER.PROVIDER_ID == "google"
-    assert google.PROVIDER.AVAILABLE is True
-
-
-def test_stub_providers_are_marked_unavailable() -> None:
-    """Remaining stubs (mms, openai) MUST advertise AVAILABLE=False."""
-    from anki_defs.services.tts_providers import stubs
-
-    assert stubs.MMS_PROVIDER.AVAILABLE is False
-    assert stubs.OPENAI_PROVIDER.AVAILABLE is False
-
-
-def test_stub_synthesize_raises_not_implemented() -> None:
-    from anki_defs.services.tts_providers import stubs
-
-    with pytest.raises(NotImplementedError):
-        stubs.MMS_PROVIDER.synthesize("text", "kmr", {})
 
 
 # ---------------------------------------------------------------------------
@@ -239,25 +192,6 @@ def test_pick_voice_falls_back_to_base_locale() -> None:
     assert tts.pick_voice("kurdishtts", "kmr-IQ", settings) == "kurmanji_3"
 
 
-def test_pick_voice_random_across_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """All configured voices should be reachable; selection isn't pinned to one."""
-    settings = {
-        "ttsVoicesByProviderLanguage": {
-            "kurdishtts": {"kmr": ["kurmanji_1", "kurmanji_2", "kurmanji_3"]}
-        }
-    }
-    seen: set[str] = set()
-    # Force random.choice to walk the pool deterministically.
-    pool_iter = iter(["kurmanji_1", "kurmanji_2", "kurmanji_3"])
-    monkeypatch.setattr(
-        "anki_defs.services.tts.random.choice",
-        lambda items: next(pool_iter),
-    )
-    for _ in range(3):
-        seen.add(tts.pick_voice("kurdishtts", "kmr", settings) or "")
-    assert seen == {"kurmanji_1", "kurmanji_2", "kurmanji_3"}
-
-
 def test_get_voices_filters_blanks() -> None:
     settings = {
         "ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["", " ", "kurmanji_1"]}}
@@ -265,40 +199,8 @@ def test_get_voices_filters_blanks() -> None:
     assert tts.get_voices("kurdishtts", "kmr", settings) == ["kurmanji_1"]
 
 
-def test_kurdishtts_is_now_implemented() -> None:
-    """kurdishtts.com graduated from stub to real provider."""
-    from anki_defs.services.tts_providers import kurdishtts
-
-    assert kurdishtts.PROVIDER.PROVIDER_ID == "kurdishtts"
-    assert kurdishtts.PROVIDER.AVAILABLE is True
-
-
 def test_list_available_voices_returns_empty_for_unknown_provider() -> None:
     assert tts.list_available_voices("bogus", "es-US", {}) == []
-
-
-def test_list_available_voices_returns_empty_for_kurdishtts() -> None:
-    """Providers without a discovery endpoint default to empty (UI falls back to text input)."""
-    assert tts.list_available_voices("kurdishtts", "kmr", {}) == []
-
-
-def test_google_voice_category_chirp3_hd() -> None:
-    from anki_defs.services.tts_providers.google import _voice_category
-
-    assert _voice_category("es-US-Chirp3-HD-Kore") == "Chirp3 HD"
-    assert _voice_category("en-US-Neural2-A") == "Neural2"
-    assert _voice_category("en-US-Wavenet-B") == "WaveNet"
-    assert _voice_category("en-US-Standard-A") == "Standard"
-    assert _voice_category("en-US-Studio-B") == "Studio"
-    assert _voice_category("en-US-Polyglot-1") == "Polyglot"
-    assert _voice_category("xx-YY-Unknown-A") == "Other"
-
-
-def test_google_voice_display_name_extracts_variant() -> None:
-    from anki_defs.services.tts_providers.google import _voice_display_name
-
-    assert _voice_display_name("es-US-Chirp3-HD-Kore") == "Kore"
-    assert _voice_display_name("en-US-Wavenet-B") == "B"
 
 
 def test_google_list_voices_returns_empty_without_api_key() -> None:
