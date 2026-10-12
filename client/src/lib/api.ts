@@ -31,6 +31,7 @@ import type {
   UsageRange,
   UsageSeriesResponse,
   ApiTokenResponse,
+  PlannedCallsResponse,
 } from 'shared';
 import { verifyNoteAt } from './noteVerification';
 export type { TtsVoiceInfo };
@@ -425,6 +426,13 @@ export const photoApi = {
   generate: (pairs: VocabPair[], deck: string, signal?: AbortSignal) =>
     streamSSE<PhotoGenerateEvent>('/photo/generate', { pairs, deck }, signal),
 
+  /** AI calls generating these pairs will make (no AI call itself). */
+  estimateGenerate: (pairs: VocabPair[], deck: string) =>
+    fetchJson<PlannedCallsResponse>('/photo/generate', {
+      method: 'POST',
+      body: JSON.stringify({ pairs, deck, estimateOnly: true }),
+    }),
+
   clozeTranscribe: async (blob: Blob): Promise<PhotoClozeTranscribeResponse> => {
     const formData = new FormData();
     formData.append('image', blob, 'photo.jpg');
@@ -460,4 +468,12 @@ export const pdfApi = {
 
   extract: (req: PdfExtractRequest, signal?: AbortSignal) =>
     streamSSE<PdfExtractEvent>('/pdf/extract', req, signal),
+
+  /** AI calls extracting this section will make (no AI call itself). */
+  estimateExtract: (req: PdfExtractRequest, signal?: AbortSignal) =>
+    fetchJson<PlannedCallsResponse>('/pdf/extract', {
+      method: 'POST',
+      body: JSON.stringify({ ...req, estimateOnly: true }),
+      signal,
+    }),
 };

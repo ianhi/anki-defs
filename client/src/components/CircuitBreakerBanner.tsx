@@ -18,16 +18,23 @@ export function CircuitBreakerBanner() {
   const { data } = useCircuitStatus();
   useCircuitTripListener();
   const reset = useResetCircuit();
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedMessage, setDismissedMessage] = useState<string | null>(null);
 
-  if (!data?.open || !data.notice) return null;
-
-  const { notice } = data;
+  // An open breaker, or a bulk job just refused for not fitting the allowance.
+  const notice = data?.open ? data.notice : (data?.refusal ?? null);
+  if (!data || !notice) return null;
   const critical = notice.severity === 'critical';
 
-  // A transient (cooldown) warning is dismissible; a latched critical one is
-  // not — it needs the user to act, so we keep it visible until reset.
-  if (dismissed && !critical) return null;
+  // A transient (cooldown or refusal) warning is dismissible; a latched
+  // critical one is not — it needs the user to act, so it stays until reset.
+  if (dismissedMessage === notice.message && !critical) return null;
+
+  const stormWindows = data.windows
+    .map(
+      (w) =>
+        `${w.limit} per ${w.seconds >= 60 ? `${Math.round(w.seconds / 60)} min` : `${w.seconds} s`}`
+    )
+    .join(', ');
 
   return (
     <div
@@ -48,6 +55,10 @@ export function CircuitBreakerBanner() {
             <li key={i}>{line}</li>
           ))}
         </ul>
+        <p className="text-xs opacity-60">
+          Limits: {stormWindows} for ordinary use; batch jobs get {data.plan.limit} calls per{' '}
+          {Math.round(data.plan.seconds / 60)} min.
+        </p>
         {notice.retryAfter != null && (
           <p className="opacity-75">
             Auto-resumes in about {Math.ceil(notice.retryAfter)}s if nothing is looping.
@@ -70,7 +81,7 @@ export function CircuitBreakerBanner() {
         <button
           aria-label="Dismiss"
           className="flex-shrink-0 opacity-60 hover:opacity-100"
-          onClick={() => setDismissed(true)}
+          onClick={() => setDismissedMessage(notice.message)}
         >
           <X className="h-4 w-4" />
         </button>
