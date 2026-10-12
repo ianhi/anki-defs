@@ -19,8 +19,8 @@ Usage:
                                                             # (add-on: <addon>/user_files)
 
 Notes:
-- Secrets stored in the system keyring are not part of a backup. The Gemini key
-  is kept as ``ttsGoogleApiKey`` by the migration; the Claude key is not kept.
+- Secrets stored in the system keyring are not part of a backup, and the
+  migration never deletes them, so the old Gemini/Claude keys are still there.
 - For the add-on, settings.json holds a dump of the add-on config; paste it
   into Anki's Tools > Add-ons > Config editor if you need to roll that back.
 - Restoring old settings does not bring the old code back: use git
@@ -49,7 +49,7 @@ def _backups(config_dir: Path) -> list[Path]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("backup", nargs="?", help="backup directory name (default: newest)")
     ap.add_argument("--config-dir", type=Path, default=DEFAULT_CONFIG_DIR)
     ap.add_argument("--list", action="store_true", help="list available backups and exit")

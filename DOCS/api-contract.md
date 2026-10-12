@@ -314,16 +314,23 @@ vars `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `OPENROUTER_MODEL` and `OPENROUTER_VISION_MODEL` override stored values.
 
 **One-time migration** (`services/settings_migration.py`, run at server start
-and add-on profile load): if any removed setting is still stored (file or
-keyring), the settings and `session.db` are first copied to
-`<config dir>/backups/pre-openrouter-<timestamp>/` (python-server:
-`~/.config/anki-defs/backups/...`; add-on: `<addon>/user_files/backups/...`,
-with the add-on config dumped as `settings.json`). If the backup fails nothing
-is changed and the next start retries. Then `geminiApiKey` is copied to
-`ttsGoogleApiKey` (unless already set) and the four removed settings are deleted
-from storage and the keyring. Later starts find nothing to do. Keyring secrets
-are not written into backups. To roll back stored settings, stop the server and
-run `scripts/restore-settings-backup.py [--list | <backup name>] [--config-dir DIR]`
+and add-on profile load): it runs only if a removed setting is still in the
+stored settings (file / add-on config), or if a Gemini key exists, `ttsGoogleApiKey`
+is empty and the stored `_providerMigrationDone` marker is absent; otherwise it
+does nothing and makes no backup. When it runs, the settings and `session.db` are
+first copied to `<config dir>/backups/pre-openrouter-<timestamp>/` (python-server:
+`~/.config/anki-defs/backups/...`; add-on: `<addon>/user_files/backups/...`, with
+the add-on config dumped as `settings.json`). If the backup fails nothing is
+changed and the next start retries. Then `geminiApiKey` is copied to
+`ttsGoogleApiKey` (unless already set or the marker shows the migration already
+ran, so clearing the TTS key sticks), the four removed settings are deleted from
+the stored settings, and the marker is written (server-owned: never returned by
+or accepted from `/api/settings`). **Keyring entries for `geminiApiKey` and
+`claudeApiKey` are left in place** (they are not in the backup, so a code revert
+still finds them); they are just unused. Plaintext-fallback secrets live in the
+settings file, so they are removed from it and the backup holds them. To roll
+back stored settings, stop the server and run
+`scripts/restore-settings-backup.py [--list | <backup name>] [--config-dir DIR]`
 (it saves the files it replaces under `backups/pre-restore-<timestamp>/`).
 
 Language resolution for a deck walks the `::` hierarchy (e.g. `A::B::C` checks

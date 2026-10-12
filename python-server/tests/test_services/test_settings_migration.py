@@ -72,8 +72,9 @@ def test_copies_gemini_key_drops_old_keys_and_backs_up() -> None:
     assert run_startup_migrations() is True
 
     assert keyring.get_password("anki-defs", "ttsGoogleApiKey") == SECRET_GEMINI
-    assert keyring.get_password("anki-defs", "geminiApiKey") is None
-    assert keyring.get_password("anki-defs", "claudeApiKey") is None
+    # Keyring entries are not in the backup, so they must survive (code revert).
+    assert keyring.get_password("anki-defs", "geminiApiKey") == SECRET_GEMINI
+    assert keyring.get_password("anki-defs", "claudeApiKey") == SECRET_CLAUDE
     stored = _stored()
     for gone in ("aiProvider", "geminiModel", "geminiApiKey", "claudeApiKey"):
         assert gone not in stored
@@ -108,7 +109,34 @@ def test_existing_tts_google_key_is_not_overwritten() -> None:
     keyring.set_password("anki-defs", "ttsGoogleApiKey", "already-set")
     run_startup_migrations()
     assert keyring.get_password("anki-defs", "ttsGoogleApiKey") == "already-set"
-    assert keyring.get_password("anki-defs", "geminiApiKey") is None
+    assert keyring.get_password("anki-defs", "geminiApiKey") == SECRET_GEMINI
+
+
+def test_cleared_tts_key_is_not_repopulated() -> None:
+    _write_old_settings()
+    keyring.set_password("anki-defs", "geminiApiKey", SECRET_GEMINI)
+    run_startup_migrations()
+    keyring.delete_password("anki-defs", "ttsGoogleApiKey")  # user clears it on purpose
+    assert run_startup_migrations() is False
+    assert keyring.get_password("anki-defs", "ttsGoogleApiKey") is None
+    assert len(_backups()) == 1
+
+
+def test_marker_is_server_owned_not_sent_to_browser() -> None:
+    _write_old_settings()
+    run_startup_migrations()
+    assert "_providerMigrationDone" in get_settings()
+    assert "_providerMigrationDone" not in settings_base.get_masked(get_settings())
+    assert "_providerMigrationDone" not in settings_base.strip_server_owned(
+        {"_providerMigrationDone": False}
+    )
+
+
+def test_only_claude_key_in_keyring_does_nothing() -> None:
+    keyring.set_password("anki-defs", "claudeApiKey", SECRET_CLAUDE)
+    assert run_startup_migrations() is False
+    assert _backups() == []
+    assert keyring.get_password("anki-defs", "claudeApiKey") == SECRET_CLAUDE
 
 
 def test_clean_install_creates_nothing() -> None:
@@ -180,7 +208,7 @@ def test_dict_store_migration_for_addon_style_config(tmp_path: Path) -> None:
         fallback_write=fb_write,
         snapshot_settings=settings_migration.dump_settings_dict(lambda: dict(store)),
     )
-    assert store == {"port": 28735}
+    assert store == {"port": 28735, "_providerMigrationDone": True}
     (backup,) = _backups()
     assert json.loads((backup / "settings.json").read_text("utf-8"))["aiProvider"] == "claude"
 

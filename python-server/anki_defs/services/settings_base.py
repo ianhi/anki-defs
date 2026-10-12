@@ -42,7 +42,7 @@ VISIBLE_SECRET_FIELDS = (
 # middleware) but never returned to the browser and never settable through
 # the client-facing settings API. Server-side code may still write them via
 # save_settings() directly (e.g. ensure_api_token at startup).
-SERVER_OWNED_FIELDS = ("apiToken",)
+SERVER_OWNED_FIELDS = ("apiToken", "_providerMigrationDone")
 
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
