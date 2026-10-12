@@ -100,8 +100,8 @@ files outside your stated scope.
 - Prompt templates live in `shared/prompts/*.json` -- not duplicated per-backend.
 - Platform-specific UI uses a platform detection hook, not separate components.
 - This is an application, not a library. No backwards-compatibility shims.
-- **No duplication**: Always reuse shared constants, components, and utilities. Model lists,
-  pricing data, and types belong in `shared/`. UI components should be reused, not recreated.
+- **No duplication**: Always reuse shared constants, components, and utilities. Model lists
+  and pricing live in the registry `shared/data/models.json`; types belong in `shared/`. UI components should be reused, not recreated.
   If you need the same data or logic in two places, put it in `shared/` or extract a component.
 - **Extract before copying**: When using an existing file as a pattern for new code, check if
   it contains private helpers that should be shared. Extract them into a shared module _first_,
@@ -147,8 +147,11 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 - `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
   streaming.
 - `services/ai.py` — Prompt loading, rendering, provider dispatch. Add new prompts here.
-- `services/providers/gemini.py` — `parse_response()` extracts text+usage from Gemini JSON.
-  All non-streaming Gemini functions use it.
+- `services/providers/openrouter.py` — the only AI transport (text, JSON, vision):
+  `build_payload()`, `parse_response()`.
+- `services/models.py` — loads the model registry `shared/data/models.json` (capabilities,
+  limits, pricing, default text/vision model) and holds the capability guard. A vision route
+  with a non-vision model is a `400`; `429` is reserved for breaker trips.
 - `services/card_extraction.py` — `validate_card_responses()`, `build_card_previews()`.
   Reuse for any flow that produces card previews from AI JSON.
 
