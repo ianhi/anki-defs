@@ -27,6 +27,7 @@ import type {
   CircuitStatus,
   UsageRange,
   UsageSeriesResponse,
+  ApiTokenResponse,
 } from 'shared';
 import { verifyNoteAt } from './noteVerification';
 export type { TtsVoiceInfo };
@@ -125,6 +126,13 @@ export const settingsApi = {
       method: 'PUT',
       body: JSON.stringify(settings),
     }),
+};
+
+// API token management (the server answers loopback peers only; others get a 403)
+export const authApi = {
+  getToken: () => fetchJson<ApiTokenResponse>('/auth/token'),
+  setToken: (body: { token: string } | { rotate: true }) =>
+    fetchJson<ApiTokenResponse>('/auth/token', { method: 'POST', body: JSON.stringify(body) }),
 };
 
 export const ttsApi = {

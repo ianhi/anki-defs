@@ -91,6 +91,18 @@ The server's bearer token (`apiToken`) is never returned in GET and is ignored
 if sent in PUT: it is server-owned and generated at startup. It is absent from
 the `Settings` type the browser receives.
 
+### Auth Routes (`/api/auth`)
+
+| Method | Endpoint | Description                                                         |
+| ------ | -------- | ------------------------------------------------------------------- |
+| GET    | `/token` | `{ token }` -- the API bearer token                                 |
+| POST   | `/token` | Body `{ token }` sets a custom token, `{ rotate: true }` rotates it |
+
+Loopback only: the effective peer (TCP peer, or the right-most `X-Forwarded-For` entry when
+the TCP peer is a loopback proxy such as the Vite dev server) must be loopback. Tailscale and
+remote peers get 403 even with a valid token. A custom token must be 16-256 printable ASCII
+characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`.
+
 ### TTS Routes (`/api/tts`)
 
 | Method | Endpoint     | Description                                                                  |

@@ -591,6 +591,11 @@ export interface TokenUsage {
   priced?: boolean;
 }
 
+// GET/POST /api/auth/token (loopback peers only)
+export interface ApiTokenResponse {
+  token: string;
+}
+
 // Platform detection
 export interface PlatformInfo {
   platform: 'web' | 'anki-addon';

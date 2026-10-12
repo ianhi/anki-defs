@@ -1,6 +1,6 @@
 """Route registration — wires shared routes to the addon's Anki backend."""
 
-from anki_defs._services.routes import anki, chat, photo, prompts, session, settings
+from anki_defs._services.routes import anki, auth, chat, photo, prompts, session, settings
 from anki_defs.server.app import app
 from anki_defs.services import anki_service
 
@@ -22,6 +22,7 @@ def register_routes():
         return {"platform": "anki-addon"}
 
     anki.register(app, anki_service)
+    auth.register(app)
     chat.register(app, anki_service)
     photo.register(app, anki_service)
     prompts.register(app)

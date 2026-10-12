@@ -208,6 +208,18 @@
         "description": "Update settings; secrets routed to system keyring."
       }
     ],
+    "auth": [
+      {
+        "method": "GET",
+        "path": "/api/auth/token",
+        "description": "Read the API bearer token. Answers only when the effective peer is loopback (403 otherwise, even with a valid token)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/token",
+        "description": "Set a custom token ({token}) or rotate to a random one ({rotate: true}). Loopback peers only."
+      }
+    ],
     "tts": [
       {
         "method": "GET",
