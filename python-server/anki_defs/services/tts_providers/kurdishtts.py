@@ -28,7 +28,6 @@ from typing import Any, ClassVar, Literal
 
 import httpx
 
-from ..routes._helpers import format_http_error
 from .base import ConfigField, TtsProvider, TtsProviderId
 
 log = logging.getLogger(__name__)
@@ -140,18 +139,10 @@ class KurdishTtsProvider(TtsProvider):
         api_key = self._api_key(settings)
         if not api_key:
             return {"available": False, "error": "No kurdishtts.com API key configured"}
-        # No dedicated probe endpoint published. A one-character synthesis
-        # is the cheapest way to confirm key + speaker_id work.
-        try:
-            resp = self._get_client().post(
-                _TTS_URL,
-                headers={"x-api-key": api_key, "Content-Type": "application/json"},
-                json=self._build_body(".", language_code or "kmr", settings, None),
-            )
-            resp.raise_for_status()
-            return {"available": True}
-        except httpx.HTTPError as exc:
-            return {"available": False, "error": format_http_error(exc)}
+        # kurdishtts.com publishes no free probe endpoint, and every synthesis
+        # call is billed, so "available" means "a key is configured". A bad
+        # key or speaker_id surfaces on the first real (metered) synthesis.
+        return {"available": True}
 
     def synthesize(
         self,

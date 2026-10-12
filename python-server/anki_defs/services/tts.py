@@ -14,7 +14,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from . import tts_providers
+from . import gateway, tts_providers
 from .settings import get_settings
 from .tts_providers import TtsProvider
 
@@ -115,7 +115,7 @@ def synthesize(
         )
     provider = _resolve_provider_id(pid)
     voice = pick_voice(pid, locale, settings)
-    return provider.synthesize(text, locale, settings, voice)
+    return gateway.synthesize_speech(provider, text, locale, settings, voice)
 
 
 def audio_filename(
@@ -223,7 +223,7 @@ def make_audio_generator(
             return None
         try:
             voice = pick_voice(provider_id, locale, settings)
-            audio_bytes = provider.synthesize(text, locale, settings, voice)
+            audio_bytes = gateway.synthesize_speech(provider, text, locale, settings, voice)
             filename = tts_providers.audio_filename(
                 text, locale, provider_id, voice, provider.OUTPUT_EXT
             )
