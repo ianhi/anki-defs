@@ -15,7 +15,12 @@ from ..settings import (
     save_settings,
     set_insecure_consent,
 )
-from ..settings_base import get_masked, has_new_secrets, strip_masked_keys
+from ..settings_base import (
+    get_masked,
+    has_new_secrets,
+    strip_masked_keys,
+    strip_server_owned,
+)
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +48,7 @@ def register(app: Any) -> None:
     def put() -> dict:
         updates = request.json or {}
 
-        updates = strip_masked_keys(updates)
+        updates = strip_server_owned(strip_masked_keys(updates))
 
         consent_flag = updates.pop("_insecureStorageConsent", None)
         if consent_flag is not None:

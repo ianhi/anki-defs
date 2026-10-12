@@ -266,7 +266,6 @@ export interface Settings {
   leftHanded: boolean;
   defaultDeck: string;
   ankiConnectUrl: string;
-  apiToken: string;
   translationPrefix: string;
   autoDetectEnglish: boolean;
   // Comprehensibility: lemmatize the *deck's* headwords via AI so an inflected
@@ -333,7 +332,6 @@ export const DEFAULT_SETTINGS: Settings = {
   openRouterModel: 'google/gemini-2.5-flash',
   defaultDeck: 'Bangla',
   ankiConnectUrl: 'http://localhost:8765',
-  apiToken: '',
   translationPrefix: 'bn:',
   targetLanguage: 'bn-IN',
   autoDetectEnglish: true,

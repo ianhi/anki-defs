@@ -87,6 +87,10 @@ the same word with different definitions.
 GET response includes `_keyringAvailable` (bool) and `_insecureStorageConsent` (bool).
 PUT with secrets when keyring unavailable returns 409 until user consents.
 
+The server's bearer token (`apiToken`) is never returned in GET and is ignored
+if sent in PUT: it is server-owned and generated at startup. It is absent from
+the `Settings` type the browser receives.
+
 ### TTS Routes (`/api/tts`)
 
 | Method | Endpoint     | Description                                                                  |
