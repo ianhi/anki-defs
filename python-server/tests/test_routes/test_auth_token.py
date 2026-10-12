@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import pytest
 from webtest import TestApp
@@ -19,7 +20,7 @@ def _token() -> None:
     api_token.set_token(OLD)
 
 
-def client(peer: str = "127.0.0.1") -> TestApp:
+def client(peer: str = "127.0.0.1") -> Any:  # webtest stubs reject dict params
     return TestApp(app, extra_environ={"REMOTE_ADDR": peer})
 
 
