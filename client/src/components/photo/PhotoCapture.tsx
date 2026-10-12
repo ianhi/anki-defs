@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type { CardPreview as CardPreviewType, ClozeItem, VocabPair, TokenUsage } from 'shared';
-import { DEFAULT_VISION_MODEL, assertNever } from 'shared';
+import { CONFIRM_ABOVE_CALLS, DEFAULT_VISION_MODEL, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { ArrowLeft } from 'lucide-react';
 import { photoApi } from '@/lib/api';
@@ -110,6 +110,22 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
   const handleGenerate = useCallback(
     async (pairs: VocabPair[]) => {
       if (pairs.length === 0) return;
+
+      // Estimate-and-confirm: the server counts the AI calls without making any.
+      try {
+        const { plannedCalls } = await photoApi.estimateGenerate(pairs, defaultDeck);
+        if (
+          plannedCalls > CONFIRM_ABOVE_CALLS &&
+          !window.confirm(
+            `Generating these cards will make about ${plannedCalls} AI calls. Continue?`
+          )
+        ) {
+          return;
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not estimate the AI calls needed');
+        return;
+      }
 
       abortRef.current?.abort();
       const controller = new AbortController();

@@ -229,3 +229,24 @@ def test_lemma_fanout_stops_when_cancelled(fake: FakeProviders) -> None:
         lemma_index.lemmatize_new_surfaces("CancelDeck", surfaces, None, cancel=cancel)
     assert fake.calls == []
     assert _rows() == []
+
+
+def test_large_index_build_waits_for_confirmation_then_runs_in_a_plan(
+    fake: FakeProviders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from anki_defs.services import lemma_index
+
+    lemma_index._index.clear()
+    monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
+    fake.texts = ['{"lemmas": {}}'] * 20
+    surfaces = {f"w{i}" for i in range(7 * 150)}  # 7 calls: above the confirm threshold
+
+    assert lemma_index.planned_calls("BigDeck", surfaces) == 7
+    assert lemma_index.lemmatize_new_surfaces("BigDeck", surfaces, None) == {}
+    assert fake.calls == []  # estimated, not spent
+    assert lemma_index.pending_calls("BigDeck") == 7
+
+    lemma_index.lemmatize_new_surfaces("BigDeck", surfaces, None, confirmed=True)
+    assert len(fake.calls) == 7
+    assert lemma_index.pending_calls("BigDeck") == 0
+    assert ai_circuit.status()["plan"]["used"] == 7  # type: ignore[index]

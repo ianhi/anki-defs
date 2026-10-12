@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import os
 import queue
 import threading
@@ -15,7 +16,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction
+from .. import ai, ai_circuit, card_extraction
 from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
@@ -249,7 +250,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": f"Failed to extract cloze items: {e}"}
 
     @app.post("/api/photo/generate")
-    def generate() -> Iterator[str]:
+    def generate() -> Iterator[str] | dict[str, int]:
         body = request.json or {}
         pairs: list[dict[str, str]] = body.get("pairs", [])
         deck: str | None = body.get("deck")
@@ -261,6 +262,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             )
 
         CHUNK_SIZE = 5
+        n_chunks = math.ceil(len(pairs) / CHUNK_SIZE)
+
+        if body.get("estimateOnly") is True:
+            # Count only: lets the client ask the user to confirm before any AI call.
+            return {"plannedCalls": n_chunks}
 
         def _process_chunk(
             q: queue.Queue[str | None],
@@ -269,6 +275,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             language: dict[str, Any],
             transliteration: bool,
             cancel: threading.Event,
+            plan: ai_circuit.Plan,
         ) -> None:
             try:
                 system_prompt, user_message = (
@@ -281,6 +288,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     user_message,
                     purpose="photo-generate",
                     cancel=cancel,
+                    plan=plan,
                 )
                 raw = result.get("text", "")
                 usage = result.get("usage")
@@ -291,7 +299,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 def _emit_usage(u: dict[str, Any]) -> None:
                     q.put(sse_event({"type": "usage", "data": u}))
 
-                cards = parse_cards_with_healing(raw, _emit_usage, cancel=cancel)
+                cards = parse_cards_with_healing(
+                    raw, _emit_usage, cancel=cancel, plan=plan
+                )
                 card_extraction.inject_textbook_definitions(cards, chunk)
 
                 card_words = [
@@ -340,21 +350,29 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
                 from concurrent.futures import ThreadPoolExecutor
 
-                with ThreadPoolExecutor(max_workers=3) as pool:
-                    futures = [
-                        pool.submit(
-                            _process_chunk,
-                            q,
-                            chunk,
-                            target_deck,
-                            language,
-                            transliteration,
-                            cancel,
-                        )
-                        for chunk in chunks
-                    ]
-                    for f in futures:
-                        f.result()
+                # Declared up front: admitted whole or refused before any call.
+                # Bounded workers keep the rate inside the allowance.
+                with ai_circuit.work_plan(
+                    ai_circuit.padded(n_chunks), "Generating cards"
+                ) as plan:
+                    with ThreadPoolExecutor(
+                        max_workers=ai_circuit.BULK_WORKERS
+                    ) as pool:
+                        futures = [
+                            pool.submit(
+                                _process_chunk,
+                                q,
+                                chunk,
+                                target_deck,
+                                language,
+                                transliteration,
+                                cancel,
+                                plan,
+                            )
+                            for chunk in chunks
+                        ]
+                        for f in futures:
+                            f.result()
 
                 q.put(sse_event({"type": "done", "data": None}))
             except (RuntimeError, ValueError, OSError) as e:

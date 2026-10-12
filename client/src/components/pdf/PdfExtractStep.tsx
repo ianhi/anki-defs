@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CardPreview as CardPreviewType, PdfExtractRequest, ScoutedSection } from 'shared';
-import { assertNever } from 'shared';
+import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { CardPreview } from '../CardPreview';
 import { pdfApi } from '@/lib/api';
@@ -67,6 +67,32 @@ export function PdfExtractStep({
     let tripped = false;
 
     (async () => {
+      // Estimate-and-confirm: the server counts the AI calls without making any.
+      try {
+        const requests = selected.map((section) =>
+          buildRequest(section, byId, outline, [], defaultDeck)
+        );
+        let planned = 0;
+        for (const req of requests) {
+          planned += (await pdfApi.estimateExtract(req, controller.signal)).plannedCalls;
+        }
+        if (
+          planned > CONFIRM_ABOVE_CALLS &&
+          !controller.signal.aborted &&
+          !window.confirm(
+            `Extracting these sections will make about ${planned} AI calls. Continue?`
+          )
+        ) {
+          onBack();
+          return;
+        }
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setErrors([e instanceof Error ? e.message : 'Could not estimate the AI calls needed']);
+        setDone(true);
+        return;
+      }
+
       for (let i = 0; i < selected.length; i++) {
         if (controller.signal.aborted) return;
         const section = selected[i]!;

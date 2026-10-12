@@ -19,6 +19,18 @@ through.
 
 Windows are tunable via environment variables (see ``_window`` below) so the
 thresholds can be tightened without a code change.
+
+**Budgets, not walls.** Deliberate bulk work (a deck index build, a photo
+gallery) must not look like a storm. It declares a *work plan* up front
+(:func:`declare_plan`): the breaker either admits the whole plan against its
+own allowance (``PLAN_WINDOW``) or refuses it immediately with an actionable
+:class:`PlanRefused`, before any paid call. Calls made under a plan carry the
+plan handle explicitly (``gateway.call(..., plan=plan)``); they draw from the
+plan allowance instead of the short/medium storm windows. A call WITHOUT the
+handle is never covered, so a runaway loop elsewhere still trips the storm
+windows while a plan is active. Calls beyond the declared count are not
+covered either, plans expire, and the longest (latched hourly) window counts
+plan calls too: it is the absolute ceiling over everything.
 """
 
 from __future__ import annotations
@@ -28,6 +40,8 @@ import os
 import threading
 import time
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
@@ -104,6 +118,79 @@ class AICircuitTripped(Exception):  # noqa: N818 - name is part of the contract
         }
 
 
+class PlanRefused(AICircuitTripped):
+    """A declared work plan does not fit the bulk allowance; nothing was called.
+
+    A subclass so the existing uniform paths (``sse_stream`` ->
+    ``circuit_open``, ``CircuitBreakerPlugin`` -> 429) deliver it unchanged.
+    """
+
+    def __init__(
+        self,
+        label: str,
+        requested: int,
+        available: int,
+        limit: int,
+        seconds: float,
+        retry_after: float | None,
+        window: str = "plan",
+    ) -> None:
+        super().__init__(window, requested, limit, seconds, retry_after or 0.0)
+        self.label = label
+        self.available = available
+        self.can_wait = retry_after is not None
+        Exception.__init__(
+            self,
+            f"{label} needs {requested} AI calls but only {available} fit the "
+            f"{window} allowance ({limit} per {int(seconds)}s).",
+        )
+
+    def to_notice(self) -> dict[str, object]:
+        minutes = max(1, round(self.seconds / 60))
+        advice: list[str] = []
+        if self.can_wait:
+            advice.append(
+                f"Wait about {max(1, round(self.retry_after / 60))} minute(s) for earlier "
+                "batch calls to age out of the allowance, then start it again."
+            )
+        advice.append(
+            f"Or do it in smaller batches (at most about {self.limit} AI calls per "
+            f"{minutes} minutes in total)."
+        )
+        advice.append(
+            "Resetting the breaker (reset button, or POST /api/ai/circuit/reset) clears "
+            "the count, but only do that if you are sure nothing is looping."
+        )
+        return {
+            "title": "That job is bigger than the AI allowance",
+            "message": (
+                f"{self.label} needs {self.count} AI calls. The allowance for "
+                f"deliberate batch work is {self.limit} calls per {minutes} minutes, "
+                f"and {self.available} are free right now. Nothing was sent to the AI."
+            ),
+            "advice": advice,
+            "severity": "warning",
+            "retryAfter": self.retry_after if self.can_wait else None,
+            "latched": False,
+            "window": self.window,
+        }
+
+
+@dataclass(eq=False)
+class Plan:
+    """Handle for a declared bulk job; pass it to ``gateway.call(plan=...)``."""
+
+    label: str
+    declared: int
+    expires_at: float
+    used: int = 0
+    closed: bool = False
+
+    def remaining(self, now: float) -> int:
+        """Calls still covered (0 once used up, closed or expired)."""
+        return 0 if self.closed or now >= self.expires_at else self.declared - self.used
+
+
 @dataclass(frozen=True)
 class Window:
     name: str
@@ -124,8 +211,25 @@ def _window(name: str, seconds: float, limit: int, cooldown: float) -> Window:
 WINDOWS: tuple[Window, ...] = (
     _window("short", seconds=10, limit=25, cooldown=60),
     _window("medium", seconds=300, limit=120, cooldown=300),
-    _window("long", seconds=3600, limit=200, cooldown=LATCH),
+    _window("long", seconds=3600, limit=400, cooldown=LATCH),
 )
+
+# Allowance for declared work plans (bulk jobs the user started on purpose).
+# Env: ANKI_DEFS_AI_PLAN_LIMIT / ANKI_DEFS_AI_PLAN_SECONDS. Must stay below the
+# long (latched) window so the ceiling always leaves room for normal use.
+PLAN_WINDOW = _window("plan", seconds=1800, limit=300, cooldown=0)
+
+# Bulk fan-outs run at most this many calls concurrently, so their rate is
+# bounded by construction (calls in flight) rather than by racing a window.
+BULK_WORKERS = 3
+
+# A bulk job expected to make more AI calls than this needs the user's
+# confirmation before it starts (CLAUDE.md "estimate before fanning out").
+# Mirrored as CONFIRM_ABOVE_CALLS in shared/types.ts.
+CONFIRM_ABOVE_CALLS = 5
+
+# How long a refused plan stays visible in ``status()`` for the UI banner.
+_REFUSAL_VISIBLE_S = 120.0
 
 # TTS fragments are cheap and a single bulk card creation legitimately makes
 # many sequential calls, so the TTS meter has its own, higher limits. The
@@ -144,7 +248,11 @@ class _Breaker:
         self.windows = windows
         self.horizon = max(w.seconds for w in windows)
         self.lock = threading.Lock()
-        self.calls: deque[float] = deque()  # monotonic timestamps of accepted calls
+        self.calls: deque[float] = deque()  # monotonic timestamps of accepted (storm-metered) calls
+        self.plan_calls: deque[float] = deque()  # accepted calls made under a plan
+        self.plans: list[Plan] = []
+        self.last_refusal: PlanRefused | None = None
+        self.refusal_until = 0.0
         self.open_until = 0.0  # monotonic deadline; LATCH while latched
         self.last_trip: AICircuitTripped | None = None
         self.trip_total = 0  # cumulative trips since process start (observability)
@@ -152,6 +260,10 @@ class _Breaker:
     def reset(self) -> None:
         with self.lock:
             self.calls.clear()
+            self.plan_calls.clear()
+            self.plans.clear()
+            self.last_refusal = None
+            self.refusal_until = 0.0
             self.open_until = 0.0
             self.last_trip = None
 
@@ -166,15 +278,28 @@ def _clock(now: float | None) -> float:
     return time.monotonic() if now is None else now
 
 
-def record_and_check(now: float | None = None, meter: str = "ai") -> None:
+def padded(calls: int) -> int:
+    """Calls to declare for a job expected to make ``calls``: +20% for JSON-heal retries."""
+    return calls + max(1, calls // 5)
+
+
+def _count(calls: deque[float], cutoff: float) -> int:
+    return sum(1 for ts in calls if ts >= cutoff)
+
+
+def record_and_check(
+    now: float | None = None, meter: str = "ai", plan: Plan | None = None
+) -> None:
     """Account for one outbound paid call and trip if a window is exceeded.
 
     Call this immediately before each paid provider request (the gateway
     does; nothing else should). Raises :class:`AICircuitTripped` if the
     breaker is open (either because this call crosses a threshold or because
     a prior trip is still cooling down). ``meter`` selects the independent
-    window set (``"ai"`` or ``"tts"``). The ``now`` argument is for tests;
-    production passes nothing.
+    window set (``"ai"`` or ``"tts"``). ``plan`` attributes the call to a
+    declared work plan: while the plan still has calls left it is checked
+    against the longest (ceiling) window only; otherwise it is treated as an
+    ordinary call. The ``now`` argument is for tests; production passes nothing.
     """
     b = _breakers[meter]
 
@@ -197,14 +322,18 @@ def record_and_check(now: float | None = None, meter: str = "ai") -> None:
             b.last_trip = None
 
         # Evict timestamps older than the longest window.
-        horizon = t - b.horizon
-        while b.calls and b.calls[0] < horizon:
-            b.calls.popleft()
+        _evict(b, t)
 
-        # Check each window counting *this* call as the (n+1)th.
-        for w in b.windows:
+        covered = plan is not None and meter == "ai" and plan.remaining(t) > 0
+        ceiling = b.windows[-1]
+
+        # Check each window counting *this* call as the (n+1)th. The ceiling
+        # window counts plan calls too; the storm windows never do.
+        for w in (ceiling,) if covered else b.windows:
             cutoff = t - w.seconds
-            count = sum(1 for ts in b.calls if ts >= cutoff) + 1
+            count = _count(b.calls, cutoff) + 1
+            if w is ceiling:
+                count += _count(b.plan_calls, cutoff)
             if count > w.limit:
                 retry_after = w.cooldown
                 b.open_until = LATCH if retry_after == LATCH else t + retry_after
@@ -222,26 +351,118 @@ def record_and_check(now: float | None = None, meter: str = "ai") -> None:
                 )
                 raise b.last_trip
 
-        b.calls.append(t)
+        if covered:
+            assert plan is not None
+            plan.used += 1
+            b.plan_calls.append(t)
+        else:
+            b.calls.append(t)
+
+
+def _evict(b: _Breaker, t: float) -> None:
+    horizon = t - b.horizon
+    while b.calls and b.calls[0] < horizon:
+        b.calls.popleft()
+    plan_horizon = t - max(b.horizon, PLAN_WINDOW.seconds)
+    while b.plan_calls and b.plan_calls[0] < plan_horizon:
+        b.plan_calls.popleft()
+
+
+def declare_plan(calls: int, label: str, now: float | None = None) -> Plan:
+    """Admit a bulk job of ``calls`` paid calls, or raise :class:`PlanRefused`.
+
+    Admission is all-or-nothing and happens before any paid call. The plan must
+    fit BOTH the plan allowance and what is left under the hourly ceiling
+    (counting calls other live plans have reserved). An open breaker refuses
+    too. Close it (or use :func:`work_plan`) to release unused reservation.
+    """
+    b = _breakers["ai"]
+    with b.lock:
+        t = _clock(now)
+        if t < b.open_until:
+            assert b.last_trip is not None
+            raise b.last_trip
+        _evict(b, t)
+        b.plans = [p for p in b.plans if p.remaining(t) > 0]
+        reserved = sum(p.remaining(t) for p in b.plans)
+
+        in_plan = [ts for ts in b.plan_calls if ts >= t - PLAN_WINDOW.seconds]
+        plan_free = PLAN_WINDOW.limit - len(in_plan) - reserved
+        ceiling = b.windows[-1]
+        cutoff = t - ceiling.seconds
+        ceiling_free = (
+            ceiling.limit - _count(b.calls, cutoff) - _count(b.plan_calls, cutoff) - reserved
+        )
+
+        if calls > min(plan_free, ceiling_free):
+            binding, free, win = (
+                (PLAN_WINDOW, plan_free, "plan")
+                if plan_free <= ceiling_free
+                else (ceiling, ceiling_free, ceiling.name)
+            )
+            free = max(0, free)
+            # Waiting helps only if the missing calls are aged-out history.
+            wait: float | None = None
+            if calls <= binding.limit:
+                missing = calls - free
+                stamps = in_plan if win == "plan" else sorted([*b.calls, *b.plan_calls])
+                stamps = [ts for ts in stamps if ts >= t - binding.seconds]
+                if 0 < missing <= len(stamps):
+                    wait = max(1.0, stamps[missing - 1] + binding.seconds - t)
+            refusal = PlanRefused(label, calls, free, binding.limit, binding.seconds, wait, win)
+            b.last_refusal = refusal
+            b.refusal_until = t + _REFUSAL_VISIBLE_S
+            log.warning("Work plan refused: %s", refusal)
+            raise refusal
+
+        plan = Plan(label=label, declared=calls, expires_at=t + PLAN_WINDOW.seconds)
+        b.plans.append(plan)
+        return plan
+
+
+def close_plan(plan: Plan) -> None:
+    """Release a plan's unused reservation (idempotent)."""
+    with _breakers["ai"].lock:
+        plan.closed = True
+
+
+@contextmanager
+def work_plan(calls: int, label: str, now: float | None = None) -> Iterator[Plan]:
+    """Declare a plan for the duration of a bulk job."""
+    plan = declare_plan(calls, label, now)
+    try:
+        yield plan
+    finally:
+        close_plan(plan)
+
+
+def _window_states(b: _Breaker, t: float, *, ceiling_counts_plans: bool) -> list[dict[str, object]]:
+    states: list[dict[str, object]] = []
+    for w in b.windows:
+        cutoff = t - w.seconds
+        count = _count(b.calls, cutoff)
+        if ceiling_counts_plans and w is b.windows[-1]:
+            count += _count(b.plan_calls, cutoff)
+        states.append({"name": w.name, "seconds": w.seconds, "limit": w.limit, "count": count})
+    return states
 
 
 def status(now: float | None = None) -> dict[str, object]:
-    """Return a JSON-serializable snapshot of the AI breaker state for the UI."""
+    """Return a JSON-serializable snapshot of the breaker state for the UI.
+
+    ``windows`` are the AI storm windows (the last one is the latched ceiling,
+    counting plan calls too); ``plan`` is the bulk allowance; ``ttsWindows``
+    the TTS meter's limits; ``refusal`` the notice of a recently refused plan.
+    """
     b = _breakers["ai"]
     with b.lock:
         t = _clock(now)
         is_open = t < b.open_until
-        windows = []
-        for w in b.windows:
-            cutoff = t - w.seconds
-            windows.append(
-                {
-                    "name": w.name,
-                    "seconds": w.seconds,
-                    "limit": w.limit,
-                    "count": sum(1 for ts in b.calls if ts >= cutoff),
-                }
-            )
+        windows = _window_states(b, t, ceiling_counts_plans=True)
+        plan_used = _count(b.plan_calls, t - PLAN_WINDOW.seconds)
+        reserved = sum(p.remaining(t) for p in b.plans)
+        refusal = b.last_refusal.to_notice() if b.last_refusal and t < b.refusal_until else None
+        tts = _breakers["tts"]
         retry_after: float | None = None
         if is_open and b.open_until != LATCH:
             retry_after = max(0.0, b.open_until - t)
@@ -253,6 +474,16 @@ def status(now: float | None = None) -> dict[str, object]:
             "notice": b.last_trip.to_notice() if (is_open and b.last_trip) else None,
             "tripCount": b.trip_total,
             "windows": windows,
+            "plan": {
+                "seconds": PLAN_WINDOW.seconds,
+                "limit": PLAN_WINDOW.limit,
+                "used": plan_used,
+                "reserved": reserved,
+            },
+            "refusal": refusal,
+            "ttsWindows": [
+                {"name": w.name, "seconds": w.seconds, "limit": w.limit} for w in tts.windows
+            ],
         }
 
 

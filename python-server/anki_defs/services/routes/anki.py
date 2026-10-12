@@ -260,6 +260,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
         body = request.json or {}
         forms_raw = body.get("forms")
         rq_deck: str | None = body.get("deck")
+        # The user approved the AI-call count a deck index build reported earlier.
+        confirm_index = body.get("confirmIndexBuild") is True
 
         forms: list[dict[str, str]] = []
         for entry in forms_raw if isinstance(forms_raw, list) else []:
@@ -302,9 +304,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
             try:
                 if cancel.is_set():
                     return
-                anki.refresh_word_cache_for(target_deck, cancel=cancel)
+                anki.refresh_word_cache_for(
+                    target_deck, force=confirm_index, cancel=cancel, confirm_index=confirm_index
+                )
                 cache = anki.get_cached_words(target_deck)
                 degraded = anki.is_lemma_index_degraded(target_deck)
+                index_calls = anki.pending_lemma_index_calls(target_deck)
 
                 lemmas: dict[str, str] = {}
                 forms_needing_ai: list[dict[str, str]] = []
@@ -327,6 +332,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         "cacheKnown": cache_known,
                         "needingAi": len(forms_needing_ai),
                         "lemmaIndexDegraded": degraded,
+                        # Set only when a deck index build is waiting for the
+                        # user to confirm its AI-call count.
+                        **({"indexBuildCalls": index_calls} if index_calls else {}),
                     },
                 }))
 

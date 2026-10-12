@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import threading
 from collections.abc import Iterator
@@ -20,7 +21,7 @@ import httpx
 from bottle import request, response
 
 from ...config import PROMPTS_DIR
-from .. import ai, card_extraction
+from .. import ai, ai_circuit, card_extraction
 from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
@@ -137,7 +138,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": f"Scout failed: {e}"}
 
     @app.post("/api/pdf/extract")
-    def extract() -> Iterator[str]:
+    def extract() -> Iterator[str] | dict[str, int]:
         body = request.json or {}
         primary = body.get("primary") or {}
         supporting = body.get("supporting") or []
@@ -164,6 +165,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 })
             ])
 
+        glossary_text = _join_supporting_text(supporting, ("glossary", "vocab"))
+        planned = _planned_calls(content_type, primary_text, glossary_text)
+        if body.get("estimateOnly") is True:
+            # Count only: lets the client ask the user to confirm before any AI call.
+            return {"plannedCalls": planned}
+
         def worker(q: Any, cancel: threading.Event) -> None:
             try:
                 if os.environ.get("ANKI_DEFS_DEV"):
@@ -173,26 +180,30 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 language = ai.get_language_for_deck(target_deck)
                 transliteration = settings.get("showTransliteration", False)
 
-                ctx = _ExtractCtx(
-                    q=q,
-                    target_deck=target_deck,
-                    language=language,
-                    transliteration=transliteration,
-                    tags=tags,
-                    anki=anki,
-                    cancel=cancel,
-                )
-                if content_type in ("vocab", "glossary"):
-                    _run_vocab(ctx, primary_text)
-                elif content_type == "passage":
-                    glossary_text = _join_supporting_text(supporting, ("glossary", "vocab"))
-                    _run_passage(ctx, primary_text, glossary_text)
-                else:
+                if content_type not in ("vocab", "glossary", "passage"):
                     q.put(sse_event({
                         "type": "skipped",
                         "data": f"Skipped: contentType '{content_type}' not extractable",
                     }))
                     return
+
+                # Declared up front: admitted whole or refused before any call.
+                # The job is sequential, so its rate is bounded by call latency.
+                with ai_circuit.work_plan(ai_circuit.padded(planned), "PDF extraction") as plan:
+                    ctx = _ExtractCtx(
+                        q=q,
+                        target_deck=target_deck,
+                        language=language,
+                        transliteration=transliteration,
+                        tags=tags,
+                        anki=anki,
+                        cancel=cancel,
+                        plan=plan,
+                    )
+                    if content_type == "passage":
+                        _run_passage(ctx, primary_text, glossary_text)
+                    else:
+                        _run_vocab(ctx, primary_text)
 
                 q.put(sse_event({"type": "done", "data": None}))
             except (httpx.HTTPError, json.JSONDecodeError, ValueError, OSError) as e:
@@ -211,6 +222,7 @@ class _ExtractCtx:
     tags: list[str]
     anki: AnkiBackend
     cancel: threading.Event
+    plan: ai_circuit.Plan | None = None
 
 
 def _join_supporting_text(supporting: list[dict[str, Any]], prefer: tuple[str, ...]) -> str:
@@ -229,7 +241,7 @@ def _emit_usage(ctx: _ExtractCtx, usage: dict[str, Any] | None) -> None:
 def _ai_json(ctx: _ExtractCtx, system_prompt: str, user_message: str) -> str:
     """Run a JSON completion, stream usage, return raw text."""
     result = ai.get_json_completion(
-        system_prompt, user_message, purpose="pdf-extract", cancel=ctx.cancel
+        system_prompt, user_message, purpose="pdf-extract", cancel=ctx.cancel, plan=ctx.plan
     )
     _emit_usage(ctx, result.get("usage"))
     return result.get("text", "")
@@ -246,6 +258,23 @@ def _stream_previews(ctx: _ExtractCtx, cards: list[dict[str, Any]]) -> None:
 
 
 _VOCAB_BATCH_SIZE = 12
+_PASSAGE_GLOSSARY_BATCH = 12
+
+
+def _planned_calls(content_type: str, primary_text: str, glossary_text: str) -> int:
+    """Expected AI calls for an extract, from the text alone (no AI).
+
+    Vocab: one pair-extraction call, then one card call per 12 pairs (a pair
+    is estimated as one non-empty line). Passage: one call per 12 glossary
+    lines, or a single call without a glossary. Exercises/others make none.
+    """
+    if content_type == "passage":
+        lines = sum(1 for ln in glossary_text.splitlines() if ln.strip())
+        return max(1, math.ceil(lines / _PASSAGE_GLOSSARY_BATCH))
+    if content_type in ("vocab", "glossary"):
+        lines = sum(1 for ln in primary_text.splitlines() if ln.strip())
+        return 1 + math.ceil(lines / _VOCAB_BATCH_SIZE)
+    return 0
 
 
 def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
@@ -265,13 +294,13 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
         batch = pairs[i : i + _VOCAB_BATCH_SIZE]
         sys2, usr2 = ai.build_photo_generate_prompt(batch, ctx.language, ctx.transliteration)
         cards = parse_cards_with_healing(
-            _ai_json(ctx, sys2, usr2), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
+            _ai_json(ctx, sys2, usr2),
+            lambda u: _emit_usage(ctx, u),
+            cancel=ctx.cancel,
+            plan=ctx.plan,
         )
         card_extraction.inject_textbook_definitions(cards, batch)
         _stream_previews(ctx, cards)
-
-
-_PASSAGE_GLOSSARY_BATCH = 12
 
 
 def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> None:
@@ -291,7 +320,10 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
             passage_text, glossary_text, ctx.language, ctx.transliteration
         )
         cards = parse_cards_with_healing(
-            _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
+            _ai_json(ctx, sys1, usr1),
+            lambda u: _emit_usage(ctx, u),
+            cancel=ctx.cancel,
+            plan=ctx.plan,
         )
         _stream_previews(ctx, cards)
     else:

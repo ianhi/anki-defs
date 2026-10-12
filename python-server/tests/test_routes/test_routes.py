@@ -263,7 +263,7 @@ class TestLemmaIndex:
             lambda deck, mapping: captured_persisted.append(dict(mapping)),
         )
 
-        def fake_lemmatize_batch(forms, language, cancel=None):
+        def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
             # Map each surface to surface + "_l" so we can tell apart.
             return {f["surface"]: f["surface"] + "_l" for f in forms}, None
 
@@ -291,7 +291,7 @@ class TestLemmaIndex:
 
         calls = {"n": 0}
 
-        def fake_lemmatize_batch(forms, language, cancel=None):
+        def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
             calls["n"] += 1
             if calls["n"] == 2:
                 raise RuntimeError("simulated chunk failure")

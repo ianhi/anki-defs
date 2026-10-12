@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from bottle import response as bottle_response
 
-from .. import card_extraction
+from .. import ai_circuit, card_extraction
 
 # Re-export utilities from services/_utils.py so existing route imports
 # (`from ._helpers import format_http_error`) keep working. The redundant
@@ -117,9 +117,10 @@ def parse_cards_with_healing(
     usage_cb: Callable[[dict[str, Any]], None] | None = None,
     *,
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> list[dict[str, Any]]:
     """Parse AI JSON into validated card dicts, healing once on failure."""
-    parsed = parse_json_with_healing(raw, usage_cb, cancel=cancel)
+    parsed = parse_json_with_healing(raw, usage_cb, cancel=cancel, plan=plan)
     return card_extraction.validate_card_responses(parsed)
 
 

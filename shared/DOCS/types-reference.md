@@ -31,7 +31,12 @@ exhaustive `switch`es.
 - `{ type: 'error', data: string }` -- Error message
 - `{ type: 'circuit_open', data: CircuitNotice }` -- AI circuit breaker blocked the call (terminal)
 - `{ type: 'skipped', data: string }` -- pdf/extract: section not extractable (informational)
-- `{ type: 'cache_check', data: {...} }` -- comprehensibility progress
+- `{ type: 'cache_check', data: {...} }` -- comprehensibility progress (`indexBuildCalls?`: a deck index build awaits confirmation)
+
+## Cost guard
+
+- `CircuitNotice`, `CircuitStatus` (`windows`, `plan: CircuitPlanAllowance`, `refusal`, `ttsWindows`) -- `GET /api/ai/circuit`
+- `CONFIRM_ABOVE_CALLS` (5), `PlannedCallsResponse` -- estimate-and-confirm for bulk routes (`estimateOnly` on `PdfExtractRequest` / photo generate; `confirmIndexBuild` on `ComprehensibilityRequest`)
 
 ## Settings & Models
 

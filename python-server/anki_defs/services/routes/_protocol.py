@@ -21,8 +21,14 @@ class AnkiBackend(Protocol):
     supports_word_cache: bool
 
     def refresh_word_cache_for(
-        self, deck_name: str, force: bool = False, cancel: threading.Event | None = None
+        self,
+        deck_name: str,
+        force: bool = False,
+        cancel: threading.Event | None = None,
+        confirm_index: bool = False,
     ) -> None: ...
+
+    def pending_lemma_index_calls(self, deck_name: str) -> int: ...
 
     def get_cached_words(self, deck_name: str) -> set[str]: ...
 

@@ -17,7 +17,7 @@ import threading
 from typing import Any
 
 from ..config import LANGUAGES_DIR, PROMPTS_DIR
-from . import gateway
+from . import ai_circuit, gateway
 from ._utils import UsageAccumulator
 from .settings import get_settings
 
@@ -459,6 +459,7 @@ def lemmatize_batch(
     forms: list[dict[str, str]],
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> tuple[dict[str, str], dict[str, Any] | None]:
     """Lemmatize a batch of (surface, sentence?) forms via one AI call.
 
@@ -470,14 +471,14 @@ def lemmatize_batch(
 
     system_prompt, user_message = get_lemmatize_batch_prompt(forms, language)
     result = get_json_completion(
-        system_prompt, user_message, purpose="lemmatize-batch", cancel=cancel
+        system_prompt, user_message, purpose="lemmatize-batch", cancel=cancel, plan=plan
     )
     raw_response = result.get("text", "")
     acc = UsageAccumulator()
     acc.add(result.get("usage"))
 
     try:
-        parsed = parse_json_with_healing(raw_response, acc.add, cancel=cancel)
+        parsed = parse_json_with_healing(raw_response, acc.add, cancel=cancel, plan=plan)
     except (json.JSONDecodeError, ValueError):
         log.error("lemmatize_batch: JSON parse failed even after healing")
         parsed = None
@@ -558,12 +559,13 @@ def get_json_completion(
     max_output_tokens: int = 4096,
     purpose: str = "json",
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> dict[str, Any]:
     """Metered JSON completion -> ``{"text", "usage"}`` (usage already recorded)."""
     spec = gateway.CallSpec(
         "json", system_prompt, user_message, purpose, max_tokens=max_output_tokens
     )
-    return gateway.call(spec, cancel).as_dict()
+    return gateway.call(spec, cancel, plan).as_dict()
 
 
 def get_text_completion(

@@ -199,13 +199,21 @@ def _record(usage: dict[str, Any], cost: float | None, meter: str, purpose: str)
         log.error("Failed to record usage for %s (%s)", purpose, meter, exc_info=True)
 
 
-def call(spec: CallSpec, cancel: threading.Event | None = None) -> CallResult:
-    """Run one metered AI completion. See the module docstring for the order."""
+def call(
+    spec: CallSpec,
+    cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
+) -> CallResult:
+    """Run one metered AI completion. See the module docstring for the order.
+
+    ``plan`` attributes the call to a declared bulk work plan (see
+    ``ai_circuit.declare_plan``); without it the call is storm-metered.
+    """
     _check_cancel(cancel)
     model, setting = resolve_model(spec.capability)
     _check_model(spec.capability, model, setting)  # 400-class: no breaker hit, no spend
     log.debug("gateway.call %s via openrouter:%s (%s)", spec.purpose, model, spec.capability)
-    ai_circuit.record_and_check()
+    ai_circuit.record_and_check(plan=plan)
     raw = _invoke(spec, model)
     usage, cost, priced = normalize_usage(raw.get("usage"))
     _record(usage, cost, "ai", spec.purpose)

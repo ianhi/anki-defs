@@ -566,7 +566,11 @@ def delete_note(note_id):
 supports_word_cache = False
 
 
-def refresh_word_cache_for(deck_name, force=False, cancel=None):
+def refresh_word_cache_for(deck_name, force=False, cancel=None, confirm_index=False):
+    raise RuntimeError("Word cache is not available in the Anki add-on")
+
+
+def pending_lemma_index_calls(deck_name):
     raise RuntimeError("Word cache is not available in the Anki add-on")
 
 

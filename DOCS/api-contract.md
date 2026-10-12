@@ -164,11 +164,11 @@ configuration forms. `available: false` providers are stubs not yet wired up.
 
 Cost-safety surface. None of these make AI calls.
 
-| Method | Endpoint                | Description                                                             |
-| ------ | ----------------------- | ----------------------------------------------------------------------- |
-| GET    | `/api/ai/circuit`       | Circuit-breaker state + actionable `notice` when tripped                |
-| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)           |
-| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`) |
+| Method | Endpoint                | Description                                                                                                          |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/ai/circuit`       | Breaker state, limits (`windows`, `plan`, `ttsWindows`), `notice` when tripped, `refusal` after a refused batch plan |
+| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)                                                        |
+| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`)                                              |
 
 Every paid call (AI completion or TTS synthesis) goes through the metered
 gateway (`services/gateway.py`), the only module allowed to reach provider
@@ -184,8 +184,28 @@ model is `priced: false`, never a silent $0. A provider-reported cost
 
 The circuit breaker (`services/ai_circuit.py`) is called only by the gateway.
 It trips on three sliding windows — short
-(25/10s), medium (120/5min), long (200/hr, **latches** until reset) — and is
-env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`. `/api/usage/series`
+(25/10s), medium (120/5min), long (400/hr, **latches** until reset) — and is
+env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`.
+
+**Budgets, not walls.** Deliberate bulk work declares a _work plan_ (its call count) before
+starting. The breaker admits the whole plan against a separate allowance (default 300 calls per
+30 min; `ANKI_DEFS_AI_PLAN_LIMIT` / `ANKI_DEFS_AI_PLAN_SECONDS`) or refuses it before any paid call
+(`PlanRefused`, delivered as the usual `circuit_open` event / HTTP 429 notice; the breaker is not
+opened). Calls carry their plan explicitly (`gateway.call(..., plan=plan)`) and then skip the
+short/medium windows; a call without the handle, or beyond the declared count, is metered
+normally, so a runaway loop still trips while a plan is active. Plans expire with the allowance
+window and release unused reservation when the job ends. The long (hourly) window counts plan
+calls too and stays the absolute ceiling. Bulk fan-outs (photo generate, deck index build) run at
+most 3 calls concurrently. `GET /api/ai/circuit` also returns `plan` (`{seconds, limit, used,
+reserved}`), `refusal` (the last refused plan's notice for two minutes, else `null`) and
+`ttsWindows` (TTS meter limits).
+
+**Estimate before fanning out.** `POST /api/photo/generate` and `POST /api/pdf/extract` accept
+`"estimateOnly": true` and then return `{ "plannedCalls": n }` without any AI call; the client
+asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). `POST
+/api/anki/comprehensibility` skips a deck lemma-index build of more than 5 calls (deck marked
+degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
+(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it). `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage`
@@ -297,17 +317,17 @@ breaker banner; reset with `POST /api/ai/circuit/reset` (banner button when latc
 Every stream route emits a subset of the single `ServerEvent` union (`shared/events.ts`,
 re-exported from `shared/types.ts`):
 
-| `type`         | `data`                                  | Emitted by                                                                           |
-| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| `card_preview` | `CardPreview`                           | chat/stream, photo/generate, pdf/extract                                             |
-| `text`         | `string`                                | chat/stream (sentence translation)                                                   |
-| `not_found`    | `{ word, message }`                     | chat/stream (model set `meaningFound: false`; shown instead of a card, not an error) |
-| `usage`        | `TokenUsage`                            | chat/stream, photo/generate, pdf/extract                                             |
-| `skipped`      | `string`                                | pdf/extract (content type not extractable)                                           |
-| `cache_check`  | `{ total, cacheKnown, needingAi, ... }` | anki/comprehensibility                                                               |
-| `done`         | `null` (comprehensibility: the result)  | all four                                                                             |
-| `error`        | `string`                                | all four                                                                             |
-| `circuit_open` | `CircuitNotice`                         | all four (from `sse_stream`)                                                         |
+| `type`         | `data`                                                    | Emitted by                                                                           |
+| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `card_preview` | `CardPreview`                                             | chat/stream, photo/generate, pdf/extract                                             |
+| `text`         | `string`                                                  | chat/stream (sentence translation)                                                   |
+| `not_found`    | `{ word, message }`                                       | chat/stream (model set `meaningFound: false`; shown instead of a card, not an error) |
+| `usage`        | `TokenUsage`                                              | chat/stream, photo/generate, pdf/extract                                             |
+| `skipped`      | `string`                                                  | pdf/extract (content type not extractable)                                           |
+| `cache_check`  | `{ total, cacheKnown, needingAi, ..., indexBuildCalls? }` | anki/comprehensibility                                                               |
+| `done`         | `null` (comprehensibility: the result)                    | all four                                                                             |
+| `error`        | `string`                                                  | all four                                                                             |
+| `circuit_open` | `CircuitNotice`                                           | all four (from `sse_stream`)                                                         |
 
 Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
 `ComprehensibilityEvent`. Client handlers `switch` over their subset and end with
