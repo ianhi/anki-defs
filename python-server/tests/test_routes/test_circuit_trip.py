@@ -54,7 +54,8 @@ def tripped_client(monkeypatch: pytest.MonkeyPatch) -> TestApp:
 
     app = Bottle()
     common.register(app, "web")
-    for module in (anki, chat, pdf, photo):
+    anki.register(app, anki_connect)
+    for module in (chat, pdf, photo):
         module.register(app, _NoAnki())
     translate.register(app)
     return TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})

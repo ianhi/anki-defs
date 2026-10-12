@@ -16,8 +16,11 @@ uv run --project python-server python scripts/export-api-contract.py --check  # 
 
 `--check` runs in `npm run check:py`, in CI, and as a pytest
 (`tests/test_routes/test_api_contract.py`). Dev-only routes (`/api/photo/examples*`) are
-included. The python-server serves every route; the Anki add-on registers all route
-modules except `pdf` and `translate` (see `anki-addon/handlers/__init__.py`).
+included. The python-server serves every route; the Anki add-on registers every route
+module (see `anki-addon/handlers/__init__.py`), except that `POST /api/anki/comprehensibility`
+answers **501** there (SSE `error` event: the word cache / lemma index is not ported to the
+add-on; no AI calls are made). Backends declare this via `AnkiBackend.supports_word_cache`.
+A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ## Endpoints
 
