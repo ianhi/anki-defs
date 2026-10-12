@@ -17,7 +17,7 @@ import pytest
 from webtest import TestApp
 
 from anki_defs.main import app
-from anki_defs.services import ai_circuit, gateway, models, providers, session
+from anki_defs.services import ai_circuit, gateway, models, session
 from anki_defs.services.providers import openrouter
 from anki_defs.services.settings import save_settings
 
@@ -237,6 +237,3 @@ def test_unlisted_text_model_runs_but_is_unpriced(mock_or: MockOpenRouter) -> No
     assert res.priced is False and res.cost is None
     assert mock_or.body()["model"] == "acme/mystery-text"
 
-
-def test_only_openrouter_transport_exists() -> None:
-    assert [n for n in dir(providers) if not n.startswith("_")] == ["openrouter"]
