@@ -106,3 +106,6 @@ sys.modules["aqt.utils"] = _mock_utils
 if "anki" not in sys.modules:
     sys.modules["anki"] = types.ModuleType("anki")
     sys.modules["anki.cards"] = types.ModuleType("anki.cards")
+    _anki_errors = types.ModuleType("anki.errors")
+    _anki_errors.NotFoundError = type("NotFoundError", (Exception,), {})  # type: ignore[attr-defined]
+    sys.modules["anki.errors"] = _anki_errors

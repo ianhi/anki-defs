@@ -14,12 +14,12 @@ import os
 import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import httpx
 from bottle import request, response
 
+from ...config import PROMPTS_DIR
 from .. import ai, card_extraction
 from .._utils import UsageAccumulator
 from ..settings import get_settings
@@ -35,9 +35,6 @@ from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
-_SHARED_PROMPTS_DIR = Path(__file__).resolve().parents[4] / "shared" / "prompts"
-
-
 def _normalize_tags(tags: list[str]) -> list[str]:
     """Deduplicate, strip whitespace, keep order."""
     seen: set[str] = set()
@@ -51,7 +48,7 @@ def _normalize_tags(tags: list[str]) -> list[str]:
 
 
 def _prompt_exists(filename: str) -> bool:
-    return (_SHARED_PROMPTS_DIR / filename).is_file()
+    return (PROMPTS_DIR / filename).is_file()
 
 
 def register(app: Any, anki: AnkiBackend) -> None:

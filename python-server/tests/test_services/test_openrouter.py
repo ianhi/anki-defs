@@ -8,6 +8,7 @@ fixtures from ``tests/fixtures/openrouter/``.
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -46,9 +47,11 @@ def mock_or(monkeypatch: pytest.MonkeyPatch) -> Iterator[MockOpenRouter]:
     ai_circuit.reset()
     m = MockOpenRouter()
     client = httpx.Client(transport=httpx.MockTransport(m.handler))
-    monkeypatch.setattr(openrouter, "_client", client)
+    monkeypatch.setattr(openrouter, "_new_client", lambda: client)
+    openrouter.reset_client()
     save_settings({"openRouterApiKey": "sk-or-test-0000"})
     yield m
+    openrouter.reset_client()
     client.close()
     ai_circuit.reset()
 
@@ -237,3 +240,36 @@ def test_unlisted_text_model_runs_but_is_unpriced(mock_or: MockOpenRouter) -> No
     assert res.priced is False and res.cost is None
     assert mock_or.body()["model"] == "acme/mystery-text"
 
+
+def test_reset_during_in_flight_request_keeps_client_open_until_it_finishes(
+    mock_or: MockOpenRouter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    in_flight, release = threading.Event(), threading.Event()
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        in_flight.set()
+        assert release.wait(5)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    old = httpx.Client(transport=httpx.MockTransport(slow))
+    monkeypatch.setattr(openrouter, "_new_client", lambda: old)
+    openrouter.reset_client()
+    outcome: dict[str, Any] = {}
+
+    def call() -> None:
+        try:
+            outcome["result"] = openrouter.complete("m/x", "sys", "usr", max_tokens=10)
+        except httpx.HTTPError as e:
+            outcome["error"] = e
+
+    t = threading.Thread(target=call)
+    t.start()
+    assert in_flight.wait(5)
+
+    openrouter.reset_client()  # settings saved mid-request
+    assert not old.is_closed
+
+    release.set()
+    t.join(5)
+    assert "error" not in outcome and "result" in outcome
+    assert old.is_closed

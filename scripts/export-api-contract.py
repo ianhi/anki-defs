@@ -39,8 +39,8 @@ _METHOD_ORDER = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 DEFAULT_DESCRIPTION = (
     "Canonical list of API routes shared by all backends. Generated from the Bottle app by "
     "scripts/export-api-contract.py (do not hand-edit routes; descriptions are preserved). "
-    "The python-server registers every route; the Anki add-on registers all route modules "
-    "except pdf and translate. Grouped by feature for readability."
+    "The python-server registers every route; the Anki add-on registers every route module "
+    "(but /api/anki/comprehensibility answers 501 there). Grouped by feature for readability."
 )
 
 
