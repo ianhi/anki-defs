@@ -38,7 +38,8 @@ Single discriminated union `SSEEvent` with uniform `{ type, data }` shape:
 - `DEFAULT_TEXT_MODEL` / `DEFAULT_VISION_MODEL` -- registry-named defaults (the only place default model ids live)
 - `modelOptions(capability)` -- registry models as `ModelOption[]`; `OPENROUTER_MODELS` is `modelOptions('text')`
 - `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry
-- `computeCost(usage)` -- Calculate USD cost from TokenUsage
+- `computeCost(usage)` -- USD cost from TokenUsage: server-reported `cost` when present, else registry pricing (0 if unknown)
+- `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
 
 ## Request Types
 

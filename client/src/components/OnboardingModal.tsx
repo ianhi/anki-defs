@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import type { Settings } from 'shared';
-import { DEFAULT_TEXT_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
+import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
 import { settingsApi } from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useDecks, useLanguages } from '@/hooks/useAnki';
@@ -38,6 +38,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const deckLanguages = useSettingsStore((s) => s.settings.deckLanguages);
   const customLanguages = useSettingsStore((s) => s.settings.customLanguages);
   const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
+  const initialVisionModel = useSettingsStore((s) => s.settings.openRouterVisionModel);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const { data: decks } = useDecks();
   const { data: languages } = useLanguages();
@@ -86,6 +87,8 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     if (withConsent) updates._insecureStorageConsent = true;
 
     if (model) updates.openRouterModel = model;
+    // Photo import needs a vision-capable model; fall back to the registry default.
+    if (!initialVisionModel) updates.openRouterVisionModel = DEFAULT_VISION_MODEL;
 
     return updates;
   };

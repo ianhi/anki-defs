@@ -32,6 +32,13 @@ export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
 
+/** Throw an Error carrying the server's `{error}` message verbatim (e.g. 400 capability notices). */
+async function throwHttpError(response: Response): Promise<never> {
+  const body = await response.json().catch(() => null);
+  const message = body && typeof body.error === 'string' && body.error ? body.error : null;
+  throw new Error(message ?? `Request failed (${response.status})`);
+}
+
 async function* streamSSE<E = SSEEvent>(
   url: string,
   body: unknown,
@@ -44,9 +51,7 @@ async function* streamSSE<E = SSEEvent>(
     signal,
   });
 
-  if (!response.ok) {
-    throw new Error(`Failed to start stream to ${url}`);
-  }
+  if (!response.ok) await throwHttpError(response);
 
   const reader = response.body?.getReader();
   if (!reader) {
@@ -101,10 +106,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     },
   });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(error.error || 'Request failed');
-  }
+  if (!response.ok) await throwHttpError(response);
 
   return response.json();
 }
@@ -310,6 +312,7 @@ export const sessionApi = {
       totalOutputTokens: number;
       totalCost: number;
       requestCount: number;
+      unpricedCount: number;
     }>('/session/usage'),
 
   resetUsage: () =>
@@ -357,10 +360,7 @@ export const photoApi = {
       method: 'POST',
       body: formData,
     });
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Request failed' }));
-      throw new Error(error.error || 'Request failed');
-    }
+    if (!response.ok) await throwHttpError(response);
     return response.json();
   },
 
@@ -374,10 +374,7 @@ export const photoApi = {
       method: 'POST',
       body: formData,
     });
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Request failed' }));
-      throw new Error(error.error || 'Request failed');
-    }
+    if (!response.ok) await throwHttpError(response);
     return response.json();
   },
 

@@ -9,7 +9,10 @@ import {
 import { chatApi } from '../lib/api';
 import { useSettingsStore } from '../hooks/useSettings';
 import type { CardPreview, TokenUsage } from 'shared';
-import { DEFAULT_TEXT_MODEL, OPENROUTER_MODELS, computeCost } from 'shared';
+import { DEFAULT_TEXT_MODEL, computeCost } from 'shared';
+import { isCustomModel, modelOptionText, modelsWithCapability } from '@/lib/models';
+import { formatTotalCost, isUnpriced } from '@/lib/utils';
+import { Select } from './ui/Select';
 import { Loader2, Play, Check, X } from 'lucide-react';
 
 interface PromptResult {
@@ -459,9 +462,11 @@ export function PromptPreview() {
   const totalInput = results.reduce((sum, r) => sum + (r.usage?.inputTokens || 0), 0);
   const totalOutput = results.reduce((sum, r) => sum + (r.usage?.outputTokens || 0), 0);
   const totalCost = results.reduce((sum, r) => sum + (r.usage ? computeCost(r.usage) : 0), 0);
+  const unpricedCount = results.filter((r) => r.usage && isUnpriced(r.usage)).length;
+  const totalCostLabel = formatTotalCost(totalCost, unpricedCount);
 
   const currentModel = openRouterModel || DEFAULT_TEXT_MODEL;
-  const modelOptions = OPENROUTER_MODELS;
+  const textModels = modelsWithCapability('text');
 
   const handleModelChange = (value: string) => {
     updateSettings({ openRouterModel: value });
@@ -516,19 +521,20 @@ export function PromptPreview() {
           <h2 className="text-xl font-bold">LLM Test Runner</h2>
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1.5">
-              {modelOptions.length > 0 && (
-                <select
-                  value={currentModel}
-                  onChange={(e) => handleModelChange(e.target.value)}
-                  className="text-xs rounded border border-input bg-background px-2 py-1"
-                >
-                  {modelOptions.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <Select
+                value={currentModel}
+                onChange={(e) => handleModelChange(e.target.value)}
+                className="h-8 w-auto max-w-[16rem] text-xs"
+              >
+                {isCustomModel(currentModel) && (
+                  <option value={currentModel}>{currentModel} (custom)</option>
+                )}
+                {textModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {modelOptionText(m)}
+                  </option>
+                ))}
+              </Select>
             </div>
             {testResults.size > 0 && (
               <span className="text-sm text-muted-foreground">
@@ -545,7 +551,7 @@ export function PromptPreview() {
                     <span className="ml-1">
                       · {totalInput}in/{totalOutput}out
                     </span>
-                    {totalCost > 0 && <span className="ml-1">· ${totalCost.toFixed(4)}</span>}
+                    {totalCostLabel && <span className="ml-1">· {totalCostLabel}</span>}
                   </>
                 )}
               </span>

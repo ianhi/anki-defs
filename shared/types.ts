@@ -144,15 +144,20 @@ export interface UsageBucket {
   inputTokens: number;
   outputTokens: number;
   cost: number;
+  /** Calls in the bucket with no known price (their cost is not in `cost`). */
+  unpricedCount: number;
 }
 
 export interface UsageBreakdownRow {
+  /** Which meter the row belongs to: AI completions or TTS synthesis. */
+  meter: 'ai' | 'tts';
   provider: string;
   model: string;
   requestCount: number;
   inputTokens: number;
   outputTokens: number;
   cost: number;
+  unpricedCount: number;
 }
 
 export type UsageRange = 'hour' | 'day' | 'week' | 'month';
@@ -170,6 +175,7 @@ export interface UsageSeriesResponse {
     inputTokens: number;
     outputTokens: number;
     cost: number;
+    unpricedCount: number;
   };
 }
 
@@ -406,7 +412,9 @@ export const MODEL_PRICING: Record<string, { input: number; output: number }> = 
   MODEL_REGISTRY.flatMap((m) => (m.pricing ? [[m.id, m.pricing] as const] : []))
 );
 
+/** USD cost of a call: the server-reported cost when present, else registry pricing (0 if unknown). */
 export function computeCost(usage: TokenUsage): number {
+  if (typeof usage.cost === 'number') return usage.cost;
   const pricing = MODEL_PRICING[usage.model || ''];
   if (!pricing) return 0;
   return (usage.inputTokens * pricing.input + usage.outputTokens * pricing.output) / 1_000_000;

@@ -62,6 +62,20 @@ describe('useTokenUsage store', () => {
     expect(useTokenUsage.getState().totalCost).toBe(0);
   });
 
+  it('counts unpriced calls instead of treating them as free', () => {
+    useTokenUsage.getState().addUsage({
+      inputTokens: 10,
+      outputTokens: 5,
+      provider: 'openrouter',
+      model: 'x/custom',
+      cost: null,
+      priced: false,
+    });
+    const state = useTokenUsage.getState();
+    expect(state.unpricedCount).toBe(1);
+    expect(state.totalCost).toBe(0);
+  });
+
   it('reset clears all accumulated state', () => {
     const { addUsage } = useTokenUsage.getState();
 

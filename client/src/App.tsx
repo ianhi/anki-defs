@@ -66,7 +66,13 @@ function MainApp() {
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
   const settingsLoaded = useSettingsStore((s) => s.isLoaded);
-  const { totalInputTokens, totalOutputTokens, totalCost, reset: resetUsage } = useTokenUsage();
+  const {
+    totalInputTokens,
+    totalOutputTokens,
+    totalCost,
+    unpricedCount,
+    reset: resetUsage,
+  } = useTokenUsage();
   const totalTokens = totalInputTokens + totalOutputTokens;
   const sync = useAnkiSync();
   const { data: ankiConnected } = useAnkiStatus();
@@ -102,6 +108,7 @@ function MainApp() {
                 totalInputTokens={totalInputTokens}
                 totalOutputTokens={totalOutputTokens}
                 totalCost={totalCost}
+                unpricedCount={unpricedCount}
                 onReset={resetUsage}
               />
             )}
