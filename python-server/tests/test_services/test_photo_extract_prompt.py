@@ -15,12 +15,12 @@ def _capture_vision_call(language: dict[str, Any] | None) -> tuple[str, str]:
     fake_result = {"text": "[]", "usage": None}
     provider_mock = MagicMock(return_value=fake_result)
     with (
-        patch.object(providers.gemini, "get_vision_json_completion", provider_mock),
+        patch.object(providers.openrouter, "complete", provider_mock),
         patch.object(gateway.ai_circuit, "record_and_check", MagicMock()),
     ):
         ai.get_vision_extraction("aGVsbG8=", "image/jpeg", "", language)
-    system_prompt: str = provider_mock.call_args.args[0]
-    user_message: str = provider_mock.call_args.args[1]
+    system_prompt: str = provider_mock.call_args.args[1]
+    user_message: str = provider_mock.call_args.args[2]
     return system_prompt, user_message
 
 

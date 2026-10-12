@@ -262,6 +262,9 @@ export interface Settings {
   geminiModel: string;
   openRouterApiKey: string;
   openRouterModel: string;
+  // Model for photo / cloze-transcribe (image input). Must have the registry's `vision`
+  // capability; the server answers 400 otherwise.
+  openRouterVisionModel: string;
   showTransliteration: boolean;
   leftHanded: boolean;
   defaultDeck: string;
@@ -348,6 +351,7 @@ export const DEFAULT_SETTINGS: Settings = {
   leftHanded: false,
   openRouterApiKey: '',
   openRouterModel: DEFAULT_TEXT_MODEL,
+  openRouterVisionModel: DEFAULT_VISION_MODEL,
   defaultDeck: 'Bangla',
   ankiConnectUrl: 'http://localhost:8765',
   translationPrefix: 'bn:',

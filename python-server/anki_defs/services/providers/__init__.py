@@ -1,9 +1,9 @@
-"""AI provider modules.
+"""AI transport modules.
 
-TTS providers live separately under ``services/tts_providers/``; the TTS
-dispatcher is at ``services/tts.py``.
+OpenRouter is the only AI transport. TTS providers live separately under
+``services/tts_providers/``; the TTS dispatcher is at ``services/tts.py``.
 """
 
-from . import claude, gemini, openrouter
+from . import openrouter
 
-__all__ = ["claude", "gemini", "openrouter"]
+__all__ = ["openrouter"]

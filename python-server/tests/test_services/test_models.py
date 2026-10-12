@@ -75,3 +75,9 @@ def test_text_accepts_unlisted_model_and_vision_accepts_default() -> None:
     models.check_capability("acme/mystery", "text", "openRouterModel")
     models.check_capability("acme/mystery", "json", "openRouterModel")
     models.check_capability(models.default_model("vision"), "vision", "openRouterVisionModel")
+
+
+def test_settings_defaults_match_registry_defaults() -> None:
+    defaults = json.loads((DATA_DIR.parent / "defaults" / "settings.json").read_text("utf-8"))
+    assert defaults["openRouterModel"] == models.default_model("text")
+    assert defaults["openRouterVisionModel"] == models.default_model("vision")

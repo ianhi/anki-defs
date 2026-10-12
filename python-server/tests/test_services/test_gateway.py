@@ -21,40 +21,31 @@ def _fresh_breaker():
 
 
 class FakeProviders:
-    """Stands in for every AI provider network function; records calls."""
+    """Stands in for the OpenRouter transport; records calls and kwargs."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []
+        self.kwargs: list[dict[str, Any]] = []
         self.usage: dict[str, Any] | None = {
             "inputTokens": 1000,
             "outputTokens": 500,
-            "provider": "gemini",
+            "provider": "openrouter",
             "model": "google/gemini-2.5-flash-lite",
         }
         self.texts: list[str] = []
 
-    def make(self, name: str):
-        def fn(*_a: Any, **_k: Any) -> dict[str, Any]:
-            self.calls.append(name)
-            text = self.texts.pop(0) if self.texts else "{}"
-            return {"text": text, "usage": dict(self.usage) if self.usage else None}
-
-        return fn
+    def complete(self, model: str, system: str, user: str, **kw: Any) -> dict[str, Any]:
+        self.calls.append(model)
+        self.kwargs.append({"system": system, "user": user, **kw})
+        text = self.texts.pop(0) if self.texts else "{}"
+        return {"text": text, "usage": dict(self.usage) if self.usage else None}
 
 
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeProviders:
     f = FakeProviders()
-    for mod in (providers.claude, providers.gemini, providers.openrouter):
-        for attr in (
-            "get_json_completion",
-            "get_text_completion",
-            "get_vision_json_completion",
-            "get_vision_text_completion",
-        ):
-            if hasattr(mod, attr):
-                monkeypatch.setattr(mod, attr, f.make(f"{mod.__name__.split('.')[-1]}.{attr}"))
-    monkeypatch.setattr(gateway, "get_settings", lambda: {"aiProvider": "gemini"})
+    monkeypatch.setattr(providers.openrouter, "complete", f.complete)
+    monkeypatch.setattr(gateway, "get_settings", lambda: {})
     return f
 
 
@@ -68,7 +59,7 @@ def test_breaker_consulted_before_provider(
     order: list[str] = []
     monkeypatch.setattr(ai_circuit, "record_and_check",
                         lambda *a, **k: order.append("breaker"))
-    monkeypatch.setattr(providers.gemini, "get_json_completion",
+    monkeypatch.setattr(providers.openrouter, "complete",
                         lambda *a, **k: order.append("provider") or {"text": "", "usage": None})
     ai.get_json_completion("s", "u")
     assert order == ["breaker", "provider"]
@@ -109,7 +100,7 @@ def test_primary_plus_heal_records_each_call_once_and_sums(fake: FakeProviders) 
 
     # First call returns malformed JSON; the heal call returns valid JSON.
     fake.texts = ["{not json", '{"ok": true}']
-    fake.usage = {"inputTokens": 100, "outputTokens": 10, "provider": "gemini",
+    fake.usage = {"inputTokens": 100, "outputTokens": 10, "provider": "openrouter",
                   "model": "google/gemini-2.5-flash-lite"}
     acc = UsageAccumulator()
     first = ai.get_json_completion("s", "u")
@@ -129,7 +120,7 @@ def test_primary_plus_heal_records_each_call_once_and_sums(fake: FakeProviders) 
 
 def test_unknown_model_is_unpriced_not_zero(fake: FakeProviders) -> None:
     fake.usage = {"inputTokens": 5, "outputTokens": 5,
-                                     "provider": "gemini", "model": "mystery/model-x"}
+                                     "provider": "openrouter", "model": "mystery/model-x"}
     res = gateway.call(gateway.CallSpec("json", "s", "u", "test"))
     assert res.priced is False
     assert res.cost is None

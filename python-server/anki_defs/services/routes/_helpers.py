@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import queue
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import httpx
+from bottle import response as bottle_response
 
 from .. import card_extraction
 
@@ -22,6 +24,7 @@ from .. import card_extraction
 from .._utils import format_http_error as format_http_error
 from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..gateway import AICancelled
+from ..models import ModelCapabilityError
 
 if TYPE_CHECKING:
     from ._protocol import AnkiBackend
@@ -48,6 +51,26 @@ MIME_TO_EXT = {v: k for k, v in _EXT_TO_MIME.items() if k != ".jpeg"}
 
 def ext_to_mime(ext: str) -> str:
     return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
+
+
+def capability_400(handler: Callable[..., Any]) -> Callable[..., Any]:
+    """Report a model-capability rejection as HTTP 400 with its actionable message.
+
+    Apply under the route decorator on handlers whose model can lack a
+    capability (the vision routes). 400 is the config-error class; 429 stays
+    reserved for circuit-breaker trips.
+    """
+
+    @functools.wraps(handler)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return handler(*args, **kwargs)
+        except ModelCapabilityError as e:
+            log.warning("Model capability rejected: %s", e.message)
+            bottle_response.status = 400
+            return {"error": e.message}
+
+    return wrapper
 
 
 def sse_event(event: dict[str, Any]) -> str:
@@ -122,6 +145,8 @@ def sse_stream(
             worker_fn(q, cancel)
         except AICancelled:
             log.info("SSE worker stopped: client disconnected before a paid call")
+        except ModelCapabilityError as e:
+            q.put(sse_event({"type": "error", "data": e.message}))
         finally:
             q.put(None)
 

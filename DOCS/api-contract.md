@@ -230,6 +230,23 @@ Returns `PhotoClozeExtractResponse`:
 }
 ```
 
+### AI transport and model capabilities
+
+OpenRouter is the only AI transport (`services/providers/openrouter.py`, reached
+only through `services/gateway.py`). Models come from the registry
+`shared/data/models.json` (`id`, `name`, `capabilities` of `text`/`json`/`vision`,
+`maxOutputTokens`, `pricing`). Two settings choose the model: `openRouterModel`
+(text and JSON) and `openRouterVisionModel` (photo extract, cloze transcribe);
+an empty value means the registry default. JSON calls send
+`response_format: {"type": "json_object"}`; images are sent as `image_url`
+data-URI content parts.
+
+A route that needs a capability the configured model lacks (e.g.
+`openRouterVisionModel` is text-only, or is not in the registry at all) answers
+**HTTP 400** `{ "error": "<what to change>" }` before any breaker count, network
+call or spend. `POST /api/photo/extract` and `POST /api/photo/cloze-transcribe`
+return it. 429 stays reserved for circuit-breaker trips.
+
 ### Prompt Routes (`/api/prompts`)
 
 | Method | Endpoint   | Description              |

@@ -1,7 +1,7 @@
 """AI provider abstraction and prompt management.
 
 Loads all 6 prompt templates from shared/prompts/*.json. Implements selectPrompt()
-logic matching Express ai.ts, plus provider dispatch to Claude/Gemini/OpenRouter.
+logic matching Express ai.ts, plus AI calls via the metered gateway (OpenRouter).
 
 Language resolution: each deck can map to a language via deckLanguages setting.
 Deck hierarchy is walked (e.g. "A::B::C" checks "A::B::C", then "A::B", then "A")
@@ -579,7 +579,7 @@ def get_vision_extraction(
     language: dict[str, Any] | None = None,
     cancel: threading.Event | None = None,
 ) -> dict[str, Any]:
-    """Extract vocab pairs from an image using Gemini vision API.
+    """Extract vocab pairs from an image using the configured vision model (OpenRouter).
 
     ``language`` supplies the {{languageRules}} / {{phraseRules}} placeholders;
     None falls back to the global targetLanguage.
@@ -640,7 +640,7 @@ def get_cloze_transcription(
 ) -> dict[str, Any]:
     """Transcribe a fill-in-the-blank exercise image to structured text.
 
-    Uses Gemini vision. Returns {"transcription": str, "usage": {...}}.
+    Uses the configured vision model. Returns {"transcription": str, "usage": {...}}.
     """
     template = _prompt_templates["photoClozeTranscribe"]
     system_prompt = template["system"]

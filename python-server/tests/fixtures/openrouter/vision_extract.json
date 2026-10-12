@@ -1,0 +1,20 @@
+{
+  "id": "gen-fixture-vision",
+  "model": "google/gemini-3.8-flash",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"pairs\": [{\"word\": \"বাজার\", \"definition\": \"the market\"}, {\"word\": \"জল\", \"definition\": \"water\"}]}"
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1200,
+    "completion_tokens": 60,
+    "total_tokens": 1260,
+    "cost": 0.00123
+  }
+}
