@@ -113,12 +113,17 @@ Every paid AI request costs real money. A single runaway loop once produced thou
 unintended Gemini calls in one session. Treat any code that can trigger AI calls as
 cost-sensitive and guard it on **three** levels:
 
-- **The circuit breaker is mandatory and non-bypassable.** All paid provider calls MUST go
-  through `services/ai.py`'s dispatch functions (`get_completion`, `get_json_completion`,
-  `get_text_completion`, vision dispatches), which call `ai_circuit.record_and_check()`. Never
-  call a `providers/*` module directly from a route or service — that bypasses the breaker.
-  The breaker trips on short/medium/long sliding windows and surfaces an actionable notice
-  (`ai_circuit.AICircuitTripped.to_notice()`); do not swallow it as a generic error.
+- **The metered gateway is mandatory and non-bypassable.** Every paid call (AI completion or
+  TTS synthesis) MUST go through `services/gateway.py` — `gateway.call` (normally via the
+  `services/ai.py` dispatch wrappers) or `gateway.synthesize_speech`. The gateway checks the
+  caller's cancel event, then `ai_circuit.record_and_check()`, then calls the provider, then
+  costs and records usage exactly once. Never import `services/providers/*` or call a TTS
+  provider's `synthesize` anywhere else; `tests/test_services/test_gateway_enforcement.py`
+  fails the build if you do. Routes never call `session.record_usage` themselves. The breaker
+  surfaces an actionable notice (`ai_circuit.AICircuitTripped.to_notice()`); do not swallow
+  it as a generic error.
+- **SSE workers pass their `cancel` event into every AI call** so an aborted stream stops
+  spending. An unknown price is `priced: false` / cost `None`, never a silent `$0`.
 - **No client effect may auto-retry an AI request on failure.** A `useEffect` that starts a
   request must (a) depend only on stable values — never on a hook's returned object literal,
   which changes identity every render — and (b) have a brake (an attempt-key ref or success
@@ -136,8 +141,11 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 
 **Python server** (`python-server/anki_defs/`):
 
-- `routes/_helpers.py` — `sse_event()`, `compute_cost()`, `format_http_error()`. Use in any
-  route that does SSE streaming or AI provider calls.
+- `services/gateway.py` — the only path to a paid provider (see Cost Safety).
+- `services/_utils.py` — `UsageAccumulator` sums usage across several calls (never overwrite
+  one call's usage with another's); `price_tokens()`.
+- `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
+  streaming.
 - `services/ai.py` — Prompt loading, rendering, provider dispatch. Add new prompts here.
 - `services/providers/gemini.py` — `parse_response()` extracts text+usage from Gemini JSON.
   All non-streaming Gemini functions use it.

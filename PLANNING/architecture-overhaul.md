@@ -34,6 +34,18 @@ in layers**, not one patch at a time. Every finding maps to a Pillar below.
 
 ## P1 — Metered Gateway, one transport
 
+**Status (2026-10-11, on `overhaul/openrouter-2026-10`):** done — gateway,
+`UsageAccumulator`, per-call cancellation, TTS metering (own `tts` breaker:
+60/10s, 600/5min, 2000/hr latched — provisional, Ian to confirm), kurdishtts
+paid probe removed (availability = key configured; no free endpoint is
+documented), AST bypass guard. **Remaining:** OpenRouter-only transport,
+deleting `gemini.py`/`claude.py`, settings removal, Usage dashboard reading
+`unpricedCount`/`meter`. Known follow-ups: there are no streaming completions
+today, so an in-flight call is never interrupted (only the next one is
+prevented); `make_audio_generator` still catches `Exception` and hides a
+tripped TTS breaker; chat/pdf/photo SSE routes still report a breaker trip as
+a generic `error` event (P5).
+
 `services/gateway.py` becomes the ONLY module that makes outbound billable
 HTTP. Providers thin out to payload builders used inside it.
 
@@ -131,8 +143,12 @@ listens.**
 - **Settings payload boundary:** server never returns `apiToken` (browser
   doesn't need it; `api.ts` never sends it). `get_masked()` masking list
   extended; `shared/types.ts` Settings updated.
-- **First-run token logging** `main.py:199` → last-4 only; full token shown
-  once in the UI/settings file, not logs.
+- **First-run token logging** `main.py:199` → last-4 only, never the full
+  token in logs.
+- **Token management in the Settings UI** (Ian, 2026-10-11): view / set /
+  rotate the API token from the UI. It stays out of the general settings
+  payload (Phase 0); this is a dedicated endpoint that answers loopback peers
+  only, so a remote browser can never read or replace it.
 - **Secret store sweep on startup:** enforce 0600 on settings.json + session.db;
   delete-or-warn stale `~/.config/bangla-anki`; fix `anki-addon/meta.json` perms;
   `scripts/build-addon.sh` asserts meta.json isn't packaged.
