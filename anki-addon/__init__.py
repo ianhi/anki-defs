@@ -7,8 +7,8 @@ implementing the same API contract as the Python/FastAPI backend.
 import os
 import sys
 import threading
-import uuid
 import webbrowser
+from pathlib import Path
 
 # Add bundled vendor packages (httpx, keyring, bottle, etc.) to import path
 _vendor_dir = os.path.join(os.path.dirname(__file__), "_vendor")
@@ -27,27 +27,31 @@ class AnkiDefsAddon:
         self._server = None
         self._thread = None
 
-    def _ensure_api_token(self):
-        """Generate an API token on first startup."""
-        config = mw.addonManager.getConfig(__name__) or {}
-        if not config.get("apiToken"):
-            config["apiToken"] = str(uuid.uuid4())
-            mw.addonManager.writeConfig(__name__.split(".")[0], config)
-        return config
-
     def _get_token(self):
         """Return the current API token (called per-request by auth hook)."""
-        config = mw.addonManager.getConfig(__name__) or {}
-        return config.get("apiToken", "")
+        from anki_defs._services import api_token
+
+        return api_token.get_token()
 
     def on_profile_loaded(self):
         """Called when user profile is loaded (collection available)."""
+        from anki_defs._services import api_token, log_redaction, secure_files
+        from anki_defs._services.request_guard import bind_host
+        from anki_defs.config import CONFIG_DIR, DB_FILE
+
         from .handlers import register_routes
         from .server.app import app, configure_auth
         from .services.settings_service import run_startup_migrations
 
+        log_redaction.install_for_namespace("anki_defs")
         run_startup_migrations()
-        config = self._ensure_api_token()
+        secure_files.sweep(
+            files=[Path(__file__).resolve().parent / "meta.json"],
+            db_file=DB_FILE,
+            private_dirs=[CONFIG_DIR / "backups"],
+        )
+        api_token.ensure_token()
+        config = mw.addonManager.getConfig(__name__) or {}
         port = config.get("port", PORT)
 
         configure_auth(self._get_token)
@@ -96,7 +100,7 @@ class AnkiDefsAddon:
 
         try:
             self._server = make_server(
-                "0.0.0.0", port, app,
+                bind_host(), port, app,
                 server_class=ThreadedWSGIServer,
                 handler_class=QuietHandler,
             )

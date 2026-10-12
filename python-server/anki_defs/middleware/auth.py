@@ -22,11 +22,14 @@ def check_auth() -> None:
     """Before-request hook: run the shared guard on /api/* requests."""
     if not request.path.startswith("/api"):
         return
+    # TCP peer, never request.remote_addr (Bottle trusts the left-most XFF).
+    socket_peer = request.environ.get("REMOTE_ADDR", "")  # pyright: ignore[reportAttributeAccessIssue]
     rejection = check_request(
+        peer_ip=socket_peer,
         host=request.get_header("Host", ""),
         origin=request.get_header("Origin", ""),
         sec_fetch_site=request.get_header("Sec-Fetch-Site", ""),
-        peer_ip=request.remote_addr or "",
+        forwarded_for=request.get_header("X-Forwarded-For", ""),
         authorization=request.get_header("Authorization", ""),
         token=get_settings().get("apiToken", ""),
     )

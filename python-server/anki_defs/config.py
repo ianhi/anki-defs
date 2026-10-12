@@ -18,7 +18,7 @@ DATA_DIR = SHARED_DIR / "data"
 
 # User config
 CONFIG_DIR = Path.home() / ".config" / "anki-defs"
-_OLD_CONFIG_DIR = Path.home() / ".config" / "bangla-anki"
+OLD_CONFIG_DIR = Path.home() / ".config" / "bangla-anki"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 DB_FILE = CONFIG_DIR / "session.db"
 
@@ -28,13 +28,13 @@ CLIENT_DIST = PROJECT_ROOT / "client" / "dist"
 
 def migrate_config_dir() -> None:
     """Move config from old bangla-anki dir to anki-defs if needed."""
-    if _OLD_CONFIG_DIR.is_dir() and not CONFIG_DIR.exists():
+    if OLD_CONFIG_DIR.is_dir() and not CONFIG_DIR.exists():
         import logging
         import shutil
 
         log = logging.getLogger(__name__)
-        log.info("Migrating config: %s → %s", _OLD_CONFIG_DIR, CONFIG_DIR)
-        shutil.move(str(_OLD_CONFIG_DIR), str(CONFIG_DIR))
+        log.info("Migrating config: %s → %s", OLD_CONFIG_DIR, CONFIG_DIR)
+        shutil.move(str(OLD_CONFIG_DIR), str(CONFIG_DIR))
 
 
 def load_dotenv() -> None:
