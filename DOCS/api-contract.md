@@ -284,3 +284,19 @@ setting, or be auto-generated from the language code.
 
 Regional codes (e.g. `es-MX`) fall back to the bare language (`es`) if no
 region-specific language file exists, and then to a generated default.
+
+## Access control (all `/api/*` routes, both backends)
+
+Enforced by the shared request guard (`services/request_guard.py`) before any route runs:
+
+| Condition                                                                  | Response                                         |
+| -------------------------------------------------------------------------- | ------------------------------------------------ |
+| `Host` hostname not allowlisted                                            | `403 {"error": "Forbidden: host not allowed"}`   |
+| `Origin` present and its hostname not allowlisted (including `null`)       | `403 {"error": "Forbidden: origin not allowed"}` |
+| `Sec-Fetch-Site: cross-site`                                               | `403 {"error": "Forbidden: cross-site request"}` |
+| Peer is neither loopback nor Tailscale and bearer token is missing/invalid | `401`                                            |
+
+Allowlisted hostnames: `localhost`, `127.0.0.1`, `::1`, the machine's hostname, Tailscale
+CGNAT IPs, `*.ts.net` names that resolve only to loopback/Tailscale addresses, and entries in
+the `ANKI_DEFS_ALLOWED_HOSTS` env var (comma-separated). `OPTIONS` preflights get the Host and
+Origin checks only. `Access-Control-Allow-Origin` echoes an allowlisted Origin, never `*`.

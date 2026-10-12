@@ -104,7 +104,9 @@ listens.**
   `python-server/anki_defs/middleware/auth.py` and `anki-addon/server/app.py`).
   Checks run in this order on every `/api/*` request:
   1. **Host allowlist** — `Host` hostname must be `localhost`, `127.0.0.1`,
-     `[::1]`, the machine hostname (e.g. `pop-os`), `*.ts.net`, a Tailscale
+     `[::1]`, the machine hostname (e.g. `pop-os`), a `*.ts.net` name that
+     resolves only to loopback/Tailscale addresses (a bare suffix match would
+     admit public Tailscale Funnel sites), a Tailscale
      CGNAT IP (100.64.0.0/10), or an entry in the `ANKI_DEFS_ALLOWED_HOSTS`
      env list. Else 403. _This_ is what stops DNS rebinding: a rebound page is
      same-origin to itself, so its GETs carry no `Origin` at all and arrive
@@ -230,6 +232,11 @@ still blocks; plan-too-large rejected politely.
 ## Phasing
 
 **Phase 0 — hotfix trio (small, surgical, before anything else; ~0.5 day)**
+
+**Status: done on `overhaul/openrouter-2026-10` (2026-10-11), not yet on `main`
+— awaiting the phone + desktop smoke test.** Guard lives in
+`python-server/anki_defs/services/request_guard.py`; preflight runs the Host
+and Origin checks only.
 
 - Shared request guard (P3 steps 1–4) wired into both servers + drop the
   add-on's `ACAO: *` (closes the critical CSRF/read hole). Built once in the

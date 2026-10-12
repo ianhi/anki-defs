@@ -66,12 +66,16 @@ files outside your stated scope.
 
 ## Network & Security
 
-- Python server (Bottle, threaded WSGI) binds to `0.0.0.0` for Tailscale access. Bearer token
-  auth protects all `/api/*` routes -- localhost requests are exempt, remote requests
-  require `Authorization: Bearer <token>`. Token auto-generated on first startup.
+- Both servers (python-server and the Anki add-on; Bottle, threaded WSGI) bind to `0.0.0.0`
+  for Tailscale access. Every `/api/*` request passes the shared guard
+  (`services/request_guard.py`): Host allowlist, Origin allowlist, no cross-site
+  `Sec-Fetch-Site`, then a bearer token for peers that are neither loopback nor Tailscale.
+  A `*.ts.net` name counts only if it resolves to loopback/Tailscale addresses (Funnel sites
+  share that suffix). Extra hostnames go in `ANKI_DEFS_ALLOWED_HOSTS`.
+- Never add a second copy of this logic to a server — adapt the shared guard.
+- CORS echoes an allowlisted Origin only; never `*`.
+- The settings API never returns or accepts `apiToken` (`SERVER_OWNED_FIELDS`).
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
-- CORS restricted to localhost origins.
-- Anki add-on binds to `0.0.0.0` with bearer token auth (same pattern as python-server).
 - Note deletion requires the `auto-generated` tag -- prevents deleting hand-crafted cards.
 - See `PLANNING/security-audit.md` for the full audit and findings.
 
