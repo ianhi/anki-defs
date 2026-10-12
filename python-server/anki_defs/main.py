@@ -55,8 +55,13 @@ from bottle import Bottle, HTTPResponse, request, response, static_file  # noqa:
 bottle.BaseRequest.MEMFILE_MAX = 20 * 1024 * 1024  # 20 MB
 
 from .config import CLIENT_DIST, load_dotenv, migrate_config_dir  # noqa: E402
-from .middleware.auth import check_auth  # noqa: E402
+from .middleware.auth import check_auth, reject  # noqa: E402
 from .services import anki_connect  # noqa: E402
+from .services.request_guard import (  # noqa: E402
+    PREFLIGHT_HEADERS,
+    check_preflight,
+    cors_headers,
+)
 from .services.routes import (  # noqa: E402
     anki,
     chat,
@@ -76,41 +81,25 @@ load_dotenv()
 
 app = Bottle()
 
-# --- CORS ---
-
-ALLOWED_ORIGINS = {
-    "http://localhost:5173",
-    "http://localhost:3001",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:3001",
-}
+# --- CORS + Auth (shared request guard) ---
 
 
 @app.hook("before_request")
 def handle_cors_preflight() -> None:
-    if request.method == "OPTIONS":
-        origin = request.get_header("Origin", "")
-        if origin in ALLOWED_ORIGINS:
-            raise HTTPResponse(
-                status=200,
-                headers={
-                    "Access-Control-Allow-Origin": origin,
-                    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-                    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-                    "Access-Control-Max-Age": "86400",
-                },
-            )
-        raise HTTPResponse(status=200)
+    if request.method != "OPTIONS":
+        return
+    origin = request.get_header("Origin", "")
+    if request.path.startswith("/api"):
+        rejection = check_preflight(host=request.get_header("Host", ""), origin=origin)
+        if rejection:
+            raise reject(rejection)
+    raise HTTPResponse(status=200, headers={**cors_headers(origin), **PREFLIGHT_HEADERS})
 
 
 @app.hook("after_request")
 def add_cors_headers() -> None:
-    origin = request.get_header("Origin", "")
-    if origin in ALLOWED_ORIGINS:
-        response.set_header("Access-Control-Allow-Origin", origin)
-
-
-# --- Auth ---
+    for key, value in cors_headers(request.get_header("Origin", "")).items():
+        response.set_header(key, value)
 
 
 @app.hook("before_request")

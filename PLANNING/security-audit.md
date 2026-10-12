@@ -6,6 +6,19 @@
 
 ---
 
+**Update 2026-10-11 (Phase 0 request guard)**: Both servers now run one shared guard,
+`python-server/anki_defs/services/request_guard.py` (add-on gets it as
+`_services/request_guard.py`). On every `/api/*` request, in order: Host allowlist
+(`localhost`, `127.0.0.1`, `::1`, machine hostname, `*.ts.net`, Tailscale CGNAT IP, plus
+`ANKI_DEFS_ALLOWED_HOSTS`) which stops DNS rebinding; Origin allowlist (any port, `null` is
+foreign) which stops browser CSRF from loopback/Tailscale peers; `Sec-Fetch-Site: cross-site`
+refused; then the bearer token (constant-time compare) for peers that are neither loopback nor
+Tailscale. CORS now echoes only an allowlisted Origin (with `Vary: Origin`); the add-on's
+`Access-Control-Allow-Origin: *` is gone and foreign preflights get 403. Bind addresses are
+unchanged. Not yet covered: X-Forwarded-For handling, CSP, token logging.
+
+---
+
 ## Findings
 
 ### CRITICAL

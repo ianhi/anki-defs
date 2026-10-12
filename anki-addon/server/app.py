@@ -4,6 +4,12 @@ import json
 import mimetypes
 import os
 
+from anki_defs._services.request_guard import (
+    PREFLIGHT_HEADERS,
+    check_preflight,
+    check_request,
+    cors_headers,
+)
 from bottle import BaseRequest, Bottle, HTTPResponse, request, response, static_file
 
 mimetypes.add_type("application/javascript", ".js")
@@ -24,66 +30,50 @@ def configure_auth(get_token_fn):
     _get_token = get_token_fn
 
 
-def _is_trusted_ip(ip):
-    """Localhost or Tailscale CGNAT (100.64.0.0/10)."""
-    if ip in ("127.0.0.1", "::1"):
-        return True
-    parts = ip.split(".")
-    if len(parts) == 4:
-        try:
-            first, second = int(parts[0]), int(parts[1])
-            if first == 100 and 64 <= second <= 127:
-                return True
-        except ValueError:
-            pass
-    return False
+def _reject(rejection):
+    return HTTPResponse(
+        status=rejection.status,
+        body=json.dumps({"error": rejection.message}),
+        Content_Type="application/json",
+    )
 
 
-# --- Hooks ---
+# --- Hooks (thin adapters over the shared request guard) ---
 
 
 @app.hook("before_request")
 def handle_cors_preflight():
-    if request.method == "OPTIONS":
-        raise HTTPResponse(
-            status=200,
-            headers={
-                "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-                "Access-Control-Allow-Headers": "Content-Type, Authorization",
-                "Access-Control-Max-Age": "86400",
-            },
-        )
+    if request.method != "OPTIONS":
+        return
+    origin = request.get_header("Origin", "")
+    if request.path.startswith("/api"):
+        rejection = check_preflight(host=request.get_header("Host", ""), origin=origin)
+        if rejection:
+            raise _reject(rejection)
+    raise HTTPResponse(status=200, headers={**cors_headers(origin), **PREFLIGHT_HEADERS})
 
 
 @app.hook("after_request")
 def add_cors_headers():
-    response.set_header("Access-Control-Allow-Origin", "*")
+    for key, value in cors_headers(request.get_header("Origin", "")).items():
+        response.set_header(key, value)
 
 
 @app.hook("before_request")
 def check_auth():
     if not request.path.startswith("/api"):
         return
-    if not _get_token:
-        return
-    remote = request.remote_addr or "127.0.0.1"
-    if _is_trusted_ip(remote):
-        return
-    token = _get_token()
-    if not token:
-        raise HTTPResponse(
-            status=401,
-            body='{"error":"API token not configured"}',
-            Content_Type="application/json",
-        )
-    auth = request.get_header("Authorization", "")
-    if auth != "Bearer {}".format(token):
-        raise HTTPResponse(
-            status=401,
-            body='{"error":"Invalid or missing API token"}',
-            Content_Type="application/json",
-        )
+    rejection = check_request(
+        host=request.get_header("Host", ""),
+        origin=request.get_header("Origin", ""),
+        sec_fetch_site=request.get_header("Sec-Fetch-Site", ""),
+        peer_ip=request.remote_addr or "",
+        authorization=request.get_header("Authorization", ""),
+        token=_get_token() if _get_token else None,
+        enforce_token=_get_token is not None,
+    )
+    if rejection:
+        raise _reject(rejection)
 
 
 # --- Error handlers ---
