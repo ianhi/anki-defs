@@ -95,8 +95,6 @@ def error_500(err):
 # --- Static file serving with SPA fallback ---
 
 
-@app.route("/")
-@app.route("/<filepath:path>")
 def serve_spa(filepath="index.html"):
     if filepath.startswith("api/"):
         response.status = 404
@@ -115,3 +113,11 @@ def serve_spa(filepath="index.html"):
         result.set_header("Cache-Control", "no-cache")
 
     return result
+
+
+def register_spa():
+    """Install the SPA catch-all. Must run AFTER every API route is registered:
+    Bottle matches dynamic routes in registration order, so an earlier
+    ``/<filepath:path>`` would shadow ``/api/anki/notes/<note_id:int>`` and friends."""
+    app.route("/", callback=serve_spa)
+    app.route("/<filepath:path>", callback=serve_spa)

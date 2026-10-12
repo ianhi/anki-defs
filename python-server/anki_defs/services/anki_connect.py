@@ -28,6 +28,9 @@ log = logging.getLogger(__name__)
 _client: httpx.Client | None = None
 _client_url: str | None = None
 
+# AnkiBackend protocol: this backend maintains the word cache / lemma index.
+supports_word_cache = True
+
 # Word cache for offline duplicate detection (SQLite-backed). Contains both
 # the original Anki surface forms AND their AI-resolved lemmas, so a lookup
 # by either form will hit.

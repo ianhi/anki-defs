@@ -7,6 +7,7 @@ instead of ``Any`` so that pyright can verify call signatures.
 
 from __future__ import annotations
 
+import threading
 from typing import Any, Protocol
 
 from ..note_types import CardType
@@ -14,6 +15,24 @@ from ..note_types import CardType
 
 class AnkiBackend(Protocol):
     """Minimal Anki backend interface consumed by shared route handlers."""
+
+    # Whether this backend keeps the per-deck word cache / lemma index that the
+    # comprehensibility route needs. The add-on does not (yet); its route answers 501.
+    supports_word_cache: bool
+
+    def refresh_word_cache_for(
+        self,
+        deck_name: str,
+        force: bool = False,
+        cancel: threading.Event | None = None,
+        confirm_index: bool = False,
+    ) -> None: ...
+
+    def pending_lemma_index_calls(self, deck_name: str) -> int: ...
+
+    def get_cached_words(self, deck_name: str) -> set[str]: ...
+
+    def is_lemma_index_degraded(self, deck_name: str) -> bool: ...
 
     def get_decks(self) -> list[str]: ...
 

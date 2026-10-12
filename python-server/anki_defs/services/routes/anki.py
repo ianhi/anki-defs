@@ -12,7 +12,7 @@ from urllib.parse import unquote
 import httpx
 from bottle import request, response
 
-from .. import ai, anki_connect
+from .. import ai
 from ..note_types import CardType, all_card_types
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
@@ -288,6 +288,15 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 })
             ])
 
+        if not anki.supports_word_cache:
+            response.status = 501
+            return iter([
+                sse_event({
+                    "type": "error",
+                    "data": "Comprehensibility is not available in the Anki add-on yet.",
+                })
+            ])
+
         settings = get_settings()
         target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
 
@@ -295,12 +304,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
             try:
                 if cancel.is_set():
                     return
-                anki_connect.refresh_word_cache_for(
+                anki.refresh_word_cache_for(
                     target_deck, force=confirm_index, cancel=cancel, confirm_index=confirm_index
                 )
-                cache = anki_connect.get_cached_words(target_deck)
-                degraded = anki_connect.is_lemma_index_degraded(target_deck)
-                index_calls = anki_connect.pending_lemma_index_calls(target_deck)
+                cache = anki.get_cached_words(target_deck)
+                degraded = anki.is_lemma_index_degraded(target_deck)
+                index_calls = anki.pending_lemma_index_calls(target_deck)
 
                 lemmas: dict[str, str] = {}
                 forms_needing_ai: list[dict[str, str]] = []

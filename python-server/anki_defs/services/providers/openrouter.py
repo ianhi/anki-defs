@@ -18,6 +18,9 @@ Wire format, per OpenRouter's documentation:
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
@@ -30,25 +33,63 @@ API_URL = "https://openrouter.ai/api/v1/chat/completions"
 TEXT_TIMEOUT = 60.0
 VISION_TIMEOUT = 120.0
 
-_client: httpx.Client | None = None
+
+class _Slot:
+    """One shared client plus the number of in-flight requests using it."""
+
+    def __init__(self, client: httpx.Client) -> None:
+        self.client = client
+        self.users = 0
+        self.retired = False
 
 
-def _get_client() -> tuple[httpx.Client, str]:
-    global _client
+_lock = threading.Lock()
+_slot: _Slot | None = None
+
+
+def _new_client() -> httpx.Client:
+    return httpx.Client(timeout=TEXT_TIMEOUT)
+
+
+@contextmanager
+def _acquire() -> Iterator[tuple[httpx.Client, str]]:
+    """Lend the shared client (and the *current* API key) for one request.
+
+    ``reset_client`` may run on another thread at any time (settings saved). It retires
+    the slot instead of closing it under a request; the last user closes a retired slot.
+    The key is read on every call so a new key applies immediately.
+    """
+    global _slot
     key = get_settings().get("openRouterApiKey", "")
     if not key:
         raise ValueError("OpenRouter API key not configured")
-    if _client is None:
-        log.debug("Creating client (key ends ...%s)", key[-4:])
-        _client = httpx.Client(timeout=TEXT_TIMEOUT)
-    return _client, key
+    with _lock:
+        if _slot is None:
+            log.debug("Creating client (key ends ...%s)", key[-4:])
+            _slot = _Slot(_new_client())
+        slot = _slot
+        slot.users += 1
+    try:
+        yield slot.client, key
+    finally:
+        with _lock:
+            slot.users -= 1
+            close_now = slot.retired and slot.users == 0
+        if close_now:
+            slot.client.close()
 
 
 def reset_client() -> None:
-    global _client
-    if _client is not None:
-        _client.close()
-        _client = None
+    """Swap in a fresh client on next use; close the old one once nobody is using it."""
+    global _slot
+    with _lock:
+        slot, _slot = _slot, None
+        if slot is None:
+            return
+        slot.retired = True
+        close_now = slot.users == 0
+    if close_now:
+        slot.client.close()
 
 
 def build_payload(
@@ -123,23 +164,23 @@ def complete(
     mime_type: str = "image/jpeg",
 ) -> dict[str, Any]:
     """One non-streaming completion -> ``{"text", "usage"}``."""
-    client, api_key = _get_client()
-    resp = client.post(
-        API_URL,
-        json=build_payload(
-            model,
-            system_prompt,
-            user_message,
-            max_tokens=max_tokens,
-            json_mode=json_mode,
-            image_base64=image_base64,
-            mime_type=mime_type,
-        ),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-        timeout=VISION_TIMEOUT if image_base64 is not None else TEXT_TIMEOUT,
-    )
-    resp.raise_for_status()
+    with _acquire() as (client, api_key):
+        resp = client.post(
+            API_URL,
+            json=build_payload(
+                model,
+                system_prompt,
+                user_message,
+                max_tokens=max_tokens,
+                json_mode=json_mode,
+                image_base64=image_base64,
+                mime_type=mime_type,
+            ),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            timeout=VISION_TIMEOUT if image_base64 is not None else TEXT_TIMEOUT,
+        )
+        resp.raise_for_status()
     return parse_response(resp.json(), model)
