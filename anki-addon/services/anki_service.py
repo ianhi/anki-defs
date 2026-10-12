@@ -7,7 +7,6 @@ from any thread (Bottle's request threads, daemon threads, etc.).
 import logging
 
 import httpx
-
 from anki_defs._services import note_types as _note_types
 from anki_defs._services.ai import get_language_by_code as _get_language_by_code
 from anki_defs._services.ai import get_language_for_deck as _get_language_for_deck
