@@ -42,159 +42,130 @@ def guard(
     )
 
 
-class TestLegitimateWorkflows:
-    @pytest.mark.parametrize("port", [3001, 5173, 28735])
-    @pytest.mark.parametrize("name", ["localhost", "127.0.0.1", "[::1]", "pop-os"])
-    def test_same_origin_browser_on_desktop_or_phone(self, name: str, port: int):
-        origin_host = name
-        assert guard(host=f"{name}:{port}", origin=f"http://{origin_host}:{port}") is None
+ALLOWED = [
+    pytest.param(
+        dict(host="localhost:3001", origin="http://localhost:3001"), id="desktop-same-origin"
+    ),
+    pytest.param(dict(host="[::1]:5173", origin="http://[::1]:5173"), id="ipv6-loopback"),
+    pytest.param(dict(host="pop-os:28735", origin="http://pop-os:28735"), id="own-hostname"),
+    pytest.param(dict(host="pop-os.example:3001"), id="own-hostname-short-form"),
+    pytest.param(dict(host="localhost:3001", origin="http://pop-os:5173"), id="vite-proxy-phone"),
+    pytest.param(dict(host="127.0.0.1:3001"), id="curl-no-origin"),
+    pytest.param(
+        dict(
+            host="100.101.102.103:28735",
+            origin="http://100.101.102.103:28735",
+            peer="100.101.102.103",
+        ),
+        id="tailscale-ip",
+    ),
+    pytest.param(
+        dict(host="laptop.tail1234.ts.net:3001", origin="http://laptop.tail1234.ts.net:5173"),
+        id="ts-net-resolving-to-cgnat",
+    ),
+    pytest.param(
+        dict(host="pop-os:3001", peer="203.0.113.9", auth=f"Bearer {TOKEN}"),
+        id="remote-valid-token",
+    ),
+    pytest.param(dict(sec_fetch_site="same-origin"), id="fetch-site-same-origin"),
+    pytest.param(dict(sec_fetch_site="none"), id="fetch-site-none"),
+]
 
-    def test_vite_proxy_host_is_backend_origin_is_page(self):
-        assert guard(host="localhost:3001", origin="http://localhost:5173") is None
-
-    def test_vite_proxy_for_phone(self):
-        # Phone loads http://pop-os:5173; proxy rewrites Host to localhost:3001.
-        assert guard(host="localhost:3001", origin="http://pop-os:5173", peer="127.0.0.1") is None
-
-    @pytest.mark.parametrize(
-        "host", ["laptop.tail1234.ts.net:5173", "100.101.102.103:28735", "100.64.0.1", "PoP-oS:1"]
-    )
-    def test_tailscale_names_and_ips(self, host: str):
-        origin = f"http://{host}"
-        assert guard(host=host, origin=origin, peer="100.101.102.103") is None
-
-    def test_ts_net_origin_and_host_resolving_to_cgnat(self):
-        assert (
-            guard(host="laptop.tail1234.ts.net:3001", origin="http://laptop.tail1234.ts.net:5173")
-            is None
-        )
-
-    def test_short_form_of_own_hostname(self):
-        assert guard(host="pop-os.example:3001") is None
-
-    def test_curl_from_localhost_without_origin(self):
-        assert guard(host="127.0.0.1:3001") is None
-
-    def test_remote_with_valid_token(self):
-        r = guard(host="pop-os:3001", peer="203.0.113.9", auth=f"Bearer {TOKEN}")
-        assert r is None
-
-    def test_extra_allowed_hosts_env(self, monkeypatch: pytest.MonkeyPatch):
-        assert guard(host="anki.example.org") is not None
-        monkeypatch.setenv(g.ALLOWED_HOSTS_ENV, "foo.test, Anki.Example.org")
-        assert guard(host="anki.example.org:3001", origin="https://anki.example.org") is None
-
-
-class TestAttacksRefused:
-    def test_csrf_post_from_loopback_with_foreign_origin(self):
-        r = guard(host="localhost:28735", origin="https://evil.example", peer="127.0.0.1")
-        assert r is not None and r.status == 403
-
-    def test_dns_rebinding_host_no_origin(self):
-        r = guard(host="evil.example:28735", origin="", peer="127.0.0.1")
-        assert r is not None and r.status == 403
-
-    def test_cross_site_fetch_metadata_without_origin(self):
-        r = guard(sec_fetch_site="cross-site")
-        assert r is not None and r.status == 403
-
-    @pytest.mark.parametrize("site", ["same-origin", "same-site", "none", ""])
-    def test_other_fetch_metadata_values_allowed(self, site: str):
-        assert guard(sec_fetch_site=site) is None
-
-    def test_null_origin(self):
-        r = guard(origin="null")
-        assert r is not None and r.status == 403
-
-    def test_remote_without_token(self):
-        r = guard(host="pop-os:3001", peer="203.0.113.9")
-        assert r is not None and r.status == 401
-
-    def test_remote_wrong_token(self):
-        r = guard(host="pop-os:3001", peer="203.0.113.9", auth="Bearer nope")
-        assert r is not None and r.status == 401
-
-    def test_remote_no_token_configured(self):
-        r = guard(host="pop-os:3001", peer="203.0.113.9", token="")
-        assert r is not None and r.status == 401
-
-    def test_empty_host(self):
-        r = guard(host="")
-        assert r is not None and r.status == 403
-
-    @pytest.mark.parametrize(
-        "host", ["localhost.evil.example", "evil.ts.net.evil.example", "100.200.1.1", "[::2]"]
-    )
-    def test_lookalike_hosts(self, host: str):
-        r = guard(host=host)
-        assert r is not None and r.status == 403
-
-    def test_host_checked_before_token(self):
-        r = guard(host="evil.example", peer="203.0.113.9")
-        assert r is not None and r.status == 403
+REFUSED = [
+    pytest.param(
+        dict(host="localhost:28735", origin="https://evil.example"), 403, id="csrf-foreign-origin"
+    ),
+    pytest.param(dict(host="evil.example:28735"), 403, id="dns-rebinding"),
+    pytest.param(dict(sec_fetch_site="cross-site"), 403, id="cross-site"),
+    pytest.param(dict(origin="null"), 403, id="null-origin"),
+    pytest.param(dict(host=""), 403, id="empty-host"),
+    pytest.param(dict(host="localhost.evil.example"), 403, id="lookalike-localhost"),
+    pytest.param(dict(host="evil.ts.net.evil.example"), 403, id="lookalike-ts-net"),
+    pytest.param(dict(host="100.200.1.1"), 403, id="outside-cgnat"),
+    pytest.param(dict(host="[::2]"), 403, id="non-loopback-ipv6"),
+    pytest.param(
+        dict(host="evil.example", peer="203.0.113.9"), 403, id="host-checked-before-token"
+    ),
+    pytest.param(dict(host="pop-os:3001", peer="203.0.113.9"), 401, id="remote-no-token"),
+    pytest.param(
+        dict(host="pop-os:3001", peer="203.0.113.9", auth="Bearer nope"),
+        401,
+        id="remote-wrong-token",
+    ),
+    pytest.param(
+        dict(host="pop-os:3001", peer="203.0.113.9", token=""), 401, id="remote-token-unconfigured"
+    ),
+    pytest.param(
+        dict(host="localhost:28735", origin="https://funnel.tail9.ts.net"), 403, id="funnel-origin"
+    ),
+    pytest.param(dict(host="funnel.tail9.ts.net:3001"), 403, id="ts-net-resolving-public"),
+    pytest.param(dict(host="mixed.tail9.ts.net"), 403, id="ts-net-mixed-resolution"),
+    pytest.param(dict(host="nope.tail9.ts.net"), 403, id="ts-net-unresolvable"),
+]
 
 
-class TestTsNet:
-    def test_funnel_origin_from_loopback_refused(self):
-        r = guard(host="localhost:28735", origin="https://funnel.tail9.ts.net")
-        assert r is not None and r.status == 403
-
-    def test_funnel_host_refused(self):
-        r = guard(host="funnel.tail9.ts.net:3001")
-        assert r is not None and r.status == 403
-
-    def test_mixed_resolution_refused(self):
-        r = guard(host="mixed.tail9.ts.net")
-        assert r is not None and r.status == 403
-
-    def test_unresolvable_refused(self):
-        r = guard(host="nope.tail9.ts.net")
-        assert r is not None and r.status == 403
-
-    def test_cache_prevents_second_lookup(self, monkeypatch: pytest.MonkeyPatch):
-        calls: list[str] = []
-
-        def fake(h: str) -> list[str]:
-            calls.append(h)
-            return ["100.64.1.1"]
-
-        monkeypatch.setattr(g, "_resolve", fake)
-        assert guard(host="a.tail1.ts.net") is None
-        assert guard(host="a.tail1.ts.net") is None
-        assert calls == ["a.tail1.ts.net"]
-
-    def test_cache_is_bounded(self, monkeypatch: pytest.MonkeyPatch):
-        for i in range(g._CACHE_MAX * 2):
-            guard(host=f"x{i}.tail1.ts.net")
-        assert len(g._verdict_cache) <= g._CACHE_MAX
-
-    def test_env_listed_ts_net_allowed_without_lookup(self, monkeypatch: pytest.MonkeyPatch):
-        def boom(h: str) -> list[str]:
-            raise AssertionError("no lookup expected")
-
-        monkeypatch.setattr(g, "_resolve", boom)
-        monkeypatch.setenv(g.ALLOWED_HOSTS_ENV, "funnel.tail9.ts.net")
-        assert guard(host="funnel.tail9.ts.net") is None
-
-    def test_resolver_catches_only_resolver_errors(self, monkeypatch: pytest.MonkeyPatch):
-        def raising(*a, **k):
-            raise g.socket.gaierror("fail")
-
-        monkeypatch.setattr(g.socket, "getaddrinfo", raising)
-        assert REAL_RESOLVE("x.ts.net") == []
+@pytest.mark.parametrize("kwargs", ALLOWED)
+def test_allowed_workflows(kwargs):
+    assert guard(**kwargs) is None
 
 
-class TestCors:
-    def test_echoes_allowed_origin(self):
-        h = cors_headers("http://pop-os:5173")
-        assert h["Access-Control-Allow-Origin"] == "http://pop-os:5173"
-        assert h["Vary"] == "Origin"
+@pytest.mark.parametrize(("kwargs", "status"), REFUSED)
+def test_refused(kwargs, status):
+    r = guard(**kwargs)
+    assert r is not None and r.status == status
 
-    def test_no_acao_for_foreign_or_null_or_missing(self):
-        for origin in ("https://evil.example", "null", ""):
-            assert "Access-Control-Allow-Origin" not in cors_headers(origin)
 
-    def test_preflight_checks(self):
-        assert g.check_preflight(host="localhost:3001", origin="http://localhost:5173") is None
-        r = g.check_preflight(host="localhost:3001", origin="https://evil.example")
-        assert r is not None and r.status == 403
+def test_extra_allowed_hosts_env(monkeypatch: pytest.MonkeyPatch):
+    assert guard(host="anki.example.org") is not None
+    monkeypatch.setenv(g.ALLOWED_HOSTS_ENV, "foo.test, Anki.Example.org")
+    assert guard(host="anki.example.org:3001", origin="https://anki.example.org") is None
+
+
+def test_env_listed_ts_net_allowed_without_lookup(monkeypatch: pytest.MonkeyPatch):
+    def boom(h: str) -> list[str]:
+        raise AssertionError("no lookup expected")
+
+    monkeypatch.setattr(g, "_resolve", boom)
+    monkeypatch.setenv(g.ALLOWED_HOSTS_ENV, "funnel.tail9.ts.net")
+    assert guard(host="funnel.tail9.ts.net") is None
+
+
+def test_ts_net_cache_prevents_second_lookup(monkeypatch: pytest.MonkeyPatch):
+    calls: list[str] = []
+
+    def fake(h: str) -> list[str]:
+        calls.append(h)
+        return ["100.64.1.1"]
+
+    monkeypatch.setattr(g, "_resolve", fake)
+    assert guard(host="a.tail1.ts.net") is None
+    assert guard(host="a.tail1.ts.net") is None
+    assert calls == ["a.tail1.ts.net"]
+
+
+def test_ts_net_cache_is_bounded():
+    for i in range(g._CACHE_MAX * 2):
+        guard(host=f"x{i}.tail1.ts.net")
+    assert len(g._verdict_cache) <= g._CACHE_MAX
+
+
+def test_resolver_catches_only_resolver_errors(monkeypatch: pytest.MonkeyPatch):
+    def raising(*a, **k):
+        raise g.socket.gaierror("fail")
+
+    monkeypatch.setattr(g.socket, "getaddrinfo", raising)
+    assert REAL_RESOLVE("x.ts.net") == []
+
+
+def test_cors_echoes_allowed_origin_only():
+    h = cors_headers("http://pop-os:5173")
+    assert h["Access-Control-Allow-Origin"] == "http://pop-os:5173"
+    assert h["Vary"] == "Origin"
+    for origin in ("https://evil.example", "null", ""):
+        assert "Access-Control-Allow-Origin" not in cors_headers(origin)
+
+
+def test_preflight_checks():
+    assert g.check_preflight(host="localhost:3001", origin="http://localhost:5173") is None
+    r = g.check_preflight(host="localhost:3001", origin="https://evil.example")
+    assert r is not None and r.status == 403

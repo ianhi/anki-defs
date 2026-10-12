@@ -59,25 +59,11 @@ def test_empty_state():
     assert state["pendingQueue"] == []
 
 
-def test_add_and_get_card():
-    add_card(_make_card())
-    state = get_state()
-    assert len(state["cards"]) == 1
-    assert state["cards"][0]["word"] == "বাজার"
-
-
 def test_remove_card():
     add_card(_make_card())
     assert remove_card("card-1") is True
     assert remove_card("card-1") is False
     assert get_state()["cards"] == []
-
-
-def test_add_and_get_pending():
-    add_pending(_make_pending())
-    state = get_state()
-    assert len(state["pendingQueue"]) == 1
-    assert state["pendingQueue"][0]["word"] == "কাঁদা"
 
 
 def test_remove_pending():

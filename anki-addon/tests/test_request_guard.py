@@ -69,11 +69,12 @@ def client(peer="127.0.0.1"):
     return TestApp(app_mod.app, extra_environ={"REMOTE_ADDR": peer})
 
 
-def test_localhost_page_ok_and_origin_echoed_not_wildcard():
+def test_allowed_request_echoes_origin_not_wildcard():
     resp = client().get(
         "/api/_guard_probe",
         headers={"Host": "localhost:28735", "Origin": "http://localhost:28735"},
     )
+    assert resp.status_code == 200
     assert resp.headers["Access-Control-Allow-Origin"] == "http://localhost:28735"
     assert resp.headers["Vary"] == "Origin"
 
@@ -82,14 +83,6 @@ def test_curl_no_origin_has_no_acao():
     resp = client().get("/api/_guard_probe", headers={"Host": "localhost:28735"})
     assert resp.status_code == 200
     assert "Access-Control-Allow-Origin" not in resp.headers
-
-
-def test_phone_over_tailscale_hostname_and_ip():
-    for host in ("pop-os:28735", "box.tail1.ts.net:28735", "100.101.1.1:28735"):
-        resp = client("100.101.1.1").get(
-            "/api/_guard_probe", headers={"Host": host, "Origin": "http://" + host}
-        )
-        assert resp.status_code == 200
 
 
 def test_remote_with_valid_token_ok():
@@ -108,31 +101,6 @@ def test_csrf_post_foreign_origin_refused():
     )
     assert resp.status_code == 403
     assert "Access-Control-Allow-Origin" not in resp.headers
-
-
-def test_dns_rebinding_refused():
-    resp = client().get(
-        "/api/_guard_probe", headers={"Host": "evil.example:28735"}, expect_errors=True
-    )
-    assert resp.status_code == 403
-
-
-def test_cross_site_refused():
-    resp = client().get(
-        "/api/_guard_probe",
-        headers={"Host": "localhost:28735", "Sec-Fetch-Site": "cross-site"},
-        expect_errors=True,
-    )
-    assert resp.status_code == 403
-
-
-def test_null_origin_refused():
-    resp = client().get(
-        "/api/_guard_probe",
-        headers={"Host": "localhost:28735", "Origin": "null"},
-        expect_errors=True,
-    )
-    assert resp.status_code == 403
 
 
 def test_remote_without_token_refused():

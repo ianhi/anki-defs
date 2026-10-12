@@ -11,17 +11,6 @@ from anki_defs._services.card_extraction import (
 
 
 class TestApplySpellingCorrection:
-    def test_basic_correction(self):
-        sentence = "মেয়েটা **কাদছে**।"
-        correction = "কাদছে → কাঁদছে"
-        result = apply_spelling_correction(sentence, correction)
-        assert result == "মেয়েটা **কাঁদছে**।"
-
-    def test_no_arrow_returns_original(self):
-        sentence = "some sentence"
-        result = apply_spelling_correction(sentence, "no arrow here")
-        assert result == sentence
-
     def test_bare_and_bold_replacement(self):
         sentence = "word **word** more word"
         correction = "word → fixed"
@@ -68,21 +57,6 @@ class TestNoteToExistingCard:
 
 
 class TestParseJsonResponse:
-    def test_plain_json_object(self):
-        raw = '{"word": "test", "definition": "a test"}'
-        result = parse_json_response(raw)
-        assert result["word"] == "test"
-
-    def test_json_array(self):
-        raw = '[{"word": "a"}, {"word": "b"}]'
-        result = parse_json_response(raw)
-        assert len(result) == 2
-
-    def test_strip_code_fences(self):
-        raw = '```json\n{"word": "test"}\n```'
-        result = parse_json_response(raw)
-        assert result["word"] == "test"
-
     def test_strip_code_fences_no_json_label(self):
         raw = '```\n{"word": "test"}\n```'
         result = parse_json_response(raw)

@@ -12,25 +12,21 @@ from anki_defs.services.card_extraction import (
 
 
 class TestValidateCardResponses:
-    def test_single_object(self):
-        cards = validate_card_responses({"word": "বাজার", "definition": "market"})
-        assert len(cards) == 1
-        assert cards[0]["word"] == "বাজার"
-
     def test_array(self):
-        cards = validate_card_responses([
-            {"word": "বাজার", "definition": "market"},
-            {"word": "মাছ", "definition": "fish"},
-        ])
+        cards = validate_card_responses(
+            [
+                {"word": "বাজার", "definition": "market"},
+                {"word": "মাছ", "definition": "fish"},
+            ]
+        )
         assert len(cards) == 2
 
-    def test_missing_word_raises(self):
+    @pytest.mark.parametrize(
+        "card", [{"definition": "market"}, {"word": "  ", "definition": "market"}]
+    )
+    def test_missing_or_blank_word_raises(self, card):
         with pytest.raises(ValueError, match="missing"):
-            validate_card_responses({"definition": "market"})
-
-    def test_empty_word_raises(self):
-        with pytest.raises(ValueError, match="missing"):
-            validate_card_responses({"word": "  ", "definition": "market"})
+            validate_card_responses(card)
 
     def test_non_object_raises(self):
         with pytest.raises(ValueError, match="expected object"):
@@ -43,10 +39,12 @@ class TestValidateCardResponses:
         assert cards[0]["exampleSentence"] == ""
 
     def test_spelling_correction_preserved(self):
-        cards = validate_card_responses({
-            "word": "কাঁদা",
-            "spellingCorrection": "কাদা → কাঁদা",
-        })
+        cards = validate_card_responses(
+            {
+                "word": "কাঁদা",
+                "spellingCorrection": "কাদা → কাঁদা",
+            }
+        )
         assert cards[0]["spellingCorrection"] == "কাদা → কাঁদা"
 
 
@@ -66,27 +64,43 @@ class TestApplySpellingCorrection:
 
 class TestBuildCardPreviews:
     def test_new_word(self):
-        cards = [{"word": "বাজার", "definition": "market", "nativeDefinition": "",
-                  "exampleSentence": "test", "sentenceTranslation": "test"}]
+        cards = [
+            {
+                "word": "বাজার",
+                "definition": "market",
+                "nativeDefinition": "",
+                "exampleSentence": "test",
+                "sentenceTranslation": "test",
+            }
+        ]
         previews = build_card_previews(cards, "Bangla", {})
         assert len(previews) == 1
         assert previews[0]["alreadyExists"] is False
 
     def test_existing_word(self):
-        cards = [{"word": "বাজার", "definition": "market", "nativeDefinition": "",
-                  "exampleSentence": "test", "sentenceTranslation": "test"}]
+        cards = [
+            {
+                "word": "বাজার",
+                "definition": "market",
+                "nativeDefinition": "",
+                "exampleSentence": "test",
+                "sentenceTranslation": "test",
+            }
+        ]
         anki_results = {"বাজার": {"noteId": 42, "fields": {}, "tags": [], "modelName": ""}}
         previews = build_card_previews(cards, "Bangla", anki_results)
         assert previews[0]["alreadyExists"] is True
 
     def test_spelling_correction_applied(self):
-        cards = [{
-            "word": "কাঁদা",
-            "definition": "to cry",
-            "nativeDefinition": "",
-            "exampleSentence": "সে **কাদছে**।",
-            "sentenceTranslation": "She is crying.",
-            "spellingCorrection": "কাদছে → কাঁদছে",
-        }]
+        cards = [
+            {
+                "word": "কাঁদা",
+                "definition": "to cry",
+                "nativeDefinition": "",
+                "exampleSentence": "সে **কাদছে**।",
+                "sentenceTranslation": "She is crying.",
+                "spellingCorrection": "কাদছে → কাঁদছে",
+            }
+        ]
         previews = build_card_previews(cards, "Bangla", {})
         assert "কাঁদছে" in previews[0]["exampleSentence"]

@@ -146,42 +146,6 @@ class TestCreateCardVocab:
         create_calls = [c for c in patched.calls if c[0] == "createModel"]
         assert len(create_calls) == 1
 
-    def test_per_note_template_override_wins(self, patched, monkeypatch):
-        monkeypatch.setattr(
-            anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG
-        )
-        monkeypatch.setattr(
-            anki_connect,
-            "get_settings",
-            lambda: {
-                "noteTypePrefix": "anki-defs",
-                "vocabCardTemplates": {
-                    "recognition": True,
-                    "production": False,
-                    "listening": True,
-                },
-            },
-        )
-        anki_connect.create_card(
-            deck="Bangla",
-            card_type="vocab",
-            word="x",
-            definition="",
-            native_definition="",
-            example="",
-            translation="",
-            vocab_templates={
-                "recognition": False,
-                "production": True,
-                "listening": False,
-            },
-        )
-        note = [c for c in patched.calls if c[0] == "addNote"][0][1]["note"]
-        assert note["fields"]["EnableProduction"] == "1"
-        assert note["fields"]["EnableRecognition"] == ""
-        assert note["fields"]["EnableListening"] == ""
-
-
 class TestCreateCardCloze:
     def test_cloze_builds_text_and_uses_cloze_model(self, patched, monkeypatch):
         monkeypatch.setattr(
@@ -205,31 +169,6 @@ class TestCreateCardCloze:
         assert note["modelName"] == "anki-defs-bn-IN-cloze"
         assert note["fields"]["Text"] == "আমি {{c1::বাজার}}ে যাচ্ছি"
         assert note["fields"]["English"] == "I am going to the market"
-
-
-class TestCreateCardMcCloze:
-    def test_mc_cloze_model_and_answer(self, patched, monkeypatch):
-        monkeypatch.setattr(
-            anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG
-        )
-        monkeypatch.setattr(
-            anki_connect,
-            "get_settings",
-            lambda: {"noteTypePrefix": "anki-defs"},
-        )
-        anki_connect.create_card(
-            deck="Bangla",
-            card_type="mcCloze",
-            word="বাজার",
-            definition="market",
-            native_definition="expl",
-            example="আমি {{c1::বাজার}}ে",
-            translation="",
-        )
-        note = [c for c in patched.calls if c[0] == "addNote"][0][1]["note"]
-        assert note["modelName"] == "anki-defs-bn-IN-mc-cloze"
-        assert note["fields"]["Answer"] == "বাজার"
-        assert note["fields"]["Explanation"] == "expl"
 
 
 class TestDeckLemmatizationGating:

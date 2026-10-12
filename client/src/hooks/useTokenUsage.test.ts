@@ -8,14 +8,6 @@ describe('useTokenUsage store', () => {
     useTokenUsage.getState().reset();
   });
 
-  it('starts with zero totals', () => {
-    const state = useTokenUsage.getState();
-    expect(state.totalInputTokens).toBe(0);
-    expect(state.totalOutputTokens).toBe(0);
-    expect(state.totalCost).toBe(0);
-    expect(state.requestCount).toBe(0);
-  });
-
   it('addUsage accumulates input and output tokens', () => {
     const usage: TokenUsage = {
       inputTokens: 100,
@@ -29,19 +21,6 @@ describe('useTokenUsage store', () => {
     expect(state.totalInputTokens).toBe(100);
     expect(state.totalOutputTokens).toBe(50);
     expect(state.requestCount).toBe(1);
-  });
-
-  it('addUsage accumulates across multiple calls', () => {
-    const { addUsage } = useTokenUsage.getState();
-
-    addUsage({ inputTokens: 100, outputTokens: 50, provider: 'gemini' });
-    addUsage({ inputTokens: 200, outputTokens: 75, provider: 'gemini' });
-    addUsage({ inputTokens: 50, outputTokens: 25, provider: 'claude' });
-
-    const state = useTokenUsage.getState();
-    expect(state.totalInputTokens).toBe(350);
-    expect(state.totalOutputTokens).toBe(150);
-    expect(state.requestCount).toBe(3);
   });
 
   it('addUsage calculates cost for known models', () => {

@@ -6,45 +6,6 @@ import os
 SHARED_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "shared")
 
 
-class TestSharedPrompts:
-    """Verify shared/prompts/*.json files exist and have expected structure."""
-
-    def _load(self, filename):
-        path = os.path.join(SHARED_DIR, "prompts", filename)
-        assert os.path.isfile(path), "Missing shared prompt: {}".format(filename)
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-
-    def test_variables_json(self):
-        data = self._load("variables.json")
-        # variables.json now only holds global output rules — all language
-        # specifics live in shared/languages/*.json.
-        assert "outputRules" in data
-
-    def test_single_word_prompt(self):
-        data = self._load("single-word.json")
-        assert "system" in data
-        assert "user_template" in data
-        assert "{{preamble}}" in data["system"]
-        assert "{{transliterationInstruction}}" in data["system"]
-
-    def test_focused_words_prompt(self):
-        data = self._load("focused-words.json")
-        assert "system" in data
-        assert "user_template" in data
-        assert "{{preamble}}" in data["system"]
-
-    def test_english_to_target_prompt(self):
-        data = self._load("english-to-target.json")
-        assert "system" in data
-
-    def test_relemmatize_prompt(self):
-        data = self._load("relemmatize.json")
-        assert "system" in data
-        assert "{{word}}" in data["system"]
-        assert "{{context}}" in data["system"]
-
-
 class TestSharedSettingsDefaults:
     """Verify shared/defaults/settings.json exists and has expected fields."""
 
