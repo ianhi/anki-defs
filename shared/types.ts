@@ -572,6 +572,10 @@ export interface TokenUsage {
   outputTokens: number;
   provider: AIProvider;
   model?: string;
+  /** USD cost computed server-side; null when the model is unpriced. Absent on older payloads. */
+  cost?: number | null;
+  /** False when the model has no pricing data and the provider reported no cost (cost is null, not $0). */
+  priced?: boolean;
 }
 
 // Platform detection

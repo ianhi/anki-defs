@@ -68,5 +68,5 @@ Two-stage pipeline for creating cloze cards from textbook exercise photos.
 
 ## Other
 
-- `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model
+- `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model. Server-produced usage (from the metered gateway) also carries optional `cost` (USD, `null` when unpriced) and `priced` (`false` = model not in pricing data and provider reported no cost; clients show "—", never $0).
 - `PlatformInfo` -- `{ platform: 'web' | 'anki-addon', ankiAvailable?, hasPermission? }`
