@@ -6,7 +6,7 @@
   "showTransliteration": false,
   "leftHanded": false,
   "openRouterApiKey": "",
-  "openRouterModel": "google/gemini-2.5-flash",
+  "openRouterModel": "deepseek/deepseek-v3.2",
   "defaultDeck": "Bangla",
   "ankiConnectUrl": "http://localhost:8765",
   "apiToken": "",

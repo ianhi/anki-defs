@@ -14,7 +14,7 @@ import { LanguageDropdown } from './LanguageDropdown';
 
 const DEFAULT_MODELS: Record<string, string> = {
   gemini: 'gemini-2.5-flash',
-  openrouter: 'google/gemini-2.5-flash',
+  openrouter: 'deepseek/deepseek-v3.2',
 };
 
 function getDefaultModelLabel(provider: AIProvider): string {

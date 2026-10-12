@@ -385,14 +385,18 @@ export const GEMINI_MODELS: ModelOption[] = [
   { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
 ];
 
+// Bengali-appropriate picks, ordered by benchmark evidence:
+// DeepSeek V3.2 (85.2 bn) and MiniMax-M2.5 (85.7 bn) have recorded Bengali scores;
+// Gemini 3.5 Flash is top-3 on the Kaggle Bengali leaderboard; Gemma 4 31B is strong
+// on multilingual but Bengali-unverified; Haiku 5.5 unverified for Bengali.
 export const OPENROUTER_MODELS: ModelOption[] = [
-  { value: 'google/gemini-3-flash-preview', label: 'Gemini 3 Flash' },
-  { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { value: 'openai/gpt-4.1-nano', label: 'GPT-4.1 Nano' },
-  { value: 'openai/gpt-4.1-mini', label: 'GPT-4.1 Mini' },
-  { value: 'meta-llama/llama-4-maverick:free', label: 'Llama 4 Maverick (Free)' },
-  { value: 'mistralai/mistral-small-3.1-24b-instruct:free', label: 'Mistral Small 3.1 (Free)' },
   { value: 'deepseek/deepseek-v3.2', label: 'DeepSeek V3.2' },
+  { value: 'minimax/minimax-m2.5', label: 'MiniMax M2.5' },
+  { value: 'google/gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
+  { value: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+  { value: 'google/gemma-4-31b-it', label: 'Gemma 4 31B' },
+  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)' },
+  { value: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
 ];
 
 // Pricing per million tokens (input/output) in USD

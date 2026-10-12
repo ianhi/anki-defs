@@ -22,7 +22,7 @@ def _get_config() -> tuple[httpx.Client, str, str]:
     key = settings.get("openRouterApiKey", "")
     if not key:
         raise ValueError("OpenRouter API key not configured")
-    model = settings.get("openRouterModel", "google/gemini-2.5-flash")
+    model = settings.get("openRouterModel", "deepseek/deepseek-v3.2")
     if _client is None:
         log.debug("Creating client (key ends ...%s)", key[-4:])
         _client = httpx.Client(timeout=60.0)
