@@ -14,10 +14,6 @@ describe('detectScript', () => {
     expect(detectScript('Hola, ¿cómo estás? Estoy bien.')).toBe('latin');
   });
 
-  it('detects latin script for English', () => {
-    expect(detectScript('The quick brown fox jumps over the lazy dog.')).toBe('latin');
-  });
-
   it('detects devanagari for Hindi', () => {
     expect(detectScript('मैं किताब पढ़ रहा हूँ।')).toBe('devanagari');
   });

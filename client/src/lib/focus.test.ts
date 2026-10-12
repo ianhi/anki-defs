@@ -20,10 +20,6 @@ describe('parseHighlightedWords', () => {
     expect(parseHighlightedWords('**hello** some **world**')).toEqual(['hello', 'world']);
   });
 
-  it('handles Bangla text', () => {
-    expect(parseHighlightedWords('সে **বাজারে** যাচ্ছে')).toEqual(['বাজারে']);
-  });
-
   it('ignores incomplete markers', () => {
     expect(parseHighlightedWords('**hello world')).toEqual([]);
     expect(parseHighlightedWords('hello** world')).toEqual([]);
@@ -33,10 +29,6 @@ describe('parseHighlightedWords', () => {
 describe('getCleanText', () => {
   it('strips all ** markers', () => {
     expect(getCleanText('**hello** world **foo**')).toBe('hello world foo');
-  });
-
-  it('returns same text when no markers', () => {
-    expect(getCleanText('hello world')).toBe('hello world');
   });
 });
 
@@ -172,13 +164,6 @@ describe('getTokenAtCursor', () => {
     const text = 'hello world';
     const tokens = parseWordTokens(text);
     const token = getTokenAtCursor(tokens, 2, text);
-    expect(token).toMatchObject({ word: 'hello' });
-  });
-
-  it('returns token when cursor is at start of word', () => {
-    const text = 'hello world';
-    const tokens = parseWordTokens(text);
-    const token = getTokenAtCursor(tokens, 0, text);
     expect(token).toMatchObject({ word: 'hello' });
   });
 

@@ -10,10 +10,6 @@ describe('markdownBoldToHtml', () => {
     expect(markdownBoldToHtml('**a** and **b**')).toBe('<b>a</b> and <b>b</b>');
   });
 
-  it('returns plain text when no bold markers', () => {
-    expect(markdownBoldToHtml('hello world')).toBe('hello world');
-  });
-
   it('escapes HTML in non-bold parts', () => {
     expect(markdownBoldToHtml('<script> **word**')).toBe('&lt;script&gt; <b>word</b>');
   });

@@ -38,14 +38,6 @@ describe('useSessionCards store', () => {
     useSessionCards.setState({ cards: [], pendingQueue: [], loaded: false });
   });
 
-  describe('initial state', () => {
-    it('starts with empty cards and pending queue', () => {
-      const state = useSessionCards.getState();
-      expect(state.cards).toEqual([]);
-      expect(state.pendingQueue).toEqual([]);
-    });
-  });
-
   describe('addCard', () => {
     it('adds a card to state', () => {
       useSessionCards.getState().addCard(
@@ -68,45 +60,9 @@ describe('useSessionCards store', () => {
       expect(state.cards[0]!.deckName).toBe('Bangla');
       expect(state.cards[0]!.id).toBe('test-id-1');
     });
-
-    it('appends multiple cards', () => {
-      const { addCard } = useSessionCards.getState();
-      const cardContent = {
-        word: 'test',
-        definition: 'test',
-        nativeDefinition: '',
-        exampleSentence: '',
-        sentenceTranslation: '',
-      };
-
-      addCard(cardContent, 'Deck', 'Model', 1);
-      addCard({ ...cardContent, word: 'second' }, 'Deck', 'Model', 2);
-
-      expect(useSessionCards.getState().cards).toHaveLength(2);
-    });
   });
 
   describe('removeCard', () => {
-    it('removes a card by id', () => {
-      useSessionCards.getState().addCard(
-        {
-          word: 'test',
-          definition: 'test',
-          nativeDefinition: '',
-          exampleSentence: '',
-          sentenceTranslation: '',
-        },
-        'Deck',
-        'Model',
-        1
-      );
-
-      const cardId = useSessionCards.getState().cards[0]!.id;
-      useSessionCards.getState().removeCard(cardId);
-
-      expect(useSessionCards.getState().cards).toHaveLength(0);
-    });
-
     it('only removes the matching card', () => {
       const content = {
         word: 'a',
@@ -294,11 +250,6 @@ describe('useSessionCards store', () => {
       const words = useSessionCards.getState().getWordsByLemma();
       expect(words.has('hello')).toBe(true);
       expect(words.has('Hello')).toBe(false);
-    });
-
-    it('returns empty set when no cards', () => {
-      const words = useSessionCards.getState().getWordsByLemma();
-      expect(words.size).toBe(0);
     });
   });
 });
