@@ -36,7 +36,7 @@
 - `useChat.ts` -- Chat state + SSE streaming + input draft persistence (Zustand + persist)
 - `useAnki.ts` -- TanStack Query hooks for Anki API calls (sync invalidates all queries), `useLanguages()` for language list
 - `useSettings.ts` -- Zustand settings store (persisted)
-- `useSessionCards.ts` -- Session card tracking + pending queue
+- `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
 - `useTokenUsage.ts` -- Token/cost accumulation
 - `usePlatform.ts` -- Platform detection (web / anki-addon)
 
@@ -47,6 +47,7 @@
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
 - `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
+- `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)` + `failedIds`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).
 - `noteVerification.ts` -- Pure outcome mapping for "does this note still exist in Anki": `exists` / `missing` (only HTTP 404 with the exact server body `Note not found`) / `unknown` (every other error, network failure, timeout, abort). `CardPreview` removes a session card only on `missing`; `unknown` shows an amber "Added" badge and changes nothing. Used via `ankiApi.verifyNote`.
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages.

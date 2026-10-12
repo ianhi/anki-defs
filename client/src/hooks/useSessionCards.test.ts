@@ -30,12 +30,13 @@ vi.mock('@/lib/utils', () => ({
 
 // Import after mocks are set up
 const { useSessionCards } = await import('./useSessionCards');
+const { sessionApi } = await import('@/lib/api');
 
 describe('useSessionCards store', () => {
   beforeEach(() => {
     idCounter = 0;
     // Reset store state
-    useSessionCards.setState({ cards: [], pendingQueue: [], loaded: false });
+    useSessionCards.setState({ cards: [], pendingQueue: [], loaded: false, ops: [], seq: 0 });
   });
 
   describe('addCard', () => {
@@ -251,5 +252,110 @@ describe('useSessionCards store', () => {
       expect(words.has('hello')).toBe(true);
       expect(words.has('Hello')).toBe(false);
     });
+  });
+});
+
+describe('refresh vs unconfirmed local changes', () => {
+  const content = {
+    word: 'w',
+    definition: 'd',
+    nativeDefinition: '',
+    exampleSentence: '',
+    sentenceTranslation: '',
+  };
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const never = () => new Promise<never>(() => {});
+  const store = () => useSessionCards.getState();
+
+  beforeEach(() => {
+    useSessionCards.setState({ cards: [], pendingQueue: [], loaded: false, ops: [], seq: 0 });
+    vi.mocked(sessionApi.addCard).mockClear();
+    vi.mocked(sessionApi.addCard).mockResolvedValue(undefined as never);
+    vi.mocked(sessionApi.removeCard).mockResolvedValue(undefined as never);
+  });
+
+  it('keeps a card whose add is still in flight when a stale snapshot arrives', async () => {
+    vi.mocked(sessionApi.addCard).mockImplementationOnce(never);
+    store().addCard(content, 'D', 'M', 1);
+    vi.mocked(sessionApi.getState).mockResolvedValueOnce({ cards: [], pendingQueue: [] });
+
+    await store().fetchState();
+
+    expect(store().cards).toHaveLength(1);
+  });
+
+  it('keeps a card added and confirmed while the fetch was in flight', async () => {
+    let resolveFetch!: (v: { cards: never[]; pendingQueue: never[] }) => void;
+    vi.mocked(sessionApi.getState).mockImplementationOnce(
+      () => new Promise((r) => (resolveFetch = r))
+    );
+    const fetching = store().fetchState();
+    store().addCard(content, 'D', 'M', 1);
+    await flush(); // add confirmed before the (older) snapshot lands
+    resolveFetch({ cards: [], pendingQueue: [] });
+    await fetching;
+
+    expect(store().cards).toHaveLength(1);
+  });
+
+  it('keeps a card hidden while its removal is in flight', async () => {
+    store().addCard(content, 'D', 'M', 1);
+    await flush();
+    const card = store().cards[0]!;
+    vi.mocked(sessionApi.removeCard).mockImplementationOnce(never);
+    store().removeCard(card.id);
+    vi.mocked(sessionApi.getState).mockResolvedValueOnce({ cards: [card], pendingQueue: [] });
+
+    await store().fetchState();
+
+    expect(store().cards).toEqual([]);
+  });
+
+  it('drops confirmed changes once a later snapshot reflects them', async () => {
+    store().addCard(content, 'D', 'M', 1);
+    await flush();
+    const card = store().cards[0]!;
+    vi.mocked(sessionApi.getState).mockResolvedValueOnce({ cards: [card], pendingQueue: [] });
+
+    await store().fetchState();
+
+    expect(store().ops).toEqual([]);
+    expect(store().cards).toEqual([card]);
+  });
+
+  it('keeps a failed add visible and lets the user retry it', async () => {
+    vi.mocked(sessionApi.addCard).mockRejectedValueOnce(new Error('offline'));
+    store().addCard(content, 'D', 'M', 1);
+    await flush();
+    const id = store().cards[0]!.id;
+    vi.mocked(sessionApi.getState).mockResolvedValueOnce({ cards: [], pendingQueue: [] });
+    await store().fetchState();
+
+    expect(store().cards).toHaveLength(1);
+    expect(store().ops[0]!.status).toBe('failed');
+    expect(sessionApi.addCard).toHaveBeenCalledTimes(1); // no automatic retry
+
+    store().retrySave(id);
+    await flush();
+
+    expect(sessionApi.addCard).toHaveBeenCalledTimes(2);
+    expect(store().ops[0]!.status).toBe('settled');
+  });
+
+  it('shows a card again, flagged, when its removal fails, and retry removes it', async () => {
+    store().addCard(content, 'D', 'M', 1);
+    await flush();
+    const id = store().cards[0]!.id;
+    vi.mocked(sessionApi.removeCard).mockRejectedValueOnce(new Error('offline'));
+    store().removeCard(id);
+    await flush();
+
+    expect(store().cards.map((c) => c.id)).toEqual([id]);
+    expect(store().ops.find((o) => o.item.id === id)!.status).toBe('failed');
+
+    store().retrySave(id);
+    await flush();
+
+    expect(store().cards).toEqual([]);
   });
 });
