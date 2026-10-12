@@ -257,12 +257,13 @@ return it. 429 stays reserved for circuit-breaker trips.
 
 The `/api/chat/stream` endpoint sends discriminated union events (`SSEEvent` in `shared/types.ts`):
 
-| `type`         | `data`        | Description                               |
-| -------------- | ------------- | ----------------------------------------- |
-| `card_preview` | `CardPreview` | Card preview with duplicate status        |
-| `usage`        | `TokenUsage`  | Token usage and cost data                 |
-| `done`         | `null`        | Stream complete                           |
-| `error`        | `string`      | Error message (shown in assistant bubble) |
+| `type`         | `data`              | Description                                                                                                                                         |
+| -------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card_preview` | `CardPreview`       | Card preview with duplicate status                                                                                                                  |
+| `not_found`    | `{ word, message }` | Model set `meaningFound: false` (no such word / no natural equivalent): no card is produced, `message` is shown in place of the card (not an error) |
+| `usage`        | `TokenUsage`        | Token usage and cost data                                                                                                                           |
+| `done`         | `null`              | Stream complete                                                                                                                                     |
+| `error`        | `string`            | Error message (shown in assistant bubble)                                                                                                           |
 
 The comprehensibility SSE (`/api/anki/comprehensibility`) additionally emits
 `cache_check`, and `circuit_open` (data = the breaker's actionable `notice`

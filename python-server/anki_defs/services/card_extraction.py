@@ -17,7 +17,9 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
         if not isinstance(item, dict):
             raise ValueError(f"Card {i}: expected object, got {type(item).__name__}")
         word = str(item.get("word", "")).strip()
-        if not word:
+        # The model may omit meaningFound; only an explicit false means "not found".
+        found = item.get("meaningFound") is not False
+        if not word and found:
             raise ValueError(f'Card {i}: missing "word" field')
         card: dict[str, Any] = {
             "word": word,
@@ -26,11 +28,39 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
             "exampleSentence": str(item.get("exampleSentence", "")),
             "sentenceTranslation": str(item.get("sentenceTranslation", "")),
         }
+        if not found:
+            card["meaningFound"] = False
         spelling = item.get("spellingCorrection")
         if spelling:
             card["spellingCorrection"] = str(spelling)
         cards.append(card)
     return cards
+
+
+def split_not_found(
+    cards: list[dict[str, Any]], inputs: list[str], *, english_input: bool
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Separate cards the model flagged ``meaningFound: false`` from real ones.
+
+    Returns ``(found_cards, notices)``; each notice is ``{"word", "message"}``.
+    ``inputs`` are the user's words in request order, used when the model left
+    ``word`` blank on a not-found entry.
+    """
+    found: list[dict[str, Any]] = []
+    notices: list[dict[str, str]] = []
+    for i, card in enumerate(cards):
+        if card.get("meaningFound", True):
+            found.append(card)
+            continue
+        word = card.get("word") or (inputs[i] if i < len(inputs) else "")
+        if english_input:
+            message = (
+                f"\u201c{word}\u201d doesn't have a natural equivalent \u2014 no card generated."
+            )
+        else:
+            message = f"Couldn't find a meaning for \u201c{word}\u201d \u2014 no card generated."
+        notices.append({"word": word, "message": message})
+    return found, notices
 
 
 def apply_spelling_correction(sentence: str, correction: str) -> str:

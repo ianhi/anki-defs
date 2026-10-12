@@ -253,6 +253,14 @@ def _json_pipeline(
             q.put(sse_event({"type": "done", "data": None}))
             return
 
+        cards, not_found = card_extraction.split_not_found(
+            cards,
+            (highlighted_words or []) if has_highlighted else [selection.user_message],
+            english_input=is_english_to_target,
+        )
+        for notice in not_found:
+            q.put(sse_event({"type": "not_found", "data": notice}))
+
         new_words = [
             c.get("word", "")
             for c in cards
