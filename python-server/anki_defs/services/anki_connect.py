@@ -628,8 +628,12 @@ def _refresh_word_cache(
             force,
             "first-call" if last == 0 else f"{age_ms}ms",
         )
-        _last_cache_refresh_per_deck[root_deck] = now
         _do_refresh_locked(root_deck, cancel)
+        # Stamp only after a successful refresh: a failed one (AnkiConnect
+        # down, breaker, cancel) raised above, so the next request retries
+        # instead of serving stale/empty data for the whole TTL. One attempt
+        # per request; nothing here loops.
+        _last_cache_refresh_per_deck[root_deck] = int(time.time() * 1000)
 
 
 def _do_refresh_locked(root_deck: str, cancel: threading.Event | None = None) -> None:

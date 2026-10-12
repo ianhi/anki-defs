@@ -188,7 +188,7 @@ class TestDeckLemmatizationGating:
 
         called = {"count": 0}
 
-        def fake_lemmatize(deck, surfaces, language, cancel=None):  # noqa: ANN001
+        def fake_lemmatize(deck, surfaces, language, cancel=None, confirmed=False):  # noqa: ANN001
             called["count"] += 1
             return {}
 
@@ -206,3 +206,27 @@ class TestDeckLemmatizationGating:
 
     def test_on_runs_ai_lemmatization(self, monkeypatch):
         assert self._refresh(monkeypatch, enabled=True) == 1
+
+
+class TestWordCacheRefreshStamp:
+    def test_failed_refresh_does_not_stamp_the_ttl(self, monkeypatch):
+        import httpx
+
+        anki_connect._last_cache_refresh_per_deck.pop("StampDeck", None)
+        calls = {"n": 0}
+
+        def flaky_invoke(action: str, **params: Any) -> Any:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise httpx.ConnectError("anki is down")
+            return []  # findNotes: empty deck
+
+        monkeypatch.setattr(anki_connect, "_invoke", flaky_invoke)
+        monkeypatch.setattr(anki_connect, "replace_deck_cache", lambda deck, words: None)
+
+        anki_connect.refresh_word_cache_for("StampDeck")  # fails, swallowed
+        assert "StampDeck" not in anki_connect._last_cache_refresh_per_deck
+
+        anki_connect.refresh_word_cache_for("StampDeck")  # next request retries, once
+        assert calls["n"] == 2
+        assert anki_connect._last_cache_refresh_per_deck["StampDeck"] > 0
