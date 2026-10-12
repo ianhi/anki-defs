@@ -42,8 +42,13 @@ is documented), AST bypass guard, OpenRouter-only transport incl. vision and
 `response_format: json_object`, `gemini.py`/`claude.py` deleted, settings
 removed (`aiProvider`, `geminiApiKey`, `claudeApiKey`, `geminiModel`) with a
 backup-first migration and `scripts/restore-settings-backup.py`; Google TTS
-has its own `ttsGoogleApiKey`. **In progress:** client UI cleanup, Usage
-dashboard reading `unpricedCount`/`meter`. Known follow-ups: there are no
+has its own `ttsGoogleApiKey`; client Settings/Onboarding are
+OpenRouter-only with registry-driven text and vision pickers; unpriced calls
+show "—" and totals read "$x + N unpriced". The migration leaves old keyring
+entries in place so a code revert keeps the user's keys. **Phase 1 is complete
+on the branch (tag `phase1-gateway`), awaiting the smoke test before `main`.**
+Not built: there is no Usage dashboard in the client that renders
+`/api/usage/series`, so TTS rows are not shown separately yet. Known follow-ups: there are no
 streaming completions today, so an in-flight call is never interrupted (only
 the next one is prevented); `make_audio_generator` still catches `Exception`
 and hides a tripped TTS breaker; chat/pdf/photo SSE routes still report a
@@ -261,6 +266,9 @@ and Origin checks only.
 - Settings response: stop returning `apiToken` (few lines).
 
 **Phase 1 — OpenRouter consolidation (P1 + P2; the migration itself)**
+
+**Status: done on `overhaul/openrouter-2026-10` (2026-10-11), not yet on `main`.**
+
 Gateway, single transport, registry, models.json, settings/UI cleanup,
 Gemini/claude-direct removal, pricing normalization, gateway-level
 cancellation (from P4), `to_notice()` copy fix. Migration is testable:
@@ -350,6 +358,20 @@ Not in this overhaul: TLS termination, keyring ecosystem repair (belt:
 Bottle/WSGI, Ollama transport, multi-user anything.
 
 ## Open items
+
+- `scripts/build-addon.sh` vendors only `httpx` and `keyring`, but the add-on
+  imports `bottle` from `_vendor` — check whether a packaged `.ankiaddon`
+  actually ships Bottle (the dev install has it).
+- `docs/…/architecture.mdx` lines 32/44/72 describe an Android backend using
+  the Gemini API; there is no Android directory in this repo. Ian to decide.
+- `anki-addon/README.md` lines 61 and 89 are stale (stdlib-only, Node.js).
+- Add-on tests need a generated `_services/` dir, so they fail to collect in a
+  fresh worktree; make the test setup create it (symlinks) instead of relying
+  on `install-dev.sh`.
+- Test suite was pruned 2026-10-11 (python-server 250 → 248 after adding
+  Phase 1 tests; guard 73 → 48 cases; `test_ai` 39 → 14, `test_tts` 30 → 17,
+  `test_routes` 29 → 17). Rule going forward: one test per audit finding or
+  user-visible behaviour, never the same case at two layers.
 
 - Pick the recommended vision-capable default for photo OCR (values in P2);
   finalize at implementation with a quick side-by-side on 10+ real pages.
