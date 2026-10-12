@@ -28,6 +28,7 @@ import type {
   UsageRange,
   UsageSeriesResponse,
 } from 'shared';
+import { verifyNoteAt } from './noteVerification';
 export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
@@ -188,7 +189,8 @@ export const ankiApi = {
     }
     return resp.json() as Promise<{ noteId: number; modelName: string }>;
   },
-  getNote: (id: number) => fetchJson<{ note: AnkiNote }>(`/anki/notes/${id}`).then((r) => r.note),
+  verifyNote: (id: number, signal?: AbortSignal) =>
+    verifyNoteAt(`${API_BASE}/anki/notes/${id}`, signal),
   deleteNote: (id: number) =>
     fetchJson<{ success: boolean }>(`/anki/notes/${id}`, { method: 'DELETE' }),
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),

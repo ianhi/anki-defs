@@ -47,6 +47,7 @@
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
 - `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
+- `noteVerification.ts` -- Pure outcome mapping for "does this note still exist in Anki": `exists` / `missing` (only HTTP 404 with the exact server body `Note not found`) / `unknown` (every other error, network failure, timeout, abort). `CardPreview` removes a session card only on `missing`; `unknown` shows an amber "Added" badge and changes nothing. Used via `ankiApi.verifyNote`.
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages.
 - `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.
