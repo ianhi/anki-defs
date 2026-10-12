@@ -24,7 +24,6 @@ from typing import Any
 import httpx
 
 from . import ai
-from .ai_circuit import AICircuitTripped
 from .gateway import AICancelled
 from .session import add_lemmas_to_db_cache, load_lemma_cache
 
@@ -79,10 +78,6 @@ def lemmatize_new_surfaces(
         new_lemmas, partial = _lemmatize_in_chunks(new, language, cancel)
     except AICancelled:
         raise
-    except AICircuitTripped:
-        # The breaker is the user's signal — propagate it loudly rather than
-        # masking it as a quiet "degraded" state.
-        raise
     except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
         log.warning("Lemma indexing failed for %s: %s", deck, e)
         _degraded.add(deck)
@@ -123,7 +118,7 @@ def _lemmatize_in_chunks(
             try:
                 chunk_map, _ = f.result()
                 result.update(chunk_map)
-            except (AICircuitTripped, AICancelled):
+            except AICancelled:
                 raise
             except (httpx.HTTPError, RuntimeError, ValueError) as e:
                 log.warning("Lemma chunk failed: %s", e)

@@ -23,6 +23,7 @@ from .. import card_extraction
 # re-exports rather than private imports.
 from .._utils import format_http_error as format_http_error
 from .._utils import parse_json_with_healing as parse_json_with_healing
+from ..ai_circuit import AICircuitTripped
 from ..gateway import AICancelled
 from ..models import ModelCapabilityError
 
@@ -145,6 +146,11 @@ def sse_stream(
             worker_fn(q, cancel)
         except AICancelled:
             log.info("SSE worker stopped: client disconnected before a paid call")
+        except AICircuitTripped as e:
+            # The one place a stream reports a tripped breaker: an actionable
+            # notice, never a generic error string.
+            log.warning("SSE worker blocked by circuit breaker: %s", e)
+            q.put(sse_event({"type": "circuit_open", "data": e.to_notice()}))
         except ModelCapabilityError as e:
             q.put(sse_event({"type": "error", "data": e.message}))
         finally:

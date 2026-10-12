@@ -36,12 +36,14 @@ log = logging.getLogger(__name__)
 LATCH = float("inf")
 
 
-class AICircuitTripped(RuntimeError):
+class AICircuitTripped(Exception):  # noqa: N818 - name is part of the contract
     """Raised when an outbound AI call is blocked by the circuit breaker.
 
-    Subclasses :class:`RuntimeError` so existing ``except RuntimeError``
-    handlers degrade gracefully, but carries structured fields so callers
-    that care can surface a precise alert to the user.
+    Deliberately NOT a :class:`RuntimeError`: the many ``except (RuntimeError,
+    ...)`` blocks around AI calls would otherwise swallow a trip into a generic
+    error string. It propagates to ``routes._helpers.sse_stream`` (-> a
+    ``circuit_open`` event) or ``routes.common.CircuitBreakerPlugin`` (-> HTTP
+    429 with ``to_notice()``). Carries structured fields for the alert.
     """
 
     def __init__(
@@ -77,8 +79,9 @@ class AICircuitTripped(RuntimeError):
         if latched:
             advice.append(
                 "The hourly safety limit was reached, so AI requests are "
-                "paused until you restart the server. Check the Usage page to "
-                "see what was being called."
+                "paused until you reset the breaker. Use the reset button in "
+                "the alert banner (or POST /api/ai/circuit/reset), after "
+                "checking the Usage page for what was being called."
             )
         else:
             advice.append(

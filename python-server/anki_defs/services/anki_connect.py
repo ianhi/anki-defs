@@ -17,7 +17,6 @@ from typing import Any
 import httpx
 
 from . import ai, lemma_index, note_types, tts
-from .ai_circuit import AICircuitTripped
 from .gateway import AICancelled
 from .note_types import CardType, build_card_fields, embed_audio_fields, render_note_type
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
@@ -740,8 +739,7 @@ def refresh_word_cache_for(
     """
     try:
         _refresh_word_cache(deck_name, force=force, cancel=cancel)
-    except (AICircuitTripped, AICancelled):
-        # AICircuitTripped is a RuntimeError; never mask it as a warning.
+    except AICancelled:
         raise
     except (httpx.HTTPError, RuntimeError) as e:
         log.warning("Word cache refresh failed for %s: %s", deck_name, e)
