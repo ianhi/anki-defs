@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { createLogger } from '@/lib/logger';
-import { stripHtml } from '@/lib/utils';
+import { stripHtml, cn } from '@/lib/utils';
 import type React from 'react';
 import type { CardPreview as CardPreviewType, CardType, VocabCardTemplates } from 'shared';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './ui/Card';
@@ -14,6 +14,7 @@ import { useSessionCards } from '@/hooks/useSessionCards';
 import { chatApi } from '@/lib/api';
 import {
   Check,
+  AlertTriangle,
   Plus,
   Loader2,
   X,
@@ -108,28 +109,25 @@ export function CardPreview({
   const addedNoteId = sessionMatch?.noteId ?? null;
   const pendingQueueId = pendingMatch?.id ?? null;
 
-  // Verify session card still exists in Anki — if deleted externally, clean up
-  const [verifiedExists, setVerifiedExists] = useState(true);
+  // Verify the session card still exists in Anki. Only a definitive "not found" removes it;
+  // any other outcome (error, timeout, abort) leaves it in place flagged as unverified.
+  // Deps are stable ids/functions only and nothing here retries, so a failure cannot re-fire it.
+  const [unverified, setUnverified] = useState(false);
+  const sessionNoteId = sessionMatch?.noteId;
+  const sessionCardId = sessionMatch?.id;
+  const removeSessionCard = sessionCards.removeCard;
   useEffect(() => {
-    if (!sessionMatch?.noteId) return;
-    let cancelled = false;
-    ankiApi
-      .getNote(sessionMatch.noteId)
-      .then(() => {
-        if (!cancelled) setVerifiedExists(true);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setVerifiedExists(false);
-          sessionCards.removeCard(sessionMatch.id);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionMatch?.noteId, sessionMatch?.id, sessionCards]);
+    if (!sessionNoteId || !sessionCardId) return;
+    const controller = new AbortController();
+    ankiApi.verifyNote(sessionNoteId, controller.signal).then((outcome) => {
+      if (controller.signal.aborted) return;
+      setUnverified(outcome === 'unknown');
+      if (outcome === 'missing') removeSessionCard(sessionCardId);
+    });
+    return () => controller.abort();
+  }, [sessionNoteId, sessionCardId, removeSessionCard]);
 
-  const isAdded = !!sessionMatch && verifiedExists;
+  const isAdded = !!sessionMatch;
 
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [migrationInfo, setMigrationInfo] = useState<MigrationInfo[] | null>(null);
@@ -512,9 +510,18 @@ export function CardPreview({
                 )}
               </Button>
             )}
-            <Badge variant="default" className="bg-green-600 mr-auto">
-              <Check className="h-3 w-3 mr-1" />
+            <Badge
+              variant="default"
+              className={cn('mr-auto', unverified ? 'bg-amber-600' : 'bg-green-600')}
+              title={unverified ? "Couldn't verify this card in Anki right now" : undefined}
+            >
+              {unverified ? (
+                <AlertTriangle className="h-3 w-3 mr-1" />
+              ) : (
+                <Check className="h-3 w-3 mr-1" />
+              )}
               Added to {addedToDeck}
+              {unverified && <span className="sr-only"> (couldn&apos;t verify)</span>}
             </Badge>
           </>
         ) : isQueued ? (

@@ -1,10 +1,11 @@
 import { useSessionCards } from '@/hooks/useSessionCards';
+import { failedIds } from '@/lib/sessionSync';
 import type { PendingCard } from 'shared';
 import { useCreateNote, useAnkiStatus } from '@/hooks/useAnki';
 import { createLogger } from '@/lib/logger';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { Badge } from './ui/Badge';
-import { Trash2, Check, Clock, RefreshCw, Loader2 } from 'lucide-react';
+import { Trash2, Check, Clock, RefreshCw, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from './ui/Button';
 import { sessionApi } from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
@@ -54,16 +55,35 @@ function SyncAllResult({ state, onDismiss }: { state: SyncAllState; onDismiss: (
   return null;
 }
 
+function NotSavedRetry({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-[22px] px-2 text-xs border-amber-500 text-amber-600"
+      onClick={onRetry}
+      title="This change was not saved to the server. Tap to retry."
+    >
+      <AlertTriangle className="h-3 w-3 mr-1" />
+      Not saved · Retry
+    </Button>
+  );
+}
+
 function PendingCardItem({
   card,
   onSync,
   onRemove,
   isSyncing,
+  unsaved,
+  onRetry,
 }: {
   card: PendingCard;
   onSync: () => void;
   onRemove: () => void;
   isSyncing: boolean;
+  unsaved: boolean;
+  onRetry: () => void;
 }) {
   return (
     <Card className="relative border-orange-500/30">
@@ -71,10 +91,14 @@ function PendingCardItem({
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-base">{card.word}</CardTitle>
           <div className="flex items-center gap-1">
-            <Badge variant="outline" className="text-xs border-orange-500 text-orange-600">
-              <Clock className="h-3 w-3 mr-1" />
-              Pending
-            </Badge>
+            {unsaved ? (
+              <NotSavedRetry onRetry={onRetry} />
+            ) : (
+              <Badge variant="outline" className="text-xs border-orange-500 text-orange-600">
+                <Clock className="h-3 w-3 mr-1" />
+                Pending
+              </Badge>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -109,7 +133,9 @@ function PendingCardItem({
 }
 
 export function SessionCardsPanel() {
-  const { cards, pendingQueue, removeCard, removeFromPendingQueue, clearCards } = useSessionCards();
+  const { cards, pendingQueue, removeCard, removeFromPendingQueue, clearCards, ops, retrySave } =
+    useSessionCards();
+  const unsavedIds = failedIds(ops);
   const { data: ankiConnected } = useAnkiStatus();
   const createNote = useCreateNote();
   const vocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
@@ -251,6 +277,8 @@ export function SessionCardsPanel() {
             onSync={() => handleSyncCard(card)}
             onRemove={() => removeFromPendingQueue(card.id)}
             isSyncing={syncingIds.has(card.id)}
+            unsaved={unsavedIds.has(card.id)}
+            onRetry={() => retrySave(card.id)}
           />
         ))}
 
@@ -261,10 +289,14 @@ export function SessionCardsPanel() {
               <div className="flex items-start justify-between gap-2">
                 <CardTitle className="text-base">{card.word}</CardTitle>
                 <div className="flex items-center gap-1">
-                  <Badge variant="secondary" className="text-xs">
-                    <Check className="h-3 w-3 mr-1" />
-                    In Anki
-                  </Badge>
+                  {unsavedIds.has(card.id) ? (
+                    <NotSavedRetry onRetry={() => retrySave(card.id)} />
+                  ) : (
+                    <Badge variant="secondary" className="text-xs">
+                      <Check className="h-3 w-3 mr-1" />
+                      In Anki
+                    </Badge>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
