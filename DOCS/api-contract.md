@@ -4,10 +4,20 @@ Source of truth: `shared/types.ts` (types), `shared/api-routes.json` (route list
 
 ## Enforcement
 
-Run `npm run check:api` (or `scripts/check-api-contract.sh` directly) to verify all
-backends implement every required route. The script reads `shared/api-routes.json` and
-greps each backend's route registration files. It exits non-zero if any required route
-is missing and prints warnings for extra routes not in the contract.
+`shared/api-routes.json` is **generated** from the real Bottle app, never hand-edited for
+routes. `scripts/export-api-contract.py` registers every shared route module on a stub Anki
+backend and walks `app.routes` (no server, no sockets, no settings read), keeping the
+hand-written descriptions and groups already in the file (merged on method + path).
+
+```bash
+uv run --project python-server python scripts/export-api-contract.py          # regenerate
+uv run --project python-server python scripts/export-api-contract.py --check  # exit 1 on drift
+```
+
+`--check` runs in `npm run check:py`, in CI, and as a pytest
+(`tests/test_routes/test_api_contract.py`). Dev-only routes (`/api/photo/examples*`) are
+included. The python-server serves every route; the Anki add-on registers all route
+modules except `pdf` and `translate` (see `anki-addon/handlers/__init__.py`).
 
 ## Endpoints
 
@@ -247,6 +257,20 @@ A route that needs a capability the configured model lacks (e.g.
 call or spend. `POST /api/photo/extract` and `POST /api/photo/cloze-transcribe`
 return it. 429 stays reserved for circuit-breaker trips.
 
+### Circuit-breaker trips (all AI routes)
+
+A tripped breaker (`AICircuitTripped`, not a `RuntimeError`) is reported uniformly,
+written once in the shared layer:
+
+- **Non-stream routes:** HTTP **429** `{ "error": "<notice.message>", "notice": CircuitNotice }`
+  (Bottle plugin `routes/common.py` `CircuitBreakerPlugin`, installed by `common.register`,
+  which both backends call).
+- **Stream routes:** a `circuit_open` SSE event (`data` = `CircuitNotice`) from `sse_stream`
+  in `routes/_helpers.py`, then the stream ends.
+
+The client turns a 429 into `ApiError` (`status`, `body`) and routes both forms to the
+breaker banner; reset with `POST /api/ai/circuit/reset` (banner button when latched).
+
 ### Prompt Routes (`/api/prompts`)
 
 | Method | Endpoint   | Description              |
@@ -255,18 +279,23 @@ return it. 429 stays reserved for circuit-breaker trips.
 
 ## SSE Event Types
 
-The `/api/chat/stream` endpoint sends discriminated union events (`SSEEvent` in `shared/types.ts`):
+Every stream route emits a subset of the single `ServerEvent` union (`shared/events.ts`,
+re-exported from `shared/types.ts`):
 
-| `type`         | `data`        | Description                               |
-| -------------- | ------------- | ----------------------------------------- |
-| `card_preview` | `CardPreview` | Card preview with duplicate status        |
-| `usage`        | `TokenUsage`  | Token usage and cost data                 |
-| `done`         | `null`        | Stream complete                           |
-| `error`        | `string`      | Error message (shown in assistant bubble) |
+| `type`         | `data`                                  | Emitted by                                 |
+| -------------- | --------------------------------------- | ------------------------------------------ |
+| `card_preview` | `CardPreview`                           | chat/stream, photo/generate, pdf/extract   |
+| `text`         | `string`                                | chat/stream (sentence translation)         |
+| `usage`        | `TokenUsage`                            | chat/stream, photo/generate, pdf/extract   |
+| `skipped`      | `string`                                | pdf/extract (content type not extractable) |
+| `cache_check`  | `{ total, cacheKnown, needingAi, ... }` | anki/comprehensibility                     |
+| `done`         | `null` (comprehensibility: the result)  | all four                                   |
+| `error`        | `string`                                | all four                                   |
+| `circuit_open` | `CircuitNotice`                         | all four (from `sse_stream`)               |
 
-The comprehensibility SSE (`/api/anki/comprehensibility`) additionally emits
-`cache_check`, and `circuit_open` (data = the breaker's actionable `notice`
-payload) when a run is blocked by the cost circuit breaker.
+Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
+`ComprehensibilityEvent`. Client handlers `switch` over their subset and end with
+`assertNever`, so a new event fails the typecheck until handled.
 
 ## Settings Storage
 
