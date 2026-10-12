@@ -12,7 +12,7 @@ You need three things on your machine:
 - **Node.js 18+** -- [download here](https://nodejs.org/)
 - **Anki** -- [download here](https://apps.ankiweb.net/)
 - **AnkiConnect add-on** -- installed inside Anki (see below)
-- **An AI API key** -- from [Google AI Studio](https://aistudio.google.com/apikey) (Gemini, cheapest), [Anthropic](https://console.anthropic.com/) (Claude), or [OpenRouter](https://openrouter.ai/)
+- **An OpenRouter API key** -- create one at [openrouter.ai](https://openrouter.ai/). OpenRouter is the only AI provider; the models you use (DeepSeek, Gemini, Claude and others) are all reached through it
 
 ## Install and run
 
@@ -36,7 +36,7 @@ You need three things on your machine:
    npm run dev
    ```
 
-   This starts both the Express backend (port 3001) and the Vite frontend (port 5173).
+   This starts both the Python backend (port 3001) and the Vite frontend (port 5173).
 
 4. **Open the app:**
 
@@ -48,13 +48,27 @@ You need three things on your machine:
 
 <Steps>
 
-1. **Add your API key.** Click the gear icon in the header to open Settings. Select your AI provider and paste your API key.
+1. **Add your OpenRouter API key.** Click the gear icon in the header to open Settings, go to the **AI** tab, and paste your key into **API Key**. The app also prompts for this the first time you open it. You can instead set `OPENROUTER_API_KEY` in a `.env` file in the project root (standalone server only).
 
-2. **Select your deck.** Use the deck dropdown in the header to choose which Anki deck receives new cards. If you don't have a deck yet, create one in Anki first.
+2. **Pick your models** (optional). In the same **AI** tab, **Model** is used for text lookups and **Vision model (photo import)** is used for photos and textbook exercises. The defaults are DeepSeek V3.2 for text and Gemini 3.8 Flash for vision, and you can keep them. The full list, with capabilities and prices per million tokens, is in `shared/data/models.json`.
 
-3. **Configure your note type** (optional). The default field mapping targets the "Bangla (and reversed)" note type. If you use a different note type, go to Settings and map the Word, Definition, Example, and Translation fields to your note type's fields.
+3. **Select your deck.** Use the deck dropdown in the header to choose which Anki deck receives new cards. If you don't have a deck yet, create one in Anki first.
+
+4. **Configure your note type** (optional). The default field mapping targets the "Bangla (and reversed)" note type. If you use a different note type, go to Settings and map the Word, Definition, Example, and Translation fields to your note type's fields.
 
 </Steps>
+
+<Aside type="note">
+  Upgrading from a version that used Gemini or Claude directly? If the app finds settings for those
+  providers, it first backs up your settings and session database to
+  `~/.config/anki-defs/backups/pre-openrouter-<timestamp>/` (for the add-on, `user_files/backups/`
+  inside the add-on folder). It then copies an existing Gemini key to the Google Cloud
+  text-to-speech key (once) and removes the old provider settings from the settings file. Keys
+  stored in the system keyring are left in place but unused, so add your OpenRouter key. If keys
+  were kept in the settings file instead, they are removed from it, and the backup keeps a copy.
+  To restore a backup, stop the server or quit Anki, then run
+  `scripts/restore-settings-backup.py --list` from the repository.
+</Aside>
 
 ## Try your first word
 
@@ -67,6 +81,6 @@ Type a Bangla word like `ভালোবাসা` in the input box and press En
 Click **Add to Anki** on the card preview to add it to your deck. The target word is automatically highlighted in the example sentence.
 
 <Aside type="tip">
-  Gemini is the cheapest provider and works well for vocabulary lookups. Claude tends to produce
-  higher-quality example sentences. Try both and see which you prefer.
+  You can change the text and vision models at any time in Settings. Prices for each model are
+  listed in `shared/data/models.json`, so compare them there before switching.
 </Aside>

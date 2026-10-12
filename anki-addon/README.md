@@ -45,7 +45,7 @@ An Anki Desktop add-on that runs anki-defs directly inside Anki. Instead of runn
 
 1. **Open anki-defs.** After restarting Anki, go to **Tools > anki-defs**. Your browser opens to the anki-defs interface.
 
-2. **Add an API key.** Click the gear icon to open Settings and paste an API key for your chosen provider (OpenRouter). See the [main usage guide](../docs/USAGE.md#1-get-an-api-key) for details on getting a key.
+2. **Add an API key.** Click the gear icon to open Settings, go to the AI tab, and paste your OpenRouter API key. See the [Getting Started guide](https://ianhuntisaak.github.io/anki-defs/getting-started/) for how to get a key.
 
 3. **Select your deck.** The deck dropdown pulls directly from your Anki collection. Pick the deck where you want new cards to go.
 
@@ -69,7 +69,7 @@ The add-on serves the same React frontend at `http://localhost:28735`. The "anki
 
 Settings are managed through the standard Anki add-on config system:
 
-- **In the app**: Click the gear icon to change settings (AI provider, API keys, deck, note type, field mapping)
+- **In the app**: Click the gear icon to change settings (OpenRouter API key, text and vision models, deck, note type, field mapping)
 - **In Anki**: Tools > Add-ons > select "anki-defs" > Config -- shows the raw JSON config
 
 Settings persist across add-on updates in Anki's `meta.json` file. Session data (cards added, chat history) is stored in `user_files/session.db`, which also survives updates.
@@ -78,7 +78,7 @@ Settings persist across add-on updates in Anki's `meta.json` file. Session data 
 
 - **Anki 25.02 or later** (Qt6 only)
 - Python 3.9+ (ships with Anki)
-- An API key for at least one AI provider
+- An OpenRouter API key
 
 ## Known limitations
 
