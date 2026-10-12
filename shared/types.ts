@@ -321,6 +321,24 @@ export const CARD_DATA_FIELDS = [
 ] as const;
 export type CardDataField = (typeof CARD_DATA_FIELDS)[number];
 
+// Model registry. Source of truth: shared/data/models.json (also read by the
+// Python backends). Pricing is USD per million tokens; `null` means unpriced.
+import modelRegistry from './data/models.json' with { type: 'json' };
+
+export type ModelCapability = 'text' | 'json' | 'vision';
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  capabilities: ModelCapability[];
+  maxOutputTokens: number;
+  pricing: { input: number; output: number } | null;
+}
+
+export const MODEL_REGISTRY = modelRegistry.models as ModelInfo[];
+export const DEFAULT_TEXT_MODEL: string = modelRegistry.defaults.text;
+export const DEFAULT_VISION_MODEL: string = modelRegistry.defaults.vision;
+
 export const DEFAULT_SETTINGS: Settings = {
   aiProvider: 'gemini',
   claudeApiKey: '',
@@ -329,7 +347,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showTransliteration: false,
   leftHanded: false,
   openRouterApiKey: '',
-  openRouterModel: 'google/gemini-2.5-flash',
+  openRouterModel: DEFAULT_TEXT_MODEL,
   defaultDeck: 'Bangla',
   ankiConnectUrl: 'http://localhost:8765',
   translationPrefix: 'bn:',
@@ -383,24 +401,20 @@ export const GEMINI_MODELS: ModelOption[] = [
   { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
 ];
 
-// Bengali-appropriate picks, ordered by benchmark evidence:
-// DeepSeek V3.2 (85.2 bn) and MiniMax-M2.5 (85.7 bn) have recorded Bengali scores;
-// Gemini 3.5 Flash is top-3 on the Kaggle Bengali leaderboard; Gemma 4 31B is strong
-// on multilingual but Bengali-unverified; Haiku 5.5 unverified for Bengali.
-export const OPENROUTER_MODELS: ModelOption[] = [
-  { value: 'deepseek/deepseek-v3.2', label: 'DeepSeek V3.2' },
-  { value: 'minimax/minimax-m2.5', label: 'MiniMax M2.5' },
-  { value: 'google/gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
-  { value: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-  { value: 'google/gemma-4-31b-it', label: 'Gemma 4 31B' },
-  { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)' },
-  { value: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
-];
+/** Registry models offering `capability`, as dropdown options. */
+export function modelOptions(capability: ModelCapability): ModelOption[] {
+  return MODEL_REGISTRY.filter((m) => m.capabilities.includes(capability)).map((m) => ({
+    value: m.id,
+    label: m.name,
+  }));
+}
 
-// Pricing per million tokens (input/output) in USD
-// Source of truth: shared/data/model-pricing.json
-import modelPricing from './data/model-pricing.json' with { type: 'json' };
-export const MODEL_PRICING: Record<string, { input: number; output: number }> = modelPricing;
+export const OPENROUTER_MODELS: ModelOption[] = modelOptions('text');
+
+// Pricing per million tokens (input/output) in USD, derived from the registry.
+export const MODEL_PRICING: Record<string, { input: number; output: number }> = Object.fromEntries(
+  MODEL_REGISTRY.flatMap((m) => (m.pricing ? [[m.id, m.pricing] as const] : []))
+);
 
 export function computeCost(usage: TokenUsage): number {
   const pricing = MODEL_PRICING[usage.model || ''];

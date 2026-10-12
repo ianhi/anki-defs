@@ -16,24 +16,21 @@ from typing import Any
 
 import httpx
 
-from ..config import DATA_DIR
+from . import models
 
 log = logging.getLogger(__name__)
 
-with open(DATA_DIR / "model-pricing.json", encoding="utf-8") as _f:
-    MODEL_PRICING: dict[str, dict[str, float]] = json.load(_f)
-
 
 def price_tokens(model: str, input_tokens: int, output_tokens: int) -> float | None:
-    """USD cost from the static pricing table, or ``None`` if the model is unknown.
+    """USD cost from the model registry, or ``None`` if the model is unpriced.
 
     ``None`` (never ``0.0``) is what keeps an unpriced model from being
     silently reported as free.
     """
-    pricing = MODEL_PRICING.get(model)
-    if not pricing:
+    pricing = models.price_per_million(model)
+    if pricing is None:
         return None
-    return (input_tokens * pricing["input"] + output_tokens * pricing["output"]) / 1_000_000
+    return (input_tokens * pricing[0] + output_tokens * pricing[1]) / 1_000_000
 
 
 class UsageAccumulator:

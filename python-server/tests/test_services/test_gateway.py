@@ -29,7 +29,7 @@ class FakeProviders:
             "inputTokens": 1000,
             "outputTokens": 500,
             "provider": "gemini",
-            "model": "gemini-2.5-flash-lite",
+            "model": "google/gemini-2.5-flash-lite",
         }
         self.texts: list[str] = []
 
@@ -110,7 +110,7 @@ def test_primary_plus_heal_records_each_call_once_and_sums(fake: FakeProviders) 
     # First call returns malformed JSON; the heal call returns valid JSON.
     fake.texts = ["{not json", '{"ok": true}']
     fake.usage = {"inputTokens": 100, "outputTokens": 10, "provider": "gemini",
-                  "model": "gemini-2.5-flash-lite"}
+                  "model": "google/gemini-2.5-flash-lite"}
     acc = UsageAccumulator()
     first = ai.get_json_completion("s", "u")
     acc.add(first["usage"])

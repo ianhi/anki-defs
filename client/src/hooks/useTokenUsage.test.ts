@@ -49,13 +49,13 @@ describe('useTokenUsage store', () => {
       inputTokens: 1_000_000,
       outputTokens: 1_000_000,
       provider: 'gemini',
-      model: 'gemini-2.5-flash-lite',
+      model: 'google/gemini-2.5-flash-lite',
     };
 
     useTokenUsage.getState().addUsage(usage);
     const state = useTokenUsage.getState();
 
-    // gemini-2.5-flash-lite: input=$0.1/M, output=$0.4/M
+    // google/gemini-2.5-flash-lite: input=$0.1/M, output=$0.4/M
     // Cost = (1M * 0.1 + 1M * 0.4) / 1M = 0.5
     expect(state.totalCost).toBeCloseTo(0.5);
   });
@@ -101,25 +101,25 @@ describe('useTokenUsage store', () => {
   it('cost accumulates correctly across multiple requests', () => {
     const { addUsage } = useTokenUsage.getState();
 
-    // gemini-2.0-flash: input=$0.1/M, output=$0.4/M
+    // google/gemini-2.5-flash-lite: input=$0.1/M, output=$0.4/M
     addUsage({
       inputTokens: 500_000,
       outputTokens: 500_000,
-      provider: 'gemini',
-      model: 'gemini-2.0-flash',
+      provider: 'openrouter',
+      model: 'google/gemini-2.5-flash-lite',
     });
     // Cost = (500k * 0.1 + 500k * 0.4) / 1M = 0.25
 
-    // gemini-2.5-flash: input=$0.15/M, output=$0.6/M
+    // google/gemma-4-31b-it: input=$0.09/M, output=$0.34/M
     addUsage({
       inputTokens: 1_000_000,
       outputTokens: 1_000_000,
-      provider: 'gemini',
-      model: 'gemini-2.5-flash',
+      provider: 'openrouter',
+      model: 'google/gemma-4-31b-it',
     });
-    // Cost = (1M * 0.15 + 1M * 0.6) / 1M = 0.75
+    // Cost = (1M * 0.09 + 1M * 0.34) / 1M = 0.43
 
     const state = useTokenUsage.getState();
-    expect(state.totalCost).toBeCloseTo(1.0);
+    expect(state.totalCost).toBeCloseTo(0.68);
   });
 });

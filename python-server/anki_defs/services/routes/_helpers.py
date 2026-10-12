@@ -19,7 +19,6 @@ from .. import card_extraction
 # (`from ._helpers import format_http_error`) keep working. The redundant
 # `as X` form is required for Pyright/PEP 484 to treat these as
 # re-exports rather than private imports.
-from .._utils import MODEL_PRICING as MODEL_PRICING
 from .._utils import format_http_error as format_http_error
 from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..gateway import AICancelled
