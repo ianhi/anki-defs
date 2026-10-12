@@ -1,8 +1,4 @@
 {
-  "aiProvider": "gemini",
-  "claudeApiKey": "",
-  "geminiApiKey": "",
-  "geminiModel": "gemini-2.5-flash",
   "showTransliteration": false,
   "leftHanded": false,
   "openRouterApiKey": "",
@@ -31,5 +27,6 @@
   "ttsVoicesByProviderLanguage": {},
   "kurdishttsApiKey": "",
   "ttsOpenaiApiKey": "",
-  "onboardingComplete": false
+  "onboardingComplete": false,
+  "ttsGoogleApiKey": ""
 }

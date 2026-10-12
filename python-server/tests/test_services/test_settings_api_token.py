@@ -18,7 +18,7 @@ def client():
 
 
 def test_get_masked_omits_api_token() -> None:
-    masked = get_masked({"apiToken": SERVER_TOKEN, "geminiApiKey": ""})
+    masked = get_masked({"apiToken": SERVER_TOKEN, "openRouterApiKey": ""})
     assert "apiToken" not in masked
 
 

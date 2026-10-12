@@ -45,20 +45,11 @@ export default function App() {
 }
 
 function needsOnboarding(settings: {
-  aiProvider: string;
-  claudeApiKey: string;
-  geminiApiKey: string;
   openRouterApiKey: string;
   onboardingComplete?: boolean;
 }): boolean {
   if (settings.onboardingComplete) return false;
-  const keyForProvider =
-    settings.aiProvider === 'claude'
-      ? settings.claudeApiKey
-      : settings.aiProvider === 'gemini'
-        ? settings.geminiApiKey
-        : settings.openRouterApiKey;
-  return !keyForProvider;
+  return !settings.openRouterApiKey;
 }
 
 function MainApp() {
@@ -73,9 +64,6 @@ function MainApp() {
   const [showReader, setShowReader] = useState(() => localStorage.getItem('showReader') === 'true');
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
-  const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
-  const claudeApiKey = useSettingsStore((s) => s.settings.claudeApiKey);
-  const geminiApiKey = useSettingsStore((s) => s.settings.geminiApiKey);
   const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
   const settingsLoaded = useSettingsStore((s) => s.isLoaded);
   const { totalInputTokens, totalOutputTokens, totalCost, reset: resetUsage } = useTokenUsage();
@@ -89,23 +77,13 @@ function MainApp() {
     if (
       settingsLoaded &&
       needsOnboarding({
-        aiProvider,
-        claudeApiKey,
-        geminiApiKey,
         openRouterApiKey,
         onboardingComplete,
       })
     ) {
       setShowOnboarding(true);
     }
-  }, [
-    settingsLoaded,
-    aiProvider,
-    claudeApiKey,
-    geminiApiKey,
-    openRouterApiKey,
-    onboardingComplete,
-  ]);
+  }, [settingsLoaded, openRouterApiKey, onboardingComplete]);
 
   return (
     <div className="fixed inset-0 flex overflow-hidden h-dvh">

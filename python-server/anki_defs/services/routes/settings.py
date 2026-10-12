@@ -77,9 +77,6 @@ def register(app: Any) -> None:
         if any(
             k in updates
             for k in (
-                "aiProvider",
-                "claudeApiKey",
-                "geminiApiKey",
                 "openRouterApiKey",
             )
         ):

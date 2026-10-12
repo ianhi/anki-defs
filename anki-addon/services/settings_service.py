@@ -10,6 +10,7 @@ import json
 import os
 
 import anki_defs._services.settings_base as settings_base
+import anki_defs._services.settings_migration as settings_migration
 from anki_defs._services.settings_base import (
     SECRET_FIELDS,
     get_masked,
@@ -24,6 +25,7 @@ from aqt import mw
 
 # Re-export for consumers
 __all__ = [
+    "run_startup_migrations",
     "get_settings",
     "save_settings",
     "get_masked_settings",
@@ -146,6 +148,29 @@ def save_settings(updates):
     mw.addonManager.writeConfig(_addon_name, config)
 
     return get_settings()
+
+
+def run_startup_migrations():
+    """Once-per-start data migrations (see _services/settings_migration.py).
+
+    The add-on's settings live in Anki's add-on config (not a file we own), so
+    the backup snapshot is a JSON dump of that config, next to a copy of
+    user_files/session.db under user_files/backups/.
+    """
+
+    def read_stored():
+        return dict(mw.addonManager.getConfig(_addon_name) or {})
+
+    def write_stored(data):
+        mw.addonManager.writeConfig(_addon_name, data)
+
+    return settings_migration.migrate_removed_provider_settings(
+        read_stored=read_stored,
+        write_stored=write_stored,
+        fallback_read=_fallback_read,
+        fallback_write=_fallback_write,
+        snapshot_settings=settings_migration.dump_settings_dict(read_stored),
+    )
 
 
 def get_masked_settings():

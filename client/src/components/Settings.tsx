@@ -15,14 +15,13 @@ import { Label } from './ui/Label';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import type {
-  AIProvider,
   CardType,
   CustomLanguage,
   Settings as SettingsType,
   TtsProviderId,
   VocabCardTemplates,
 } from 'shared';
-import { GEMINI_MODELS, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
+import { OPENROUTER_MODELS, MODEL_PRICING, modelOptions } from 'shared';
 import { Loader2, Volume2, X, Plus, Wrench, CheckCircle, AlertTriangle } from 'lucide-react';
 import { KeyringWarning } from './KeyringWarning';
 import { LanguageDropdown } from './LanguageDropdown';
@@ -422,9 +421,9 @@ type TtsCheckState =
   | { status: 'error'; error: string };
 
 // Top-level secret field name for each provider that needs an API key.
-// Empty string means "no separate key needed" (e.g. google reuses geminiApiKey).
+// Empty string means "no separate key needed".
 const PROVIDER_SECRET_FIELD: Record<string, keyof SettingsType | ''> = {
-  google: '',
+  google: 'ttsGoogleApiKey',
   mms: '',
   kurdishtts: 'kurdishttsApiKey',
   openai: 'ttsOpenaiApiKey',
@@ -943,30 +942,37 @@ function TtsSection({
                   </div>
 
                   {secretField ? (
-                    <Input
-                      id={`tts-secret-${providerId}`}
-                      type="password"
-                      value={secretValue}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setSecret(secretField, e.target.value)
-                      }
-                      placeholder={
-                        providerId === 'kurdishtts' ? 'kurdishtts.com API key' : 'OpenAI API key'
-                      }
-                    />
-                  ) : providerId === 'google' ? (
-                    <p className="text-xs text-muted-foreground">
-                      Uses your Gemini API key. Enable the{' '}
-                      <a
-                        href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        Cloud Text-to-Speech API
-                      </a>{' '}
-                      on the same GCP project.
-                    </p>
+                    <div className="space-y-1">
+                      <Input
+                        id={`tts-secret-${providerId}`}
+                        type="password"
+                        value={secretValue}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                          setSecret(secretField, e.target.value)
+                        }
+                        placeholder={
+                          providerId === 'kurdishtts'
+                            ? 'kurdishtts.com API key'
+                            : providerId === 'google'
+                              ? 'Google Cloud API key'
+                              : 'OpenAI API key'
+                        }
+                      />
+                      {providerId === 'google' && (
+                        <p className="text-xs text-muted-foreground">
+                          Enable the{' '}
+                          <a
+                            href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline"
+                          >
+                            Cloud Text-to-Speech API
+                          </a>{' '}
+                          on the key&apos;s GCP project.
+                        </p>
+                      )}
+                    </div>
                   ) : null}
 
                   <ProviderConfigForm
@@ -989,7 +995,7 @@ function TtsSection({
 }
 
 const TABS: { id: SettingsTab; label: string }[] = [
-  { id: 'ai', label: 'AI Provider' },
+  { id: 'ai', label: 'AI' },
   { id: 'anki', label: 'Anki' },
   { id: 'preferences', label: 'Preferences' },
   { id: 'debug', label: 'Debug' },
@@ -1114,8 +1120,6 @@ export function Settings() {
       loadSettings(data);
       setLocalSettings((prev) => ({
         ...data,
-        claudeApiKey: prev.claudeApiKey,
-        geminiApiKey: prev.geminiApiKey,
         openRouterApiKey: prev.openRouterApiKey,
       }));
       setHasChanges(false);
@@ -1199,113 +1203,60 @@ export function Settings() {
       <div className="p-4 space-y-5 overflow-y-auto flex-1 min-h-0">
         {activeTab === 'ai' && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="ai-provider">Provider</Label>
-              <Select
-                id="ai-provider"
-                value={localSettings.aiProvider}
-                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                  handleChange('aiProvider', e.target.value as AIProvider)
-                }
-              >
-                <option value="claude">Claude</option>
-                <option value="gemini">Gemini</option>
-                <option value="openrouter">OpenRouter</option>
-              </Select>
-            </div>
-
-            {localSettings.aiProvider === 'claude' && (
+            <>
               <div className="space-y-2">
-                <Label htmlFor="claude-key">API Key</Label>
+                <Label htmlFor="openrouter-key">API Key</Label>
                 <Input
-                  id="claude-key"
+                  id="openrouter-key"
                   type="password"
-                  value={localSettings.claudeApiKey}
+                  value={localSettings.openRouterApiKey}
                   onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    handleChange('claudeApiKey', e.target.value)
+                    handleChange('openRouterApiKey', e.target.value)
                   }
-                  placeholder="sk-ant-..."
+                  placeholder="sk-or-..."
                 />
               </div>
-            )}
-
-            {localSettings.aiProvider === 'gemini' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="gemini-key">API Key</Label>
-                  <Input
-                    id="gemini-key"
-                    type="password"
-                    value={localSettings.geminiApiKey}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      handleChange('geminiApiKey', e.target.value)
-                    }
-                    placeholder="AI..."
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="gemini-model">Model</Label>
-                  <Select
-                    id="gemini-model"
-                    value={localSettings.geminiModel}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                      handleChange('geminiModel', e.target.value)
-                    }
-                  >
-                    {GEMINI_MODELS.map((m) => {
-                      const p = MODEL_PRICING[m.value];
-                      return (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                          {p ? ` ($${p.input.toFixed(2)}/$${p.output.toFixed(2)})` : ''}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                </div>
-              </>
-            )}
-
-            {localSettings.aiProvider === 'openrouter' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="openrouter-key">API Key</Label>
-                  <Input
-                    id="openrouter-key"
-                    type="password"
-                    value={localSettings.openRouterApiKey}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      handleChange('openRouterApiKey', e.target.value)
-                    }
-                    placeholder="sk-or-..."
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="openrouter-model">Model</Label>
-                  <Select
-                    id="openrouter-model"
-                    value={localSettings.openRouterModel}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                      handleChange('openRouterModel', e.target.value)
-                    }
-                  >
-                    {OPENROUTER_MODELS.map((m) => {
-                      const p = MODEL_PRICING[m.value];
-                      return (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                          {p
-                            ? p.input === 0
-                              ? ' (Free)'
-                              : ` ($${p.input.toFixed(2)}/$${p.output.toFixed(2)})`
-                            : ''}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                </div>
-              </>
-            )}
+              <div className="space-y-2">
+                <Label htmlFor="openrouter-model">Model</Label>
+                <Select
+                  id="openrouter-model"
+                  value={localSettings.openRouterModel}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                    handleChange('openRouterModel', e.target.value)
+                  }
+                >
+                  {OPENROUTER_MODELS.map((m) => {
+                    const p = MODEL_PRICING[m.value];
+                    return (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                        {p
+                          ? p.input === 0
+                            ? ' (Free)'
+                            : ` ($${p.input.toFixed(2)}/$${p.output.toFixed(2)})`
+                          : ''}
+                      </option>
+                    );
+                  })}
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="openrouter-vision-model">Vision model (photo import)</Label>
+                <Select
+                  id="openrouter-vision-model"
+                  value={localSettings.openRouterVisionModel}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                    handleChange('openRouterVisionModel', e.target.value)
+                  }
+                >
+                  {modelOptions('vision').map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </>
 
             {!keyringAvailable && (
               <p className="text-xs text-yellow-600 dark:text-yellow-400">

@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type { CardPreview as CardPreviewType, ClozeItem, VocabPair, TokenUsage } from 'shared';
+import { DEFAULT_VISION_MODEL } from 'shared';
 import { Button } from '../ui/Button';
 import { ArrowLeft } from 'lucide-react';
 import { photoApi } from '@/lib/api';
@@ -32,7 +33,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
   const [addAllResult, setAddAllResult] = useState<{ added: number } | null>(null);
   const [selectedCount, setSelectedCount] = useState(0);
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
+  const visionModel = useSettingsStore((s) => s.settings.openRouterVisionModel);
   const createNote = useCreateNote();
   const { addCard, addToPendingQueue } = useSessionCards();
 
@@ -248,7 +249,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
           <ExtractStep
             imageUrl={imageUrl}
             imageBlob={imageBlob}
-            geminiModel={geminiModel || 'gemini-2.5-flash'}
+            model={visionModel || DEFAULT_VISION_MODEL}
             extractUsage={extractUsage}
             onExtract={handleExtract}
             onGenerate={handleGenerate}

@@ -132,20 +132,12 @@ export function HelpPage({ onClose }: HelpPageProps) {
 
           {/* AI providers */}
           <section>
-            <h2 className="text-base font-medium mb-2">AI providers</h2>
+            <h2 className="text-base font-medium mb-2">AI models</h2>
             <div className="space-y-2 text-muted-foreground">
               <p>
-                <strong className="text-foreground">Gemini</strong> — Recommended for South Asian
-                languages. Free tier available with rate limits. Paid tier is very affordable
-                (~$0.14 per 1,000 cards).
-              </p>
-              <p>
                 <strong className="text-foreground">OpenRouter</strong> — Aggregates multiple AI
-                providers including free models. Good for experimentation.
-              </p>
-              <p>
-                <strong className="text-foreground">Claude</strong> — High quality but more
-                expensive (~$2.50 per 1,000 cards). Your data is never used for training.
+                providers (Gemini, Gemma, DeepSeek, Claude, ...) including free models. Pick the
+                text model and the vision model for photo import in Settings &gt; AI.
               </p>
             </div>
           </section>
@@ -156,7 +148,7 @@ export function HelpPage({ onClose }: HelpPageProps) {
             <div className="space-y-2 text-muted-foreground">
               <p>
                 <strong className="text-foreground">API key not configured</strong> — Go to Settings
-                &gt; AI Provider and enter your key.
+                &gt; AI and enter your OpenRouter key.
               </p>
               <p>
                 <strong className="text-foreground">Anki not connected</strong> — Make sure Anki

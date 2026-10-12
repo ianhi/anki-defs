@@ -45,7 +45,7 @@ An Anki Desktop add-on that runs anki-defs directly inside Anki. Instead of runn
 
 1. **Open anki-defs.** After restarting Anki, go to **Tools > anki-defs**. Your browser opens to the anki-defs interface.
 
-2. **Add an API key.** Click the gear icon to open Settings and paste an API key for your chosen provider (Gemini, Claude, or OpenRouter). See the [main usage guide](../docs/USAGE.md#1-get-an-api-key) for details on getting a key.
+2. **Add an API key.** Click the gear icon to open Settings and paste an API key for your chosen provider (OpenRouter). See the [main usage guide](../docs/USAGE.md#1-get-an-api-key) for details on getting a key.
 
 3. **Select your deck.** The deck dropdown pulls directly from your Anki collection. Pick the deck where you want new cards to go.
 

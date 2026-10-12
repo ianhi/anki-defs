@@ -30,22 +30,25 @@ class TestSettings:
         resp = client.get("/api/settings")
         assert resp.status_code == 200
         data = resp.json
-        assert data["aiProvider"] == "gemini"
+        assert "aiProvider" not in data
         assert data["defaultDeck"] == "Bangla"
-        assert data["claudeApiKey"] == ""
+        assert data["ttsGoogleApiKey"] == ""
+        assert data["openRouterVisionModel"] == "google/gemini-3.8-flash"
 
     def test_put_settings(self, client):
-        resp = client.put_json("/api/settings", {"aiProvider": "gemini"})
+        resp = client.put_json(
+            "/api/settings", {"openRouterVisionModel": "google/gemma-4-31b-it"}
+        )
         assert resp.status_code == 200
         data = resp.json
-        assert data["aiProvider"] == "gemini"
+        assert data["openRouterVisionModel"] == "google/gemma-4-31b-it"
 
     def test_masked_keys_ignored(self, client):
-        client.put_json("/api/settings", {"claudeApiKey": "sk-test-1234"})
+        client.put_json("/api/settings", {"ttsGoogleApiKey": "sk-test-1234"})
         masked = "\u2022" * 8 + "1234"
-        client.put_json("/api/settings", {"claudeApiKey": masked})
+        client.put_json("/api/settings", {"ttsGoogleApiKey": masked})
         resp = client.get("/api/settings")
-        assert resp.json["claudeApiKey"] == "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20221234"
+        assert resp.json["ttsGoogleApiKey"] == masked
 
 
 class TestSession:

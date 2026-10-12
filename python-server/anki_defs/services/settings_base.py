@@ -23,21 +23,19 @@ log = logging.getLogger(__name__)
 KEYRING_SERVICE = "anki-defs"
 
 SECRET_FIELDS = (
-    "claudeApiKey",
-    "geminiApiKey",
     "openRouterApiKey",
     "apiToken",
     "kurdishttsApiKey",
     "ttsOpenaiApiKey",
+    "ttsGoogleApiKey",
 )
 
 # API key fields shown to users (excludes apiToken which is internal)
 VISIBLE_SECRET_FIELDS = (
-    "claudeApiKey",
-    "geminiApiKey",
     "openRouterApiKey",
     "kurdishttsApiKey",
     "ttsOpenaiApiKey",
+    "ttsGoogleApiKey",
 )
 
 # Fields the server owns. They are read internally (e.g. the bearer-token
@@ -211,7 +209,7 @@ def read_secret(field: str, fallback_read: Callable[[str], str]) -> str:
     """Read a secret from keyring, falling back to platform storage.
 
     Args:
-        field: The secret field name (e.g. "geminiApiKey")
+        field: The secret field name (e.g. "openRouterApiKey")
         fallback_read: Platform callback that reads a field from config storage
     """
     if _keyring_available:

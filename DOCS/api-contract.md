@@ -282,7 +282,8 @@ Settings include language and auto-created note-type configuration:
 
 ```json
 {
-  "aiProvider": "gemini",
+  "openRouterModel": "deepseek/deepseek-v3.2",
+  "openRouterVisionModel": "google/gemini-3.8-flash",
   "targetLanguage": "bn-IN",
   "deckLanguages": { "Spanish": "es-MX", "Languages::Hindi": "hi" },
   "customLanguages": [{ "code": "tl", "name": "Tagalog" }],
@@ -302,6 +303,28 @@ The legacy fields `defaultModel`, `fieldMapping`, `clozeNoteType`,
 on-disk settings are stripped of them when loaded (see `_migrate_settings`
 in `settings_base.py`), and the client never sends model names or field
 maps to the server anymore.
+
+**AI provider settings (OpenRouter only).** `aiProvider`, `claudeApiKey`,
+`geminiApiKey` and `geminiModel` no longer exist. The AI settings are
+`openRouterApiKey` (secret), `openRouterModel` and `openRouterVisionModel`.
+Google Cloud TTS has its own secret `ttsGoogleApiKey` (like `ttsOpenaiApiKey`
+and `kurdishttsApiKey`; secrets are masked in `GET /api/settings`). The env
+vars `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
+`GEMINI_MODEL` and `AI_PROVIDER` are ignored; `OPENROUTER_API_KEY`,
+`OPENROUTER_MODEL` and `OPENROUTER_VISION_MODEL` override stored values.
+
+**One-time migration** (`services/settings_migration.py`, run at server start
+and add-on profile load): if any removed setting is still stored (file or
+keyring), the settings and `session.db` are first copied to
+`<config dir>/backups/pre-openrouter-<timestamp>/` (python-server:
+`~/.config/anki-defs/backups/...`; add-on: `<addon>/user_files/backups/...`,
+with the add-on config dumped as `settings.json`). If the backup fails nothing
+is changed and the next start retries. Then `geminiApiKey` is copied to
+`ttsGoogleApiKey` (unless already set) and the four removed settings are deleted
+from storage and the keyring. Later starts find nothing to do. Keyring secrets
+are not written into backups. To roll back stored settings, stop the server and
+run `scripts/restore-settings-backup.py [--list | <backup name>] [--config-dir DIR]`
+(it saves the files it replaces under `backups/pre-restore-<timestamp>/`).
 
 Language resolution for a deck walks the `::` hierarchy (e.g. `A::B::C` checks
 `A::B::C`, then `A::B`, then `A`) before falling back to `targetLanguage`.

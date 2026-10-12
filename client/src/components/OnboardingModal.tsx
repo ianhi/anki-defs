@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
-import type { AIProvider, Settings } from 'shared';
-import { GEMINI_MODELS, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
+import type { Settings } from 'shared';
+import { DEFAULT_TEXT_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
 import { settingsApi } from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useDecks, useLanguages } from '@/hooks/useAnki';
@@ -12,16 +12,8 @@ import { Label } from './ui/Label';
 import { Loader2 } from 'lucide-react';
 import { LanguageDropdown } from './LanguageDropdown';
 
-const DEFAULT_MODELS: Record<string, string> = {
-  gemini: 'gemini-2.5-flash',
-  openrouter: 'deepseek/deepseek-v3.2',
-};
-
-function getDefaultModelLabel(provider: AIProvider): string {
-  const modelId = DEFAULT_MODELS[provider];
-  if (!modelId) return '';
-  const models = provider === 'gemini' ? GEMINI_MODELS : OPENROUTER_MODELS;
-  return models.find((m) => m.value === modelId)?.label ?? modelId;
+function getDefaultModelLabel(): string {
+  return OPENROUTER_MODELS.find((m) => m.value === DEFAULT_TEXT_MODEL)?.label ?? DEFAULT_TEXT_MODEL;
 }
 
 /** Estimate cost per 1000 cards for a model (based on ~680 tokens per card avg) */
@@ -41,7 +33,6 @@ interface OnboardingModalProps {
 }
 
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
-  const initialAiProvider = useSettingsStore((s) => s.settings.aiProvider);
   const initialDefaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const initialTargetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
   const deckLanguages = useSettingsStore((s) => s.settings.deckLanguages);
@@ -51,7 +42,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const { data: decks } = useDecks();
   const { data: languages } = useLanguages();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [provider, setProvider] = useState<AIProvider>(initialAiProvider);
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('');
   const [deck, setDeck] = useState(initialDefaultDeck);
@@ -69,7 +59,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
       ? (serverSettings._keyringAvailable as boolean)
       : true;
 
-  const effectiveModel = model || DEFAULT_MODELS[provider] || '';
+  const effectiveModel = model || DEFAULT_TEXT_MODEL;
   const costEstimate = estimateCostPer1000(effectiveModel);
 
   const handleNext = () => {
@@ -86,16 +76,8 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   };
 
   const buildUpdates = (withConsent = false) => {
-    const keyField =
-      provider === 'claude'
-        ? 'claudeApiKey'
-        : provider === 'gemini'
-          ? 'geminiApiKey'
-          : 'openRouterApiKey';
-
     const updates: Partial<Settings> & { _insecureStorageConsent?: boolean } = {
-      aiProvider: provider,
-      [keyField]: apiKey,
+      openRouterApiKey: apiKey,
       defaultDeck: deck,
       targetLanguage: deckLanguage,
       deckLanguages: { ...deckLanguages, [deck]: deckLanguage },
@@ -103,10 +85,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
 
     if (withConsent) updates._insecureStorageConsent = true;
 
-    if (model) {
-      if (provider === 'gemini') updates.geminiModel = model;
-      else if (provider === 'openrouter') updates.openRouterModel = model;
-    }
+    if (model) updates.openRouterModel = model;
 
     return updates;
   };
@@ -136,7 +115,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
             {step === 1 &&
-              'This app uses AI to generate Anki flashcards from vocabulary words and sentences. Connect an AI provider to get started.'}
+              'This app uses AI to generate Anki flashcards from vocabulary words and sentences. Connect OpenRouter to get started.'}
             {step === 2 && 'Pick the Anki deck where new cards will be added.'}
             {step === 3 && 'A few tips to get the most out of the app.'}
           </p>
@@ -145,57 +124,16 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
         <div className="px-6 py-4 space-y-4 flex-1 overflow-y-auto">
           {step === 1 && (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="ob-provider">AI Provider</Label>
-                <Select
-                  id="ob-provider"
-                  value={provider}
-                  onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                    setProvider(e.target.value as AIProvider);
-                    setModel('');
-                  }}
-                >
-                  <option value="gemini">Gemini (recommended for South Asian languages)</option>
-                  <option value="openrouter">OpenRouter</option>
-                  <option value="claude">Claude</option>
-                </Select>
+              <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/50 rounded">
+                <p>
+                  OpenRouter aggregates multiple AI providers (Gemini, Gemma, DeepSeek, Claude,
+                  ...). Some models are free, others are pay-per-use. Data policies vary by
+                  provider.
+                  {costEstimate && costEstimate !== 'Free' && (
+                    <> Estimated cost with default model: {costEstimate} per 1,000 cards.</>
+                  )}
+                </p>
               </div>
-
-              {/* Free vs paid explanation */}
-              {provider === 'gemini' && (
-                <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/50 rounded">
-                  <p>
-                    <strong>Free tier:</strong> Free but rate-limited (e.g. 2.5 Flash allows ~20
-                    requests/day). Your data may be used to improve Google&apos;s models.
-                  </p>
-                  <p>
-                    <strong>Paid tier:</strong> Link a billing account in Google Cloud for higher
-                    limits and a guarantee that your data is not used for training.
-                    {costEstimate && costEstimate !== 'Free' && (
-                      <> Estimated cost: {costEstimate} per 1,000 cards.</>
-                    )}
-                  </p>
-                </div>
-              )}
-              {provider === 'openrouter' && (
-                <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/50 rounded">
-                  <p>
-                    OpenRouter aggregates multiple AI providers. Some models are free, others are
-                    pay-per-use. Data policies vary by provider.
-                    {costEstimate && costEstimate !== 'Free' && (
-                      <> Estimated cost with default model: {costEstimate} per 1,000 cards.</>
-                    )}
-                  </p>
-                </div>
-              )}
-              {provider === 'claude' && (
-                <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/50 rounded">
-                  <p>
-                    Claude is a paid API. Your data is not used for training. Estimated cost: ~$2.50
-                    per 1,000 cards (Sonnet 4).
-                  </p>
-                </div>
-              )}
 
               <div className="space-y-2">
                 <Label htmlFor="ob-key">API Key</Label>
@@ -204,54 +142,18 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   type="password"
                   value={apiKey}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKey(e.target.value)}
-                  placeholder={
-                    provider === 'claude'
-                      ? 'sk-ant-...'
-                      : provider === 'gemini'
-                        ? 'AIza...'
-                        : 'sk-or-...'
-                  }
+                  placeholder="sk-or-..."
                 />
                 <p className="text-xs text-muted-foreground">
-                  {provider === 'gemini' && (
-                    <>
-                      Get a free key at{' '}
-                      <a
-                        href="https://aistudio.google.com/apikey"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline hover:text-foreground"
-                      >
-                        Google AI Studio
-                      </a>
-                    </>
-                  )}
-                  {provider === 'claude' && (
-                    <>
-                      Get a key at{' '}
-                      <a
-                        href="https://console.anthropic.com/settings/keys"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline hover:text-foreground"
-                      >
-                        Anthropic Console
-                      </a>
-                    </>
-                  )}
-                  {provider === 'openrouter' && (
-                    <>
-                      Get a key at{' '}
-                      <a
-                        href="https://openrouter.ai/keys"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline hover:text-foreground"
-                      >
-                        OpenRouter
-                      </a>
-                    </>
-                  )}
+                  Get a key at{' '}
+                  <a
+                    href="https://openrouter.ai/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-foreground"
+                  >
+                    OpenRouter
+                  </a>
                 </p>
                 {!keyringAvailable && (
                   <div className="p-2 rounded border border-yellow-500/50 bg-yellow-50 dark:bg-yellow-950">
@@ -263,27 +165,25 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 )}
               </div>
 
-              {provider !== 'claude' && (
-                <div className="space-y-2">
-                  <Label htmlFor="ob-model">Model</Label>
-                  <Select
-                    id="ob-model"
-                    value={model}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) => setModel(e.target.value)}
-                  >
-                    <option value="">Default ({getDefaultModelLabel(provider)})</option>
-                    {(provider === 'gemini' ? GEMINI_MODELS : OPENROUTER_MODELS).map((m) => {
-                      const cost = estimateCostPer1000(m.value);
-                      return (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                          {cost ? ` (${cost}/1K cards)` : ''}
-                        </option>
-                      );
-                    })}
-                  </Select>
-                </div>
-              )}
+              <div className="space-y-2">
+                <Label htmlFor="ob-model">Model</Label>
+                <Select
+                  id="ob-model"
+                  value={model}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setModel(e.target.value)}
+                >
+                  <option value="">Default ({getDefaultModelLabel()})</option>
+                  {OPENROUTER_MODELS.map((m) => {
+                    const cost = estimateCostPer1000(m.value);
+                    return (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                        {cost ? ` (${cost}/1K cards)` : ''}
+                      </option>
+                    );
+                  })}
+                </Select>
+              </div>
             </>
           )}
 

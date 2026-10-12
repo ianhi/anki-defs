@@ -237,8 +237,6 @@ export interface AnkiNote {
 }
 
 // Settings types
-export type AIProvider = 'claude' | 'gemini' | 'openrouter';
-
 export type CardType = 'vocab' | 'cloze' | 'mcCloze';
 
 export interface CustomLanguage {
@@ -256,10 +254,6 @@ export interface VocabCardTemplates {
 }
 
 export interface Settings {
-  aiProvider: AIProvider;
-  claudeApiKey: string;
-  geminiApiKey: string;
-  geminiModel: string;
   openRouterApiKey: string;
   openRouterModel: string;
   // Model for photo / cloze-transcribe (image input). Must have the registry's `vision`
@@ -312,6 +306,9 @@ export interface Settings {
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
   ttsOpenaiApiKey: string;
+  // Google Cloud Text-to-Speech key (Cloud TTS API enabled on its project). Separate from
+  // the AI transport: OpenRouter is the only AI provider.
+  ttsGoogleApiKey: string;
   onboardingComplete: boolean;
 }
 
@@ -343,10 +340,6 @@ export const DEFAULT_TEXT_MODEL: string = modelRegistry.defaults.text;
 export const DEFAULT_VISION_MODEL: string = modelRegistry.defaults.vision;
 
 export const DEFAULT_SETTINGS: Settings = {
-  aiProvider: 'gemini',
-  claudeApiKey: '',
-  geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
   showTransliteration: false,
   leftHanded: false,
   openRouterApiKey: '',
@@ -374,6 +367,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsVoicesByProviderLanguage: {},
   kurdishttsApiKey: '',
   ttsOpenaiApiKey: '',
+  ttsGoogleApiKey: '',
   onboardingComplete: false,
 };
 
@@ -396,14 +390,6 @@ export interface ModelOption {
   value: string;
   label: string;
 }
-
-export const GEMINI_MODELS: ModelOption[] = [
-  { value: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
-  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash' },
-];
 
 /** Registry models offering `capability`, as dropdown options. */
 export function modelOptions(capability: ModelCapability): ModelOption[] {
@@ -588,7 +574,7 @@ export interface CreateNoteRequest {
 export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
-  provider: AIProvider;
+  provider: string;
   model?: string;
   /** USD cost computed server-side; null when the model is unpriced. Absent on older payloads. */
   cost?: number | null;

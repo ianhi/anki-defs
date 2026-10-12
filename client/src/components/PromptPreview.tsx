@@ -8,8 +8,8 @@ import {
 } from '../lib/focus';
 import { chatApi } from '../lib/api';
 import { useSettingsStore } from '../hooks/useSettings';
-import type { CardPreview, TokenUsage, AIProvider } from 'shared';
-import { GEMINI_MODELS, OPENROUTER_MODELS, computeCost } from 'shared';
+import type { CardPreview, TokenUsage } from 'shared';
+import { DEFAULT_TEXT_MODEL, OPENROUTER_MODELS, computeCost } from 'shared';
 import { Loader2, Play, Check, X } from 'lucide-react';
 
 interface PromptResult {
@@ -397,8 +397,6 @@ export function PromptPreview() {
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
   const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
   const autoDetectEnglish = useSettingsStore((s) => s.settings.autoDetectEnglish);
-  const aiProvider = useSettingsStore((s) => s.settings.aiProvider);
-  const geminiModel = useSettingsStore((s) => s.settings.geminiModel);
   const openRouterModel = useSettingsStore((s) => s.settings.openRouterModel);
   const updateSettings = useSettingsStore((s) => s.updateSettings);
 
@@ -462,21 +460,11 @@ export function PromptPreview() {
   const totalOutput = results.reduce((sum, r) => sum + (r.usage?.outputTokens || 0), 0);
   const totalCost = results.reduce((sum, r) => sum + (r.usage ? computeCost(r.usage) : 0), 0);
 
-  const currentModel =
-    aiProvider === 'gemini'
-      ? geminiModel
-      : aiProvider === 'openrouter'
-        ? openRouterModel
-        : 'claude';
-  const modelOptions =
-    aiProvider === 'gemini' ? GEMINI_MODELS : aiProvider === 'openrouter' ? OPENROUTER_MODELS : [];
+  const currentModel = openRouterModel || DEFAULT_TEXT_MODEL;
+  const modelOptions = OPENROUTER_MODELS;
 
   const handleModelChange = (value: string) => {
-    if (aiProvider === 'gemini') {
-      updateSettings({ geminiModel: value });
-    } else if (aiProvider === 'openrouter') {
-      updateSettings({ openRouterModel: value });
-    }
+    updateSettings({ openRouterModel: value });
   };
 
   return (
@@ -528,15 +516,6 @@ export function PromptPreview() {
           <h2 className="text-xl font-bold">LLM Test Runner</h2>
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1.5">
-              <select
-                value={aiProvider}
-                onChange={(e) => updateSettings({ aiProvider: e.target.value as AIProvider })}
-                className="text-xs rounded border border-input bg-background px-2 py-1"
-              >
-                <option value="gemini">Gemini</option>
-                <option value="claude">Claude</option>
-                <option value="openrouter">OpenRouter</option>
-              </select>
               {modelOptions.length > 0 && (
                 <select
                   value={currentModel}

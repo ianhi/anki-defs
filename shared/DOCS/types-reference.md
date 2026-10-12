@@ -28,9 +28,8 @@ Single discriminated union `SSEEvent` with uniform `{ type, data }` shape:
 
 ## Settings & Models
 
-- `AIProvider` -- `'claude' | 'gemini' | 'openrouter'`
 - `CustomLanguage` -- `{ code, name }` for user-defined languages without .json prompt files
-- `Settings` -- Full settings (aiProvider, API keys, geminiModel, openRouterModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider, ttsProviderByLanguage, ttsProviderConfig, kurdishttsApiKey, ttsOpenaiApiKey)
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider, ttsProviderByLanguage, ttsProviderConfig, kurdishttsApiKey, ttsOpenaiApiKey, ttsGoogleApiKey)
 - `DEFAULT_SETTINGS` -- Const with sensible defaults for all Settings fields
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
@@ -38,7 +37,6 @@ Single discriminated union `SSEEvent` with uniform `{ type, data }` shape:
 - `MODEL_REGISTRY` / `ModelInfo` / `ModelCapability` -- the model registry from `shared/data/models.json`: per model `{ id, name, capabilities (text|json|vision), maxOutputTokens, pricing | null }`. The Python backends load the same file (`services/models.py`).
 - `DEFAULT_TEXT_MODEL` / `DEFAULT_VISION_MODEL` -- registry-named defaults (the only place default model ids live)
 - `modelOptions(capability)` -- registry models as `ModelOption[]`; `OPENROUTER_MODELS` is `modelOptions('text')`
-- `GEMINI_MODELS` -- legacy direct-Gemini list (removed with the Gemini provider)
 - `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry
 - `computeCost(usage)` -- Calculate USD cost from TokenUsage
 

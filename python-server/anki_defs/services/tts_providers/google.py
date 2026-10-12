@@ -1,7 +1,7 @@
 """Google Cloud Text-to-Speech provider.
 
-Reuses the user's Gemini API key (same GCP project — they enable Cloud
-TTS API on the same key). Outputs MP3 at 24 kHz mono.
+Uses its own API key (``ttsGoogleApiKey``) with the Cloud Text-to-Speech API
+enabled on its project. Outputs MP3 at 24 kHz mono.
 """
 
 from __future__ import annotations
@@ -43,8 +43,7 @@ class GoogleTtsProvider(TtsProvider):
 
     @staticmethod
     def _api_key(settings: dict[str, Any]) -> str:
-        # Cloud TTS reuses the Gemini key (same GCP project).
-        return settings.get("geminiApiKey", "") or ""
+        return settings.get("ttsGoogleApiKey", "") or ""
 
     def config_schema(self) -> list[ConfigField]:
         return []
@@ -54,7 +53,7 @@ class GoogleTtsProvider(TtsProvider):
     ) -> dict[str, Any]:
         api_key = self._api_key(settings)
         if not api_key:
-            return {"available": False, "error": "No Gemini API key configured"}
+            return {"available": False, "error": "No Google Cloud TTS API key configured"}
         try:
             resp = self._get_client().get(_VOICES_URL, params={"key": api_key})
             resp.raise_for_status()
@@ -110,7 +109,7 @@ class GoogleTtsProvider(TtsProvider):
     ) -> bytes:
         api_key = self._api_key(settings)
         if not api_key:
-            raise ValueError("Google TTS requires a Gemini API key (same GCP project)")
+            raise ValueError("Google TTS requires ttsGoogleApiKey")
 
         voice_block: dict[str, Any] = {"languageCode": locale}
         if voice:

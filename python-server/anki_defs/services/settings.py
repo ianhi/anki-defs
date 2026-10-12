@@ -14,7 +14,7 @@ import stat
 from typing import Any
 
 from ..config import CONFIG_DIR, DEFAULTS_DIR, SETTINGS_FILE
-from . import settings_base
+from . import settings_base, settings_migration
 from .settings_base import (
     SECRET_FIELDS,
     _migrate_settings,
@@ -31,6 +31,7 @@ log = logging.getLogger(__name__)
 
 # Re-export for consumers
 __all__ = [
+    "run_startup_migrations",
     "get_settings",
     "save_settings",
     "mask_key",
@@ -64,24 +65,12 @@ def _get_env_overrides() -> dict[str, Any]:
     """Environment variable keys override all other sources."""
     overrides: dict[str, Any] = {}
 
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        overrides["claudeApiKey"] = os.environ["ANTHROPIC_API_KEY"]
-    if os.environ.get("CLAUDE_API_KEY"):
-        overrides["claudeApiKey"] = os.environ["CLAUDE_API_KEY"]
-    if os.environ.get("GEMINI_API_KEY"):
-        overrides["geminiApiKey"] = os.environ["GEMINI_API_KEY"]
-    if os.environ.get("GOOGLE_API_KEY"):
-        overrides["geminiApiKey"] = os.environ["GOOGLE_API_KEY"]
-    if os.environ.get("GEMINI_MODEL"):
-        overrides["geminiModel"] = os.environ["GEMINI_MODEL"]
     if os.environ.get("OPENROUTER_API_KEY"):
         overrides["openRouterApiKey"] = os.environ["OPENROUTER_API_KEY"]
     if os.environ.get("OPENROUTER_MODEL"):
         overrides["openRouterModel"] = os.environ["OPENROUTER_MODEL"]
-    if os.environ.get("AI_PROVIDER"):
-        provider = os.environ["AI_PROVIDER"].lower()
-        if provider in ("claude", "gemini", "openrouter"):
-            overrides["aiProvider"] = provider
+    if os.environ.get("OPENROUTER_VISION_MODEL"):
+        overrides["openRouterVisionModel"] = os.environ["OPENROUTER_VISION_MODEL"]
     if os.environ.get("DEFAULT_DECK"):
         overrides["defaultDeck"] = os.environ["DEFAULT_DECK"]
 
@@ -196,6 +185,40 @@ def get_settings() -> dict[str, Any]:
         **get_secrets(_fallback_read),
         **_get_env_overrides(),
     }
+
+
+def _read_stored() -> dict[str, Any]:
+    if not SETTINGS_FILE.exists():
+        return {}
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        log.error("Could not read %s for migration", SETTINGS_FILE, exc_info=True)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_stored(data: dict[str, Any]) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.chmod(SETTINGS_FILE, stat.S_IRUSR | stat.S_IWUSR)
+
+
+def run_startup_migrations() -> bool:
+    """Run once-per-start data migrations (see ``settings_migration``)."""
+    global _cached_file_settings, _cached_mtime
+    changed = settings_migration.migrate_removed_provider_settings(
+        read_stored=_read_stored,
+        write_stored=_write_stored,
+        fallback_read=_fallback_read,
+        fallback_write=_fallback_write,
+        snapshot_settings=settings_migration.copy_settings_file(SETTINGS_FILE),
+    )
+    _cached_file_settings = None
+    _cached_mtime = 0
+    return changed
 
 
 def save_settings(updates: dict[str, Any]) -> dict[str, Any]:

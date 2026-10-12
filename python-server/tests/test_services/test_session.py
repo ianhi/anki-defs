@@ -113,7 +113,12 @@ def test_clear_all():
 
 def test_usage_tracking():
     record_usage(
-        {"inputTokens": 100, "outputTokens": 50, "provider": "gemini", "model": "gemini-2.5-flash"},
+        {
+            "inputTokens": 100,
+            "outputTokens": 50,
+            "provider": "openrouter",
+            "model": "google/gemini-2.5-flash",
+        },
         0.001,
     )
     totals = get_usage_totals()
@@ -124,7 +129,7 @@ def test_usage_tracking():
 
 def test_clear_usage():
     record_usage(
-        {"inputTokens": 100, "outputTokens": 50, "provider": "claude", "model": "test"}, 0.0
+        {"inputTokens": 100, "outputTokens": 50, "provider": "openrouter", "model": "test"}, 0.0
     )
     clear_usage()
     totals = get_usage_totals()
