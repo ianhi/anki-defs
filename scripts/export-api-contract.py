@@ -54,6 +54,7 @@ def build_app() -> Any:
 
         from anki_defs.services.routes import (  # noqa: E402
             anki,
+            auth,
             chat,
             common,
             pdf,
@@ -78,7 +79,7 @@ def build_app() -> Any:
         common.register(app, "web")
         for module in (anki, chat, pdf, photo):
             module.register(app, stub)
-        for module in (prompts, session, settings, translate, usage):
+        for module in (auth, prompts, session, settings, translate, usage):
             module.register(app)
     finally:
         if previous is None:

@@ -29,6 +29,10 @@
     "relemmatize": "Tamil Lemmatization Rules:\n- Verbs: Convert to infinitive. படித்தேன்→படிக்க, சாப்பிட்டாள்→சாப்பிட, வருவேன்→வர, செய்கிறேன்→செய்ய, போனான்→போக\n- Nouns: Remove case endings, restore nominative. வீட்டில்→வீடு, வீட்டை→வீடு, வீட்டுக்கு→வீடு, குழந்தைகளுக்கு→குழந்தை\n- Adjectives: Usually invariant. பெரிய, நல்ல stay as-is. Participial adjectives → infinitive."
   },
 
+  "definitionExamples": "\nGood exampleSentence: \"குழந்தை **அழுகிறது**.\"\nBad exampleSentence: \"அழு - கண்ணீர் விடுதல்\"",
+
+  "disambiguationExample": " (e.g. \"bank\" in \"the river bank\" = கரை, not வங்கி)",
+
   "sentenceAnalysis": {
     "skipParticles": "நான், நீ, நீங்கள், அவன், அவள், அவர், அது, இது, அவர்கள், என், உன், அவனுடைய, இந்த, அந்த, எந்த, மற்றும், ஆனால், அல்லது, என்று, தான், -உம், ஆ, ஓ, ஏ, ஒரு, இல்லை, ஆம், etc."
   },

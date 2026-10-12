@@ -29,6 +29,10 @@
     "relemmatize": "Bangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়"
   },
 
+  "definitionExamples": "\nGood exampleSentence: \"মেয়েটা **কাঁদছে**।\"\nBad exampleSentence: \"কাঁদা - চোখ থেকে জল পড়া\"",
+
+  "disambiguationExample": " (e.g. \"frame\" in \"they framed him\" = ফাঁসানো, not ফ্রেম)",
+
   "sentenceAnalysis": {
     "skipParticles": "আমি, তুমি, সে, এই, ওই, না, হ্যাঁ, এবং, কিন্তু, আর, ও, তা, এ, etc."
   },

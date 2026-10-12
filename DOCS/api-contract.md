@@ -101,6 +101,18 @@ The server's bearer token (`apiToken`) is never returned in GET and is ignored
 if sent in PUT: it is server-owned and generated at startup. It is absent from
 the `Settings` type the browser receives.
 
+### Auth Routes (`/api/auth`)
+
+| Method | Endpoint | Description                                                         |
+| ------ | -------- | ------------------------------------------------------------------- |
+| GET    | `/token` | `{ token }` -- the API bearer token                                 |
+| POST   | `/token` | Body `{ token }` sets a custom token, `{ rotate: true }` rotates it |
+
+Loopback only: the effective peer (TCP peer, or the right-most `X-Forwarded-For` entry when
+the TCP peer is a loopback proxy such as the Vite dev server) must be loopback. Tailscale and
+remote peers get 403 even with a valid token. A custom token must be 16-256 printable ASCII
+characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`.
+
 ### TTS Routes (`/api/tts`)
 
 | Method | Endpoint     | Description                                                                  |
@@ -282,16 +294,17 @@ breaker banner; reset with `POST /api/ai/circuit/reset` (banner button when latc
 Every stream route emits a subset of the single `ServerEvent` union (`shared/events.ts`,
 re-exported from `shared/types.ts`):
 
-| `type`         | `data`                                  | Emitted by                                 |
-| -------------- | --------------------------------------- | ------------------------------------------ |
-| `card_preview` | `CardPreview`                           | chat/stream, photo/generate, pdf/extract   |
-| `text`         | `string`                                | chat/stream (sentence translation)         |
-| `usage`        | `TokenUsage`                            | chat/stream, photo/generate, pdf/extract   |
-| `skipped`      | `string`                                | pdf/extract (content type not extractable) |
-| `cache_check`  | `{ total, cacheKnown, needingAi, ... }` | anki/comprehensibility                     |
-| `done`         | `null` (comprehensibility: the result)  | all four                                   |
-| `error`        | `string`                                | all four                                   |
-| `circuit_open` | `CircuitNotice`                         | all four (from `sse_stream`)               |
+| `type`         | `data`                                  | Emitted by                                                                           |
+| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `card_preview` | `CardPreview`                           | chat/stream, photo/generate, pdf/extract                                             |
+| `text`         | `string`                                | chat/stream (sentence translation)                                                   |
+| `not_found`    | `{ word, message }`                     | chat/stream (model set `meaningFound: false`; shown instead of a card, not an error) |
+| `usage`        | `TokenUsage`                            | chat/stream, photo/generate, pdf/extract                                             |
+| `skipped`      | `string`                                | pdf/extract (content type not extractable)                                           |
+| `cache_check`  | `{ total, cacheKnown, needingAi, ... }` | anki/comprehensibility                                                               |
+| `done`         | `null` (comprehensibility: the result)  | all four                                                                             |
+| `error`        | `string`                                | all four                                                                             |
+| `circuit_open` | `CircuitNotice`                         | all four (from `sse_stream`)                                                         |
 
 Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
 `ComprehensibilityEvent`. Client handlers `switch` over their subset and end with

@@ -24,6 +24,7 @@ Declared in `shared/events.ts` (re-exported from `types.ts`): one discriminated 
 exhaustive `switch`es.
 
 - `{ type: 'card_preview', data: CardPreview }` -- Card preview from AI
+- `{ type: 'not_found', data: { word, message } }` -- Model flagged `meaningFound: false`; no card, show `message` (non-error). Stored on `Message.notFoundNotices`
 - `{ type: 'text', data: string }` -- Markdown text response (e.g. sentence translation)
 - `{ type: 'usage', data: TokenUsage }` -- Token usage for the call
 - `{ type: 'done', data: null }` -- Stream complete (comprehensibility: `ComprehensibilityResponse`)
@@ -77,4 +78,5 @@ Two-stage pipeline for creating cloze cards from textbook exercise photos.
 ## Other
 
 - `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model. Server-produced usage (from the metered gateway) also carries optional `cost` (USD, `null` when unpriced) and `priced` (`false` = model not in pricing data and provider reported no cost; clients show "—", never $0).
+- `ApiTokenResponse` -- `{ token }`, from `/api/auth/token` (loopback peers only)
 - `PlatformInfo` -- `{ platform: 'web' | 'anki-addon', ankiAvailable?, hasPermission? }`

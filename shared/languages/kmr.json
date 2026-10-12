@@ -29,6 +29,10 @@
     "relemmatize": "Kurmanji Lemmatization Rules:\n- Nouns: Use nominative singular. Strip ezafe (-ê/-a/-ên/-e), oblique plural (-an), indefinite (-ek/-in). kitêbê→kitêb, kitêban→kitêb, kitêbek→kitêb, mala→mal, hevalên→heval.\n- Verbs: Use infinitive (-in/-an/-andin). dikim→kirin, kir→kirin, diçim→çûn, çû→çûn, dixwim→xwarin, dibêjim→gotin (suppletive: bêj-/got-), got→gotin, dihatim→hatin, hat→hatin.\n- Adjectives: Use base form, strip ezafe. mezina→mezin, başê→baş.\n- Pronouns: Use direct/nominative form. min→ez, te→tu, wî/wê→ew, me→em, we→hûn, wan→ew.\n- Demonstratives: vî/vê/van→ev, wî/wê/wan→ew (when demonstrative)."
   },
 
+  "definitionExamples": "\nGood exampleSentence: \"Keçik **digirî**.\"\nBad exampleSentence: \"girîn - hêsir ji çavan hatin\"",
+
+  "disambiguationExample": "",
+
   "sentenceAnalysis": {
     "skipParticles": "ez, tu, ew, em, hûn, min, te, wî, wê, me, we, wan, ev, vî, vê, van, ji, li, di, bi, bo, ji bo, ji ber, li ser, di nav, û, an, yan, lê, lêbelê, çimkî, eger, heke, ku, da ku, ne, na, nî, ma, gelo, jî, her, hin, çend, hemû, ya, yê, yên, a, ê, ên, ekî, eke, kîjan, çawa, çi, kê, kî, kengî, ji bo ku"
   },

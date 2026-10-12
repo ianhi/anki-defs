@@ -24,6 +24,7 @@ import type {
 import type { ModelCapability } from 'shared';
 import { isCustomModel, findModel, modelOptionText, modelsWithCapability } from '@/lib/models';
 import { Loader2, Volume2, X, Plus, Wrench, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ApiTokenSection } from './ApiTokenSection';
 import { KeyringWarning } from './KeyringWarning';
 import { LanguageDropdown } from './LanguageDropdown';
 import { clearHealthDismissals } from './NoteTypeHealth';
@@ -1484,6 +1485,8 @@ export function Settings() {
 
             {/* TTS Voice */}
             {hasTTS() && <TtsVoicePicker />}
+
+            <ApiTokenSection />
           </>
         )}
 

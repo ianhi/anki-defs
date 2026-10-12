@@ -30,7 +30,9 @@ import type {
   CircuitStatus,
   UsageRange,
   UsageSeriesResponse,
+  ApiTokenResponse,
 } from 'shared';
+import { verifyNoteAt } from './noteVerification';
 export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
@@ -177,6 +179,13 @@ export const settingsApi = {
     }),
 };
 
+// API token management (the server answers loopback peers only; others get a 403)
+export const authApi = {
+  getToken: () => fetchJson<ApiTokenResponse>('/auth/token'),
+  setToken: (body: { token: string } | { rotate: true }) =>
+    fetchJson<ApiTokenResponse>('/auth/token', { method: 'POST', body: JSON.stringify(body) }),
+};
+
 export const ttsApi = {
   check: (params?: { provider?: string; language?: string }) => {
     const qs = new URLSearchParams();
@@ -236,7 +245,8 @@ export const ankiApi = {
     if (!resp.ok) await throwHttpError(resp);
     return resp.json() as Promise<{ noteId: number; modelName: string }>;
   },
-  getNote: (id: number) => fetchJson<{ note: AnkiNote }>(`/anki/notes/${id}`).then((r) => r.note),
+  verifyNote: (id: number, signal?: AbortSignal) =>
+    verifyNoteAt(`${API_BASE}/anki/notes/${id}`, signal),
   deleteNote: (id: number) =>
     fetchJson<{ success: boolean }>(`/anki/notes/${id}`, { method: 'DELETE' }),
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),

@@ -363,6 +363,7 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
           break;
         case 'text':
         case 'done':
+        case 'not_found': // no card produced; the case's own checks decide pass/fail
           break;
         default:
           assertNever(event);

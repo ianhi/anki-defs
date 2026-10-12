@@ -79,7 +79,8 @@ example sentence if present.
 
 ### 5. SSE Events
 
-The server sends events in order: `usage`, `card_preview` (per card), `done`.
+The server sends events in order: `usage`, `card_preview` (per card), `done`. A word the model
+flags `meaningFound: false` (missing field = found) yields a `not_found` event instead of a card.
 No `text` events — the client shows a spinner until cards arrive.
 
 ### 6. Bolding on the Anki Card

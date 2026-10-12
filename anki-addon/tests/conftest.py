@@ -5,12 +5,39 @@ without triggering __init__.py (which imports aqt and requires a running Anki).
 """
 
 import os
+import shutil
 import sys
 import types
+from pathlib import Path
+
+
+def _ensure_services_dir(addon: Path) -> None:
+    """Create ``_services/`` as scripts/install-dev.sh does, if it is absent.
+
+    Per-file symlinks to python-server/anki_defs/services (skipping settings.py and
+    anki_connect.py) plus a copy of the add-on settings wrapper. ``_services`` is
+    gitignored and generated, so a fresh checkout has none.
+    """
+    dest = addon / "_services"
+    if dest.is_dir():
+        return
+    src = addon.parent / "python-server" / "anki_defs" / "services"
+    skip = {"settings.py", "anki_connect.py"}
+    for py in sorted(src.rglob("*.py")):
+        rel = py.relative_to(src)
+        if "__pycache__" in rel.parts or rel.name in skip and len(rel.parts) == 1:
+            continue
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            target.symlink_to(py)
+    shutil.copyfile(addon / "_services_settings_wrapper.py", dest / "settings.py")
+
 
 # Add the anki-addon dir to sys.path so `server`, `handlers`, `services`
 # can be imported as top-level packages in tests.
 addon_dir = os.path.dirname(os.path.dirname(__file__))
+_ensure_services_dir(Path(addon_dir))
 if addon_dir not in sys.path:
     sys.path.insert(0, addon_dir)
 

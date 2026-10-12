@@ -5,6 +5,7 @@ export interface Message {
   content: string; // User messages may contain **word** markers for focused words
   timestamp: number;
   cardPreviews?: CardPreview[];
+  notFoundNotices?: string[]; // Non-error "no card generated" messages (word had no meaning/equivalent)
   tokenUsage?: TokenUsage;
   refinements?: string[];
   originalQuery?: string;
@@ -572,6 +573,11 @@ export interface TokenUsage {
   cost?: number | null;
   /** False when the model has no pricing data and the provider reported no cost (cost is null, not $0). */
   priced?: boolean;
+}
+
+// GET/POST /api/auth/token (loopback peers only)
+export interface ApiTokenResponse {
+  token: string;
 }
 
 // Platform detection

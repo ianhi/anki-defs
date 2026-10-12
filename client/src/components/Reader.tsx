@@ -435,7 +435,9 @@ export function Reader({ onBack }: ReaderProps) {
               });
               break;
             case 'error':
-            case 'circuit_open': {
+            case 'circuit_open':
+            case 'not_found': {
+              // not_found: no card was made; show the model's message in the panel.
               const message = event.type === 'error' ? event.data : event.data.message;
               setLookup((prev) => {
                 if (!prev || prev.tokenStart !== tokenStart) return prev;

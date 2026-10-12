@@ -230,19 +230,22 @@ export function MessageList({ messages, isStreaming, retryWithContext }: Message
                       </div>
                     </div>
                   )}
-                  {showStreamingIndicator && !message.cardPreviews?.length && !message.content && (
-                    <div className="flex gap-1 py-2" role="status" aria-label="Loading response">
-                      <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
-                      <span
-                        className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"
-                        style={{ animationDelay: '0.1s' }}
-                      />
-                      <span
-                        className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"
-                        style={{ animationDelay: '0.2s' }}
-                      />
-                    </div>
-                  )}
+                  {showStreamingIndicator &&
+                    !message.cardPreviews?.length &&
+                    !message.notFoundNotices?.length &&
+                    !message.content && (
+                      <div className="flex gap-1 py-2" role="status" aria-label="Loading response">
+                        <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+                        <span
+                          className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"
+                          style={{ animationDelay: '0.1s' }}
+                        />
+                        <span
+                          className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"
+                          style={{ animationDelay: '0.2s' }}
+                        />
+                      </div>
+                    )}
                 </>
               )}
 
@@ -253,6 +256,12 @@ export function MessageList({ messages, isStreaming, retryWithContext }: Message
                   retryWithContext={retryWithContext}
                 />
               )}
+
+              {message.notFoundNotices?.map((notice) => (
+                <p key={notice} className="text-sm text-muted-foreground">
+                  {notice}
+                </p>
+              ))}
 
               {message.error && (
                 <div className="mt-2 p-3 rounded bg-destructive/10 border border-destructive/20">

@@ -19,7 +19,37 @@ Tailscale. CORS now echoes only an allowlisted Origin (with `Vary: Origin`); the
 unchanged. The `.ts.net` suffix alone is not trusted because Tailscale Funnel publishes public
 sites under it: a name is allowed only if `getaddrinfo` returns at least one address and all are
 loopback or 100.64.0.0/10 (verdicts cached 5 min allowed / 1 min refused, max 256 entries;
-unresolvable is refused). Not yet covered: X-Forwarded-For handling, CSP, token logging.
+unresolvable is refused).
+
+**Update 2026-10-12 (Phase 2 security posture)**:
+
+- **Peer identity.** The guard uses the TCP peer (`REMOTE_ADDR`), never Bottle's
+  `request.remote_addr`, which trusts the left-most `X-Forwarded-For` and so let any remote client
+  claim loopback by sending `X-Forwarded-For: 127.0.0.1` (a real bypass until this change).
+  `request_guard.effective_peer` believes the header only when the TCP peer is loopback (the
+  Vite dev proxy, now `xfwd: true`) and then uses the RIGHT-most entry: a single local proxy
+  appends the address it accepted, so only the last entry is trustworthy. An unparseable last
+  entry means "unknown", i.e. token required.
+- **Token management.** `GET/POST /api/auth/token` (shared route) answer only when the effective
+  peer is loopback, never Tailscale or remote, even with a valid token. Settings (Preferences
+  tab) shows/sets/rotates it; `python -m anki_defs token [--rotate]` for the standalone server.
+  Startup logs only the last four characters. The add-on now keeps the token in the same store as
+  other secrets (keyring first); it previously read it from `meta.json` only, so a keyring-era
+  settings save would have emptied it.
+- **File permissions.** Startup sweep sets 0600 on the settings file, `session.db` (+ `-wal`,
+  `-shm`) and files under `backups/` (dir 0700); warns about a leftover `~/.config/bangla-anki`
+  (never deletes). The add-on also tightens its own `meta.json` when it owns the file; a file
+  owned by another user (cross-user dev setup) is left alone and a warning is logged.
+  `scripts/build-addon.sh` excludes `meta.json`/`user_files/` and `scripts/check-addon-package.py`
+  fails the build if either is in the archive.
+- **Logs.** One `RedactSecretsFilter` (`services/log_redaction.py`) covers messages and
+  tracebacks, installed on the root handlers (python-server) and on the `anki_defs` logger
+  namespace with its own handler (add-on; Anki's root logger is untouched).
+- **CSP.** Build-only `<meta http-equiv="Content-Security-Policy">` injected into `index.html` by
+  `client/vite.config.ts` (`default-src 'self'`, inline scripts by hash, `style-src` allows inline
+  for static `style=` attributes, `img/media` allow `data:`/`blob:`). Not applied in dev (the
+  React-refresh preamble is inline). Not yet exercised in a real browser.
+- **`ANKI_DEFS_BIND`** overrides the bind host on both servers (default `0.0.0.0`).
 
 ---
 

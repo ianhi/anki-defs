@@ -12,6 +12,11 @@ Checks, in order (for ``/api/*`` requests):
   2. Origin allowlist when an Origin header is present (defeats CSRF).
   3. ``Sec-Fetch-Site: cross-site`` is refused.
   4. Bearer token for peers that are neither loopback nor Tailscale CGNAT.
+
+The peer is the TCP socket address (``REMOTE_ADDR``), never Bottle's
+``request.remote_addr``, which blindly honours the left-most
+``X-Forwarded-For`` entry and so lets any remote client claim to be loopback.
+See :func:`effective_peer` for the one case where the header is believed.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 ALLOWED_HOSTS_ENV = "ANKI_DEFS_ALLOWED_HOSTS"
+BIND_ENV = "ANKI_DEFS_BIND"
 
 _TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")
 _LOOPBACK_NAMES = {"localhost", "127.0.0.1", "::1"}
@@ -62,6 +68,36 @@ def is_tailscale_ip(ip: str) -> bool:
     """Tailscale CGNAT range 100.64.0.0/10."""
     parsed = _parse_ip(ip)
     return isinstance(parsed, ipaddress.IPv4Address) and parsed in _TAILSCALE_NET
+
+
+def bind_host() -> str:
+    """Interface to listen on: ``ANKI_DEFS_BIND`` or all interfaces (Tailscale access)."""
+    return os.environ.get(BIND_ENV, "").strip() or "0.0.0.0"
+
+
+def effective_peer(remote_addr: str, forwarded_for: str = "") -> str:
+    """The address of the real client, given the TCP peer and ``X-Forwarded-For``.
+
+    The header is believed ONLY when the TCP peer is loopback, i.e. the request
+    came through a proxy running on this machine (the Vite dev proxy with
+    ``xfwd: true``). A remote peer's header is ignored entirely, so it cannot
+    claim to be local.
+
+    Which entry: the RIGHT-most. A single trusted local proxy appends the
+    address of the socket it accepted to whatever the client already sent, so
+    only the last entry was written by our proxy; everything before it is
+    client-controlled (a remote client sending ``X-Forwarded-For: 127.0.0.1``
+    produces ``127.0.0.1, <real ip>``, and trusting the left-most would grant
+    it loopback trust).
+
+    No header: a direct local connection, the peer stays loopback. A header
+    whose last entry is not an IP address yields ``""``, which is neither
+    loopback nor Tailscale, so the bearer token is required (safe default).
+    """
+    if not is_loopback_ip(remote_addr) or not forwarded_for.strip():
+        return remote_addr
+    last = forwarded_for.rsplit(",", 1)[-1].strip()
+    return last if _parse_ip(last) is not None else ""
 
 
 def host_from_header(host_header: str) -> str:
@@ -171,15 +207,21 @@ def check_request(
     peer_ip: str,
     authorization: str,
     token: str | None,
+    forwarded_for: str = "",
     enforce_token: bool = True,
 ) -> Rejection | None:
-    """Return None to allow, or a Rejection (status + message)."""
+    """Return None to allow, or a Rejection (status + message).
+
+    ``peer_ip`` is the TCP peer (``REMOTE_ADDR``); ``forwarded_for`` the raw
+    ``X-Forwarded-For`` header (see :func:`effective_peer`).
+    """
     rejected = check_preflight(host=host, origin=origin)
     if rejected:
         return rejected
     if sec_fetch_site.strip().lower() == "cross-site":
         return Rejection(403, "Forbidden: cross-site request")
-    if not enforce_token or is_loopback_ip(peer_ip) or is_tailscale_ip(peer_ip):
+    peer = effective_peer(peer_ip, forwarded_for)
+    if not enforce_token or is_loopback_ip(peer) or is_tailscale_ip(peer):
         return None
     if not token:
         return Rejection(401, "API token not configured")
