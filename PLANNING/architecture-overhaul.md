@@ -34,30 +34,22 @@ in layers**, not one patch at a time. Every finding maps to a Pillar below.
 
 ## P1 — Metered Gateway, one transport
 
-**Status (2026-10-11, on `overhaul/openrouter-2026-10`):** done — gateway,
-`UsageAccumulator`, per-call cancellation, TTS metering (own `tts` breaker:
-60/10s, 600/5min, 2000/hr latched — provisional, Ian to confirm), kurdishtts
-paid probe removed (availability = key configured; no free endpoint is
-documented), AST bypass guard. **Remaining:** OpenRouter-only transport,
-deleting `gemini.py`/`claude.py`, settings removal, Usage dashboard reading
-`unpricedCount`/`meter`. Known follow-ups: there are no streaming completions
-today, so an in-flight call is never interrupted (only the next one is
-prevented); `make_audio_generator` still catches `Exception` and hides a
-tripped TTS breaker; chat/pdf/photo SSE routes still report a breaker trip as
-a generic `error` event (P5).
-
-`services/gateway.py` becomes the ONLY module that makes outbound billable
-HTTP. Providers thin out to payload builders used inside it.
-
-```
-gateway.call(spec → {capability, model, system, user, images?, json, maxTokens})
-  1. ai_circuit.record_and_check()          ← inside; cannot be bypassed
-  2. transport.post(...)                    ← OpenAI-compatible (OpenRouter)
-  3. normalize usage                          ← one place; `usage.cost` from
-                                               OpenRouter is authoritative
-  4. session.record_usage(...)               ← by construction, never by caller
-  → CallResult {text|parsed, usage, cost|None, priced: bool, provider, model}
-```
+**Status (2026-10-11, on `overhaul/openrouter-2026-10`):** backend done —
+gateway, `UsageAccumulator`, per-call cancellation, TTS metering (own `tts`
+breaker: 60/10s, 600/5min, 2000/hr latched — provisional, Ian to confirm),
+kurdishtts paid probe removed (availability = key configured; no free endpoint
+is documented), AST bypass guard, OpenRouter-only transport incl. vision and
+`response_format: json_object`, `gemini.py`/`claude.py` deleted, settings
+removed (`aiProvider`, `geminiApiKey`, `claudeApiKey`, `geminiModel`) with a
+backup-first migration and `scripts/restore-settings-backup.py`; Google TTS
+has its own `ttsGoogleApiKey`. **In progress:** client UI cleanup, Usage
+dashboard reading `unpricedCount`/`meter`. Known follow-ups: there are no
+streaming completions today, so an in-flight call is never interrupted (only
+the next one is prevented); `make_audio_generator` still catches `Exception`
+and hides a tripped TTS breaker; chat/pdf/photo SSE routes still report a
+breaker trip as a generic `error` event (P5). **Needs a real key:** whether
+each endpoint honours `json_object`, real vision responses, whether Gemini
+thinking tokens eat the 16384 vision budget, real `usage.cost`.
 
 - **OpenRouter-only transport.** `providers/openrouter.py` absorbs the roles of
   `gemini.py` + `claude.py` (+ vision via OpenAI-style image parts — supported
@@ -90,6 +82,13 @@ makes zero calls; usage recorded exactly once for primary+heal; `priced:false`
 path; TTS meter inclusion; the AST bypass guard above.
 
 ## P2 — Model registry with capabilities
+
+**Status (2026-10-11):** backend done — `shared/data/models.json` (10 models,
+default text `deepseek/deepseek-v3.2`, default vision
+`google/gemini-3.8-flash`), `services/models.py`, capability guard → 400,
+separate `openRouterVisionModel` setting. `maxCompletionTokens` was folded
+into `maxOutputTokens`. Unlisted text/JSON model ids still run and show as
+unpriced unless OpenRouter reports a cost.
 
 `shared/data/models.json` (replaces `model-pricing.json` + three scattered
 defaults): per model `{id, capabilities: [text,json,vision], maxOutputTokens,
