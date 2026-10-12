@@ -15,7 +15,7 @@ import {
   Brain,
 } from 'lucide-react';
 import type { CardPreview as CardPreviewType, ComprehensibilityEvent } from 'shared';
-import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
+import { MAX_TRANSLATE_BATCH_SENTENCES, assertNever } from 'shared';
 import { ankiApi, chatApi, translateApi } from '@/lib/api';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { useRefreshCircuit } from '@/hooks/useCircuitStatus';
@@ -346,6 +346,8 @@ export function Reader({ onBack }: ReaderProps) {
             case 'error':
               setComprehensibilityError(event.data);
               break;
+            default:
+              assertNever(event);
           }
         },
         onError: (msg) => {
@@ -433,12 +435,22 @@ export function Reader({ onBack }: ReaderProps) {
               });
               break;
             case 'error':
+            case 'circuit_open':
+            case 'not_found': {
+              // not_found: no card was made; show the model's message in the panel.
+              const message = event.type === 'error' ? event.data : event.data.message;
               setLookup((prev) => {
                 if (!prev || prev.tokenStart !== tokenStart) return prev;
-                final = { ...prev, error: event.data };
+                final = { ...prev, error: message };
                 return final;
               });
               break;
+            }
+            case 'usage':
+            case 'done':
+              break;
+            default:
+              assertNever(event);
           }
         }
       } catch (err) {

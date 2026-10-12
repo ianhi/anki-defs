@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import gateway, tts_providers
+from .ai_circuit import AICircuitTripped
 from .settings import get_settings
 from .tts_providers import TtsProvider
 
@@ -229,6 +230,8 @@ def make_audio_generator(
             )
             store_fn(filename, audio_bytes)
             return f"[sound:{filename}]"
+        except AICircuitTripped:
+            raise  # a tripped TTS breaker must surface, not become "no audio"
         except Exception:  # noqa: BLE001 - best-effort; provider raises vary
             log.warning("TTS failed for %r", text[:50], exc_info=True)
             return None

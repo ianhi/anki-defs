@@ -43,3 +43,7 @@ jobs:
       - name: Run pytest
         working-directory: python-server
         run: uv run pytest tests/ -v
+
+      - name: API contract is up to date
+        working-directory: python-server
+        run: uv run python ../scripts/export-api-contract.py --check

@@ -19,7 +19,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "check:py": "cd python-server && uv run ruff check . && uv run pyright && uv run pytest tests/ -q",
+    "check:py": "cd python-server && uv run ruff check . && uv run pyright && uv run pytest tests/ -q && uv run python ../scripts/export-api-contract.py --check",
     "test": "vitest run"
   },
   "devDependencies": {

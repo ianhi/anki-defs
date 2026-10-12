@@ -18,14 +18,20 @@ All types are defined in `types.ts`. This is the API contract source of truth.
 
 ## SSE Event Types
 
-Single discriminated union `SSEEvent` with uniform `{ type, data }` shape:
+Declared in `shared/events.ts` (re-exported from `types.ts`): one discriminated union
+`ServerEvent` with a uniform `{ type, data }` shape, plus per-route subsets `ChatStreamEvent`,
+`PhotoGenerateEvent`, `PdfExtractEvent`, `ComprehensibilityEvent` and `assertNever` for
+exhaustive `switch`es.
 
 - `{ type: 'card_preview', data: CardPreview }` -- Card preview from AI
 - `{ type: 'not_found', data: { word, message } }` -- Model flagged `meaningFound: false`; no card, show `message` (non-error). Stored on `Message.notFoundNotices`
 - `{ type: 'text', data: string }` -- Markdown text response (e.g. sentence translation)
 - `{ type: 'usage', data: TokenUsage }` -- Token usage for the call
-- `{ type: 'done', data: null }` -- Stream complete
+- `{ type: 'done', data: null }` -- Stream complete (comprehensibility: `ComprehensibilityResponse`)
 - `{ type: 'error', data: string }` -- Error message
+- `{ type: 'circuit_open', data: CircuitNotice }` -- AI circuit breaker blocked the call (terminal)
+- `{ type: 'skipped', data: string }` -- pdf/extract: section not extractable (informational)
+- `{ type: 'cache_check', data: {...} }` -- comprehensibility progress
 
 ## Settings & Models
 

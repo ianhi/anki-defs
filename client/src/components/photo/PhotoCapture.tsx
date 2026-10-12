@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type { CardPreview as CardPreviewType, ClozeItem, VocabPair, TokenUsage } from 'shared';
-import { DEFAULT_VISION_MODEL } from 'shared';
+import { DEFAULT_VISION_MODEL, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { ArrowLeft } from 'lucide-react';
 import { photoApi } from '@/lib/api';
@@ -128,10 +128,16 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
               setCardPreviews((prev) => [...prev, event.data]);
               break;
             case 'usage':
+            case 'done':
               break;
             case 'error':
               setError(event.data);
               break;
+            case 'circuit_open':
+              setError(event.data.message);
+              break;
+            default:
+              assertNever(event);
           }
         }
       } catch (err) {

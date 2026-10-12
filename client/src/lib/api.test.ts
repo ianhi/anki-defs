@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CircuitNotice } from 'shared';
+import { ApiError, chatApi, circuitNoticeFrom, setCircuitTripListener, translateApi } from './api';
+
+const notice: CircuitNotice = {
+  title: 'AI requests paused',
+  message: 'Too many requests.',
+  advice: ['Reset the breaker.'],
+  severity: 'critical',
+  retryAfter: null,
+  latched: true,
+  window: 'long',
+};
+
+function mockFetch(response: Response) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+}
+
+afterEach(() => {
+  setCircuitTripListener(null);
+  vi.unstubAllGlobals();
+});
+
+describe('breaker trips', () => {
+  it('a 429 with a notice body reaches the listener and the caller as a notice', async () => {
+    const listener = vi.fn();
+    setCircuitTripListener(listener);
+    mockFetch(Response.json({ error: notice.message, notice }, { status: 429 }));
+
+    const err = await translateApi.passage({ sentences: ['x'] }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(429);
+    expect(circuitNoticeFrom(err)).toEqual(notice);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(notice);
+  });
+
+  it('a circuit_open stream event reaches the listener and is still yielded', async () => {
+    const listener = vi.fn();
+    setCircuitTripListener(listener);
+    const sse = `data: ${JSON.stringify({ type: 'circuit_open', data: notice })}\n\n`;
+    mockFetch(new Response(sse));
+
+    const events = [];
+    for await (const event of chatApi.stream('word')) events.push(event);
+
+    expect(events).toEqual([{ type: 'circuit_open', data: notice }]);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(notice);
+  });
+
+  it('a non-breaker error is not mistaken for a trip', () => {
+    expect(circuitNoticeFrom(new ApiError(500, { error: 'boom' }, 'boom'))).toBeNull();
+    expect(circuitNoticeFrom(new ApiError(429, { error: 'slow down' }, 'slow down'))).toBeNull();
+  });
+});

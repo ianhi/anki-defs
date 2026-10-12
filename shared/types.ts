@@ -88,22 +88,6 @@ export interface ComprehensibilityResponse {
   usage?: TokenUsage;
 }
 
-export type ComprehensibilityEvent =
-  | {
-      type: 'cache_check';
-      data: {
-        total: number;
-        cacheKnown: number;
-        needingAi: number;
-        /** True if the deck's persisted lemma index is incomplete — the
-         *  user's known% may be undercounted. */
-        lemmaIndexDegraded: boolean;
-      };
-    }
-  | { type: 'done'; data: ComprehensibilityResponse }
-  | { type: 'circuit_open'; data: CircuitNotice }
-  | { type: 'error'; data: string };
-
 // --- Cost circuit breaker ---
 
 /** Plain-language, actionable payload shown to the user when the AI cost
@@ -603,11 +587,5 @@ export interface PlatformInfo {
   hasPermission?: boolean;
 }
 
-// SSE event types (discriminated union for type safety)
-export type SSEEvent =
-  | { type: 'card_preview'; data: CardPreview }
-  | { type: 'not_found'; data: { word: string; message: string } }
-  | { type: 'text'; data: string }
-  | { type: 'usage'; data: TokenUsage }
-  | { type: 'done'; data: null }
-  | { type: 'error'; data: string };
+// SSE event types live in ./events (one `ServerEvent` union + per-route subsets).
+export * from './events';

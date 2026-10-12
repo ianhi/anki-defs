@@ -13,7 +13,6 @@ import httpx
 from bottle import request, response
 
 from .. import ai, anki_connect
-from ..ai_circuit import AICircuitTripped
 from ..note_types import CardType, all_card_types
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
@@ -349,11 +348,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         "usage": usage,
                     },
                 }))
-            except AICircuitTripped as e:
-                # Cost guard tripped — send the actionable notice, not a
-                # generic error, so the client can show clear guidance.
-                log.warning("comprehensibility blocked by circuit breaker: %s", e)
-                q.put(sse_event({"type": "circuit_open", "data": e.to_notice()}))
             except httpx.HTTPError as e:
                 log.error("comprehensibility HTTP error: %s", e)
                 q.put(sse_event({"type": "error", "data": format_http_error(e)}))

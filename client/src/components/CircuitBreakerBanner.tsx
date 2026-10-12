@@ -1,16 +1,22 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { useCircuitStatus, useResetCircuit } from '@/hooks/useCircuitStatus';
+import {
+  useCircuitStatus,
+  useCircuitTripListener,
+  useResetCircuit,
+} from '@/hooks/useCircuitStatus';
 import { Button } from './ui/Button';
 
 /**
  * Global alert shown when the AI cost circuit breaker trips. Renders the
  * breaker's plain-language notice plus actionable advice and, for a latched
- * (hourly) trip, a manual reset button. Mounted once at the app root.
+ * (hourly) trip, a manual reset button. Mounted once at the app root, where it
+ * also listens for trips the API layer sees (429 / `circuit_open`) and re-polls at once.
  */
 export function CircuitBreakerBanner() {
   const { data } = useCircuitStatus();
+  useCircuitTripListener();
   const reset = useResetCircuit();
   const [dismissed, setDismissed] = useState(false);
 

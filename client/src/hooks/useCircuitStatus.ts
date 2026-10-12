@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { costApi } from '@/lib/api';
+import { costApi, setCircuitTripListener } from '@/lib/api';
 
 const CIRCUIT_KEY = ['ai', 'circuit'] as const;
 
@@ -29,7 +29,20 @@ export function useResetCircuit() {
   });
 }
 
-/** Force an immediate re-check (e.g. after a `circuit_open` SSE event). */
+/**
+ * Mount once at the app root: any 429 or `circuit_open` event seen by the API
+ * layer re-polls the breaker so the banner appears immediately. Observes only;
+ * nothing is retried.
+ */
+export function useCircuitTripListener() {
+  const refresh = useRefreshCircuit();
+  useEffect(() => {
+    setCircuitTripListener(() => void refresh());
+    return () => setCircuitTripListener(null);
+  }, [refresh]);
+}
+
+/** Force an immediate re-check of the breaker state. */
 export function useRefreshCircuit() {
   const queryClient = useQueryClient();
   return useCallback(() => queryClient.invalidateQueries({ queryKey: CIRCUIT_KEY }), [queryClient]);

@@ -49,6 +49,7 @@ from .services.routes import (  # noqa: E402
     anki,
     auth,
     chat,
+    common,
     pdf,
     photo,
     prompts,
@@ -117,21 +118,9 @@ def error_500(err: Exception) -> str:
     return json.dumps({"error": "Internal Server Error"})
 
 
-# --- Platform routes ---
-
-
-@app.get("/api/health")
-def health() -> dict:
-    return {"status": "ok"}
-
-
-@app.get("/api/platform")
-def platform() -> dict:
-    return {"platform": "web"}
-
-
 # --- Mount route modules ---
 
+common.register(app, "web")  # health/platform + AICircuitTripped -> 429
 anki.register(app, anki_connect)
 auth.register(app)
 chat.register(app, anki_connect)

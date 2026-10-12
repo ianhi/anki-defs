@@ -43,7 +43,7 @@
 
 ## Lib (`src/lib/`)
 
-- `api.ts` -- API client (REST fetch wrappers + SSE stream (non-2xx responses surface the server's `{error}` text verbatim via `throwHttpError`) + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
+- `api.ts` -- API client (REST fetch wrappers + SSE stream (non-2xx responses throw `ApiError{status, body}` whose message is the server's `{error}` text verbatim; a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through `setCircuitTripListener`; `circuitNoticeFrom(err)` extracts the notice) + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
 - `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.

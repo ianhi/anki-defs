@@ -9,7 +9,7 @@ import {
 import { chatApi } from '../lib/api';
 import { useSettingsStore } from '../hooks/useSettings';
 import type { CardPreview, TokenUsage } from 'shared';
-import { DEFAULT_TEXT_MODEL, computeCost } from 'shared';
+import { DEFAULT_TEXT_MODEL, assertNever, computeCost } from 'shared';
 import { isCustomModel, modelOptionText, modelsWithCapability } from '@/lib/models';
 import { formatTotalCost, isUnpriced } from '@/lib/utils';
 import { Select } from './ui/Select';
@@ -358,6 +358,15 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
         case 'error':
           error = event.data;
           break;
+        case 'circuit_open':
+          error = event.data.message;
+          break;
+        case 'text':
+        case 'done':
+        case 'not_found': // no card produced; the case's own checks decide pass/fail
+          break;
+        default:
+          assertNever(event);
       }
     }
   } catch (e) {

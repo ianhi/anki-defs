@@ -1,20 +1,28 @@
 {
-  "description": "Canonical list of API routes shared by all backends (python-server and anki-addon). Both backends register the same routes module (python-server/anki_defs/services/routes/), so every route here is implemented by both. Grouped by feature for readability.",
+  "description": "Canonical list of API routes shared by all backends. Generated from the Bottle app by scripts/export-api-contract.py (do not hand-edit routes; descriptions are preserved). The python-server registers every route; the Anki add-on registers all route modules except pdf and translate. Grouped by feature for readability.",
   "groups": {
-    "platform": [
+    "anki": [
+      {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "description": "SSE-streamed comprehensibility check."
+      },
+      { "method": "GET", "path": "/api/anki/decks", "description": "List all Anki deck names." },
       {
         "method": "GET",
-        "path": "/api/health",
-        "description": "Liveness check; returns ok status."
+        "path": "/api/anki/health-check",
+        "description": "Deeper health probe (collection accessible, models present)."
       },
       {
         "method": "GET",
-        "path": "/api/platform",
-        "description": "Returns backend platform identifier and capabilities."
-      }
-    ],
-    "anki": [
-      { "method": "GET", "path": "/api/anki/decks", "description": "List all Anki deck names." },
+        "path": "/api/anki/languages",
+        "description": "List configured per-deck languages."
+      },
+      {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "description": "Merge new fields into existing note types (non-destructive)."
+      },
       {
         "method": "GET",
         "path": "/api/anki/models",
@@ -24,11 +32,6 @@
         "method": "GET",
         "path": "/api/anki/models/:name/fields",
         "description": "Get field names for a given note type."
-      },
-      {
-        "method": "POST",
-        "path": "/api/anki/search",
-        "description": "Search notes via Anki query syntax."
       },
       {
         "method": "POST",
@@ -47,8 +50,8 @@
       },
       {
         "method": "POST",
-        "path": "/api/anki/sync",
-        "description": "Trigger Anki sync with AnkiWeb."
+        "path": "/api/anki/search",
+        "description": "Search notes via Anki query syntax."
       },
       {
         "method": "GET",
@@ -56,32 +59,29 @@
         "description": "Connection/status check for the Anki backend."
       },
       {
-        "method": "GET",
-        "path": "/api/anki/languages",
-        "description": "List configured per-deck languages."
-      },
-      {
-        "method": "GET",
-        "path": "/api/anki/health-check",
-        "description": "Deeper health probe (collection accessible, models present)."
+        "method": "POST",
+        "path": "/api/anki/sync",
+        "description": "Trigger Anki sync with AnkiWeb."
       },
       {
         "method": "POST",
         "path": "/api/anki/update-templates",
         "description": "Update card templates/CSS for managed note types."
+      }
+    ],
+    "auth": [
+      {
+        "method": "GET",
+        "path": "/api/auth/token",
+        "description": "Read the API bearer token. Answers only when the effective peer is loopback (403 otherwise, even with a valid token)."
       },
       {
         "method": "POST",
-        "path": "/api/anki/merge-templates",
-        "description": "Merge new fields into existing note types (non-destructive)."
+        "path": "/api/auth/token",
+        "description": "Set a custom token ({token}) or rotate to a random one ({rotate: true}). Loopback peers only."
       }
     ],
     "chat": [
-      {
-        "method": "POST",
-        "path": "/api/chat/stream",
-        "description": "SSE stream: generate vocabulary card definitions from a prompt."
-      },
       {
         "method": "POST",
         "path": "/api/chat/distractors",
@@ -89,11 +89,43 @@
       },
       {
         "method": "POST",
+        "path": "/api/chat/lemmatize-batch",
+        "description": "Map surface forms to lemmas with one AI call."
+      },
+      {
+        "method": "POST",
         "path": "/api/chat/relemmatize",
         "description": "Re-run lemmatization on an existing card."
+      },
+      {
+        "method": "POST",
+        "path": "/api/chat/stream",
+        "description": "SSE stream: generate vocabulary card definitions from a prompt."
+      }
+    ],
+    "pdf": [
+      {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "description": "Extract vocabulary/phrases from a PDF page range."
+      },
+      {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "description": "Scout a PDF for chapter structure and candidate ranges."
       }
     ],
     "photo": [
+      {
+        "method": "POST",
+        "path": "/api/photo/cloze-extract",
+        "description": "Extract cloze cards from a transcribed photo."
+      },
+      {
+        "method": "POST",
+        "path": "/api/photo/cloze-transcribe",
+        "description": "Transcribe a photo into cloze-ready sentences."
+      },
       {
         "method": "GET",
         "path": "/api/photo/examples",
@@ -111,30 +143,20 @@
       },
       {
         "method": "POST",
-        "path": "/api/photo/cloze-transcribe",
-        "description": "Transcribe a photo into cloze-ready sentences."
-      },
-      {
-        "method": "POST",
-        "path": "/api/photo/cloze-extract",
-        "description": "Extract cloze cards from a transcribed photo."
-      },
-      {
-        "method": "POST",
         "path": "/api/photo/generate",
         "description": "Generate finished card previews from photo extraction results."
       }
     ],
-    "pdf": [
+    "platform": [
       {
-        "method": "POST",
-        "path": "/api/pdf/scout",
-        "description": "Scout a PDF for chapter structure and candidate ranges."
+        "method": "GET",
+        "path": "/api/health",
+        "description": "Liveness check; returns ok status."
       },
       {
-        "method": "POST",
-        "path": "/api/pdf/extract",
-        "description": "Extract vocabulary/phrases from a PDF page range."
+        "method": "GET",
+        "path": "/api/platform",
+        "description": "Returns backend platform identifier and capabilities."
       }
     ],
     "prompts": [
@@ -162,6 +184,16 @@
       },
       {
         "method": "POST",
+        "path": "/api/session/clear",
+        "description": "Clear all cards and pending entries from the session."
+      },
+      {
+        "method": "GET",
+        "path": "/api/session/history",
+        "description": "Get historical session/usage entries."
+      },
+      {
+        "method": "POST",
         "path": "/api/session/pending",
         "description": "Add a pending (not-yet-finalized) card to the session."
       },
@@ -176,11 +208,6 @@
         "description": "Promote a pending card into a finalized session card."
       },
       {
-        "method": "POST",
-        "path": "/api/session/clear",
-        "description": "Clear all cards and pending entries from the session."
-      },
-      {
         "method": "GET",
         "path": "/api/session/usage",
         "description": "Get token/cost usage totals for the session."
@@ -189,11 +216,6 @@
         "method": "POST",
         "path": "/api/session/usage/reset",
         "description": "Reset session usage counters."
-      },
-      {
-        "method": "GET",
-        "path": "/api/session/history",
-        "description": "Get historical session/usage entries."
       }
     ],
     "settings": [
@@ -208,16 +230,11 @@
         "description": "Update settings; secrets routed to system keyring."
       }
     ],
-    "auth": [
-      {
-        "method": "GET",
-        "path": "/api/auth/token",
-        "description": "Read the API bearer token. Answers only when the effective peer is loopback (403 otherwise, even with a valid token)."
-      },
+    "translate": [
       {
         "method": "POST",
-        "path": "/api/auth/token",
-        "description": "Set a custom token ({token}) or rotate to a random one ({rotate: true}). Loopback peers only."
+        "path": "/api/translate/passage",
+        "description": "Translate a passage sentence by sentence."
       }
     ],
     "tts": [
@@ -235,6 +252,23 @@
         "method": "GET",
         "path": "/api/tts/voices",
         "description": "List available voices for a given provider/language."
+      }
+    ],
+    "usage": [
+      {
+        "method": "GET",
+        "path": "/api/ai/circuit",
+        "description": "Current breaker state + a plain-language notice when tripped."
+      },
+      {
+        "method": "POST",
+        "path": "/api/ai/circuit/reset",
+        "description": "Manually close the breaker (e.g. after a latched hourly trip)."
+      },
+      {
+        "method": "GET",
+        "path": "/api/usage/series",
+        "description": "Time-bucketed usage for the dashboard."
       }
     ]
   }
