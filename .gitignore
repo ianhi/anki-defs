@@ -52,3 +52,5 @@ anki-addon/web/assets/
 .claude/worktrees/
 dev-images/
 usagenotes.md
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

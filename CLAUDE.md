@@ -66,7 +66,7 @@ files outside your stated scope.
 
 ## Network & Security
 
-- Python server (FastAPI/uvicorn) binds to `0.0.0.0` for Tailscale access. Bearer token
+- Python server (Bottle, threaded WSGI) binds to `0.0.0.0` for Tailscale access. Bearer token
   auth protects all `/api/*` routes -- localhost requests are exempt, remote requests
   require `Authorization: Bearer <token>`. Token auto-generated on first startup.
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
