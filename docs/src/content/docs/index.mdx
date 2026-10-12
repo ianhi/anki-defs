@@ -34,8 +34,9 @@ Building Anki cards by hand is slow. Looking up a word, writing a definition, fi
     Run the server on your desktop, access it from your phone over Tailscale. Hit sync to push cards
     to AnkiWeb.
   </Card>
-  <Card title="Multiple AI providers" icon="setting">
-    Choose between Claude, Gemini, or OpenRouter. Bring your own API key.
+  <Card title="Choose your model" icon="setting">
+    Everything runs through OpenRouter with one API key. Pick the text and vision models you want
+    in Settings.
   </Card>
 </CardGrid>
 
@@ -48,6 +49,6 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, add your API key in Settings, and look up your first word.
+Open http://localhost:5173, add your OpenRouter API key in Settings, and look up your first word.
 
 You'll need [Node.js](https://nodejs.org/) 18+, [Anki](https://apps.ankiweb.net/) running with [AnkiConnect](https://ankiweb.net/shared/info/2055492159) installed. See [Getting Started](/anki-defs/getting-started/) for the full setup.

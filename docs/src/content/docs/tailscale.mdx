@@ -98,8 +98,9 @@ Both the standalone server and addon are designed to keep sensitive services saf
 
 - **Tailscale IPs are trusted.** Connections from Tailscale's CGNAT range (`100.64.0.0/10`) are treated like localhost — no bearer token required. This is safe because only your tailnet devices can reach that range and Tailscale provides WireGuard encryption.
 - **Non-Tailscale remote requests** require a bearer token (auto-generated on first run).
-- **CORS** is restricted to specific localhost origins.
+- **CORS** only echoes origins that pass the same host check as below.
 - **AnkiConnect** (standalone server only) only accepts connections from localhost — the server proxies all Anki operations.
+- **Host check.** API requests are accepted only when the request's Host is the machine itself, its hostname, or its Tailscale address or name (a `*.ts.net` name that resolves only to Tailscale or loopback addresses). Browser requests from other websites are refused. To allow one more hostname, set `ANKI_DEFS_ALLOWED_HOSTS` to a comma-separated list.
 
 <Aside type="caution">
   Only devices on your Tailscale network can reach the server ports. Tailscale uses WireGuard

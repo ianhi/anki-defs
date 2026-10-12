@@ -29,7 +29,7 @@ anki-defs has a single React frontend shared across all platforms. Each platform
 |                 | |                | |                  |
 |  Express.js     | |  NanoHTTPd     | |  Python HTTP     |
 |  AnkiConnect    | | ContentProv.   | |  Direct Anki     |
-|  Multi-AI       | |  Gemini API    | |  DB access       |
+|  OpenRouter     | |  Gemini API    | |  DB access       |
 |                 | |                | |                  |
 |  Desktop/Web    | |   Android      | |  Anki Desktop    |
 +-----------------+ +----------------+ +------------------+
@@ -37,7 +37,7 @@ anki-defs has a single React frontend shared across all platforms. Each platform
 
 ### Desktop/Web (`server/`)
 
-An Express server that proxies AI API calls (Claude, Gemini, OpenRouter) and talks to Anki via AnkiConnect. This is the primary backend for desktop use. The Vite dev server serves the React frontend and proxies `/api/*` requests to Express.
+An Express server that proxies AI API calls through OpenRouter and talks to Anki via AnkiConnect. This is the primary backend for desktop use. The Vite dev server serves the React frontend and proxies `/api/*` requests to Express.
 
 ### Android (`android/`)
 
@@ -52,7 +52,7 @@ A Python backend that runs inside Anki Desktop's process. It has direct access t
 When you type a word and press Enter, here is what happens:
 
 1. **User input** -- the React frontend sends a `POST /api/chat/stream` request with the word and conversation history.
-2. **AI generation** -- the backend calls the selected AI provider's API with a Bangla-specific system prompt. The response streams back to the frontend via Server-Sent Events (SSE).
+2. **AI generation** -- the backend calls the selected model through OpenRouter with a Bangla-specific system prompt. The response streams back to the frontend via Server-Sent Events (SSE).
 3. **Card extraction** -- once the AI response is complete, the frontend sends it to `POST /api/extract` to extract structured card data (word, definition, example sentence, translation) using a second AI call.
 4. **Duplicate check** -- the frontend calls `POST /api/anki/search` to check if the word already exists in the selected Anki deck.
 5. **Card creation** -- when the user clicks "Add to Anki", the frontend calls `POST /api/anki/notes` to create the note in Anki.
@@ -71,4 +71,4 @@ Prompt templates are shared data defined on the server side. They include Bangla
 | Desktop backend | Express 5, TypeScript, SSE streaming, SQLite             |
 | Android         | Kotlin, Jetpack Compose, Gemini API, NanoHTTPd           |
 | Anki Add-on     | Python (stdlib only), non-blocking socket server         |
-| AI providers    | Claude, Gemini, OpenRouter (unified streaming interface) |
+| AI provider     | OpenRouter (unified streaming interface)                 |
