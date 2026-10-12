@@ -25,9 +25,9 @@ anki-defs has a single React frontend shared across all platforms. Each platform
                +-------------+-------------+
                |             |             |
 +--------------+--+ +--------+-------+ +---+--------------+
-|   server/       | |  android/      | |  anki-addon/     |
+|   python-server/| |  android/      | |  anki-addon/     |
 |                 | |                | |                  |
-|  Express.js     | |  NanoHTTPd     | |  Python HTTP     |
+|  Python/Bottle  | |  NanoHTTPd     | |  Bottle (WSGI)   |
 |  AnkiConnect    | | ContentProv.   | |  Direct Anki     |
 |  OpenRouter     | |  Gemini API    | |  DB access       |
 |                 | |                | |                  |
@@ -35,9 +35,9 @@ anki-defs has a single React frontend shared across all platforms. Each platform
 +-----------------+ +----------------+ +------------------+
 ```
 
-### Desktop/Web (`server/`)
+### Desktop/Web (`python-server/`)
 
-An Express server that proxies AI API calls through OpenRouter and talks to Anki via AnkiConnect. This is the primary backend for desktop use. The Vite dev server serves the React frontend and proxies `/api/*` requests to Express.
+A Python server built on Bottle (threaded WSGI) that proxies AI API calls through OpenRouter and talks to Anki via AnkiConnect. This is the primary backend for desktop use. The Vite dev server serves the React frontend and proxies `/api/*` requests to the Python server on port 3001.
 
 ### Android (`android/`)
 
@@ -68,7 +68,7 @@ Prompt templates are shared data defined on the server side. They include Bangla
 | Layer           | Technology                                               |
 | --------------- | -------------------------------------------------------- |
 | Frontend        | React 19, Vite, Tailwind CSS v4, TanStack Query, Zustand |
-| Desktop backend | Express 5, TypeScript, SSE streaming, SQLite             |
+| Desktop backend | Python 3, Bottle, threaded WSGI, SSE streaming, SQLite   |
 | Android         | Kotlin, Jetpack Compose, Gemini API, NanoHTTPd           |
-| Anki Add-on     | Python (stdlib only), non-blocking socket server         |
+| Anki Add-on     | Python, Bottle, threaded WSGI server inside Anki         |
 | AI provider     | OpenRouter (unified streaming interface)                 |

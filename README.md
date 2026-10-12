@@ -17,7 +17,7 @@ anki-defs uses AI to generate definitions, example sentences, and translations f
 - **Editable previews** -- edit the word, definition, or example before committing to Anki; re-lemmatize with one click if the AI got it wrong
 - **Offline queue** -- queue cards when Anki is not running, sync them later
 - **Session tracking** -- see all cards added this session in the sidebar, with undo support
-- **Multiple AI providers** -- Claude, Gemini, or OpenRouter (bring your own API key)
+- **OpenRouter for AI** -- one OpenRouter API key; choose a text model and a vision model (bring your own key)
 - **Left-handed mode** -- moves action buttons to the left side of card previews
 - **Anki sync button** -- trigger an AnkiConnect sync from the header so cards appear on your phone
 - **Mobile-friendly** -- responsive design that works on any screen size
@@ -46,7 +46,7 @@ Runs inside Anki Desktop -- no AnkiConnect needed. See [anki-addon/README.md](an
 
 ## Getting Started
 
-1. **Add an API key.** Click the gear icon to open Settings. Choose an AI provider (Gemini is cheapest) and paste your API key.
+1. **Add an API key.** Click the gear icon to open Settings, go to the AI tab, and paste your OpenRouter API key. The default text and vision models work out of the box; you can pick others there.
 
 2. **Select your deck.** Use the deck dropdown in the header to pick which Anki deck receives new cards. Your Anki note type and field mapping are configurable in Settings.
 
@@ -90,16 +90,16 @@ For a more detailed usage guide, see [docs/USAGE.md](docs/USAGE.md).
 
 All settings are accessible via the gear icon in the header.
 
-| Setting                 | Description                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| AI Provider             | Claude, Gemini, or OpenRouter                                                     |
-| API Key                 | Your key for the selected provider                                                |
-| Gemini/OpenRouter Model | Choose a specific model (affects cost and quality)                                |
-| Show transliteration    | Include romanized pronunciation in definitions                                    |
-| Left-handed mode        | Move action buttons to the left                                                   |
-| Default Deck            | Which Anki deck receives new cards                                                |
-| Default Note Type       | Which Anki note type to use                                                       |
-| Field Mapping           | Map card data (Word, Definition, Example, Translation) to your note type's fields |
+| Setting              | Description                                                                       |
+| -------------------- | --------------------------------------------------------------------------------- |
+| API Key              | Your OpenRouter API key                                                           |
+| Model                | Text model for lookups (affects cost and quality)                                 |
+| Vision model (photo) | Model for photo and textbook-exercise import                                      |
+| Show transliteration | Include romanized pronunciation in definitions                                    |
+| Left-handed mode     | Move action buttons to the left                                                   |
+| Default Deck         | Which Anki deck receives new cards                                                |
+| Default Note Type    | Which Anki note type to use                                                       |
+| Field Mapping        | Map card data (Word, Definition, Example, Translation) to your note type's fields |
 
 ---
 
@@ -158,4 +158,4 @@ See [CLAUDE.md](./CLAUDE.md) for architecture details and coding conventions.
 
 **Anki Add-on**: Same Bottle server running inside Anki, direct collection access
 
-**AI**: Claude, Gemini, and OpenRouter with unified streaming interface and structured card extraction
+**AI**: OpenRouter with unified streaming interface and structured card extraction

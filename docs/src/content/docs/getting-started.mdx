@@ -52,9 +52,9 @@ You need three things on your machine:
 
 2. **Pick your models** (optional). In the same **AI** tab, **Model** is used for text lookups and **Vision model (photo import)** is used for photos and textbook exercises. The defaults are DeepSeek V3.2 for text and Gemini 3.8 Flash for vision, and you can keep them. The full list, with capabilities and prices per million tokens, is in `shared/data/models.json`.
 
-2. **Select your deck.** Use the deck dropdown in the header to choose which Anki deck receives new cards. If you don't have a deck yet, create one in Anki first.
+3. **Select your deck.** Use the deck dropdown in the header to choose which Anki deck receives new cards. If you don't have a deck yet, create one in Anki first.
 
-3. **Configure your note type** (optional). The default field mapping targets the "Bangla (and reversed)" note type. If you use a different note type, go to Settings and map the Word, Definition, Example, and Translation fields to your note type's fields.
+4. **Configure your note type** (optional). The default field mapping targets the "Bangla (and reversed)" note type. If you use a different note type, go to Settings and map the Word, Definition, Example, and Translation fields to your note type's fields.
 
 </Steps>
 
@@ -62,9 +62,11 @@ You need three things on your machine:
   Upgrading from a version that used Gemini or Claude directly? If the app finds settings for those
   providers, it first backs up your settings and session database to
   `~/.config/anki-defs/backups/pre-openrouter-<timestamp>/` (for the add-on, `user_files/backups/`
-  inside the add-on folder). An existing Gemini key is copied to the Google Cloud text-to-speech
-  key. A Claude key is not carried over, so add your OpenRouter key. Keys stored in the system
-  keyring are not in the backup. To restore a backup, stop the server or quit Anki, then run
+  inside the add-on folder). It then copies an existing Gemini key to the Google Cloud
+  text-to-speech key (once) and removes the old provider settings from the settings file. Keys
+  stored in the system keyring are left in place but unused, so add your OpenRouter key. If keys
+  were kept in the settings file instead, they are removed from it, and the backup keeps a copy.
+  To restore a backup, stop the server or quit Anki, then run
   `scripts/restore-settings-backup.py --list` from the repository.
 </Aside>
 
