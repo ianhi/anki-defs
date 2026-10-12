@@ -578,14 +578,20 @@ def parse_json_response(raw: str) -> Any:
 
 
 def get_vision_extraction(
-    image_base64: str, mime_type: str, instructions: str = ""
+    image_base64: str,
+    mime_type: str,
+    instructions: str = "",
+    language: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Extract vocab pairs from an image using Gemini vision API.
+
+    ``language`` supplies the {{languageRules}} / {{phraseRules}} placeholders;
+    None falls back to the global targetLanguage.
 
     Returns {"pairs": [...], "usage": {...}}.
     """
     template = _prompt_templates["photoExtract"]
-    system_prompt = template["system"]
+    system_prompt = _render_prompt(template["system"], False, language)
     user_message = template.get("user_template", "Extract vocabulary from this image.")
     if instructions:
         user_message += (
