@@ -2,6 +2,15 @@
 
 ## High Priority
 
+### Smoke-test and merge the architecture overhaul
+
+- Branch `overhaul/openrouter-2026-10` holds the whole overhaul
+  ([architecture-overhaul.md](architecture-overhaul.md)). Needs an OpenRouter
+  key, then a desktop + phone pass on python-server and the add-on before
+  merging to `main`.
+- Follow-ups are listed under "Open items" in that doc (port comprehensibility
+  to the add-on, Usage dashboard, whole-chapter PDF plan).
+
 ### Test and polish Anki add-on
 
 - Both backends now use Bottle (WSGI) — verify add-on works end-to-end inside Anki Desktop

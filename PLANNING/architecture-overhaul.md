@@ -187,7 +187,9 @@ perms sweep, build-addon guard.
 **Status (2026-10-12):** client half done — CardPreview removes a card only
 on a definitive 404 `Note not found`; session refresh merges unconfirmed
 local ops, failed writes show "Not saved · Retry". Gateway cancellation done
-in Phase 1. In progress: word-cache TTL, provider client swap, add-on note 404. Not covered: `clearCards` is not tracked as an op; the in-chat card badge
+in Phase 1. Backend half done too: word-cache TTL stamped only on success,
+OpenRouter client retired (not closed) while requests are in flight, add-on
+returns 404 `Note not found` for a deleted note. Not covered: `clearCards` is not tracked as an op; the in-chat card badge
 does not show a failed session write (only the session panel does).
 
 - **Cancel between billable units** — _moved to Phase 1, enforced in the
@@ -265,6 +267,16 @@ disambiguation left empty), and whether the wording works on a real model.
 Tests: validator; render fixtures per language; schema round-trip on client.
 
 ## P7 — Budgets not walls (breaker as policy)
+
+**Status (2026-10-12):** done — work plans (`ai_circuit.work_plan`, handle
+passed to `gateway.call`; own allowance 300 calls / 30 min via
+`ANKI_DEFS_AI_PLAN_LIMIT` / `ANKI_DEFS_AI_PLAN_SECONDS`; admitted whole or
+refused up front as `PlanRefused` through the normal notice path), bulk
+workers capped at 3, estimate-and-confirm on photo generate, PDF extract and
+the Reader's deck index build, hourly latch 400, limits exposed on
+`GET /api/ai/circuit`. TTS limits kept (60/10s, 600/5min, 2000/h). Limits:
+PDF plans are per section, not per chapter; photo extract calls are not under
+a plan, so ~60 images inside one hour still approaches the latch.
 
 - **Declared work plans**: bulk routes (PDF extract, photo gallery generate,
   lemma indexing) declare `plannedCalls` up front; breaker admits a plan if it
@@ -392,17 +404,38 @@ Not in this overhaul: TLS termination, keyring ecosystem repair (belt:
 0600 perms + plaintext consent UX stays), SSO/auth rotation, moving off
 Bottle/WSGI, Ollama transport, multi-user anything.
 
+## Overall status (2026-10-12)
+
+All phases (0–4) are implemented on `overhaul/openrouter-2026-10` (tags
+`phase0-hotfix`, `phase1-gateway`, `phase4-complete`). Nothing is on `main`:
+the merge waits for Ian's smoke test with a real OpenRouter key, on desktop
+and phone, for both servers.
+
 ## Open items
 
-- `scripts/build-addon.sh` vendors only `httpx` and `keyring`, but the add-on
-  imports `bottle` from `_vendor` — check whether a packaged `.ankiaddon`
-  actually ships Bottle (the dev install has it).
+- **Add-on was unable to import its routes** (`routes/anki.py` imported
+  `anki_connect`, which the add-on never ships) — true at
+  `pre-overhaul-2026-10` as well, so the add-on built from `main` likely does
+  not start. Fixed on the branch; unverified in real Anki. A second bug behind
+  it: the SPA catch-all was registered before the API routes and shadowed
+  every dynamic API route.
+- Reader comprehensibility answers 501 in the add-on until the word cache /
+  lemma index is ported behind `AnkiBackend`.
+- No client Usage dashboard renders `/api/usage/series` (TTS rows unseen).
+- Whole-job plan across PDF sections; plans for photo extract calls.
+- `clearCards` is not a tracked session op; the in-chat card badge does not
+  show a failed session write.
+- `docs/…/tailscale.mdx` should mention `/api/auth/token` and
+  `ANKI_DEFS_BIND`.
+- Distractor prompt cannot name the target language until the route carries
+  the deck.
+- Native-speaker check of the new es-MX / ta-IN / kmr prompt examples.
+- Add-on test setup regenerates `_services/` only when absent — a stale
+  directory gives confusing import errors; delete it.
+
 - `docs/…/architecture.mdx` lines 32/44/72 describe an Android backend using
   the Gemini API; there is no Android directory in this repo. Ian to decide.
 - `anki-addon/README.md` lines 61 and 89 are stale (stdlib-only, Node.js).
-- Add-on tests need a generated `_services/` dir, so they fail to collect in a
-  fresh worktree; make the test setup create it (symlinks) instead of relying
-  on `install-dev.sh`.
 - Test suite was pruned 2026-10-11 (python-server 250 → 248 after adding
   Phase 1 tests; guard 73 → 48 cases; `test_ai` 39 → 14, `test_tts` 30 → 17,
   `test_routes` 29 → 17). Rule going forward: one test per audit finding or
