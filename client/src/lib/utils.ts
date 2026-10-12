@@ -49,12 +49,35 @@ export function sentenceToCloze(sentence: string, startIndex = 1): { text: strin
   return { text, count: idx - startIndex };
 }
 
+/** Dollar amount with precision that keeps small totals visible. */
+export function formatUsd(cost: number): string {
+  return `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}`;
+}
+
+/** True when a call has no known price (never display it as $0). */
+export function isUnpriced(usage: TokenUsage): boolean {
+  return usage.priced === false || usage.cost === null;
+}
+
+/** Per-call cost label: '—' when unpriced, '' when free, else a dollar amount. */
 export function formatCost(usage: TokenUsage): string {
-  if (usage.priced === false) return '—'; // unknown price is not "free"
+  if (isUnpriced(usage)) return '—';
   const cost = computeCost(usage);
   if (cost === 0) return '';
   if (cost < 0.001) return '<$0.001';
   return `$${cost.toFixed(3)}`;
+}
+
+/**
+ * Aggregate cost label. Unpriced calls are not in `cost`, so say so rather than
+ * present a too-low number as exact: "$0.42 + 3 unpriced", or "3 unpriced" alone.
+ * Returns null when there is nothing to show.
+ */
+export function formatTotalCost(cost: number, unpricedCount = 0): string | null {
+  const parts: string[] = [];
+  if (cost > 0) parts.push(formatUsd(cost));
+  if (unpricedCount > 0) parts.push(`${unpricedCount} unpriced`);
+  return parts.length ? parts.join(' + ') : null;
 }
 
 export function parseTags(s: string): string[] {

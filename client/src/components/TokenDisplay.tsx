@@ -1,23 +1,25 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { formatTotalCost } from '@/lib/utils';
 
 export function TokenDisplay({
   totalTokens,
   totalInputTokens,
   totalOutputTokens,
   totalCost,
+  unpricedCount = 0,
   onReset,
 }: {
   totalTokens: number;
   totalInputTokens: number;
   totalOutputTokens: number;
   totalCost: number;
+  unpricedCount?: number;
   onReset: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  const costStr =
-    totalCost > 0 ? `$${totalCost < 0.01 ? totalCost.toFixed(4) : totalCost.toFixed(2)}` : null;
+  const costStr = formatTotalCost(totalCost, unpricedCount);
 
   return (
     <div className="relative mr-1 sm:mr-2 hidden sm:block">

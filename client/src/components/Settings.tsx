@@ -21,7 +21,8 @@ import type {
   TtsProviderId,
   VocabCardTemplates,
 } from 'shared';
-import { OPENROUTER_MODELS, MODEL_PRICING, modelOptions } from 'shared';
+import type { ModelCapability } from 'shared';
+import { isCustomModel, findModel, modelOptionText, modelsWithCapability } from '@/lib/models';
 import { Loader2, Volume2, X, Plus, Wrench, CheckCircle, AlertTriangle } from 'lucide-react';
 import { KeyringWarning } from './KeyringWarning';
 import { LanguageDropdown } from './LanguageDropdown';
@@ -943,6 +944,11 @@ function TtsSection({
 
                   {secretField ? (
                     <div className="space-y-1">
+                      <Label htmlFor={`tts-secret-${providerId}`}>
+                        {providerId === 'google'
+                          ? 'Google Cloud TTS API key'
+                          : `${provider.displayName} API key`}
+                      </Label>
                       <Input
                         id={`tts-secret-${providerId}`}
                         type="password"
@@ -969,7 +975,8 @@ function TtsSection({
                           >
                             Cloud Text-to-Speech API
                           </a>{' '}
-                          on the key&apos;s GCP project.
+                          on the key&apos;s Google Cloud project. This is separate from your
+                          OpenRouter key.
                         </p>
                       )}
                     </div>
@@ -1097,6 +1104,56 @@ function DebugSection() {
   );
 }
 
+// Registry-driven model picker. A stored id that is not in the registry stays
+// selectable (so it isn't silently replaced) with a note that cost may be unpriced.
+// The detail row always occupies a line so changing selection never shifts layout.
+function ModelPicker({
+  id,
+  label,
+  capability,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  capability: ModelCapability;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const selected = findModel(value);
+  const custom = isCustomModel(value);
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        id={id}
+        value={value}
+        onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
+      >
+        {custom && <option value={value}>{value} (custom)</option>}
+        {modelsWithCapability(capability).map((m) => (
+          <option key={m.id} value={m.id}>
+            {modelOptionText(m)}
+          </option>
+        ))}
+      </Select>
+      <div className="flex min-h-6 flex-wrap items-center gap-1">
+        {custom ? (
+          <p className="text-xs text-muted-foreground">
+            Custom model id — its cost may display as unpriced.
+          </p>
+        ) : (
+          selected?.capabilities.map((c) => (
+            <Badge key={c} variant="outline" className="px-1.5 py-0 font-normal">
+              {c}
+            </Badge>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Settings() {
   const queryClient = useQueryClient();
   const { settings, loadSettings } = useSettingsStore();
@@ -1203,60 +1260,32 @@ export function Settings() {
       <div className="p-4 space-y-5 overflow-y-auto flex-1 min-h-0">
         {activeTab === 'ai' && (
           <>
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="openrouter-key">API Key</Label>
-                <Input
-                  id="openrouter-key"
-                  type="password"
-                  value={localSettings.openRouterApiKey}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                    handleChange('openRouterApiKey', e.target.value)
-                  }
-                  placeholder="sk-or-..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="openrouter-model">Model</Label>
-                <Select
-                  id="openrouter-model"
-                  value={localSettings.openRouterModel}
-                  onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                    handleChange('openRouterModel', e.target.value)
-                  }
-                >
-                  {OPENROUTER_MODELS.map((m) => {
-                    const p = MODEL_PRICING[m.value];
-                    return (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                        {p
-                          ? p.input === 0
-                            ? ' (Free)'
-                            : ` ($${p.input.toFixed(2)}/$${p.output.toFixed(2)})`
-                          : ''}
-                      </option>
-                    );
-                  })}
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="openrouter-vision-model">Vision model (photo import)</Label>
-                <Select
-                  id="openrouter-vision-model"
-                  value={localSettings.openRouterVisionModel}
-                  onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                    handleChange('openRouterVisionModel', e.target.value)
-                  }
-                >
-                  {modelOptions('vision').map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </>
+            <div className="space-y-2">
+              <Label htmlFor="openrouter-key">OpenRouter API key</Label>
+              <Input
+                id="openrouter-key"
+                type="password"
+                value={localSettings.openRouterApiKey}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('openRouterApiKey', e.target.value)
+                }
+                placeholder="sk-or-..."
+              />
+            </div>
+            <ModelPicker
+              id="openrouter-model"
+              label="Text model"
+              capability="text"
+              value={localSettings.openRouterModel}
+              onChange={(v) => handleChange('openRouterModel', v)}
+            />
+            <ModelPicker
+              id="openrouter-vision-model"
+              label="Vision model (photo import)"
+              capability="vision"
+              value={localSettings.openRouterVisionModel}
+              onChange={(v) => handleChange('openRouterVisionModel', v)}
+            />
 
             {!keyringAvailable && (
               <p className="text-xs text-yellow-600 dark:text-yellow-400">

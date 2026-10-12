@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { TokenUsage } from 'shared';
+import { isUnpriced } from '@/lib/utils';
 import { computeCost } from 'shared';
 import { sessionApi } from '@/lib/api';
 import { createLogger } from '@/lib/logger';
@@ -10,6 +11,7 @@ interface TokenUsageState {
   totalInputTokens: number;
   totalOutputTokens: number;
   totalCost: number;
+  unpricedCount: number;
   requestCount: number;
   loaded: boolean;
   addUsage: (usage: TokenUsage) => void;
@@ -21,6 +23,7 @@ export const useTokenUsage = create<TokenUsageState>()((set) => ({
   totalInputTokens: 0,
   totalOutputTokens: 0,
   totalCost: 0,
+  unpricedCount: 0,
   requestCount: 0,
   loaded: false,
 
@@ -29,11 +32,18 @@ export const useTokenUsage = create<TokenUsageState>()((set) => ({
       totalInputTokens: state.totalInputTokens + usage.inputTokens,
       totalOutputTokens: state.totalOutputTokens + usage.outputTokens,
       totalCost: state.totalCost + computeCost(usage),
+      unpricedCount: state.unpricedCount + (isUnpriced(usage) ? 1 : 0),
       requestCount: state.requestCount + 1,
     })),
 
   reset: () => {
-    set({ totalInputTokens: 0, totalOutputTokens: 0, totalCost: 0, requestCount: 0 });
+    set({
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      totalCost: 0,
+      unpricedCount: 0,
+      requestCount: 0,
+    });
     sessionApi.resetUsage().catch((err) => {
       log.error('Failed to reset server usage:', err);
     });

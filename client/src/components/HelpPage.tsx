@@ -130,14 +130,16 @@ export function HelpPage({ onClose }: HelpPageProps) {
             </p>
           </section>
 
-          {/* AI providers */}
+          {/* AI models */}
           <section>
             <h2 className="text-base font-medium mb-2">AI models</h2>
             <div className="space-y-2 text-muted-foreground">
               <p>
                 <strong className="text-foreground">OpenRouter</strong> — Aggregates multiple AI
                 providers (Gemini, Gemma, DeepSeek, Claude, ...) including free models. Pick the
-                text model and the vision model for photo import in Settings &gt; AI.
+                text model and the vision model for photo import in Settings &gt; AI; the vision
+                list only shows models that can read images. Models without known pricing show their
+                cost as &quot;—&quot; and are counted as unpriced in the usage total.
               </p>
             </div>
           </section>

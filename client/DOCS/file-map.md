@@ -14,17 +14,17 @@
 - `MessageList.tsx` -- Message rendering (no avatar icons, full-width on mobile)
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)
 - `CardPreview.tsx` -- Flashcard preview with editing, TTS, card-type checkboxes (vocab/cloze/mcCloze) plus per-card vocab template overrides (recognition/production/listening), add/skip/queue. Sends the new domain `CreateNoteRequest` payload (deck, cardType, word, definition, etc.)
-- `Settings.tsx` -- Tabbed settings modal (AI Provider, Anki, Preferences, Debug). The Anki tab has per-deck languages (default deck, language per deck with subdeck inheritance), default card types, vocab card templates, and embedded TTS audio toggle (with Cloud TTS availability check). The Debug tab provides controls to reset onboarding / clear chat history / forget deck languages for re-testing the new-user flow.
+- `Settings.tsx` -- Tabbed settings modal (AI: OpenRouter key + registry-driven text/vision model pickers via `ModelPicker`, Anki, Preferences, Debug). The Anki tab has per-deck languages (default deck, language per deck with subdeck inheritance), default card types, vocab card templates, and embedded TTS audio toggle (with Cloud TTS availability check). The Debug tab provides controls to reset onboarding / clear chat history / forget deck languages for re-testing the new-user flow.
 - `HeaderDeckSelector.tsx` -- Unified deck selector (short name on mobile, full-screen picker). Refetches deck list on open; prompts for language via `DeckLanguagePrompt` when user picks a deck with no configured language (walks `::` ancestors first).
 - `DeckLanguagePrompt.tsx` -- Small modal asking which language a newly-selected deck is in; uses the shared `LanguageDropdown` and writes via `useSettingsStore.setDeckLanguage`.
 - `LanguageDropdown.tsx` -- Shared Select of languages (server-provided + custom) with an optional `Custom...` entry. Used by Settings, OnboardingModal, and DeckLanguagePrompt.
-- `OnboardingModal.tsx` -- First-run setup wizard (3 steps: provider + API key + inline keyring notice, deck + language, usage tips). Seeds `deckLanguages[defaultDeck]` on finish.
+- `OnboardingModal.tsx` -- First-run setup wizard (3 steps: OpenRouter API key + text model (vision model defaults from the registry) + inline keyring notice, deck + language, usage tips). Seeds `deckLanguages[defaultDeck]` on finish.
 - `HelpPage.tsx` -- In-app help/documentation page
 - `ErrorBoundary.tsx` -- React error boundary
 - `KeyringWarning.tsx` -- Reusable insecure storage consent dialog
 - `SessionCardsPanel.tsx` -- Session card panel (removed from header, used internally)
 - `HistoryPanel.tsx` -- Word history sidebar
-- `TokenDisplay.tsx` -- Token/cost display in header
+- `TokenDisplay.tsx` -- Token/cost display in header; totals that include unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
 - `PromptPreview.tsx` -- Debug prompt preview (via ?demo=prompts)
 - `RetryUxDemo.tsx` -- Debug retry UX demo (via ?demo=retry)
 - `ui/` -- Base UI primitives (Badge, Button, Card, Input, Label, Select)
@@ -42,9 +42,10 @@
 
 ## Lib (`src/lib/`)
 
-- `api.ts` -- API client (REST fetch wrappers + SSE stream + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
+- `api.ts` -- API client (REST fetch wrappers + SSE stream (non-2xx responses surface the server's `{error}` text verbatim via `throwHttpError`) + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
-- `utils.ts` -- Utilities: `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
+- `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
+- `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages.
