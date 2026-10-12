@@ -5,13 +5,23 @@ other providers are gone. This module is the ONLY code that still knows
 their names. On startup (each platform adapter calls
 :func:`migrate_removed_provider_settings`):
 
-1. If none of the removed settings exist anywhere, do nothing (idempotent).
-2. Otherwise back up the settings and the session DB to a timestamped
-   directory under ``<config dir>/backups/``. If the backup fails, nothing is
-   changed and the migration is retried on the next start.
+1. It runs only if a removed setting is still in the stored settings (file /
+   add-on config), or if a Gemini key exists, ``ttsGoogleApiKey`` is empty and
+   the stored ``_providerMigrationDone`` marker is absent. Otherwise it does
+   nothing and creates no backup.
+2. It backs up the settings and the session DB to a timestamped directory
+   under ``<config dir>/backups/``. If the backup fails, nothing is changed
+   and the migration is retried on the next start.
 3. The old ``geminiApiKey`` also served Google Cloud TTS, so it is copied to
-   ``ttsGoogleApiKey`` (unless that is already set).
-4. The removed settings are dropped from stored settings and the keyring.
+   ``ttsGoogleApiKey`` (unless that is set, or the marker shows the migration
+   already ran, so clearing ``ttsGoogleApiKey`` on purpose sticks).
+4. The removed settings are dropped from the stored settings and the marker is
+   written (server-owned: never sent to or accepted from the browser).
+
+Keyring entries for ``geminiApiKey`` / ``claudeApiKey`` are NOT deleted: they
+are not part of the backup, so deleting them would make a code revert lose the
+user's keys. They simply become unused. (Plaintext-fallback secrets live in
+the settings file, so they are removed from it, and the backup holds them.)
 
 Key values are never logged, and never written into the backup unless the
 platform already keeps them in the settings file (keyring-stored secrets are
@@ -39,7 +49,7 @@ from . import settings_base
 log = logging.getLogger(__name__)
 
 REMOVED_SETTINGS = ("aiProvider", "claudeApiKey", "geminiApiKey", "geminiModel")
-REMOVED_SECRETS = ("claudeApiKey", "geminiApiKey")
+MIGRATED_MARKER = "_providerMigrationDone"
 BACKUP_DIRNAME = "backups"
 SETTINGS_BACKUP_NAME = "settings.json"
 DB_BACKUP_NAME = "session.db"
@@ -107,16 +117,14 @@ def migrate_removed_provider_settings(
 ) -> bool:
     """Run the migration; return True if it changed anything."""
     stored = read_stored()
+    done = bool(stored.get(MIGRATED_MARKER))
     gemini_key = settings_base.read_secret("geminiApiKey", fallback_read) or str(
         stored.get("geminiApiKey") or ""
     )
+    has_tts_key = bool(settings_base.read_secret("ttsGoogleApiKey", fallback_read))
     present = [f for f in REMOVED_SETTINGS if f in stored]
-    present += [
-        f
-        for f in REMOVED_SECRETS
-        if f not in present and settings_base.read_secret(f, fallback_read)
-    ]
-    if not present:
+    needs_copy = bool(gemini_key) and not has_tts_key and not done
+    if not present and not needs_copy:
         return False
 
     try:
@@ -130,16 +138,16 @@ def migrate_removed_provider_settings(
         return False
     log.info("Backed up settings and session DB to %s before migrating", backup_dir)
 
-    if gemini_key and not settings_base.read_secret("ttsGoogleApiKey", fallback_read):
+    if needs_copy:
         settings_base.write_secret("ttsGoogleApiKey", gemini_key, fallback_write)
         log.info("Copied the Gemini API key to ttsGoogleApiKey (Google Cloud TTS)")
 
-    for field in REMOVED_SECRETS:
-        settings_base.write_secret(field, "", fallback_write)
-    # Re-read: fallback_write may have changed the stored settings.
-    stored = read_stored()
+    # Keyring entries for the removed secrets are deliberately left alone: they
+    # are not in the backup, and a code revert must still find them.
+    stored = read_stored()  # fallback_write may have changed it
     for field in REMOVED_SETTINGS:
         stored.pop(field, None)
+    stored[MIGRATED_MARKER] = True
     write_stored(stored)
-    log.info("Removed obsolete AI provider settings: %s", ", ".join(sorted(present)))
+    log.info("Removed obsolete AI provider settings from storage: %s", ", ".join(present) or "none")
     return True
