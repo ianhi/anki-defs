@@ -40,6 +40,12 @@ VISIBLE_SECRET_FIELDS = (
     "ttsOpenaiApiKey",
 )
 
+# Fields the server owns. They are read internally (e.g. the bearer-token
+# middleware) but never returned to the browser and never settable through
+# the client-facing settings API. Server-side code may still write them via
+# save_settings() directly (e.g. ensure_api_token at startup).
+SERVER_OWNED_FIELDS = ("apiToken",)
+
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
 
@@ -261,12 +267,22 @@ def is_masked(value: str) -> bool:
 
 
 def get_masked(settings: dict[str, Any]) -> dict[str, Any]:
-    """Return a copy of settings with API keys masked."""
+    """Return a copy of settings safe to send to the browser.
+
+    API keys are masked; server-owned fields (the API token) are removed.
+    """
     masked = dict(settings)
     for key in VISIBLE_SECRET_FIELDS:
         val = masked.get(key, "")
         masked[key] = mask_key(val) if val else ""
+    for key in SERVER_OWNED_FIELDS:
+        masked.pop(key, None)
     return masked
+
+
+def strip_server_owned(updates: dict[str, Any]) -> dict[str, Any]:
+    """Remove server-owned fields from a client-supplied settings update."""
+    return {k: v for k, v in updates.items() if k not in SERVER_OWNED_FIELDS}
 
 
 def has_new_secrets(updates: dict[str, Any]) -> bool:

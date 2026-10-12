@@ -110,9 +110,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
             ai.reload_prompts()
             _save_dev_image(image_base64, mime_type)
 
+        language = ai.get_language_for_deck(
+            deck or get_settings().get("defaultDeck", "Bangla")
+        )
         try:
             result = ai.get_vision_extraction(
-                image_base64, mime_type, instructions
+                image_base64, mime_type, instructions, language
             )
             usage = result.get("usage")
             if usage:
@@ -122,7 +125,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
             pairs = result["pairs"]
             if deck and pairs:
                 target_deck = deck
-                language = ai.get_language_for_deck(target_deck)
                 for pair in pairs:
                     word = pair.get("word", "")
                     if not word:
