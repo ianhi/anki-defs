@@ -24,15 +24,11 @@ def _capture_vision_call(language: dict[str, Any] | None) -> tuple[str, str]:
     return system_prompt, user_message
 
 
-def test_photo_extract_system_prompt_has_no_placeholders() -> None:
-    system_prompt, _ = _capture_vision_call(None)
+def test_photo_extract_prompts_have_no_placeholders() -> None:
+    system_prompt, user_message = _capture_vision_call(None)
     assert "{{" not in system_prompt
-    assert "Bangla (India)-Specific Rules" in system_prompt
-
-
-def test_photo_extract_user_message_has_no_placeholders() -> None:
-    _, user_message = _capture_vision_call(None)
     assert "{{" not in user_message
+    assert "Bangla (India)-Specific Rules" in system_prompt
 
 
 def test_photo_extract_uses_supplied_language() -> None:

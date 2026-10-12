@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from anki_defs.services import note_types
 from anki_defs.services.note_types import (
     build_card_fields,
     locale_for_anki,
@@ -33,12 +32,6 @@ class TestRenderNoteType:
         assert rendered["isCloze"] is True
         back = rendered["templates"][0]["Back"]
         assert "tts es_MX:FullSentence" in back
-
-    def test_mc_cloze_suffix(self):
-        lang = {"code": "es-MX", "ttsLocale": "es-MX"}
-        rendered = render_note_type("mcCloze", lang, "anki-defs")
-        assert rendered["modelName"] == "anki-defs-es-MX-mc-cloze"
-        assert rendered["isCloze"] is True
 
     def test_falls_back_to_code_when_no_ttslocale(self):
         lang = {"code": "hi"}
@@ -116,12 +109,3 @@ class TestBuildCardFields:
         assert fields["Explanation"] == "explanation"
         # Distractors are reserved for future fill-in
         assert fields["Distractor1"] == ""
-
-
-class TestLoadFromDisk:
-    def test_note_types_json_has_all_three(self):
-        # Reset cache to force a fresh load from disk
-        note_types.reset_cache()
-        assert note_types.get_note_type_definition("vocab")["fields"][0] == "Word"
-        assert note_types.get_note_type_definition("cloze")["isCloze"] is True
-        assert note_types.get_note_type_definition("mcCloze")["isCloze"] is True

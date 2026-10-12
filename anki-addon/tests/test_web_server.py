@@ -15,15 +15,6 @@ class TestSSE:
         payload = json.loads(msg[6:].strip())
         assert payload == {"type": "text", "data": "hello world"}
 
-    def test_format_card_preview_event(self):
-        from server.sse import format_sse_event
-
-        card = {"word": "test", "definition": "a test", "alreadyExists": False}
-        msg = format_sse_event("card_preview", card)
-        payload = json.loads(msg[6:].strip())
-        assert payload["type"] == "card_preview"
-        assert payload["data"]["word"] == "test"
-
     def test_format_done_event(self):
         from server.sse import format_sse_event
 

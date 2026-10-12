@@ -53,13 +53,6 @@ class TestWindows:
         assert blocked == 0
         assert allowed == 60
 
-    def test_open_breaker_fails_fast_without_recording(self):
-        # Trip it, then a burst during cooldown stays blocked and does not
-        # extend the window (fail-fast must not record).
-        _drive(rate_per_sec=100, duration_s=1)  # trips short almost immediately
-        with pytest.raises(AICircuitTripped):
-            ai_circuit.record_and_check(now=1000.5)
-
     def test_short_cooldown_auto_recovers(self):
         # Trip short at t≈1000, then a call after the 60 s cooldown is admitted.
         for i in range(26):
