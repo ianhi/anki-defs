@@ -16,7 +16,7 @@
 - Session persistence (SQLite in user_files/)
 - `/api/platform`, `/api/health`, `/api/settings`, `/api/session/*`
 - Zero vendored dependencies (all stdlib)
-- Bearer token auth (localhost exempt, same pattern as Express)
+- Request guard shared with python-server (Host/Origin allowlist, Sec-Fetch-Site, then bearer token for non-loopback/non-Tailscale peers; CORS echoes allowlisted Origin only) -- see PLANNING/security-audit.md
 - MAX_BODY_SIZE enforcement in ClientBuffer
 - Dev workflow: `uv` + `ruff` + `pyright` + `pytest` (45 tests)
 - Note deletion safety (requires `auto-generated` tag)

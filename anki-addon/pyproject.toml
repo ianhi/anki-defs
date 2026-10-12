@@ -15,6 +15,8 @@ dev = [
     "pyright>=1.1",
     "httpx>=0.28.1",
     "keyring>=25.7.0",
+    "bottle>=0.13.4",
+    "webtest>=3.0.7",
 ]
 # Anki type stubs for development type checking.
 # Install aqt[qt6] to get anki + aqt + PyQt6 type information.
