@@ -523,13 +523,19 @@ def get_translate_passage_prompt(
     return system_prompt, user_message
 
 
-def get_distractor_prompt(word: str, sentence: str, definition: str) -> tuple[str, str]:
+def get_distractor_prompt(
+    word: str,
+    sentence: str,
+    definition: str,
+    language: dict[str, Any] | None = None,
+) -> tuple[str, str]:
     """Build the distractor generation prompt.
 
-    Returns (system_prompt, user_message) tuple.
+    Returns (system_prompt, user_message) tuple. The system prompt names the
+    target language so the model does not answer in English.
     """
     template = _prompt_templates["distractors"]
-    system_prompt = template["system"]
+    system_prompt = _render_prompt(template["system"], False, language)
     user_message = (
         template["user_template"]
         .replace("{{word}}", word)
@@ -537,6 +543,48 @@ def get_distractor_prompt(word: str, sentence: str, definition: str) -> tuple[st
         .replace("{{definition}}", definition)
     )
     return system_prompt, user_message
+
+
+DISTRACTOR_COUNT = 3
+
+
+def generate_distractors(
+    word: str,
+    sentence: str,
+    definition: str,
+    language: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
+    """One metered AI call -> exactly ``DISTRACTOR_COUNT`` ``{"word", "definition"}`` items.
+
+    Raises ``ValueError`` when the reply is not JSON or holds fewer usable
+    distractors (blank, repeated, or equal to the answer), so a caller never
+    builds a multiple-choice card with missing options.
+    """
+    system_prompt, user_message = get_distractor_prompt(word, sentence, definition, language)
+    result = get_json_completion(system_prompt, user_message, purpose="distractors")
+    try:
+        parsed = parse_json_response(result.get("text", ""))
+    except json.JSONDecodeError as e:
+        raise ValueError("Failed to parse AI response as JSON") from e
+
+    raw = parsed.get("distractors") if isinstance(parsed, dict) else None
+    seen = {word.strip().casefold()}
+    distractors: list[dict[str, str]] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        d_word = str(item.get("word") or "").strip()
+        d_def = str(item.get("definition") or "").strip()
+        if not d_word or not d_def or d_word.casefold() in seen:
+            continue
+        seen.add(d_word.casefold())
+        distractors.append({"word": d_word, "definition": d_def})
+    if len(distractors) < DISTRACTOR_COUNT:
+        raise ValueError(
+            f"The model returned {len(distractors)} usable distractors, "
+            f"{DISTRACTOR_COUNT} are needed. Try again."
+        )
+    return distractors[:DISTRACTOR_COUNT]
 
 
 # --- Provider dispatch (all paid calls go through services/gateway.py) ---

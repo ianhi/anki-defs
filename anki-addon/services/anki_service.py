@@ -451,6 +451,7 @@ def create_card(
     translation,
     vocab_templates=None,
     tags=None,
+    distractors=None,
 ):
     """Domain-payload wrapper around create_note.
 
@@ -479,6 +480,7 @@ def create_card(
         example=example,
         translation=translation,
         vocab_templates=vocab_templates,
+        distractors=distractors,
     )
 
     # --- TTS audio injection (best-effort) ---

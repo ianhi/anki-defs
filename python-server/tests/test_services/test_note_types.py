@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from anki_defs.services.note_types import (
     build_card_fields,
     locale_for_anki,
@@ -82,30 +84,61 @@ class TestBuildCardFields:
         assert fields["EnableProduction"] == "1"
         assert fields["EnableListening"] == ""
 
-    def test_cloze_fields(self):
+    def test_cloze_blanks_the_marked_word(self):
+        # Chat cards: the example marks the target word in bold.
         fields = build_card_fields(
             "cloze",
             word="বাজার",
             definition="market",
             native_definition="",
-            example="আমি {{c1::বাজার}}ে যাচ্ছি",
+            example="আমি **বাজারে** যাচ্ছি, **বাজার** দূরে",
             translation="I am going to the market",
         )
-        assert fields["Text"] == "আমি {{c1::বাজার}}ে যাচ্ছি"
-        assert fields["FullSentence"] == "আমি {{c1::বাজার}}ে যাচ্ছি"
+        assert fields["Text"] == "আমি {{c1::বাজারে}} যাচ্ছি, {{c2::বাজার}} দূরে"
+        assert fields["FullSentence"] == "আমি বাজারে যাচ্ছি, বাজার দূরে"
         assert fields["English"] == "I am going to the market"
 
-    def test_mc_cloze_fields_have_all_expected_keys(self):
+    def test_cloze_keeps_ready_made_markup(self):
+        # Photo cloze: the cloze markup arrives as `word`, the plain sentence as `example`.
+        fields = build_card_fields(
+            "cloze",
+            word="আমি {{c1::বাজারে::market}} যাচ্ছি",
+            definition="",
+            native_definition="",
+            example="আমি বাজারে যাচ্ছি",
+            translation="",
+        )
+        assert fields["Text"] == "আমি {{c1::বাজারে::market}} যাচ্ছি"
+        assert fields["FullSentence"] == "আমি বাজারে যাচ্ছি"
+
+    def test_cloze_without_a_marked_word_is_refused(self):
+        with pytest.raises(ValueError, match="nothing to blank out"):
+            build_card_fields(
+                "cloze",
+                word="বাজার",
+                definition="market",
+                native_definition="",
+                example="আমি বাজারে যাচ্ছি",
+                translation="",
+            )
+
+    def test_mc_cloze_is_one_card_with_three_wrong_options(self):
         fields = build_card_fields(
             "mcCloze",
             word="answer",
             definition="def",
             native_definition="explanation",
-            example="an {{c1::answer}} here",
+            example="an **answer** and an **answer**",
             translation="",
+            distractors=[
+                {"word": "w1", "definition": "d1"},
+                {"word": "w2", "definition": "d2"},
+                {"word": "w3", "definition": "d3"},
+            ],
         )
+        assert fields["Text"] == "an {{c1::answer}} and an {{c1::answer}}"
         assert fields["Answer"] == "answer"
         assert fields["AnswerDef"] == "def"
         assert fields["Explanation"] == "explanation"
-        # Distractors are reserved for future fill-in
-        assert fields["Distractor1"] == ""
+        assert [fields[f"Distractor{i}"] for i in (1, 2, 3)] == ["w1", "w2", "w3"]
+        assert [fields[f"Distractor{i}Def"] for i in (1, 2, 3)] == ["d1", "d2", "d3"]

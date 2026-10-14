@@ -71,7 +71,25 @@ note type exists in Anki (creating it on first use via AnkiConnect's
 }
 ```
 
-Response: `{ "noteId": 12345 }`.
+Response: `{ "noteId": 12345, "modelName": "anki-defs-bn-IN" }`.
+
+**Cloze cards (`cloze`, `mcCloze`).** The server builds the blanks
+(`note_types.cloze_text`); the client never sends a field map:
+
+- an `example` whose target word is marked `**like this**` becomes
+  `{{c1::...}}` (one blank per marked span for `cloze`; all in `c1` for
+  `mcCloze`, which must stay one card);
+- ready-made `{{cN::answer::hint}}` markup in `example` or `word` is kept as
+  is (photo cloze sends the markup as `word` and the plain sentence as
+  `example`);
+- a sentence with nothing marked is refused with 400, before any AI call.
+
+**`mcCloze` makes one paid AI call** (through the gateway, purpose
+`distractors`) to get three wrong options in the deck's language before the
+note is created; it requires `word`, `definition` and `example`. Errors:
+502 `{ error }` when the model's reply has fewer than three usable options or
+the provider fails (no note is created), 429 `{ error, notice }` on a breaker
+trip.
 
 Model names follow the pattern `${noteTypePrefix}-${languageCode}` for vocab,
 with `-cloze` / `-mc-cloze` suffixes for the cloze variants — e.g.
@@ -87,7 +105,7 @@ the same word with different definitions.
 | Method | Endpoint       | Description                            |
 | ------ | -------------- | -------------------------------------- |
 | POST   | `/stream`      | SSE endpoint for AI card generation    |
-| POST   | `/distractors` | Generate MC cloze distractors          |
+| POST   | `/distractors` | MC cloze distractors (optional `deck`) |
 | POST   | `/relemmatize` | Re-check the dictionary form of a word |
 
 ### Settings Routes (`/api/settings`)

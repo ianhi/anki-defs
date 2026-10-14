@@ -425,8 +425,6 @@ and phone, for both servers.
 - Whole-job plan across PDF sections; plans for photo extract calls.
 - `clearCards` is not a tracked session op; the in-chat card badge does not
   show a failed session write.
-- Distractor prompt cannot name the target language until the route carries
-  the deck.
 - Native-speaker check of the new es-MX / ta-IN / kmr prompt examples.
 
 - `docs/…/architecture.mdx` lines 32/44/72 describe an Android backend using
@@ -448,3 +446,12 @@ and phone, for both servers.
   stdlib-only / Node.js / QTimer / inlined-prompts lines corrected.
 - Add-on test setup resyncs `_services/` on every run (removes modules gone
   upstream, repairs dangling links).
+- **Cloze cards had no blanks, and multiple-choice cards had no wrong
+  options** (regression from `21ea42f`, present on `main`: the client stopped
+  building cloze fields, the server expected the client to). The shared field
+  builder now makes the blanks for chat, multiple-choice and photo cloze, and
+  `POST /api/anki/notes` generates the three distractors for `mcCloze` (one
+  metered call per card) with a prompt that names the deck's language.
+  `/api/chat/distractors` takes an optional `deck` and uses the same helper;
+  nothing in the client calls it (`chatApi.generateDistractors` is unused) —
+  Ian to decide whether to delete the route. **Unverified in real Anki.**

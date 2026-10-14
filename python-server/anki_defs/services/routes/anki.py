@@ -13,7 +13,7 @@ import httpx
 from bottle import request, response
 
 from .. import ai
-from ..note_types import CardType, all_card_types
+from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
 from ._protocol import AnkiBackend
@@ -87,6 +87,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not word and ct == "vocab":
             response.status = 400
             return {"error": "word is required for vocab cards"}
+        definition = body.get("definition", "")
+        example = body.get("example", "")
+        if ct == "mcCloze" and not (word and definition and example):
+            response.status = 400
+            return {"error": "word, definition and example are required for mcCloze cards"}
 
         try:
             if not body.get("approveMigration"):
@@ -95,16 +100,40 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     response.status = 409
                     return {"migrationRequired": True, "migrations": pending}
 
+            if ct != "vocab":
+                # Refuse a sentence with nothing to blank out before paying
+                # for distractors (ValueError -> 400 below).
+                cloze_text(word, example)
+
+            # A multiple-choice card needs its wrong options before the note
+            # exists: one metered AI call per card, made here (not in the
+            # backend, whose collection access runs on Anki's main thread).
+            distractors: list[dict[str, str]] | None = None
+            if ct == "mcCloze":
+                try:
+                    distractors = ai.generate_distractors(
+                        word, example, definition, ai.get_language_for_deck(deck)
+                    )
+                except httpx.HTTPError as e:
+                    log.error("Error generating distractors: %s", e)
+                    response.status = 502
+                    return {"error": format_http_error(e)}
+                except ValueError as e:
+                    log.error("Error generating distractors: %s", e)
+                    response.status = 502
+                    return {"error": f"Could not generate distractors: {e}"}
+
             note_id, model_name = anki.create_card(
                 deck=deck,
                 card_type=ct,
                 word=word,
-                definition=body.get("definition", ""),
+                definition=definition,
                 native_definition=body.get("nativeDefinition", ""),
-                example=body.get("example", ""),
+                example=example,
                 translation=body.get("translation", ""),
                 vocab_templates=body.get("vocabTemplates"),
                 tags=body.get("tags"),
+                distractors=distractors,
             )
             return {"noteId": note_id, "modelName": model_name}
         except ValueError as e:

@@ -87,27 +87,17 @@ def register(app: Any, anki: AnkiBackend) -> None:
         word: str = body.get("word", "")
         sentence: str = body.get("sentence", "")
         definition: str = body.get("definition", "")
+        rq_deck: str | None = body.get("deck")
 
         if not word or not sentence or not definition:
             response.status = 400
             return {"error": "word, sentence, and definition are required"}
 
         try:
-            system_prompt, user_message = ai.get_distractor_prompt(
-                word, sentence, definition
+            target_deck = rq_deck or get_settings().get("defaultDeck", "Bangla")
+            distractors = ai.generate_distractors(
+                word, sentence, definition, ai.get_language_for_deck(target_deck)
             )
-            result = ai.get_json_completion(
-                system_prompt, user_message, purpose="distractors"
-            )
-            raw_response = result.get("text", "")
-
-            try:
-                parsed = ai.parse_json_response(raw_response)
-            except (json.JSONDecodeError, ValueError):
-                response.status = 500
-                return {"error": "Failed to parse AI response as JSON"}
-
-            distractors = parsed.get("distractors", [])
             return {"distractors": distractors}
         except httpx.HTTPError as e:
             log.error("Error generating distractors: %s", e)

@@ -487,6 +487,7 @@ def create_card(
     translation: str,
     vocab_templates: dict[str, bool] | None = None,
     tags: list[str] | None = None,
+    distractors: list[dict[str, str]] | None = None,
 ) -> tuple[int, str]:
     """Create a new Anki note from a domain payload.
 
@@ -519,6 +520,7 @@ def create_card(
         example=example,
         translation=translation,
         vocab_templates=vocab_templates,
+        distractors=distractors,
     )
 
     # --- TTS audio injection (best-effort) ---

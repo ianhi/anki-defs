@@ -29,6 +29,11 @@ AI_ROUTES = [
     (JSON_ROUTE, "/api/pdf/scout", {"sections": [{"id": "s1", "heading": "h", "text": "t"}]}),
     (JSON_ROUTE, "/api/translate/passage", {"sentences": ["one"]}),
     (JSON_ROUTE, "/api/anki/merge-templates", {"current": "a", "proposed": "b"}),
+    (
+        JSON_ROUTE,
+        "/api/anki/notes",
+        {"deck": "d", "cardType": "mcCloze", "word": "w", "definition": "d", "example": "a **w**"},
+    ),
     (MULTIPART, "/api/photo/extract", None),
     (MULTIPART, "/api/photo/cloze-transcribe", None),
 ]
@@ -51,6 +56,7 @@ def tripped_client(monkeypatch: pytest.MonkeyPatch) -> TestApp:
     monkeypatch.setattr(anki_connect, "refresh_word_cache_for", lambda *a, **k: None)
     monkeypatch.setattr(anki_connect, "get_cached_words", lambda *a, **k: set())
     monkeypatch.setattr(anki_connect, "is_lemma_index_degraded", lambda *a, **k: False)
+    monkeypatch.setattr(anki_connect, "check_migrations_for_deck", lambda *a, **k: [])
 
     app = Bottle()
     common.register(app, "web")

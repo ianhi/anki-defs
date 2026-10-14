@@ -128,6 +128,40 @@ def _md_to_html(text: str) -> str:
     return _BOLD_RE.sub(r"<b>\1</b>", text)
 
 
+_CLOZE_RE = re.compile(r"\{\{c\d+::(.*?)(?:::.*?)?\}\}")
+
+
+def cloze_text(word: str, example: str, *, single_card: bool = False) -> str:
+    """The ``Text`` field of a cloze note: the sentence with its ``{{cN::...}}`` blanks.
+
+    Callers send either ready-made cloze markup (photo cloze sends it as
+    ``word``, next to the plain sentence) or an example sentence whose target
+    word is marked ``**like this**`` (chat cards). Each marked span becomes its
+    own blank (c1, c2, ...); ``single_card`` puts them all in c1, for a note
+    that must stay one card (multiple choice has a single answer).
+
+    Raises ``ValueError`` when nothing is marked: Anki cannot make a cloze
+    card without a blank, and its own error for that is obscure.
+    """
+    for candidate in (example, word):
+        if _CLOZE_RE.search(candidate):
+            return candidate
+    counter = iter(range(1, 1000))
+    text, count = _BOLD_RE.subn(
+        lambda m: f"{{{{c{1 if single_card else next(counter)}::{m.group(1)}}}}}", example
+    )
+    if count == 0:
+        raise ValueError(
+            "No word is marked in the example sentence, so there is nothing to blank out."
+        )
+    return text
+
+
+def _plain_sentence(text: str) -> str:
+    """Sentence as read aloud: cloze blanks filled in, bold markers dropped."""
+    return _BOLD_RE.sub(r"\1", _CLOZE_RE.sub(r"\1", text))
+
+
 def _flag(value: bool) -> str:
     """Anki uses non-empty strings as "true" for conditional fields."""
     return "1" if value else ""
@@ -142,8 +176,13 @@ def build_card_fields(
     example: str,
     translation: str,
     vocab_templates: dict[str, bool] | None = None,
+    distractors: list[dict[str, str]] | None = None,
 ) -> dict[str, str]:
     """Build the field map for an Anki note from a domain card payload.
+
+    For mcCloze cards, ``distractors`` (``{"word", "definition"}`` items, see
+    ``ai.generate_distractors``) fill the Distractor1..3 fields; without them
+    the card would offer the answer as its only choice.
 
     For vocab cards, ``vocab_templates`` toggles the EnableRecognition /
     EnableProduction / EnableListening gate fields. Callers should fall back
@@ -170,12 +209,10 @@ def build_card_fields(
         }
 
     if card_type == "cloze":
-        # Text is the cloze sentence (caller is expected to have inserted
-        # {{c1::...}} markers around the target word if applicable).
         return {
-            "Text": example_html or word,
+            "Text": cloze_text(word, example),
             "English": translation_html,
-            "FullSentence": example_html,
+            "FullSentence": _plain_sentence(example),
             "ShowEnglish": "",
             "Tense": "",
             "Image": "",
@@ -183,17 +220,19 @@ def build_card_fields(
         }
 
     if card_type == "mcCloze":
+        options = list(distractors or [])[:3]
+        options += [{}] * (3 - len(options))
         return {
-            "Text": example_html or word,
-            "FullSentence": example_html,
+            "Text": cloze_text(word, example, single_card=True),
+            "FullSentence": _plain_sentence(example),
             "Answer": word,
             "AnswerDef": definition,
-            "Distractor1": "",
-            "Distractor1Def": "",
-            "Distractor2": "",
-            "Distractor2Def": "",
-            "Distractor3": "",
-            "Distractor3Def": "",
+            "Distractor1": options[0].get("word", ""),
+            "Distractor1Def": options[0].get("definition", ""),
+            "Distractor2": options[1].get("word", ""),
+            "Distractor2Def": options[1].get("definition", ""),
+            "Distractor3": options[2].get("word", ""),
+            "Distractor3Def": options[2].get("definition", ""),
             "Explanation": native_definition,
             "SentenceAnalysis": "",
             "Level": "",

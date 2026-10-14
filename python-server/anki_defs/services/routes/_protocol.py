@@ -59,6 +59,7 @@ class AnkiBackend(Protocol):
         translation: str,
         vocab_templates: dict[str, bool] | None = None,
         tags: list[str] | None = None,
+        distractors: list[dict[str, str]] | None = None,
     ) -> tuple[int, str]: ...
 
     def delete_note(self, note_id: int) -> None: ...

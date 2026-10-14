@@ -38,8 +38,8 @@ export function markdownBoldToHtml(text: string): string {
 /**
  * Convert **word** markers to cloze syntax, handling multiple markers.
  * Returns the converted text and the number of cloze deletions created.
- * Kept for display formatting in CardPreview; the server builds actual
- * cloze fields on its own.
+ * Display formatting only; the server builds the actual cloze fields
+ * (python-server `note_types.cloze_text`).
  */
 export function sentenceToCloze(sentence: string, startIndex = 1): { text: string; count: number } {
   let idx = startIndex;

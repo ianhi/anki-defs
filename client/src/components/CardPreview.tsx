@@ -242,7 +242,7 @@ export function CardPreview({
         }
       }
 
-      // MC cloze card (needs on-demand AI call for distractors — server handles it)
+      // MC cloze card: the server makes one AI call for the distractors while creating it
       if (selectedTypes.has('mcCloze')) {
         setGeneratingMC(true);
         try {
