@@ -12,23 +12,37 @@ from pathlib import Path
 
 
 def _ensure_services_dir(addon: Path) -> None:
-    """Create ``_services/`` as scripts/install-dev.sh does, if it is absent.
+    """Bring ``_services/`` in line with python-server, as scripts/install-dev.sh does.
 
     Per-file symlinks to python-server/anki_defs/services (skipping settings.py and
     anki_connect.py) plus a copy of the add-on settings wrapper. ``_services`` is
-    gitignored and generated, so a fresh checkout has none.
+    gitignored and generated, so a fresh checkout has none, and an old one goes
+    stale when services are added, renamed or removed. Modules that no longer
+    exist upstream are removed here, otherwise they import fine and hide the drift.
     """
     dest = addon / "_services"
-    if dest.is_dir():
-        return
     src = addon.parent / "python-server" / "anki_defs" / "services"
     skip = {"settings.py", "anki_connect.py"}
+    wanted: dict[Path, Path] = {}
     for py in sorted(src.rglob("*.py")):
         rel = py.relative_to(src)
         if "__pycache__" in rel.parts or rel.name in skip and len(rel.parts) == 1:
             continue
+        wanted[rel] = py
+
+    if dest.is_dir():
+        for existing in sorted(dest.rglob("*.py")):
+            rel = existing.relative_to(dest)
+            if "__pycache__" in rel.parts or rel == Path("settings.py"):
+                continue
+            if rel not in wanted:
+                existing.unlink()
+
+    for rel, py in wanted.items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink() and not target.exists():
+            target.unlink()  # dangling link from a moved checkout
         if not target.exists():
             target.symlink_to(py)
     shutil.copyfile(addon / "_services_settings_wrapper.py", dest / "settings.py")

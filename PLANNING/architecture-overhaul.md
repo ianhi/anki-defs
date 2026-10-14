@@ -425,17 +425,12 @@ and phone, for both servers.
 - Whole-job plan across PDF sections; plans for photo extract calls.
 - `clearCards` is not a tracked session op; the in-chat card badge does not
   show a failed session write.
-- `docs/…/tailscale.mdx` should mention `/api/auth/token` and
-  `ANKI_DEFS_BIND`.
 - Distractor prompt cannot name the target language until the route carries
   the deck.
 - Native-speaker check of the new es-MX / ta-IN / kmr prompt examples.
-- Add-on test setup regenerates `_services/` only when absent — a stale
-  directory gives confusing import errors; delete it.
 
 - `docs/…/architecture.mdx` lines 32/44/72 describe an Android backend using
   the Gemini API; there is no Android directory in this repo. Ian to decide.
-- `anki-addon/README.md` lines 61 and 89 are stale (stdlib-only, Node.js).
 - Test suite was pruned 2026-10-11 (python-server 250 → 248 after adding
   Phase 1 tests; guard 73 → 48 cases; `test_ai` 39 → 14, `test_tts` 30 → 17,
   `test_routes` 29 → 17). Rule going forward: one test per audit finding or
@@ -445,3 +440,11 @@ and phone, for both servers.
   finalize at implementation with a quick side-by-side on 10+ real pages.
 - `transport:` vs `aiProvider:` naming in settings once single-transport is
   real; decide when touching Settings UI.
+
+### Closed after the overhaul (2026-10-13, branch `worktree-overhaul-followups`)
+
+- `docs/…/tailscale.mdx` documents token management and `ANKI_DEFS_BIND`.
+- `anki-addon/README.md`: install steps use the two scripts; stale
+  stdlib-only / Node.js / QTimer / inlined-prompts lines corrected.
+- Add-on test setup resyncs `_services/` on every run (removes modules gone
+  upstream, repairs dangling links).
