@@ -455,3 +455,33 @@ and phone, for both servers.
   `/api/chat/distractors` takes an optional `deck` and uses the same helper;
   nothing in the client calls it (`chatApi.generateDistractors` is unused) —
   Ian to decide whether to delete the route. **Unverified in real Anki.**
+
+## Open decision: Gemini direct as a second transport (raised 2026-10-13)
+
+Ian asked whether Google's project spend caps
+(<https://blog.google/innovation-and-ai/technology/developers-tools/more-control-over-gemini-api-costs/>,
+2026-03-16) make the Gemini direct API usable again. This would reverse
+resolved decision 1, so nothing is built yet.
+
+What the post offers: a monthly dollar cap per project, set in AI Studio
+(Spend tab), with a ~10 minute enforcement delay ("users are responsible for
+overages incurred during that period"), plus a system-set monthly maximum per
+billing account that depends on the usage tier. The post does not state what a
+request gets back once the cap is reached.
+
+Assessment:
+
+- It is an outside backstop, which the direct API lacked at the time of the
+  incident. It is weaker than OpenRouter's prepaid credits (monthly, ten
+  minutes late), so the in-app breaker and work plans stay the first guard.
+- It fits the design: a `gemini` transport would sit behind
+  `services/gateway.py` like the planned `ollama` one, with a `transport`
+  field per model in `shared/data/models.json`. Routes do not change.
+- It brings back what P1 removed: a second key in settings and onboarding,
+  cost computed from a static price table (Gemini returns token counts, not
+  dollars, so thinking tokens and price changes must be tracked by hand), and
+  a second response parser.
+
+Recommendation: do it only as an optional second transport, after the
+overhaul is smoke-tested and on `main`, with OpenRouter still the default and
+the AI Studio cap set before the key is entered. Needs Ian's yes.
