@@ -75,7 +75,7 @@ class AnkiDefsAddon:
         from .server.app import app, configure_auth
         from .services.settings_service import run_startup_migrations
 
-        log_redaction.install_for_namespace("anki_defs")
+        log_redaction.install_for_namespace("anki_defs", log_file=CONFIG_DIR / "anki_defs.log")
         run_startup_migrations()
         secure_files.sweep(
             files=[Path(__file__).resolve().parent / "meta.json"],

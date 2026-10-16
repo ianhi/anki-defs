@@ -8,8 +8,13 @@ Gemini-style ``?key=...``, in its exception text).
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sys
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+_OWNED = "_anki_defs_handler"
 
 _PATTERNS = [
     (re.compile(r"(?i)([?&](?:key|api_key|token|access_token)=)[^&\s\"']+"), r"\1<redacted>"),
@@ -49,19 +54,39 @@ def install_on_root_handlers() -> None:
         handler.addFilter(RedactSecretsFilter())
 
 
-def install_for_namespace(name: str) -> None:
-    """Give logger ``name`` (and children) its own filtered stderr handler.
+def install_for_namespace(name: str, log_file: Path | None = None) -> None:
+    """Give logger ``name`` (and children) its own filtered handlers.
 
     Used by the add-on, which must not touch Anki's root logger or handlers:
-    the namespace stops propagating to the root and logs through a handler we own.
+    the namespace stops propagating to the root and logs through handlers we
+    own. Anki shows anything written to stderr as an error dialog, so with
+    ``log_file`` set, INFO and up go to that file and only ERROR reaches stderr.
+
+    Safe to call again (the add-on's dev hot reload does): handlers from an
+    earlier call are replaced, matched by a marker attribute rather than by
+    class, since a reload creates new classes.
     """
     logger = logging.getLogger(name)
-    if any(isinstance(f, RedactSecretsFilter) for h in logger.handlers for f in h.filters):
-        return
-    handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter("%(name)s %(levelname)s: %(message)s"))
-    handler.addFilter(RedactSecretsFilter())
-    logger.addHandler(handler)
+    for old in [h for h in logger.handlers if getattr(h, _OWNED, False)]:
+        logger.removeHandler(old)
+        old.close()
+
+    formatter = logging.Formatter("%(asctime)s %(name)s %(levelname)s: %(message)s")
+    stream = logging.StreamHandler(sys.stderr)
+    stream.setLevel(logging.ERROR if log_file else logging.NOTSET)
+    handlers: list[logging.Handler] = [stream]
+    if log_file is not None:
+        file_handler = RotatingFileHandler(
+            log_file, maxBytes=1_000_000, backupCount=2, encoding="utf-8"
+        )
+        # Redacted, and the other dev user (who does not run Anki) reads it.
+        os.chmod(log_file, 0o644)
+        handlers.append(file_handler)
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        handler.addFilter(RedactSecretsFilter())
+        setattr(handler, _OWNED, True)
+        logger.addHandler(handler)
     logger.propagate = False
     if logger.level == logging.NOTSET:
         logger.setLevel(logging.INFO)
