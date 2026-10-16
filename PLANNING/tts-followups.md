@@ -156,9 +156,10 @@ Gemini TTS models (PCM-only) are out of scope.
 
 - Optional audio post-processing (fades/trim via ffmpeg) is NOT done: v4 and Turbo
   measured no onset clicks and ~50 ms start latency.
-- Voice lists for ElevenLabs only include the verified `sarah`; add more to
-  `tts-models.json` as they are verified (`GET /api/v1/models?output_modalities=speech`
-  returns `supported_voices`).
+- Voice lists in `tts-models.json` are OpenRouter's `supported_voices` as of
+  2026-10-15 (`GET /api/v1/models?output_modalities=speech`): 21 for each ElevenLabs
+  model, 5 for Grok. Only `sarah` has been listened to in Bengali; a blind voice test
+  should pick the default pool.
 - Voice pool rotation: `ttsVoicesByProviderLanguage[provider][language]` is a pool;
   each note's voice is `sha256(first audio text) % len(pool)`, shared by all of the
   note's audio fields (deterministic, no `random`). Voices are model-specific; a pool
