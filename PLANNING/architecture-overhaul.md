@@ -433,9 +433,7 @@ model `google/gemini-3.8-flash`, spelling chips, and add-on dev hot reload.
 
 - **Phone smoke test over Tailscale** (phone not in the tailnet yet), and a
   cloze card added end-to-end.
-- **TTS cost reconciliation.** OpenRouter reports no per-request cost for
-  speech, so the app records a list-price estimate. Reconcile on the
-  OpenRouter Activity page.
+- ~~TTS cost reconciliation~~ done 2026-10-15: the per-character list price matched OpenRouter's billed cost exactly on 2026-10-15 (Eleven v4 406 chars = $0.0162, v4 Turbo 373 chars = $0.00746, v3, Grok), so the app's TTS cost is accurate even though OpenRouter reports none per request.
 - **Spelling chips never triggered in four real tests.** The model confidently
   auto-corrected `প্ররিখা` to `পরিখা`. Next step: a native-speaker confusable
   example in `shared/languages/bn-IN.json`.

@@ -7,8 +7,6 @@
 - **Phone smoke test over Tailscale**, plus a cloze card added end-to-end. The phone is not in
   the tailnet yet, so the phone pass waits on that. See
   [architecture-overhaul.md](architecture-overhaul.md) "Overall status".
-- **Reconcile TTS cost** on the OpenRouter Activity page. OpenRouter reports no per-request cost
-  for speech, so the app records a list-price estimate.
 
 Other open items are in [next-steps.md](next-steps.md).
 

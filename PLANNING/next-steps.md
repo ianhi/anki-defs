@@ -13,10 +13,14 @@
 - Other open items are listed under "Open items" in
   [architecture-overhaul.md](architecture-overhaul.md).
 
-### Reconcile TTS cost
+### Cost-tracking gap for ad-hoc tests
 
-- OpenRouter reports no per-request cost for speech, so the app records a
-  list-price estimate. Compare against the OpenRouter Activity page.
+- TTS cost reconciled 2026-10-15: the per-character list price matched OpenRouter's billed cost exactly on 2026-10-15 (Eleven v4 406 chars = $0.0162, v4 Turbo 373 chars = $0.00746, v3, Grok), so the app's TTS cost is accurate even though OpenRouter reports none per request.
+- Test scripts that call OpenRouter directly bypass the gateway and never reach Usage
+  (about $0.03 of TTS samples on 2026-10-15). Route future model/voice tests through
+  `services/gateway.py`.
+- The OpenRouter account also billed an unrelated model (`Jev 1.14`, typesafe) that
+  anki-defs never calls: something else shares the account.
 
 ### Test and polish Anki add-on
 
