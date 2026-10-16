@@ -101,6 +101,7 @@ def build_payload(
     json_mode: bool = False,
     image_base64: str | None = None,
     mime_type: str = "image/jpeg",
+    reasoning: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The JSON body for one chat completion (pure; unit-tested)."""
     user_content: str | list[dict[str, Any]]
@@ -124,6 +125,8 @@ def build_payload(
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
+    if reasoning is not None:
+        payload["reasoning"] = reasoning
     return payload
 
 
@@ -162,6 +165,7 @@ def complete(
     json_mode: bool = False,
     image_base64: str | None = None,
     mime_type: str = "image/jpeg",
+    reasoning: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One non-streaming completion -> ``{"text", "usage"}``."""
     with _acquire() as (client, api_key):
@@ -175,6 +179,7 @@ def complete(
                 json_mode=json_mode,
                 image_base64=image_base64,
                 mime_type=mime_type,
+                reasoning=reasoning,
             ),
             headers={
                 "Content-Type": "application/json",

@@ -227,6 +227,10 @@ def test_text_json_route_end_to_end_prices_from_registry(
     body = mock_or.body()
     assert body["model"] == models.default_model("text")
     assert body["response_format"] == {"type": "json_object"}
+    # Thinking tokens bill as output: the registry's reasoning setting must be sent.
+    default_info = models.get_model(models.default_model("text"))
+    assert default_info is not None and default_info.reasoning is not None
+    assert body["reasoning"] == default_info.reasoning
     usage = resp.json["usage"]
     # OpenRouter sent no cost: priced from the registry, never silently $0.
     prices = models.price_per_million(models.default_model("text"))

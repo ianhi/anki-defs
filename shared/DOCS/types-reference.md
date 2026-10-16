@@ -46,7 +46,7 @@ exhaustive `switch`es.
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
 - `ModelOption` -- `{ value, label }` for model selector UI
-- `MODEL_REGISTRY` / `ModelInfo` / `ModelCapability` -- the model registry from `shared/data/models.json`: per model `{ id, name, capabilities (text|json|vision), maxOutputTokens, pricing | null }`. The Python backends load the same file (`services/models.py`).
+- `MODEL_REGISTRY` / `ModelInfo` / `ModelCapability` -- the model registry from `shared/data/models.json`: per model `{ id, name, capabilities (text|json|vision), maxOutputTokens, pricing | null, reasoning? }`. `reasoning` (optional, server-only) is OpenRouter's `reasoning` object sent with every request to that model, e.g. `{ "effort": "low" }`; thinking tokens bill as output. The Python backends load the same file (`services/models.py`).
 - `DEFAULT_TEXT_MODEL` / `DEFAULT_VISION_MODEL` -- registry-named defaults (the only place default model ids live)
 - `modelOptions(capability)` -- registry models as `ModelOption[]`; `OPENROUTER_MODELS` is `modelOptions('text')`
 - `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry

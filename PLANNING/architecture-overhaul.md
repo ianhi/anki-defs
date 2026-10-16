@@ -90,7 +90,10 @@ path; TTS meter inclusion; the AST bypass guard above.
 default text `deepseek/deepseek-v3.2`, default vision
 `google/gemini-3.8-flash`; on 2026-10-15 the text default became
 `google/gemini-3.8-flash` at Ian's request and `gemini-3-flash-preview` was
-replaced by `gemini-3.5-flash-lite`), `services/models.py`, capability guard → 400,
+replaced by `gemini-3.5-flash-lite`). Since 2026-10-15 a model may carry a
+`reasoning` object that the gateway sends on every call: Gemini 3.8 Flash uses
+`{"effort": "low"}` after a test showed default thinking cost 2.5–14× more per
+definition (540 and 4,092 output tokens vs 79) with no better definitions, `services/models.py`, capability guard → 400,
 separate `openRouterVisionModel` setting. `maxCompletionTokens` was folded
 into `maxOutputTokens`. Unlisted text/JSON model ids still run and show as
 unpriced unless OpenRouter reports a cost.

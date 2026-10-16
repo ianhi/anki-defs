@@ -42,6 +42,9 @@ class ModelInfo:
     max_output_tokens: int
     input_price: float | None  # USD per million tokens
     output_price: float | None
+    # OpenRouter ``reasoning`` object sent with every request (None = model default).
+    # Thinking tokens are billed as output, so this is a cost control.
+    reasoning: dict[str, Any] | None = None
 
 
 def _parse(raw: dict[str, Any]) -> tuple[dict[str, ModelInfo], dict[str, str]]:
@@ -59,6 +62,7 @@ def _parse(raw: dict[str, Any]) -> tuple[dict[str, ModelInfo], dict[str, str]]:
             max_output_tokens=int(entry["maxOutputTokens"]),
             input_price=float(pricing["input"]) if pricing else None,
             output_price=float(pricing["output"]) if pricing else None,
+            reasoning=entry.get("reasoning"),
         )
     defaults = dict(raw["defaults"])
     for kind, model_id in defaults.items():

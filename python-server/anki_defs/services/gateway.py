@@ -137,6 +137,8 @@ def _invoke(spec: CallSpec, model: str) -> dict[str, Any]:
     guards in :func:`call` or any caller.
     """
     json_mode = spec.capability in ("json", "vision_json")
+    info = models.get_model(model)
+    reasoning = info.reasoning if info else None
     if spec.capability in _VISION_CAPS:
         if len(spec.images) != 1:
             raise ValueError("vision calls need exactly one image")
@@ -149,6 +151,7 @@ def _invoke(spec: CallSpec, model: str) -> dict[str, Any]:
             json_mode=json_mode,
             image_base64=img.base64,
             mime_type=img.mime_type,
+            reasoning=reasoning,
         )
     return providers.openrouter.complete(
         model,
@@ -156,6 +159,7 @@ def _invoke(spec: CallSpec, model: str) -> dict[str, Any]:
         spec.user,
         max_tokens=_max_tokens(spec, model),
         json_mode=json_mode,
+        reasoning=reasoning,
     )
 
 

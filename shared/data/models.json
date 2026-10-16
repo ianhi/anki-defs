@@ -30,7 +30,8 @@
       "name": "Gemini 3.8 Flash",
       "capabilities": ["text", "json", "vision"],
       "maxOutputTokens": 65536,
-      "pricing": { "input": 0.825, "output": 4.125 }
+      "pricing": { "input": 0.825, "output": 4.125 },
+      "reasoning": { "effort": "low" }
     },
     {
       "id": "google/gemma-4-31b-it",
