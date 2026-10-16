@@ -142,7 +142,9 @@ characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`
 | GET    | `/providers` | List registered TTS providers with capabilities + per-provider config schema |
 | POST   | `/speak`     | Audio for the chat speaker button: `audio/mpeg` bytes (cached, paid on miss) |
 
-`/speak` body: `{text, language, seedText?}`. `language` is the deck's language code;
+`/speak` body: `{text, language, seedText?, voice?}`. `voice` (Settings voice preview) is that exact
+voice instead of the seeded pick; it must be one of the provider's voices for its configured model, else
+400 before any provider call. `language` is the deck's language code;
 `seedText` is the note's first audio text (the word, or the cloze sentence) so the
 preview gets the voice the note will get. `text` is normalised by `tts.spoken_text`
 (bold markers and cloze blanks removed), max 500 chars. 400 = TTS off / no provider for
@@ -173,9 +175,9 @@ A `configSchema` field may carry `optionLabels` (display text per select option)
 existing `openRouterApiKey` (no extra secret; `/check` only verifies the key is set,
 no paid probe). Config: `ttsProviderConfig.openrouter.model` (default
 `elevenlabs/eleven-v4-turbo`, voice `sarah`; alternatives `elevenlabs/eleven-v4`,
-`x-ai/grok-voice-tts-1.0`). Models, voices and per-character prices come from
-`shared/data/tts-models.json`. `/voices` lists every model's voices grouped by model
-name; a voice that does not belong to the configured model is rejected before any
+`x-ai/grok-voice-tts-1.0`). `/voices` and `/speak`'s `voice` apply to the configured model only. Models, voices and per-character prices come from
+`shared/data/tts-models.json`. `/voices` lists the configured model's voices (with
+`isDefault` on the model default); a voice that does not belong to it is rejected before any
 request. Opt-in via `ttsEnabled`.
 
 **Voice pool and rotation.** `ttsVoicesByProviderLanguage[provider][language]` is a list
@@ -189,8 +191,17 @@ falls back to the model's default voice with a logged warning.
 
 1. `settings.ttsProviderByLanguage[<language code>]` — exact match
 2. `settings.ttsProviderByLanguage[<base code>]` — region fallback (`es-MX` → `es`)
-3. `settings.ttsDefaultProvider`
-4. Hardcoded `"google"` (backward compat for installs predating the multi-provider config)
+3. `settings.ttsDefaultProvider` (default `"openrouter"`; `""` = none) — only if that provider is
+   available and supports the language, and, for `openrouter`, an OpenRouter key is set.
+4. Otherwise no provider: browser voice only.
+
+This is implemented once, in `services/tts.select_provider_id`. `GET`/`PUT /api/settings`
+also return a read-only `_ttsEffective: {<code>: {provider, providerName, voiceCount, source,
+locale, sample}}` for every known/used language, built from that same function; the client
+(`hasServerTts`, the Settings "What will play" list) reads it instead of re-deriving the rule.
+`PUT` ignores `_ttsEffective`. A voice pool under the key `"*"` in
+`ttsVoicesByProviderLanguage[provider]` serves every language without its own pool
+(OpenRouter voices are multilingual).
 
 ### Session Routes (`/api/session`)
 
@@ -203,7 +214,7 @@ falls back to the model's default voice with a logged warning.
 | DELETE | `/pending/:id`         | Remove a card from the pending queue           |
 | POST   | `/pending/:id/promote` | Sync pending card to Anki and move to cards    |
 | POST   | `/clear`               | Clear all session data                         |
-| GET    | `/usage`               | Get token usage totals                         |
+| GET    | `/usage`               | Header totals `{today, lifetime}` (see below)  |
 | POST   | `/usage/reset`         | Reset token usage counters                     |
 | GET    | `/history`             | Search word history                            |
 
@@ -260,10 +271,13 @@ degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: tr
 (the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it). `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
-cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage`
-(lifetime totals over all meters, AI and TTS, since the last reset) also returns
-`unpricedCount`. The client refetches it after note creation and `/api/tts/speak`, which spend
-without streaming usage to the client.
+cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns
+`{ today: UsageTotals, lifetime: UsageTotals }` over all meters (AI and TTS), each
+`{totalInputTokens, totalOutputTokens, totalCost, requestCount, unpricedCount}`. `today` is
+since 00:00 in the server's local timezone; `lifetime` is everything since the last reset
+(`POST /usage/reset` clears both). The header shows today's cost, lifetime in the
+tooltip/popover. The client refetches it after note creation and `/api/tts/speak`, which spend
+without streaming usage to the client; streamed AI `usage` events are added to both windows.
 
 ### PDF Routes (`/api/pdf`)
 

@@ -309,11 +309,16 @@ export interface Settings {
   ankiTtsLocaleByLanguage: Record<string, string>;
   // Embedded TTS audio: master toggle for generating MP3 audio at card creation time.
   ttsEnabled: boolean;
-  // Per-language provider mapping, keyed by BCP-47 code (e.g. { kmr: 'kurdishtts' }).
-  // There's no global default — provider support is language-specific (kurdishtts
-  // only handles Kurdish, MMS only its trained set, etc.) so a global default
-  // never made semantic sense. Languages without an entry get no embedded audio.
+  // Provider for every language without a per-language entry. '' = none (browser
+  // voice only). Applies only if the provider supports the language; 'openrouter'
+  // additionally needs an OpenRouter key.
+  ttsDefaultProvider: TtsProviderId | '';
+  // Per-language overrides, keyed by BCP-47 code (e.g. { kmr: 'kurdishtts' }).
+  // Exact code, then base code, wins over ttsDefaultProvider.
   ttsProviderByLanguage: Record<string, TtsProviderId>;
+  // Server-computed (read-only, never sent back): what TTS will actually do per
+  // language, from the same resolution synthesis uses. Present on GET/PUT /api/settings.
+  _ttsEffective?: Record<string, TtsEffective>;
   // Non-secret per-provider config blob, keyed by provider id. Each provider
   // declares its own schema via `/api/tts/providers`.
   ttsProviderConfig: Partial<Record<TtsProviderId, Record<string, unknown>>>;
@@ -381,6 +386,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noteTypePrefix: 'anki-defs',
   ankiTtsLocaleByLanguage: {},
   ttsEnabled: false,
+  ttsDefaultProvider: 'openrouter',
   ttsProviderByLanguage: {},
   ttsProviderConfig: {},
   ttsVoicesByProviderLanguage: {},
@@ -393,12 +399,45 @@ export const DEFAULT_SETTINGS: Settings = {
 // python-server/anki_defs/services/tts_providers/base.py.
 export type TtsProviderId = 'google' | 'mms' | 'kurdishtts' | 'openrouter';
 
+// What TTS will do for one language (server-computed, see Settings._ttsEffective).
+export interface TtsEffective {
+  /** Provider that will synthesize, or null = browser voice only. */
+  provider: TtsProviderId | null;
+  providerName: string | null;
+  /** Size of the voice pool for this language (0 = provider default voice). */
+  voiceCount: number;
+  /** 'language' = per-language override, 'default' = ttsDefaultProvider. */
+  source: 'language' | 'default' | null;
+  /** TTS locale voice pools are keyed by (e.g. 'es-US' for es-MX). */
+  locale: string;
+  /** Short fixed sentence in this language for the voice preview, if the language file has one. */
+  sample: string | null;
+}
+
+// Header usage totals (GET /api/session/usage). AI and TTS together.
+export interface UsageTotals {
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalCost: number;
+  requestCount: number;
+  unpricedCount: number;
+}
+
+export interface UsageSummary {
+  /** Since local midnight on the server. */
+  today: UsageTotals;
+  /** Since the last reset. */
+  lifetime: UsageTotals;
+}
+
 // Voice listing returned by GET /api/tts/voices?provider=&locale= — drives
 // the Settings voice-picker checkboxes. Providers without a discovery
 // endpoint return [] and the UI falls back to a plain text input.
 export interface TtsVoiceInfo {
   id: string;
   displayName: string;
+  /** True for the configured model's default voice (OpenRouter). */
+  isDefault?: boolean;
   gender?: 'female' | 'male' | 'neutral' | null;
   category: string; // e.g. "Chirp3 HD", "Neural2", "WaveNet"
 }

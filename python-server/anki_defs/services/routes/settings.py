@@ -35,7 +35,28 @@ def _response_settings(settings: dict) -> dict:
     result = get_masked(settings)
     result["_keyringAvailable"] = keyring_available()
     result["_insecureStorageConsent"] = has_insecure_consent()
+    result["_ttsEffective"] = _tts_effective(settings)
     return result
+
+
+def _tts_effective(settings: dict) -> dict:
+    """``tts.effective_providers`` for every language the app knows or the user uses."""
+    codes = {lang["code"] for lang in ai.get_available_languages()}
+    codes.update(c["code"] for c in settings.get("customLanguages") or [] if c.get("code"))
+    codes.update(c for c in (settings.get("deckLanguages") or {}).values() if c)
+    if settings.get("targetLanguage"):
+        codes.add(settings["targetLanguage"])
+    locales: dict[str, str] = {}
+    samples: dict[str, str | None] = {}
+    for code in sorted(codes):
+        language = ai.get_language_by_code(code)
+        locales[code] = tts.resolve_locale(language, settings) if language else code
+        samples[code] = language.get("ttsSample") if language else None
+    effective = tts.effective_providers(settings, locales)
+    for code, entry in effective.items():
+        entry["locale"] = locales[code]
+        entry["sample"] = samples[code]  # short fixed sentence for the voice preview
+    return effective
 
 
 def register(app: Any) -> None:
@@ -135,9 +156,11 @@ def register(app: Any) -> None:
     def speak_tts() -> Any:
         """Audio for the chat preview's speaker button (``audio/mpeg`` bytes).
 
-        Body: ``{text, language, seedText?}``. ``seedText`` is the note's first
+        Body: ``{text, language, seedText?, voice?}``. ``seedText`` is the note's first
         audio text (the word, or the cloze sentence) so the preview gets the
-        voice the note will get. Clips are cached under the card-media filename,
+        voice the note will get. An explicit ``voice`` (Settings voice preview)
+        must be one the provider offers for its configured model, else 400
+        before any provider call. Clips are cached under the card-media filename,
         so adding the card later reuses them. A tripped breaker maps to 429 via
         the shared plugin. 400 means "use browser speech instead".
         """
@@ -155,7 +178,14 @@ def register(app: Any) -> None:
             return {"error": "No TTS provider is enabled for this language"}
         provider = tts_providers.get_provider(provider_id)
         locale = tts.resolve_locale(language, settings)
-        voice = tts.note_voice(provider_id, locale, settings, seed)
+        voice = str(body.get("voice") or "") or None
+        if voice is not None:
+            allowed = provider.allowed_voices(settings)
+            if allowed is not None and voice not in allowed:
+                response.status = 400
+                return {"error": f"Voice {voice!r} is not offered by the configured model"}
+        else:
+            voice = tts.note_voice(provider_id, locale, settings, seed)
         try:
             filename, audio = tts.synthesize_cached(
                 provider, provider_id, text, locale, settings, voice

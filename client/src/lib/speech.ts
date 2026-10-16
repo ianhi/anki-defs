@@ -19,13 +19,19 @@ import { speak as browserSpeak } from './tts';
 
 const log = createLogger('Speech');
 
-export type SpeechSettings = Pick<Settings, 'ttsEnabled' | 'ttsProviderByLanguage'>;
+export type SpeechSettings = Pick<Settings, 'ttsEnabled' | '_ttsEffective'>;
 
-/** Mirrors the server's `select_provider_id`: exact language code, then its base code. */
+/**
+ * Whether the server will synthesize audio for `language`. Reads the server's own
+ * resolution (`_ttsEffective`, from `select_provider_id`); the routing rule is not
+ * re-implemented here. The base-code lookup only covers regional codes the server
+ * did not list.
+ */
 export function hasServerTts(settings: SpeechSettings, language: string): boolean {
   if (!settings.ttsEnabled) return false;
-  const byLang = settings.ttsProviderByLanguage ?? {};
-  return Boolean(byLang[language] ?? byLang[language.split('-')[0]!]);
+  const effective = settings._ttsEffective ?? {};
+  const entry = effective[language] ?? effective[language.split('-')[0]!];
+  return Boolean(entry?.provider);
 }
 
 let current: { audio: HTMLAudioElement; url: string } | null = null;
@@ -64,10 +70,24 @@ export interface SpeakRequest {
   /** The note's first audio text (the word, or the cloze sentence): fixes the voice. */
   seedText: string;
   settings: SpeechSettings;
+  /**
+   * Settings voice preview: always the server, with exactly this voice, and never
+   * browser speech (that would not be the voice being previewed). Failures throw.
+   */
+  voice?: string;
 }
 
 /** Speak `text`. Resolves when playback has started (or browser speech was queued). */
-export async function speakText({ text, language, seedText, settings }: SpeakRequest) {
+export async function speakText({ text, language, seedText, settings, voice }: SpeakRequest) {
+  if (voice) {
+    try {
+      await playBlob(await ttsApi.speak({ text, language, seedText, voice }));
+    } catch (err) {
+      if (circuitNoticeFrom(err)) return;
+      throw err;
+    }
+    return;
+  }
   if (!hasServerTts(settings, language)) {
     browserSpeak(text, language);
     return;

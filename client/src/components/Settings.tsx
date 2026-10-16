@@ -27,6 +27,7 @@ import { Loader2, Volume2, X, Plus, Wrench, CheckCircle, AlertTriangle } from 'l
 import { ApiTokenSection } from './ApiTokenSection';
 import { KeyringWarning } from './KeyringWarning';
 import { LanguageDropdown } from './LanguageDropdown';
+import { SpeakButton } from './SpeakButton';
 import { clearHealthDismissals } from './NoteTypeHealth';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
 import { useTheme, type Theme } from '@/hooks/useTheme';
@@ -472,14 +473,24 @@ interface VoicePickerProps {
   locale: string;
   selected: string[];
   onChange: (voices: string[]) => void;
+  /** Language and short sentence for the per-voice preview buttons (click-only, paid, cached). */
+  previewLanguage?: string;
+  previewSample?: string | null;
 }
 
 // Curated 3F+3M pool, mirroring the deck-augment Spanish pipeline. Only
 // surfaces when all six are available for the locale.
 const CHIRP3_BALANCED_SET = ['Kore', 'Aoede', 'Sulafat', 'Charon', 'Fenrir', 'Orus'];
 
-function VoicePicker({ providerId, locale, selected, onChange }: VoicePickerProps) {
-  const [expanded, setExpanded] = useState(false);
+function VoicePicker({
+  providerId,
+  locale,
+  selected,
+  onChange,
+  previewLanguage,
+  previewSample,
+}: VoicePickerProps) {
+  const [expanded, setExpanded] = useState(providerId === 'openrouter');
   const [showRaw, setShowRaw] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['tts-voices', providerId, locale],
@@ -524,8 +535,17 @@ function VoicePicker({ providerId, locale, selected, onChange }: VoicePickerProp
     onChange([...keepNonChirp3, ...balancedVoices]);
   };
 
+  const defaultVoice = voices.find((v) => v.isDefault);
+
   return (
-    <div className="ml-[1rem] space-y-1">
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">
+        {selected.length === 0
+          ? `No voices picked: every card uses the default voice${defaultVoice ? ` (${defaultVoice.displayName})` : ''}.`
+          : selected.length === 1
+            ? '1 voice picked: every card uses it.'
+            : `${selected.length} voices picked: each card gets one of them.`}
+      </p>
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {selected.map((id) => (
@@ -631,7 +651,9 @@ function VoicePicker({ providerId, locale, selected, onChange }: VoicePickerProp
                   {list.map((v) => (
                     <label
                       key={v.id}
-                      className="flex items-center gap-1.5 text-xs cursor-pointer"
+                      className={`flex items-center gap-1.5 text-xs cursor-pointer rounded px-1 py-0.5 ${
+                        selectedSet.has(v.id) ? 'bg-primary/10 font-medium' : ''
+                      }`}
                       title={v.id}
                     >
                       <input
@@ -640,10 +662,23 @@ function VoicePicker({ providerId, locale, selected, onChange }: VoicePickerProp
                         onChange={() => toggle(v.id)}
                         className="h-3 w-3"
                       />
-                      <span className="truncate">
+                      <span className="truncate flex-1">
                         {v.displayName}{' '}
                         <span className="text-muted-foreground">{genderBadge(v.gender)}</span>
+                        {v.isDefault && (
+                          <span className="ml-1 text-[10px] text-muted-foreground">(default)</span>
+                        )}
                       </span>
+                      {previewLanguage && previewSample ? (
+                        <SpeakButton
+                          text={previewSample}
+                          language={previewLanguage}
+                          seedText={previewSample}
+                          voice={v.id}
+                          title={`Hear ${v.displayName} (costs about half a cent per 10 plays)`}
+                          className="h-5 w-5 shrink-0"
+                        />
+                      ) : null}
                     </label>
                   ))}
                 </div>
@@ -766,18 +801,97 @@ function ProviderConfigForm({
   );
 }
 
+function ProviderBlock({
+  provider,
+  localSettings,
+  update,
+}: {
+  provider: TtsProviderInfo;
+  localSettings: SettingsType;
+  update: (patch: Partial<SettingsType>) => void;
+}) {
+  const providerId = provider.id;
+  const providerConfig = localSettings.ttsProviderConfig ?? {};
+  const secretField = PROVIDER_SECRET_FIELD[providerId];
+  const secretValue = secretField ? ((localSettings[secretField] as string) ?? '') : '';
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{provider.displayName}</span>
+        <ProviderTestButton providerId={providerId} disabled={!provider.available} />
+      </div>
+
+      {secretField ? (
+        <div className="space-y-1">
+          <Label htmlFor={`tts-secret-${providerId}`}>
+            {providerId === 'google'
+              ? 'Google Cloud TTS API key'
+              : `${provider.displayName} API key`}
+          </Label>
+          <Input
+            id={`tts-secret-${providerId}`}
+            type="password"
+            value={secretValue}
+            onChange={(e: ChangeEvent<HTMLInputElement>) =>
+              update({ [secretField]: e.target.value } as Partial<SettingsType>)
+            }
+            placeholder={
+              providerId === 'kurdishtts'
+                ? 'kurdishtts.com API key'
+                : providerId === 'google'
+                  ? 'Google Cloud API key'
+                  : 'OpenAI API key'
+            }
+          />
+          {providerId === 'google' && (
+            <p className="text-xs text-muted-foreground">
+              Enable the{' '}
+              <a
+                href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                Cloud Text-to-Speech API
+              </a>{' '}
+              on the key&apos;s Google Cloud project. This is separate from your OpenRouter key.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {providerId === 'openrouter' && (
+        <p className="text-xs text-muted-foreground">Uses your OpenRouter API key (above).</p>
+      )}
+
+      <ProviderConfigForm
+        schema={provider.configSchema}
+        values={
+          (providerConfig[providerId as TtsProviderId] as Record<string, unknown> | undefined) ?? {}
+        }
+        onChange={(next) =>
+          update({ ttsProviderConfig: { ...providerConfig, [providerId]: next } })
+        }
+      />
+    </div>
+  );
+}
+
 function TtsSection({
   localSettings,
   setLocalSettings,
   setHasChanges,
+  dirty,
 }: {
   localSettings: SettingsType;
   setLocalSettings: (updater: (prev: SettingsType) => SettingsType) => void;
   setHasChanges: (changed: boolean) => void;
+  dirty: boolean;
 }) {
   const ttsEnabled = localSettings.ttsEnabled;
+  const [previewCode, setPreviewCode] = useState('');
 
-  // Provider registry from the server. Cached forever — it's static metadata.
+  // Provider registry from the server. Cached forever: it's static metadata.
   const { data: providersResp } = useQuery({
     queryKey: ['tts', 'providers'],
     queryFn: ttsApi.getProviders,
@@ -791,12 +905,11 @@ function TtsSection({
     setHasChanges(true);
   };
 
-  // Languages to surface in the per-language override table: every BCP-47
-  // code that has a deck mapping or is the global target. Avoids showing
-  // every language file when the user only cares about their own decks.
+  // Languages the user actually uses: those with a deck mapping, else the global target.
   const deckLangs = localSettings.deckLanguages ?? {};
-  const knownLangCodes = Array.from(
-    new Set([localSettings.targetLanguage, ...Object.values(deckLangs)].filter(Boolean))
+  const deckCodes = Object.values(deckLangs).filter(Boolean);
+  const usedLangCodes = Array.from(
+    new Set(deckCodes.length > 0 ? deckCodes : [localSettings.targetLanguage].filter(Boolean))
   );
   const { data: languages } = useLanguages();
   const langLabel = (code: string) => {
@@ -804,80 +917,194 @@ function TtsSection({
     return l ? `${l.name} (${code})` : code;
   };
 
+  // What the server will actually do (its own provider resolution). It reflects the last
+  // SAVED settings, so it is flagged as stale while there are unsaved changes.
+  const effective = localSettings._ttsEffective ?? {};
   const overrides = localSettings.ttsProviderByLanguage ?? {};
-  const providerConfig = localSettings.ttsProviderConfig ?? {};
   const voicesByProvider = localSettings.ttsVoicesByProviderLanguage ?? {};
+  const defaultId = localSettings.ttsDefaultProvider ?? '';
+  const defaultProvider = providers.find((p) => p.id === defaultId);
+  const hasOpenRouterKey = Boolean(localSettings.openRouterApiKey);
 
-  // Which providers need their config form / secret shown? Only ones the
-  // user has actually picked for some language.
-  const inUseProviderIds = new Set<string>(Object.values(overrides));
+  // Voice preview language: a used language that has a sample sentence.
+  const previewable = usedLangCodes.filter((c) => effective[c]?.sample);
+  const activePreview = previewable.includes(previewCode) ? previewCode : previewable[0];
+  const previewSample = activePreview ? (effective[activePreview]?.sample ?? null) : null;
 
-  const setVoices = (providerId: TtsProviderId, locale: string, voices: string[]) => {
-    const nextProvider: Record<string, string[]> = {
-      ...(voicesByProvider[providerId] ?? {}),
-    };
-    if (voices.length > 0) nextProvider[locale] = voices;
-    else delete nextProvider[locale];
+  const setVoices = (providerId: TtsProviderId, key: string, voices: string[]) => {
+    const nextProvider: Record<string, string[]> = { ...(voicesByProvider[providerId] ?? {}) };
+    if (voices.length > 0) nextProvider[key] = voices;
+    else delete nextProvider[key];
     const next = { ...voicesByProvider, [providerId]: nextProvider };
-    // Drop the whole provider entry when it has no voices left, keeps the
-    // saved settings tidy.
     if (Object.keys(nextProvider).length === 0) delete next[providerId];
     update({ ttsVoicesByProviderLanguage: next });
   };
 
-  const setProviderConfig = (providerId: string, cfg: Record<string, unknown>) => {
-    update({
-      ttsProviderConfig: { ...providerConfig, [providerId]: cfg },
-    });
-  };
-
-  const setSecret = (field: keyof SettingsType, value: string) => {
-    update({ [field]: value } as Partial<SettingsType>);
-  };
-
-  const toggle = (next: boolean) => {
-    update({ ttsEnabled: next });
-  };
+  const overrideCount = Object.keys(overrides).length;
+  const overrideProviderIds = Array.from(new Set(Object.values(overrides))).filter(
+    (id) => id !== defaultId
+  );
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <Label>Embedded TTS audio</Label>
+          <Label>Spoken audio</Label>
           <p className="text-xs text-muted-foreground">
-            Generate MP3 audio at card-creation time and store it in the Anki media folder.
+            Real voices for new cards (saved in Anki) and the speaker buttons. Audio is only made
+            when you add a card or press a speaker button.
           </p>
         </div>
         <input
           type="checkbox"
           checked={ttsEnabled}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => toggle(e.target.checked)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => update({ ttsEnabled: e.target.checked })}
           className="h-4 w-4 rounded border-input"
         />
       </div>
 
       {!ttsEnabled ? null : (
         <>
-          {/* Per-language provider — required, no global default. Provider
-              support is language-specific (kurdishtts only does Kurdish, MMS
-              only its trained set), so a global default never made sense. */}
-          {knownLangCodes.length === 0 ? (
+          {/* 1. What will actually happen, per language, from the server's own resolution */}
+          <div className="rounded-md border border-border p-2 space-y-1">
+            <p className="text-xs font-medium">What will play</p>
+            {usedLangCodes.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Pick a language for a deck first (Anki tab).
+              </p>
+            )}
+            {usedLangCodes.map((code) => {
+              const e = effective[code];
+              const missing = !e?.provider;
+              return (
+                <p
+                  key={code}
+                  className={`text-xs flex items-start gap-1.5 ${
+                    missing ? 'text-yellow-700 dark:text-yellow-400' : ''
+                  }`}
+                >
+                  {missing ? (
+                    <AlertTriangle className="h-3.5 w-3.5 mt-px shrink-0" />
+                  ) : (
+                    <CheckCircle className="h-3.5 w-3.5 mt-px shrink-0 text-green-600" />
+                  )}
+                  <span>
+                    {langLabel(code)}:{' '}
+                    {missing
+                      ? `browser voice only (no provider)${
+                          defaultId === 'openrouter' && !hasOpenRouterKey
+                            ? ': add your OpenRouter key above'
+                            : ''
+                        }`
+                      : `${e?.providerName ?? e?.provider}${
+                          e && e.voiceCount > 0
+                            ? ` · ${e.voiceCount} voice${e.voiceCount === 1 ? '' : 's'}`
+                            : ' · default voice'
+                        }${e?.source === 'language' ? ' (language override)' : ''}`}
+                  </span>
+                </p>
+              );
+            })}
+            {dirty && (
+              <p className="text-xs text-muted-foreground">
+                Unsaved changes: press Save to update this list.
+              </p>
+            )}
+          </div>
+
+          {/* 2. Default provider: the common case needs nothing else */}
+          <div className="space-y-1">
+            <Label htmlFor="tts-default-provider">Default provider</Label>
+            <Select
+              id="tts-default-provider"
+              value={defaultId}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                update({ ttsDefaultProvider: e.target.value as TtsProviderId | '' })
+              }
+            >
+              <option value="">None (browser voice only)</option>
+              {providers
+                .filter((p) => p.available)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.displayName}
+                  </option>
+                ))}
+            </Select>
             <p className="text-xs text-muted-foreground">
-              Assign a language to a deck first (above), then you&apos;ll be able to pick a TTS
-              provider for that language here.
+              Used for every language that doesn&apos;t have its own provider below.
             </p>
-          ) : (
+          </div>
+
+          {/* 3. Model, key and test for the default provider */}
+          {defaultProvider && (
+            <div className="border-l-2 border-border pl-3 py-1">
+              <ProviderBlock
+                provider={defaultProvider}
+                localSettings={localSettings}
+                update={update}
+              />
+            </div>
+          )}
+
+          {/* 4. Voices (OpenRouter voices are multilingual, so one list serves every language) */}
+          {defaultId === 'openrouter' && (
             <div className="space-y-1">
-              <Label>TTS provider per language</Label>
-              <div className="space-y-2">
-                {knownLangCodes.map((code) => {
-                  const compatible = providers.filter((p) => providerSupports(p, code));
+              <div className="flex items-center justify-between gap-2">
+                <Label>Voices</Label>
+                {previewable.length > 1 && (
+                  <Select
+                    value={activePreview ?? ''}
+                    onChange={(e: ChangeEvent<HTMLSelectElement>) => setPreviewCode(e.target.value)}
+                    className="w-[12rem]"
+                    aria-label="Language to preview voices in"
+                  >
+                    {previewable.map((c) => (
+                      <option key={c} value={c}>
+                        Preview in {langLabel(c)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <VoicePicker
+                providerId="openrouter"
+                locale="*"
+                selected={voicesByProvider.openrouter?.['*'] ?? []}
+                onChange={(v) => setVoices('openrouter', '*', v)}
+                previewLanguage={activePreview}
+                previewSample={previewSample}
+              />
+              <p className="text-xs text-muted-foreground">
+                Pick several to rotate between them, one per card. The play buttons say a short
+                sample sentence with the saved model
+                {dirty ? ' (save first to hear model changes)' : ''}; each voice costs a fraction of
+                a cent once, then is reused.
+              </p>
+            </div>
+          )}
+
+          {/* 5. Per-language overrides, collapsed */}
+          <details className="rounded-md border border-border">
+            <summary className="cursor-pointer px-2 py-1.5 text-sm">
+              Use a different provider for one language
+              {overrideCount > 0 ? ` (${overrideCount} set)` : ''}
+            </summary>
+            <div className="p-2 space-y-3">
+              {usedLangCodes.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Pick a language for a deck first (Anki tab).
+                </p>
+              ) : (
+                usedLangCodes.map((code) => {
+                  const compatible = providers.filter(
+                    (p) => p.available && providerSupports(p, code)
+                  );
                   const current = overrides[code] ?? '';
-                  const noCompatible = compatible.length === 0;
-                  const noneAvailable = compatible.every((p) => !p.available);
-                  const pickedProvider = current ? providers.find((p) => p.id === current) : null;
+                  const picked = current ? providers.find((p) => p.id === current) : null;
+                  const locale = effective[code]?.locale ?? code;
                   const voicesForLang =
-                    (voicesByProvider[current as TtsProviderId] ?? {})[code] ?? [];
+                    (voicesByProvider[current as TtsProviderId] ?? {})[locale] ?? [];
                   return (
                     <div key={code} className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -892,117 +1119,43 @@ function TtsSection({
                             update({ ttsProviderByLanguage: next });
                           }}
                           className="w-[14rem]"
-                          disabled={noCompatible}
                         >
-                          <option value="">
-                            {noCompatible
-                              ? 'no provider supports this language'
-                              : noneAvailable
-                                ? 'no provider available yet'
-                                : '(no audio for this language)'}
-                          </option>
+                          <option value="">Use the default</option>
                           {compatible.map((p) => (
-                            <option key={p.id} value={p.id} disabled={!p.available}>
+                            <option key={p.id} value={p.id}>
                               {p.displayName}
-                              {!p.available ? ' — coming soon' : ''}
                             </option>
                           ))}
                         </Select>
                       </div>
-                      {pickedProvider?.available && (
-                        <VoicePicker
-                          providerId={current as TtsProviderId}
-                          locale={code}
-                          selected={voicesForLang}
-                          onChange={(voices) => setVoices(current as TtsProviderId, code, voices)}
-                        />
+                      {picked && (
+                        <div className="ml-4">
+                          <VoicePicker
+                            providerId={picked.id as TtsProviderId}
+                            locale={locale}
+                            selected={voicesForLang}
+                            onChange={(voices) =>
+                              setVoices(picked.id as TtsProviderId, locale, voices)
+                            }
+                            previewLanguage={code}
+                            previewSample={effective[code]?.sample ?? null}
+                          />
+                        </div>
                       )}
                     </div>
                   );
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Comma-separate multiple voice ids to randomly cycle between them per card. Leave
-                blank for the provider&apos;s default.
-              </p>
-            </div>
-          )}
-
-          {/* Per-provider config + secret + test (only providers in use) */}
-          <div className="space-y-3">
-            {Array.from(inUseProviderIds).map((providerId) => {
-              const provider = providers.find((p) => p.id === providerId);
-              if (!provider) return null;
-              const secretField = PROVIDER_SECRET_FIELD[providerId];
-              const secretValue = secretField ? ((localSettings[secretField] as string) ?? '') : '';
-
-              return (
-                <div key={providerId} className="space-y-2 border-l-2 border-border pl-3 py-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{provider.displayName}</span>
-                    <ProviderTestButton providerId={providerId} disabled={!provider.available} />
+                })
+              )}
+              {overrideProviderIds.map((id) => {
+                const p = providers.find((x) => x.id === id);
+                return p ? (
+                  <div key={id} className="border-l-2 border-border pl-3 py-1">
+                    <ProviderBlock provider={p} localSettings={localSettings} update={update} />
                   </div>
-
-                  {secretField ? (
-                    <div className="space-y-1">
-                      <Label htmlFor={`tts-secret-${providerId}`}>
-                        {providerId === 'google'
-                          ? 'Google Cloud TTS API key'
-                          : `${provider.displayName} API key`}
-                      </Label>
-                      <Input
-                        id={`tts-secret-${providerId}`}
-                        type="password"
-                        value={secretValue}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                          setSecret(secretField, e.target.value)
-                        }
-                        placeholder={
-                          providerId === 'kurdishtts'
-                            ? 'kurdishtts.com API key'
-                            : providerId === 'google'
-                              ? 'Google Cloud API key'
-                              : 'OpenAI API key'
-                        }
-                      />
-                      {providerId === 'google' && (
-                        <p className="text-xs text-muted-foreground">
-                          Enable the{' '}
-                          <a
-                            href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline"
-                          >
-                            Cloud Text-to-Speech API
-                          </a>{' '}
-                          on the key&apos;s Google Cloud project. This is separate from your
-                          OpenRouter key.
-                        </p>
-                      )}
-                    </div>
-                  ) : null}
-
-                  {providerId === 'openrouter' && (
-                    <p className="text-xs text-muted-foreground">
-                      Uses your OpenRouter API key (AI settings). Leave the model blank for the
-                      default.
-                    </p>
-                  )}
-
-                  <ProviderConfigForm
-                    schema={provider.configSchema}
-                    values={
-                      (providerConfig[providerId as TtsProviderId] as
-                        | Record<string, unknown>
-                        | undefined) ?? {}
-                    }
-                    onChange={(next) => setProviderConfig(providerId, next)}
-                  />
-                </div>
-              );
-            })}
-          </div>
+                ) : null;
+              })}
+            </div>
+          </details>
         </>
       )}
     </div>
@@ -1306,6 +1459,7 @@ export function Settings() {
               localSettings={localSettings}
               setLocalSettings={setLocalSettings}
               setHasChanges={setHasChanges}
+              dirty={hasChanges}
             />
           </>
         )}

@@ -117,6 +117,14 @@ class TtsProvider(ABC):
     def reset_client(self) -> None:
         return
 
+    def label(self, settings: dict[str, Any]) -> str:
+        """Human label for what this provider will use now (e.g. the configured model)."""
+        return self.DISPLAY_NAME
+
+    def allowed_voices(self, settings: dict[str, Any]) -> list[str] | None:
+        """Voice ids an explicit request may name, or ``None`` if not restricted."""
+        return None
+
     def supports_language(self, language_code: str) -> bool:
         supported = self.SUPPORTED_LANGUAGES
         if supported == "*":

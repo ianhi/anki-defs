@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from anki_defs.services.session import (
@@ -116,7 +118,7 @@ def test_usage_tracking():
         0.0002,
         meter="tts",
     )
-    totals = get_usage_totals()
+    totals = get_usage_totals()["lifetime"]
     assert totals["totalInputTokens"] == 100
     assert totals["totalOutputTokens"] == 50
     assert totals["requestCount"] == 2
@@ -129,7 +131,25 @@ def test_clear_usage():
     )
     clear_usage()
     totals = get_usage_totals()
-    assert totals["requestCount"] == 0
+    assert totals["lifetime"]["requestCount"] == 0
+    assert totals["today"]["requestCount"] == 0
+
+
+def test_today_excludes_yesterday_but_lifetime_keeps_it(monkeypatch: pytest.MonkeyPatch):
+    clear_usage()
+    usage = {"inputTokens": 10, "outputTokens": 5, "provider": "openrouter", "model": "m"}
+    yesterday = time.time() - 36 * 3600  # always before local midnight today
+    with monkeypatch.context() as m:
+        m.setattr(time, "time", lambda: yesterday)
+        record_usage(usage, 2.0)
+    record_usage(usage, 0.5)
+    record_usage(usage, None, meter="tts")  # unpriced, today
+    totals = get_usage_totals()
+    assert totals["today"]["totalCost"] == pytest.approx(0.5)
+    assert totals["today"]["requestCount"] == 2
+    assert totals["today"]["unpricedCount"] == 1
+    assert totals["lifetime"]["totalCost"] == pytest.approx(2.5)
+    assert totals["lifetime"]["requestCount"] == 3
 
 
 def test_history_search():

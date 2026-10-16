@@ -3,6 +3,7 @@
   "name": "Mexican Spanish",
   "nativeName": "Español mexicano",
   "ttsLocale": "es-US",
+  "ttsSample": "Hola, ¿cómo estás hoy?",
   "script": "latin",
 
   "preamble": "You are a Mexican Spanish language expert helping a learner build Anki flashcards. Target the standard educated Mexico City (chilango) register unless the input clearly signals otherwise. Always prefer Latin American / Mexican forms over Castilian (Peninsular) forms.",

@@ -40,7 +40,7 @@ VISIBLE_SECRET_FIELDS = (
 # middleware) but never returned to the browser and never settable through
 # the client-facing settings API. Server-side code may still write them via
 # save_settings() directly (e.g. ensure_api_token at startup).
-SERVER_OWNED_FIELDS = ("apiToken", "_providerMigrationDone")
+SERVER_OWNED_FIELDS = ("apiToken", "_providerMigrationDone", "_ttsEffective")
 
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
@@ -175,21 +175,10 @@ def _migrate_settings(data: dict[str, Any]) -> dict[str, Any]:
             "listening": True,
         }
 
-    # Multi-provider TTS — provider is a per-language choice (no global default).
-    # Migration: existing installs that had ttsDefaultProvider set get a
-    # ttsProviderByLanguage entry for each language they use, so embedded
-    # audio keeps working without a config rewrite.
+    # Multi-provider TTS: ttsDefaultProvider serves every language without a
+    # ttsProviderByLanguage entry (see services/tts.select_provider_id).
     if "ttsProviderByLanguage" not in data:
         data["ttsProviderByLanguage"] = {}
-    legacy_default = data.pop("ttsDefaultProvider", None)
-    if legacy_default and isinstance(legacy_default, str):
-        deck_languages = data.get("deckLanguages") or {}
-        target_lang = data.get("targetLanguage")
-        codes_in_use = set(deck_languages.values())
-        if target_lang:
-            codes_in_use.add(target_lang)
-        for code in codes_in_use:
-            data["ttsProviderByLanguage"].setdefault(code, legacy_default)
     if "ttsProviderConfig" not in data:
         data["ttsProviderConfig"] = {}
     if "ttsVoicesByProviderLanguage" not in data:

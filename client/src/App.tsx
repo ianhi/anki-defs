@@ -67,14 +67,7 @@ function MainApp() {
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
   const settingsLoaded = useSettingsStore((s) => s.isLoaded);
-  const {
-    totalInputTokens,
-    totalOutputTokens,
-    totalCost,
-    unpricedCount,
-    reset: resetUsage,
-  } = useTokenUsage();
-  const totalTokens = totalInputTokens + totalOutputTokens;
+  const { today, lifetime, reset: resetUsage } = useTokenUsage();
   const sync = useAnkiSync();
   const { data: ankiConnected } = useAnkiStatus();
 
@@ -104,15 +97,8 @@ function MainApp() {
             <HeaderDeckSelector />
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            {totalTokens > 0 && (
-              <TokenDisplay
-                totalTokens={totalTokens}
-                totalInputTokens={totalInputTokens}
-                totalOutputTokens={totalOutputTokens}
-                totalCost={totalCost}
-                unpricedCount={unpricedCount}
-                onReset={resetUsage}
-              />
+            {lifetime.requestCount > 0 && (
+              <TokenDisplay today={today} lifetime={lifetime} onReset={resetUsage} />
             )}
             <Button
               variant="ghost"
