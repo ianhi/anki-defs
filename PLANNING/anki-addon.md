@@ -623,9 +623,11 @@ mw.form.menuTools.addAction(action)
 4. **AnkiWeb distribution**: What's the max upload size for add-ons? The React
    frontend assets (~500KB-1MB gzipped) need to fit.
 
-5. **Hot reload during development**: How to reload Python add-on code without
-   restarting Anki? Anki has a "Debug Console" (Ctrl+Shift+;) but no hot reload.
-   May need to restart Anki during development.
+5. **Hot reload during development**: Resolved (dev installs only). `POST /api/dev/reload`
+   purges `anki_defs.*` modules and restarts the server on the main thread, with a stdlib
+   fallback server on failure; `scripts/addon-reload.sh` drives it. Gated by the
+   `anki-addon/.dev-install` marker. See `anki-addon/README.md`. Unverified in real Anki
+   as of writing.
 
 ## Implementation Phases
 

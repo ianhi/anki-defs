@@ -4,6 +4,9 @@ _vendor/
 _shared/
 web/
 
+# Dev-install marker (enables POST /api/dev/reload; never packaged)
+.dev-install
+
 # Anki runtime data
 meta.json
 user_files/

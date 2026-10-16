@@ -72,9 +72,10 @@ zip -r "$OUTPUT" . \
     -x '.gitignore' \
     -x '_services_settings_wrapper.py' \
     -x 'meta.json' \
+    -x '.dev-install' \
     -x 'user_files/*'
 
-# Fail the build if user data or the Bottle dependency slipped through.
+# Fail the build if user data / the dev-install marker or the Bottle dependency slipped through.
 "$ROOT/scripts/check-addon-package.py" "$OUTPUT" || { rm -f "$OUTPUT"; exit 1; }
 
 echo "==> Built: $OUTPUT ($(du -h "$OUTPUT" | cut -f1))"

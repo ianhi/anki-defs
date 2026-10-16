@@ -71,8 +71,31 @@ Settings persist across add-on updates in Anki's `meta.json` file. Session data 
 
 - **Beta status.** `scripts/build-addon.sh` packages the `.ankiaddon` file (frontend, shared services, prompts and vendored httpx, keyring and Bottle); no release is published yet, so build it yourself or use `scripts/install-dev.sh`.
 - **Port conflict.** The add-on listens on port 28735. If another program uses that port, the server will fail to start.
-- **No hot reload.** Changing add-on code requires restarting Anki.
+- **Hot reload is dev-install only.** A normal install needs an Anki restart after code changes. See [Development hot reload](#development-hot-reload).
 - **Collection access on the main thread.** The HTTP server (Bottle) runs in a daemon thread; anything that touches the collection is handed to Anki's main thread, so a heavy Anki operation briefly delays those requests.
 - **Comprehensibility is not available.** `POST /api/anki/comprehensibility` answers 501 in the add-on: the per-deck word cache / lemma index lives in python-server's `anki_connect.py`, which is deliberately not shipped. The route is registered (so the add-on imports and starts) and makes no AI calls. Porting it means implementing `supports_word_cache` / `refresh_word_cache_for` / `get_cached_words` / `is_lemma_index_degraded` of the `AnkiBackend` protocol in `services/anki_service.py`.
 - **Route registration order.** `register_spa()` (the `/<filepath:path>` catch-all) must be called after all API routes: Bottle matches dynamic routes in registration order, and registering it first shadowed `/api/anki/notes/<id>`.
 - **`pdf` and `translate` routes** were missing from the add-on by drift (the PDF plan assumed shared routes would work); they use only stdlib/httpx/bottle and the shared services, and are registered now.
+
+## Development hot reload
+
+Only for installs made with `scripts/install-dev.sh`, which writes the gitignored marker
+`anki-addon/.dev-install`. Without the marker the routes below are not registered;
+`build-addon.sh` excludes the marker and `check-addon-package.py` fails the build if it is
+present, so the packaged `.ankiaddon` never exposes them.
+
+```bash
+scripts/addon-reload.sh   # POST /api/dev/reload, poll status, print "ok" or the traceback
+```
+
+- `POST /api/dev/reload` answers 202, then on Anki's main thread: stops the server, drops every
+  `anki_defs.*` module from `sys.modules` (including the `_services` symlinks, but not
+  the top-level package, `anki_defs.dev_reload` or `_vendor` packages) and runs the server startup
+  again. Loopback peers only (`request_guard.effective_peer`); Tailscale and bearer-token peers get 403.
+- `GET /api/dev/reload/status` (loopback only) returns
+  `{state: "ok"|"failed"|"reloading", reloadedAt, error, traceback}`.
+- If the reload raises, no Anki dialog is shown. A stdlib-only fallback server takes over the
+  port (127.0.0.1) serving just those two routes; fix the code and run the script again.
+- Edits to the top-level `__init__.py` and `dev_reload.py` still need an Anki restart.
+- In-memory state resets on reload: AI circuit-breaker counters, caches, the API-token cache.
+  Reloading never makes an AI call. Threads started by old modules are not stopped.

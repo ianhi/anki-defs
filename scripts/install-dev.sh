@@ -126,6 +126,11 @@ elif [ -d "$LINK_PATH" ]; then
     exit 1
 fi
 
+# Marker that enables the dev-only POST /api/dev/reload (see anki-addon/dev_reload.py).
+# Gitignored; build-addon.sh excludes it and check-addon-package.py refuses it.
+touch "$ADDON_DIR/.dev-install"
+
 ln -s "$ADDON_DIR" "$LINK_PATH"
 echo "==> Installed: $LINK_PATH -> $ADDON_DIR"
-echo "   Restart Anki to load the add-on."
+echo "   Restart Anki to load the add-on. After that, Python edits reload with"
+echo "   scripts/addon-reload.sh (top-level __init__.py edits still need a restart)."

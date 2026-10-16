@@ -324,6 +324,17 @@ written once in the shared layer:
 The client turns a 429 into `ApiError` (`status`, `body`) and routes both forms to the
 breaker banner; reset with `POST /api/ai/circuit/reset` (banner button when latched).
 
+### Dev Reload Routes (`/api/dev`, Anki add-on dev installs only)
+
+Not part of the shared contract: registered only by the add-on when the `anki-addon/.dev-install`
+marker exists (never in python-server or a packaged add-on), so absent from `shared/api-routes.json`.
+Loopback peers only (stricter than the global guard: no Tailscale, no bearer token).
+
+| Method | Path                     | Response                                                                 |
+| ------ | ------------------------ | ------------------------------------------------------------------------ |
+| POST   | `/api/dev/reload`        | 202 `{state: "reloading"}`; reloads add-on modules on Anki's main thread |
+| GET    | `/api/dev/reload/status` | `{state: "ok"\|"failed"\|"reloading", reloadedAt, error, traceback}`     |
+
 ### Prompt Routes (`/api/prompts`)
 
 | Method | Endpoint   | Description              |
