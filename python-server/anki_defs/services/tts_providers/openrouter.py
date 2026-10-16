@@ -128,11 +128,27 @@ class OpenRouterTtsProvider(TtsProvider):
         return {"available": True}
 
     def list_voices(self, settings: dict[str, Any], locale: str) -> list[dict[str, Any]]:
+        # Only the configured model's voices: a voice from another model is rejected.
+        m = self._model(settings)
         return [
-            {"id": v, "displayName": v, "gender": None, "category": m.name}
-            for m in TTS_MODELS.values()
+            {
+                "id": v,
+                "displayName": v,
+                "gender": None,
+                "category": m.name,
+                "isDefault": v == m.default_voice,
+            }
             for v in m.voices
         ]
+
+    def label(self, settings: dict[str, Any]) -> str:
+        try:
+            return self._model(settings).name
+        except ValueError:
+            return self.DISPLAY_NAME
+
+    def allowed_voices(self, settings: dict[str, Any]) -> list[str] | None:
+        return list(self._model(settings).voices)
 
     def usage_for(self, text: str, settings: dict[str, Any], voice: str | None) -> TtsUsage:
         model = self._model(settings)

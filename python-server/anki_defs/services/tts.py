@@ -2,7 +2,7 @@
 
 Single entry point for embedded-audio synthesis. Routes per-language to
 the configured provider (``ttsProviderByLanguage``), falling back to
-``ttsDefaultProvider``. Importers should always go through this module
+``ttsDefaultProvider`` (see ``select_provider_id``). Importers should always go through this module
 rather than calling a specific provider directly — that's what makes
 multi-provider config transparent to the rest of the app.
 """
@@ -30,13 +30,12 @@ log = logging.getLogger(__name__)
 def select_provider_id(
     settings: dict[str, Any], language_code: str | None
 ) -> str | None:
-    """Pick a provider id for *language_code*, or ``None`` if none is configured.
+    """Pick the provider id for *language_code*, or ``None`` for browser voice only.
 
-    There is intentionally NO global default. TTS provider is a per-language
-    choice (each language has different vendor support — kurdishtts only
-    handles Kurdish, MMS only handles its trained set, etc.) so a global
-    default never made semantic sense. ``None`` here means "no audio for
-    this language"; callers either skip embedding or surface a UI hint.
+    The single source of truth for provider routing: a ``ttsProviderByLanguage``
+    entry (exact code, then base code) wins; otherwise ``ttsDefaultProvider``
+    applies if it supports the language. The client never re-implements this;
+    it reads the result from ``effective_providers`` (via ``GET /api/settings``).
 
     Exposed (no leading underscore) so callers like ``make_audio_generator``
     can resolve once and avoid re-resolving on every text fragment.
@@ -45,12 +44,54 @@ def select_provider_id(
         return None
     by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
     if language_code in by_lang:
-        return by_lang[language_code]
+        return by_lang[language_code] or None
     if "-" in language_code:
         base_code = language_code.split("-", 1)[0]
         if base_code in by_lang:
-            return by_lang[base_code]
-    return None
+            return by_lang[base_code] or None
+    return _default_provider_id(settings, language_code)
+
+
+def _default_provider_id(settings: dict[str, Any], language_code: str) -> str | None:
+    """The ``ttsDefaultProvider`` if it can serve *language_code*, else ``None``.
+
+    OpenRouter only counts when an OpenRouter key is configured, so enabling TTS
+    without a key never picks a provider that cannot synthesize.
+    """
+    pid = settings.get("ttsDefaultProvider")
+    if not pid:
+        return None
+    provider = tts_providers.PROVIDERS_BY_ID.get(pid)
+    if provider is None or not provider.AVAILABLE or not provider.supports_language(language_code):
+        return None
+    if pid == "openrouter" and not settings.get("openRouterApiKey"):
+        return None
+    return pid
+
+
+def effective_providers(
+    settings: dict[str, Any], locales: dict[str, str]
+) -> dict[str, dict[str, Any]]:
+    """What TTS will do per language, for the settings summary and the client mirror.
+
+    *locales* maps language code -> TTS locale (voice pools are keyed by locale).
+    Returns ``{code: {provider, providerName, voiceCount, source}}`` where
+    ``source`` is ``"language"`` (explicit override), ``"default"`` or ``None``.
+    Built on ``select_provider_id``, so it cannot disagree with synthesis.
+    """
+    by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
+    out: dict[str, dict[str, Any]] = {}
+    for code, locale in locales.items():
+        pid = select_provider_id(settings, code)
+        provider = tts_providers.PROVIDERS_BY_ID.get(pid) if pid else None
+        explicit = code in by_lang or code.split("-", 1)[0] in by_lang
+        out[code] = {
+            "provider": pid,
+            "providerName": provider.label(settings) if provider else None,
+            "voiceCount": len(get_voices(pid, locale, settings)) if pid else 0,
+            "source": None if pid is None else ("language" if explicit else "default"),
+        }
+    return out
 
 
 def _resolve_provider_id(provider_id: str) -> TtsProvider:
@@ -77,6 +118,8 @@ def get_voices(
     voices = by_locale.get(locale)
     if not voices and "-" in locale:
         voices = by_locale.get(locale.split("-", 1)[0])
+    if not voices:
+        voices = by_locale.get("*")  # pool shared by every language
     return [v for v in (voices or []) if isinstance(v, str) and v.strip()]
 
 

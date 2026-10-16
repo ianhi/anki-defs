@@ -22,6 +22,7 @@
   "noteTypePrefix": "anki-defs",
   "ankiTtsLocaleByLanguage": {},
   "ttsEnabled": false,
+  "ttsDefaultProvider": "openrouter",
   "ttsProviderByLanguage": {},
   "ttsProviderConfig": {},
   "ttsVoicesByProviderLanguage": {},

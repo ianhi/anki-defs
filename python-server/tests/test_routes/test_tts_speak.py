@@ -40,6 +40,9 @@ class FakeProvider(TtsProvider):
     def check_available(self, settings: dict[str, Any], language_code: str | None = None):
         return {"available": True}
 
+    def allowed_voices(self, settings: dict[str, Any]) -> list[str] | None:
+        return ["v1", "v2"]
+
     def synthesize(
         self, text: str, locale: str, settings: dict[str, Any], voice: str | None = None
     ):
@@ -99,3 +102,14 @@ def test_provider_failure_is_not_cached_or_retried(fake: FakeProvider, client: T
     assert resp.status_int == 502
     assert len(fake.calls) == 1  # one attempt per click, no internal retry
     assert not list((tts.cache_dir()).glob("*"))
+
+
+def test_explicit_voice_must_be_in_the_models_list(fake: FakeProvider, client: TestApp) -> None:
+    body: Any = {"text": "silav", "language": "kmr", "voice": "nope"}
+    resp = client.post_json("/api/tts/speak", body, expect_errors=True)
+    assert resp.status_int == 400
+    assert fake.calls == []  # rejected before any provider call
+    good: Any = {**body, "voice": "v2"}
+    ok = client.post_json("/api/tts/speak", good)
+    assert ok.body == b"MP3"
+    assert fake.calls == [("silav", "v2")]

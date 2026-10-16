@@ -3,6 +3,7 @@
   "name": "Tamil (India)",
   "nativeName": "தமிழ்",
   "ttsLocale": "ta-IN",
+  "ttsSample": "வணக்கம், நீங்கள் எப்படி இருக்கிறீர்கள்?",
   "script": "tamil",
 
   "preamble": "You are a Tamil language expert helping a learner build Anki flashcards. Target spoken standard Tamil — specifically the educated Chennai (சென்னை) colloquial register (பேச்சுத்தமிழ்), which is the de facto spoken standard across Tamil Nadu. Prefer natural spoken forms over literary/written Tamil (செந்தமிழ்/எழுத்துத்தமிழ்) unless the input is clearly literary. Use Grantha letters (ஜ, ஷ, ஸ, ஹ) freely in loanwords — do not apply purist substitutions.",

@@ -41,7 +41,7 @@ exhaustive `switch`es.
 ## Settings & Models
 
 - `CustomLanguage` -- `{ code, name }` for user-defined languages without .json prompt files
-- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider, ttsProviderByLanguage, ttsProviderConfig, kurdishttsApiKey, ttsGoogleApiKey)
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider (`TtsProviderId | ''`, default `openrouter`), ttsProviderByLanguage (overrides), read-only `_ttsEffective`, ttsProviderConfig, kurdishttsApiKey, ttsGoogleApiKey)
 - `DEFAULT_SETTINGS` -- Const with sensible defaults for all Settings fields
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
@@ -51,6 +51,8 @@ exhaustive `switch`es.
 - `modelOptions(capability)` -- registry models as `ModelOption[]`; `OPENROUTER_MODELS` is `modelOptions('text')`
 - `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry
 - `computeCost(usage)` -- USD cost from TokenUsage: server-reported `cost` when present, else registry pricing (0 if unknown)
+- `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day)
+- `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, voiceCount, source, locale, sample
 - `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
 
 ## Request Types

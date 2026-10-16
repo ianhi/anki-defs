@@ -127,7 +127,7 @@ def test_unknown_model_is_unpriced_not_zero(fake: FakeProviders) -> None:
     assert res.usage["priced"] is False
     (row,) = _rows()
     assert row["priced"] == 0
-    assert session.get_usage_totals()["unpricedCount"] == 1
+    assert session.get_usage_totals()["lifetime"]["unpricedCount"] == 1
 
 
 def test_provider_reported_cost_is_authoritative(
@@ -186,7 +186,7 @@ def test_tts_is_metered_and_recorded() -> None:
     # Counted by the TTS breaker window, not the AI one.
     assert ai_circuit._breakers["tts"].calls
     assert not ai_circuit._breakers["ai"].calls
-    assert session.get_usage_totals()["requestCount"] == 1  # header total includes TTS
+    assert session.get_usage_totals()["lifetime"]["requestCount"] == 1  # header total includes TTS
 
 
 def test_tts_tripped_breaker_blocks_provider(monkeypatch: pytest.MonkeyPatch) -> None:

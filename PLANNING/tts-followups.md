@@ -179,3 +179,14 @@ vocab example and the matching cloze sentence share one file; the voice seed goe
 
 Open: the add-on's `create_card` computes the TTS locale inline (same result as `tts.resolve_locale`); swap it for the helper when `anki-addon/` is next touched. Cloze/mcCloze previews seed with the sentence only when the vocab type is
 deselected. Not tested against a real browser or Anki.
+
+## Default provider and voice preview — DONE
+
+`ttsDefaultProvider` (default `openrouter`) now covers every language without a
+`ttsProviderByLanguage` entry; `select_provider_id` is the only implementation and the
+client reads `_ttsEffective`. Settings shows "What will play" per deck language (with a
+warning for browser-only languages), a default provider/model/voice pool (`"*"` pool key),
+collapsed per-language overrides, and click-only per-voice preview via `/api/tts/speak`
+`voice`. Fixed while here: per-language voice pools are now keyed by the TTS locale the
+server looks up (e.g. `es-US` for es-MX), not the language code. Cost: TTS stays opt-in;
+audio is still only made by card creation and speaker/preview buttons.

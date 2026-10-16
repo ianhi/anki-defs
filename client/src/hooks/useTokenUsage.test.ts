@@ -18,9 +18,10 @@ describe('useTokenUsage store', () => {
     useTokenUsage.getState().addUsage(usage);
     const state = useTokenUsage.getState();
 
-    expect(state.totalInputTokens).toBe(100);
-    expect(state.totalOutputTokens).toBe(50);
-    expect(state.requestCount).toBe(1);
+    expect(state.lifetime.totalInputTokens).toBe(100);
+    expect(state.lifetime.totalOutputTokens).toBe(50);
+    expect(state.lifetime.requestCount).toBe(1);
+    expect(state.today.requestCount).toBe(1); // a live event counts for today and lifetime
   });
 
   it('addUsage calculates cost for known models', () => {
@@ -36,7 +37,7 @@ describe('useTokenUsage store', () => {
 
     // google/gemini-2.5-flash-lite: input=$0.1/M, output=$0.4/M
     // Cost = (1M * 0.1 + 1M * 0.4) / 1M = 0.5
-    expect(state.totalCost).toBeCloseTo(0.5);
+    expect(state.lifetime.totalCost).toBeCloseTo(0.5);
   });
 
   it('addUsage reports zero cost for unknown models', () => {
@@ -48,7 +49,7 @@ describe('useTokenUsage store', () => {
     };
 
     useTokenUsage.getState().addUsage(usage);
-    expect(useTokenUsage.getState().totalCost).toBe(0);
+    expect(useTokenUsage.getState().lifetime.totalCost).toBe(0);
   });
 
   it('addUsage reports zero cost when model is undefined', () => {
@@ -59,7 +60,7 @@ describe('useTokenUsage store', () => {
     };
 
     useTokenUsage.getState().addUsage(usage);
-    expect(useTokenUsage.getState().totalCost).toBe(0);
+    expect(useTokenUsage.getState().lifetime.totalCost).toBe(0);
   });
 
   it('counts unpriced calls instead of treating them as free', () => {
@@ -72,8 +73,8 @@ describe('useTokenUsage store', () => {
       priced: false,
     });
     const state = useTokenUsage.getState();
-    expect(state.unpricedCount).toBe(1);
-    expect(state.totalCost).toBe(0);
+    expect(state.lifetime.unpricedCount).toBe(1);
+    expect(state.lifetime.totalCost).toBe(0);
   });
 
   it('reset clears all accumulated state', () => {
@@ -85,10 +86,10 @@ describe('useTokenUsage store', () => {
     useTokenUsage.getState().reset();
     const state = useTokenUsage.getState();
 
-    expect(state.totalInputTokens).toBe(0);
-    expect(state.totalOutputTokens).toBe(0);
-    expect(state.totalCost).toBe(0);
-    expect(state.requestCount).toBe(0);
+    expect(state.lifetime.totalInputTokens).toBe(0);
+    expect(state.lifetime.totalOutputTokens).toBe(0);
+    expect(state.lifetime.totalCost).toBe(0);
+    expect(state.lifetime.requestCount).toBe(0);
   });
 
   it('cost accumulates correctly across multiple requests', () => {
@@ -113,6 +114,6 @@ describe('useTokenUsage store', () => {
     // Cost = (1M * 0.09 + 1M * 0.34) / 1M = 0.43
 
     const state = useTokenUsage.getState();
-    expect(state.totalCost).toBeCloseTo(0.68);
+    expect(state.lifetime.totalCost).toBeCloseTo(0.68);
   });
 });

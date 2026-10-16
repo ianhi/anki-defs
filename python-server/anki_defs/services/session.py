@@ -243,24 +243,32 @@ def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai"
         db.commit()
 
 
-def get_usage_totals() -> dict[str, Any]:
-    """Lifetime totals over every meter (``ai`` and ``tts``) since the last reset."""
-    db = _get_db()
-    row = db.execute(
+def _local_midnight_ms(now: float | None = None) -> int:
+    """Epoch ms of 00:00 today in the server's local timezone."""
+    lt = time.localtime(time.time() if now is None else now)
+    return int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)) * 1000)
+
+
+def _usage_sum(since_ms: int) -> dict[str, Any]:
+    row = _get_db().execute(
         """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
                   COALESCE(SUM(outputTokens), 0) as totalOutputTokens,
                   COALESCE(SUM(cost), 0) as totalCost,
                   COUNT(*) as requestCount,
                   COALESCE(SUM(1 - priced), 0) as unpricedCount
-           FROM usage_log"""
+           FROM usage_log WHERE createdAt >= ?""",
+        (since_ms,),
     ).fetchone()
-    return dict(row) if row else {
-        "totalInputTokens": 0,
-        "totalOutputTokens": 0,
-        "totalCost": 0,
-        "requestCount": 0,
-        "unpricedCount": 0,
-    }
+    return dict(row)
+
+
+def get_usage_totals() -> dict[str, Any]:
+    """Header totals over every meter (``ai`` and ``tts``).
+
+    ``today`` covers the server's local calendar day (since local midnight);
+    ``lifetime`` covers everything since the last reset.
+    """
+    return {"today": _usage_sum(_local_midnight_ms()), "lifetime": _usage_sum(0)}
 
 
 def get_usage_series(bucket_ms: int, since_ms: int) -> list[dict[str, Any]]:

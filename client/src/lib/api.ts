@@ -1,5 +1,6 @@
 import type {
   Settings,
+  UsageSummary,
   AnkiNote,
   CreateNoteRequest,
   RelemmatizeRequest,
@@ -212,7 +213,13 @@ export const ttsApi = {
   },
   getProviders: () => fetchJson<{ providers: TtsProviderInfo[] }>('/tts/providers'),
   /** Server-generated (paid, cached) audio for one clip. Call only from an explicit click; never retried. */
-  speak: async (body: { text: string; language: string; seedText: string }): Promise<Blob> => {
+  speak: async (body: {
+    text: string;
+    language: string;
+    seedText: string;
+    /** Settings voice preview: this exact voice instead of the note's seeded pick. */
+    voice?: string;
+  }): Promise<Blob> => {
     const response = await fetch(`${API_BASE}/tts/speak`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -391,14 +398,7 @@ export const sessionApi = {
       method: 'POST',
     }),
 
-  getUsage: () =>
-    fetchJson<{
-      totalInputTokens: number;
-      totalOutputTokens: number;
-      totalCost: number;
-      requestCount: number;
-      unpricedCount: number;
-    }>('/session/usage'),
+  getUsage: () => fetchJson<UsageSummary>('/session/usage'),
 
   resetUsage: () =>
     fetchJson<{ success: boolean }>('/session/usage/reset', {

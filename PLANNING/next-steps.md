@@ -70,6 +70,8 @@
 
 ## Recently Completed
 
+- Header shows today's cost (lifetime in popover); TTS default provider (`ttsDefaultProvider`, OpenRouter) for every language, server-resolved `_ttsEffective`, simplified TTS settings with per-voice click-to-hear preview
+
 - Embedded TTS audio in cards (Google Cloud TTS, opt-in `ttsEnabled` setting,
   shared between python-server and addon, MP3 for universal Anki client support)
 - Cloze card support (types, settings, UI checkboxes, distractor backend)

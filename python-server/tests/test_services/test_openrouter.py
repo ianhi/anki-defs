@@ -150,7 +150,7 @@ def test_vision_with_text_only_model_is_rejected_before_breaker_and_network(
         gateway.call(spec)
     assert mock_or.requests == []
     assert not ai_circuit._breakers["ai"].calls
-    assert session.get_usage_totals()["requestCount"] == 0
+    assert session.get_usage_totals()["lifetime"]["requestCount"] == 0
 
 
 def test_photo_extract_returns_400_with_actionable_message(

@@ -89,6 +89,20 @@ def test_select_provider_strips_region_subtag() -> None:
     assert tts.select_provider_id(settings, "es-MX") == "fake"
 
 
+def test_default_provider_covers_unmapped_languages_and_overrides_win(
+    fake_registry: dict[str, FakeProvider],
+) -> None:
+    settings = {"ttsDefaultProvider": "wild", "ttsProviderByLanguage": {"kmr": "fake"}}
+    assert tts.select_provider_id(settings, "bn-IN") == "wild"  # no entry: default
+    assert tts.select_provider_id(settings, "kmr") == "fake"  # override beats default
+    # The default must support the language: "fake" only serves kmr/es.
+    assert tts.select_provider_id({"ttsDefaultProvider": "fake"}, "bn-IN") is None
+    # The client-facing summary comes from the same resolution.
+    eff = tts.effective_providers(settings, {"bn-IN": "bn-IN", "kmr": "tr-TR"})
+    assert eff["bn-IN"]["provider"] == "wild" and eff["bn-IN"]["source"] == "default"
+    assert eff["kmr"]["provider"] == "fake" and eff["kmr"]["source"] == "language"
+
+
 # ---------------------------------------------------------------------------
 # synthesize() routing
 # ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 
 - `Chat.tsx` -- Primary chat interface, passes draft persistence to MessageInput
 - `Reader.tsx` -- Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`). Added-word dotted underline derived from `useSessionCards`.
-- `SpeakButton.tsx` -- Pronounce button used by `CardPreview` (word + example). Fixed-size; spinner replaces the icon while loading and the button is disabled, so no layout shift and no parallel clicks.
+- `SpeakButton.tsx` -- Pronounce button used by `CardPreview` (word + example) and, with `voice`, the per-voice preview in Settings. Fixed-size; spinner replaces the icon while loading and the button is disabled, so no layout shift and no parallel clicks.
 - `MessageList.tsx` -- Message rendering (no avatar icons, full-width on mobile); also renders `SpellingSuggestions` "did you mean" chips (tap -> `useChat().chooseSpelling` re-runs the lookup with the corrected word)
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)
 - `CardPreview.tsx` -- Flashcard preview with editing, TTS, card-type checkboxes (vocab/cloze/mcCloze) plus per-card vocab template overrides (recognition/production/listening), add/skip/queue. Sends the new domain `CreateNoteRequest` payload (deck, cardType, word, definition, etc.)
@@ -28,7 +28,7 @@
 - `KeyringWarning.tsx` -- Reusable insecure storage consent dialog
 - `SessionCardsPanel.tsx` -- Session card panel (removed from header, used internally)
 - `HistoryPanel.tsx` -- Word history sidebar
-- `TokenDisplay.tsx` -- Token/cost display in header; totals that include unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
+- `TokenDisplay.tsx` -- Header spend: button shows "Today $X" (AI + TTS, server-local day) at a fixed width (no layout shift), lifetime in the tooltip and popover with reset; unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
 - `PromptPreview.tsx` -- Debug prompt preview (via ?demo=prompts)
 - `RetryUxDemo.tsx` -- Debug retry UX demo (via ?demo=retry)
 - `ui/` -- Base UI primitives (Badge, Button, Card, Input, Label, Select)
@@ -41,7 +41,7 @@
 - `useAnki.ts` -- TanStack Query hooks for Anki API calls (sync invalidates all queries), `useLanguages()` for language list
 - `useSettings.ts` -- Zustand settings store (persisted)
 - `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
-- `useTokenUsage.ts` -- Token/cost accumulation
+- `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` refetches
 - `usePlatform.ts` -- Platform detection (web / anki-addon)
 
 ## Lib (`src/lib/`)
@@ -53,7 +53,7 @@
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
 - `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)` + `failedIds`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).
 - `noteVerification.ts` -- Pure outcome mapping for "does this note still exist in Anki": `exists` / `missing` (only HTTP 404 with the exact server body `Note not found`) / `unknown` (every other error, network failure, timeout, abort). `CardPreview` removes a session card only on `missing`; `unknown` shows an amber "Added" badge and changes nothing. Used via `ankiApi.verifyNote`.
-- `speech.ts` -- `speakText` / `hasServerTts`: the one entry for pronounce buttons. Plays server audio (`ttsApi.speak`, blob URL via `Audio`, revoked after) when `ttsEnabled` and a provider is set for the language, else browser speech; click-only, never retried; a 429 is left to the circuit banner.
+- `speech.ts` -- `speakText` / `hasServerTts`: the one entry for pronounce buttons. Plays server audio (`ttsApi.speak`, blob URL via `Audio`, revoked after) when `ttsEnabled` and the server's `_ttsEffective[language].provider` is set (no routing logic on the client), else browser speech; with `voice` (Settings preview) always the server, never browser fallback; click-only, never retried; a 429 is left to the circuit banner.
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages.
 - `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.
