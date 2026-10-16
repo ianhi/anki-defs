@@ -63,22 +63,26 @@ force_rm "$ADDON_DIR/_services"
 mkdir -p "$ADDON_DIR/_services"
 
 # Symlink each .py file so edits in python-server propagate without rerun.
+# Top-level settings.py/anki_connect.py are skipped; same-named files in
+# subdirectories (e.g. routes/settings.py) are real modules and must be linked.
 link_py_files() {
-    local src_dir="$1" dst_dir="$2"
+    local src_dir="$1" dst_dir="$2" top_level="${3:-}"
     for src in "$src_dir"/*.py; do
         [ -e "$src" ] || continue
         local name
         name=$(basename "$src")
-        case "$name" in
-            settings.py|anki_connect.py) continue ;;
-        esac
+        if [ -n "$top_level" ]; then
+            case "$name" in
+                settings.py|anki_connect.py) continue ;;
+            esac
+        fi
         ln -sf "$src" "$dst_dir/$name"
     done
 }
 
 # Top level + every subdirectory (auto-discovers new packages like
 # tts_providers/ without needing to update the script).
-link_py_files "$SERVICES_SRC" "$ADDON_DIR/_services"
+link_py_files "$SERVICES_SRC" "$ADDON_DIR/_services" top
 for src_subdir in "$SERVICES_SRC"/*/; do
     [ -d "$src_subdir" ] || continue
     sub_name=$(basename "$src_subdir")
