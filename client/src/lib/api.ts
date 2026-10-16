@@ -215,6 +215,7 @@ export interface TtsProviderConfigField {
   type: 'string' | 'url' | 'secret' | 'select';
   placeholder?: string;
   options?: string[];
+  optionLabels?: Record<string, string>;
   required?: boolean;
   help?: string;
 }

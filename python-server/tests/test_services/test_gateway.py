@@ -10,7 +10,7 @@ import pytest
 from anki_defs.services import ai, ai_circuit, gateway, providers, session, tts
 from anki_defs.services._utils import UsageAccumulator
 from anki_defs.services.ai_circuit import AICircuitTripped
-from anki_defs.services.tts_providers import kurdishtts
+from anki_defs.services.tts_providers import TtsProvider, kurdishtts
 
 
 @pytest.fixture(autouse=True)
@@ -172,6 +172,9 @@ class _FakeTts:
     def synthesize(self, *_a: Any, **_k: Any) -> bytes:
         self.calls += 1
         return b"audio"
+
+    def usage_for(self, text: str, settings: dict[str, Any], voice: str | None) -> dict[str, Any]:
+        return TtsProvider.usage_for(self, text, settings, voice)  # type: ignore[arg-type]
 
 
 def test_tts_is_metered_and_recorded() -> None:

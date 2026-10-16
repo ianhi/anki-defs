@@ -9,8 +9,8 @@ multi-provider config transparent to the rest of the app.
 
 from __future__ import annotations
 
+import hashlib
 import logging
-import random
 from collections.abc import Callable
 from typing import Any
 
@@ -76,18 +76,21 @@ def get_voices(
 
 
 def pick_voice(
-    provider_id: str, locale: str, settings: dict[str, Any]
+    provider_id: str, locale: str, settings: dict[str, Any], seed: str = ""
 ) -> str | None:
-    """Randomly choose one voice from the configured pool, or ``None`` if empty.
+    """Choose one voice from the configured pool by *seed*, or ``None`` if empty.
 
-    Random selection happens fresh per call — different cards (and even
-    different fields on the same card) get different voices, which is
-    the point of letting the user configure a pool. ``audio_filename``
-    folds the chosen voice into the dedup hash so each voice gets its
-    own cached file.
+    Deterministic: ``sha256(seed) % len(pool)``. Callers pass the note's
+    content (its first audio text, i.e. the word or cloze sentence) so every
+    audio field of a note shares one voice, different notes rotate through the
+    pool, and a retry/regeneration of the same note picks the same voice.
+    ``audio_filename`` folds the voice into the dedup hash.
     """
     voices = get_voices(provider_id, locale, settings)
-    return random.choice(voices) if voices else None
+    if not voices:
+        return None
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    return voices[int.from_bytes(digest[:8], "big") % len(voices)]
 
 
 def is_enabled(settings: dict[str, Any] | None = None) -> bool:
@@ -104,7 +107,7 @@ def synthesize(
 ) -> bytes:
     """Generate audio bytes for *text* via the provider chosen for *language_code*.
 
-    Picks a voice from the configured pool (random) and passes it through.
+    Picks a voice from the configured pool (deterministic on *text*) and passes it through.
     Raises ``ValueError`` if no provider is configured for the language or
     the configured id is unknown, ``NotImplementedError`` if the provider is
     a stub, and provider-specific HTTP errors otherwise.
@@ -115,7 +118,7 @@ def synthesize(
             f"No TTS provider configured for language {language_code!r}"
         )
     provider = _resolve_provider_id(pid)
-    voice = pick_voice(pid, locale, settings)
+    voice = pick_voice(pid, locale, settings, text)
     return gateway.synthesize_speech(provider, text, locale, settings, voice)
 
 
@@ -211,19 +214,23 @@ def make_audio_generator(
     Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
     synth/storage failed (TTS is best-effort and never blocks card creation).
     Returns a no-op generator when no provider is configured for the language.
-    Voice is picked fresh per text fragment from the configured pool, so a
-    multi-voice setup gets variety across the same card's fields.
+    One generator serves one note: the first non-blank fragment (the word, or the
+    cloze sentence) seeds the voice choice, and every later fragment of the same
+    generator reuses that voice. See :func:`pick_voice`.
     """
     provider_id = select_provider_id(settings, language_code)
     if provider_id is None:
         return lambda _text: None
     provider = tts_providers.get_provider(provider_id)
+    note_voice: list[str | None] = []  # filled once, from the note's first text
 
     def generate(text: str) -> str | None:
         if not text.strip():
             return None
         try:
-            voice = pick_voice(provider_id, locale, settings)
+            if not note_voice:
+                note_voice.append(pick_voice(provider_id, locale, settings, text))
+            voice = note_voice[0]
             audio_bytes = gateway.synthesize_speech(provider, text, locale, settings, voice)
             filename = tts_providers.audio_filename(
                 text, locale, provider_id, voice, provider.OUTPUT_EXT

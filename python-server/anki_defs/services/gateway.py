@@ -237,21 +237,26 @@ def synthesize_speech(
 ) -> bytes:
     """Run one metered TTS synthesis (own ``"tts"`` breaker and usage meter).
 
-    Cost is recorded as unpriced: per-character TTS pricing is not in the
-    pricing data, so it must not masquerade as $0 spend.
+    The provider names the model and cost (``TtsProvider.usage_for``). Cost is
+    ``None`` (unpriced) unless the provider has a price table; a table-derived
+    cost is flagged ``costEstimated``. A failed call raises before anything is
+    recorded and is never retried here.
     """
     _check_cancel(cancel)
     ai_circuit.record_and_check(meter="tts")
     audio = provider.synthesize(text, locale, settings, voice)
+    info = provider.usage_for(text, settings, voice)
+    cost = info["cost"]
     usage = {
         "inputTokens": 0,
         "outputTokens": 0,
         "provider": provider.PROVIDER_ID,
-        "model": voice or "",
-        "cost": None,
-        "priced": False,
+        "model": info["model"],
+        "cost": cost,
+        "priced": cost is not None,
+        "costEstimated": info["estimated"],
     }
-    _record(usage, None, "tts", "tts")
+    _record(usage, cost, "tts", "tts")
     return audio
 
 

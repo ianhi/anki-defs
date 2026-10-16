@@ -428,7 +428,7 @@ const PROVIDER_SECRET_FIELD: Record<string, keyof SettingsType | ''> = {
   google: 'ttsGoogleApiKey',
   mms: '',
   kurdishtts: 'kurdishttsApiKey',
-  openai: 'ttsOpenaiApiKey',
+  openrouter: '', // reuses the OpenRouter API key
 };
 
 // Per-provider placeholder shown in the comma-separated voices input.
@@ -436,7 +436,7 @@ const PROVIDER_SECRET_FIELD: Record<string, keyof SettingsType | ''> = {
 const VOICE_PLACEHOLDER: Record<string, string> = {
   google: 'e.g. en-US-Wavenet-B, en-US-Wavenet-D',
   kurdishtts: 'e.g. kurmanji_236, kurmanji_3',
-  openai: 'e.g. alloy, echo, nova',
+  openrouter: 'e.g. sarah (ElevenLabs), eve (Grok)',
   mms: 'voice id (one per model variant)',
 };
 function voicePlaceholder(providerId: string): string {
@@ -745,7 +745,7 @@ function ProviderConfigForm({
                 <option value="">(default)</option>
                 {field.options.map((opt) => (
                   <option key={opt} value={opt}>
-                    {opt}
+                    {field.optionLabels?.[opt] ?? opt}
                   </option>
                 ))}
               </Select>
@@ -982,6 +982,13 @@ function TtsSection({
                       )}
                     </div>
                   ) : null}
+
+                  {providerId === 'openrouter' && (
+                    <p className="text-xs text-muted-foreground">
+                      Uses your OpenRouter API key (AI settings). Leave the model blank for the
+                      default.
+                    </p>
+                  )}
 
                   <ProviderConfigForm
                     schema={provider.configSchema}

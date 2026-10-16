@@ -26,7 +26,6 @@ SECRET_FIELDS = (
     "openRouterApiKey",
     "apiToken",
     "kurdishttsApiKey",
-    "ttsOpenaiApiKey",
     "ttsGoogleApiKey",
 )
 
@@ -34,7 +33,6 @@ SECRET_FIELDS = (
 VISIBLE_SECRET_FIELDS = (
     "openRouterApiKey",
     "kurdishttsApiKey",
-    "ttsOpenaiApiKey",
     "ttsGoogleApiKey",
 )
 

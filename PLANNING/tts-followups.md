@@ -14,7 +14,7 @@ takes a `store_fn` callback; both backends are 3-line wrappers.
 **Current state.** `provider.synthesize(text, locale, settings)` passes
 the entire settings dict so each provider can dig out its own keys
 (`google.py` reads `geminiApiKey`; future providers will read
-`kurdishttsApiKey`, `ttsOpenaiApiKey`, etc.). This couples every provider
+`kurdishttsApiKey`, etc.). This couples every provider
 to the global settings shape and makes provider unit tests need to mock
 the full settings object.
 
@@ -127,3 +127,41 @@ Chirp3 HD set (3F + 3M)" preset. Voice list is fetched from
 `provider.list_voices(settings, locale)`; Google implements it via the
 Cloud TTS `/v1/voices` endpoint, others default to `[]` and the UI
 falls back to an "Edit as text" textarea.
+
+## OpenRouter TTS provider (shipped 2026-10-15)
+
+The `openai` stub was replaced by a real `openrouter` provider
+(`services/tts_providers/openrouter.py`), billed through the user's existing
+OpenRouter key and metered by `gateway.synthesize_speech` (own `tts` breaker).
+Data (ids, names, per-character USD prices, voices, default) is in
+`shared/data/tts-models.json`.
+
+**Decision (blind listening tests, 2026-10-15; do not re-litigate).** Round 1 by a
+native Bengali speaker, round 2 by the owner and the native speaker, 10 hard
+Bengali texts (conjuncts, inherent vowel, numbers, questions, loanwords...).
+Native-speaker averages out of 5: `elevenlabs/eleven-v4-turbo` 3.7,
+`elevenlabs/eleven-v4` 3.6 (identical to Turbo on 9/10 texts),
+`x-ai/grok-voice-tts-1.0` 2.9 (only model to beat ElevenLabs on any text: English
+loanwords), `fish-audio/s2.1-pro` 1.0. Gemini 3.8 Flash / Flash Lite TTS and
+ElevenLabs v3 were weaker in round 1. Default: **Turbo + voice `sarah`**; v4 and
+Grok (eve, ara, rex, sal, leo) are selectable. ElevenLabs' weak spots were Bengali
+conjuncts, loanwords and abbreviations (3/5).
+
+**Cost.** OpenRouter exposes no per-request speech cost (`/generation` 404s for
+`gen-tts-*`), so cost = `len(text)` code points x `pricePerChar`, recorded with
+`costEstimated: true`, never $0. Prices: v4 0.00004, v4-turbo 0.00002, grok 0.000015.
+Gemini TTS models (PCM-only) are out of scope.
+
+**Follow-ups.**
+
+- Optional audio post-processing (fades/trim via ffmpeg) is NOT done: v4 and Turbo
+  measured no onset clicks and ~50 ms start latency.
+- Voice lists for ElevenLabs only include the verified `sarah`; add more to
+  `tts-models.json` as they are verified (`GET /api/v1/models?output_modalities=speech`
+  returns `supported_voices`).
+- Voice pool rotation: `ttsVoicesByProviderLanguage[provider][language]` is a pool;
+  each note's voice is `sha256(first audio text) % len(pool)`, shared by all of the
+  note's audio fields (deterministic, no `random`). Voices are model-specific; a pool
+  entry the model doesn't list falls back to the model default with a warning. The
+  Settings picker offers every model's voices grouped by model name.
+- The add-on call shape is untested against a real Anki.

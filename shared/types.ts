@@ -325,7 +325,6 @@ export interface Settings {
   // Provider-specific API keys (kept top-level so they round-trip through the
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
-  ttsOpenaiApiKey: string;
   // Google Cloud Text-to-Speech key (Cloud TTS API enabled on its project). Separate from
   // the AI transport: OpenRouter is the only AI provider.
   ttsGoogleApiKey: string;
@@ -386,14 +385,13 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsProviderConfig: {},
   ttsVoicesByProviderLanguage: {},
   kurdishttsApiKey: '',
-  ttsOpenaiApiKey: '',
   ttsGoogleApiKey: '',
   onboardingComplete: false,
 };
 
 // TTS provider ids — keep in sync with `TtsProviderId` in
 // python-server/anki_defs/services/tts_providers/base.py.
-export type TtsProviderId = 'google' | 'mms' | 'kurdishtts' | 'openai';
+export type TtsProviderId = 'google' | 'mms' | 'kurdishtts' | 'openrouter';
 
 // Voice listing returned by GET /api/tts/voices?provider=&locale= — drives
 // the Settings voice-picker checkboxes. Providers without a discovery

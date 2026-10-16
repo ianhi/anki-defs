@@ -28,7 +28,15 @@ from typing import Any, ClassVar, Literal, TypedDict
 # Source-of-truth literal for provider ids. Keep in sync with
 # `TtsProviderId` in shared/types.ts so the API contract narrows on both
 # ends and adding a new provider forces updates everywhere it's used.
-TtsProviderId = Literal["google", "mms", "kurdishtts", "openai"]
+TtsProviderId = Literal["google", "mms", "kurdishtts", "openrouter"]
+
+
+class TtsUsage(TypedDict):
+    """What the gateway records for one synthesis call."""
+
+    model: str
+    cost: float | None  # USD; ``None`` = unpriced
+    estimated: bool  # True when cost comes from a price table, not the vendor
 
 
 class ConfigField(TypedDict, total=False):
@@ -39,6 +47,7 @@ class ConfigField(TypedDict, total=False):
     type: Literal["string", "url", "secret", "select"]
     placeholder: str
     options: list[str]  # for type='select'
+    optionLabels: dict[str, str]  # optional display text per option value
     required: bool
     help: str
 
@@ -94,6 +103,16 @@ class TtsProvider(ABC):
         ``services/tts.pick_voice``). Providers that don't support voice
         selection (or ignore it) can leave the param unused.
         """
+
+    def usage_for(
+        self, text: str, settings: dict[str, Any], voice: str | None
+    ) -> TtsUsage:
+        """Model label and cost to record after a successful synthesis.
+
+        Default: unpriced (``cost=None``), model column carries the voice.
+        Providers with a known price table override this (see ``openrouter``).
+        """
+        return {"model": voice or "", "cost": None, "estimated": False}
 
     def reset_client(self) -> None:
         return

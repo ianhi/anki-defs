@@ -143,7 +143,7 @@ characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`
 
 `/check` query params:
 
-- `provider` (optional): explicit provider id (`google`, `mms`, `kurdishtts`, `openai`).
+- `provider` (optional): explicit provider id (`google`, `mms`, `kurdishtts`, `openrouter`).
   When omitted, resolves via the per-language map → default.
 - `language` (optional): BCP-47 code used for per-language routing and passed to
   the provider's check (some need it for voice discovery).
@@ -155,6 +155,23 @@ No audio generated, no cost.
 `{ providers: [{ id, displayName, supportedLanguages, requiresNetwork, available, configSchema }] }`.
 The frontend uses this to render per-language provider pickers and per-provider
 configuration forms. `available: false` providers are stubs not yet wired up.
+A `configSchema` field may carry `optionLabels` (display text per select option).
+
+**OpenRouter TTS** (`openrouter`): `POST openrouter.ai/api/v1/audio/speech` using the
+existing `openRouterApiKey` (no extra secret; `/check` only verifies the key is set,
+no paid probe). Config: `ttsProviderConfig.openrouter.model` (default
+`elevenlabs/eleven-v4-turbo`, voice `sarah`; alternatives `elevenlabs/eleven-v4`,
+`x-ai/grok-voice-tts-1.0`). Models, voices and per-character prices come from
+`shared/data/tts-models.json`. `/voices` lists every model's voices grouped by model
+name; a voice that does not belong to the configured model is rejected before any
+request. Opt-in via `ttsEnabled`.
+
+**Voice pool and rotation.** `ttsVoicesByProviderLanguage[provider][language]` is a list
+of voices (the pool; empty = model default, `sarah` for ElevenLabs). Each note gets one
+voice: `sha256(first audio text of the note) % len(pool)` (the word, or the cloze
+sentence), and all of that note's audio fields reuse it. No randomness, so a retry of
+the same note picks the same voice. A pool entry the configured model does not list
+falls back to the model's default voice with a logged warning.
 
 **Provider routing.** At synth time the dispatcher picks a provider via:
 
@@ -198,7 +215,12 @@ provider call. Routes never record usage themselves. `usage` objects in
 responses/SSE events carry `cost` (USD or `null`) and `priced`; an unpriced
 model is `priced: false`, never a silent $0. A provider-reported cost
 (OpenRouter `usage.cost`) is authoritative. TTS is metered under its own
-`tts` meter (separate, higher windows; rows have `meter: "tts"`, unpriced).
+`tts` meter (separate, higher windows; rows have `meter: "tts"`). TTS rows are
+unpriced unless the provider has a price table: the `openrouter` TTS provider
+records `provider: "openrouter"`, `model: <tts model id>` and a cost **estimated**
+as `len(text) * pricePerChar` from `shared/data/tts-models.json` (OpenRouter
+reports no per-request speech cost). The estimate is never $0 and the usage
+dict carries `costEstimated: true`.
 
 The circuit breaker (`services/ai_circuit.py`) is called only by the gateway.
 It trips on three sliding windows — short
@@ -401,8 +423,7 @@ maps to the server anymore.
 **AI provider settings (OpenRouter only).** `aiProvider`, `claudeApiKey`,
 `geminiApiKey` and `geminiModel` no longer exist. The AI settings are
 `openRouterApiKey` (secret), `openRouterModel` and `openRouterVisionModel`.
-Google Cloud TTS has its own secret `ttsGoogleApiKey` (like `ttsOpenaiApiKey`
-and `kurdishttsApiKey`; secrets are masked in `GET /api/settings`). The env
+Google Cloud TTS has its own secret `ttsGoogleApiKey` (like `kurdishttsApiKey`; secrets are masked in `GET /api/settings`). The env
 vars `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `GEMINI_MODEL` and `AI_PROVIDER` are ignored; `OPENROUTER_API_KEY`,
 `OPENROUTER_MODEL` and `OPENROUTER_VISION_MODEL` override stored values.

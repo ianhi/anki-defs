@@ -57,40 +57,4 @@ class MmsTtsProvider(StubTtsProvider):
         ]
 
 
-class OpenAiTtsProvider(StubTtsProvider):
-    """OpenAI ``tts-1`` / ``tts-1-hd``.
-
-    Caveat: OpenAI does not officially list Kurmanji as supported.
-    Useful as a paid fallback for major Latin/Cyrillic/CJK languages
-    where Cloud TTS is unavailable, but not a real solution for
-    Kurmanji. API key lives in top-level ``ttsOpenaiApiKey``.
-    """
-
-    PROVIDER_ID: ClassVar[TtsProviderId] = "openai"
-    DISPLAY_NAME: ClassVar[str] = "OpenAI TTS"
-    SUPPORTED_LANGUAGES: ClassVar[list[str] | Literal["*"]] = "*"
-    REQUIRES_NETWORK: ClassVar[bool] = True
-
-    def config_schema(self) -> list[ConfigField]:
-        return [
-            {
-                "key": "model",
-                "label": "Model",
-                "type": "select",
-                "options": ["tts-1", "tts-1-hd"],
-                "required": False,
-                "help": "tts-1 is faster and cheaper; tts-1-hd is higher fidelity.",
-            },
-            {
-                "key": "voice",
-                "label": "Voice",
-                "type": "select",
-                "options": ["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
-                "required": False,
-                "help": "Default: alloy.",
-            },
-        ]
-
-
 MMS_PROVIDER = MmsTtsProvider()
-OPENAI_PROVIDER = OpenAiTtsProvider()

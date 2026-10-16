@@ -41,7 +41,7 @@ exhaustive `switch`es.
 ## Settings & Models
 
 - `CustomLanguage` -- `{ code, name }` for user-defined languages without .json prompt files
-- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider, ttsProviderByLanguage, ttsProviderConfig, kurdishttsApiKey, ttsOpenaiApiKey, ttsGoogleApiKey)
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider, ttsProviderByLanguage, ttsProviderConfig, kurdishttsApiKey, ttsGoogleApiKey)
 - `DEFAULT_SETTINGS` -- Const with sensible defaults for all Settings fields
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names

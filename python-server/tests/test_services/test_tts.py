@@ -171,7 +171,7 @@ def test_supports_language() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Multi-voice random selection
+# Multi-voice selection (deterministic per note)
 # ---------------------------------------------------------------------------
 
 
@@ -190,6 +190,13 @@ def test_pick_voice_falls_back_to_base_locale() -> None:
     """A `kmr` pool should serve `kmr-IQ` (region subtag fallback)."""
     settings = {"ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["kurmanji_3"]}}}
     assert tts.pick_voice("kurdishtts", "kmr-IQ", settings) == "kurmanji_3"
+
+
+def test_pick_voice_is_deterministic_per_note_and_rotates() -> None:
+    settings = {"ttsVoicesByProviderLanguage": {"openrouter": {"bn": ["a", "b"]}}}
+    pick = lambda text: tts.pick_voice("openrouter", "bn-IN", settings, text)  # noqa: E731
+    assert pick("বাড়ি") == pick("বাড়ি")
+    assert {pick(w) for w in ("বাড়ি", "জল", "ভাত", "নদী", "আকাশ", "মাছ")} == {"a", "b"}
 
 
 def test_get_voices_filters_blanks() -> None:

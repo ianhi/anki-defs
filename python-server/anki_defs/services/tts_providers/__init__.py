@@ -16,12 +16,12 @@ import httpx
 from .base import TtsProvider, TtsProviderId, audio_filename
 from .google import PROVIDER as _google
 from .kurdishtts import PROVIDER as _kurdishtts
+from .openrouter import PROVIDER as _openrouter
 from .stubs import MMS_PROVIDER as _mms
-from .stubs import OPENAI_PROVIDER as _openai
 
 log = logging.getLogger(__name__)
 
-ALL_PROVIDERS: list[TtsProvider] = [_google, _mms, _kurdishtts, _openai]
+ALL_PROVIDERS: list[TtsProvider] = [_google, _mms, _kurdishtts, _openrouter]
 PROVIDERS_BY_ID: dict[str, TtsProvider] = {p.PROVIDER_ID: p for p in ALL_PROVIDERS}
 
 
