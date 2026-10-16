@@ -1300,6 +1300,13 @@ export function Settings() {
                 No system keyring detected — API keys stored in local config file (your user only).
               </p>
             )}
+
+            {/* Embedded TTS audio: paid generation, same OpenRouter key as the models above */}
+            <TtsSection
+              localSettings={localSettings}
+              setLocalSettings={setLocalSettings}
+              setHasChanges={setHasChanges}
+            />
           </>
         )}
 
@@ -1401,13 +1408,6 @@ export function Settings() {
                 before adding. Note types are auto-created in Anki on first use.
               </p>
             </div>
-
-            {/* Embedded TTS Audio */}
-            <TtsSection
-              localSettings={localSettings}
-              setLocalSettings={setLocalSettings}
-              setHasChanges={setHasChanges}
-            />
 
             {/* Note Type Health */}
             <NoteTypeRepairButton />
