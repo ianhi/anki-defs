@@ -10,7 +10,9 @@ no bottle). Changes to it, like changes to the top-level ``__init__.py``, need a
 Anki restart.
 
 Reload sequence (runs on Anki's main thread after the 202 response):
-  stop server -> purge ``anki_defs.*`` modules -> start server again.
+  stop server -> sync ``_services/`` symlinks -> purge ``anki_defs.*`` modules
+  -> start server again. The sync links files added to python-server's
+  ``services/`` since install-dev.sh ran, so new modules don't need a reinstall.
 If that raises, a stdlib fallback server takes over the port so the failure can be
 read (``GET /api/dev/reload/status``) and retried (``POST /api/dev/reload``).
 """
@@ -53,6 +55,40 @@ def purge_modules() -> list[str]:
 
     importlib.invalidate_caches()
     return names
+
+
+# Same exclusions as scripts/install-dev.sh: top-level only (the add-on ships its own
+# settings wrapper and has no AnkiConnect); same-named files in subpackages are real.
+_SKIP_TOP_LEVEL = {"settings.py", "anki_connect.py"}
+
+
+def sync_service_links(services_dst: Path | None = None) -> tuple[int, int]:
+    """Mirror python-server's ``services/**/*.py`` into ``_services/`` as symlinks.
+
+    The source is found from an existing link, so this is a no-op for a packaged
+    add-on (real files, no links). Adds missing links and removes dangling ones.
+    Returns ``(added, removed)``.
+    """
+    dst_root = services_dst or Path(__file__).resolve().parent / "_services"
+    anchor = dst_root / "ai.py"
+    if not anchor.is_symlink():
+        return 0, 0
+    src_root = anchor.resolve().parent
+    added = removed = 0
+    for src in src_root.rglob("*.py"):
+        rel = src.relative_to(src_root)
+        if "__pycache__" in rel.parts or (len(rel.parts) == 1 and rel.name in _SKIP_TOP_LEVEL):
+            continue
+        dst = dst_root / rel
+        if not dst.exists() and not dst.is_symlink():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.symlink_to(src)
+            added += 1
+    for link in dst_root.rglob("*.py"):
+        if link.is_symlink() and not link.exists():
+            link.unlink()
+            removed += 1
+    return added, removed
 
 
 class DevReloader:
@@ -109,13 +145,19 @@ class DevReloader:
         try:
             self.stop_fallback()
             self._stop_server()
+            added, removed = sync_service_links()
             purged = purge_modules()
             self._start_server()
-            log.info("dev reload ok (%d modules purged)", len(purged))
+            log.info(
+                "dev reload ok (%d modules purged, %d links added, %d removed)",
+                len(purged), added, removed,
+            )
             self._set(state="ok", reloadedAt=_now(), error=None, traceback=None)
         except Exception as exc:
             tb = traceback.format_exc()
-            log.error("dev reload failed: %s", exc)
+            # WARNING, not ERROR: ERROR reaches stderr, which Anki shows as a dialog;
+            # the failure is reported by GET /api/dev/reload/status instead.
+            log.warning("dev reload failed: %s", exc)
             self._set(state="failed", reloadedAt=_now(), error=f"{type(exc).__name__}: {exc}", traceback=tb)
             self._start_fallback()
 

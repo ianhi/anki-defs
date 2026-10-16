@@ -89,13 +89,15 @@ present, so the packaged `.ankiaddon` never exposes them.
 scripts/addon-reload.sh   # POST /api/dev/reload, poll status, print "ok" or the traceback
 ```
 
-- `POST /api/dev/reload` answers 202, then on Anki's main thread: stops the server, drops every
+- `POST /api/dev/reload` answers 202, then on Anki's main thread: stops the server, re-syncs the
+  `_services/` symlinks (links files added to python-server's `services/` since install, drops
+  dangling ones), drops every
   `anki_defs.*` module from `sys.modules` (including the `_services` symlinks, but not
   the top-level package, `anki_defs.dev_reload` or `_vendor` packages) and runs the server startup
   again. Loopback peers only (`request_guard.effective_peer`); Tailscale and bearer-token peers get 403.
 - `GET /api/dev/reload/status` (loopback only) returns
   `{state: "ok"|"failed"|"reloading", reloadedAt, error, traceback}`.
-- If the reload raises, no Anki dialog is shown. A stdlib-only fallback server takes over the
+- If the reload raises, no Anki dialog is shown (it is logged as a warning to `user_files/anki_defs.log`). A stdlib-only fallback server takes over the
   port (127.0.0.1) serving just those two routes; fix the code and run the script again.
 - Edits to the top-level `__init__.py` and `dev_reload.py` still need an Anki restart.
 - In-memory state resets on reload: AI circuit-breaker counters, caches, the API-token cache.
