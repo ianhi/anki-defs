@@ -186,8 +186,7 @@ def test_tts_is_metered_and_recorded() -> None:
     # Counted by the TTS breaker window, not the AI one.
     assert ai_circuit._breakers["tts"].calls
     assert not ai_circuit._breakers["ai"].calls
-    # TTS rows do not inflate the AI token totals.
-    assert session.get_usage_totals()["requestCount"] == 0
+    assert session.get_usage_totals()["requestCount"] == 1  # header total includes TTS
 
 
 def test_tts_tripped_breaker_blocks_provider(monkeypatch: pytest.MonkeyPatch) -> None:

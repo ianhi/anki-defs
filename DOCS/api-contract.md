@@ -261,7 +261,9 @@ degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: tr
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage`
-(AI meter only) also returns `unpricedCount`.
+(lifetime totals over all meters, AI and TTS, since the last reset) also returns
+`unpricedCount`. The client refetches it after note creation and `/api/tts/speak`, which spend
+without streaming usage to the client.
 
 ### PDF Routes (`/api/pdf`)
 

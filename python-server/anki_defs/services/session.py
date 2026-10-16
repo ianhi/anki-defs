@@ -244,6 +244,7 @@ def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai"
 
 
 def get_usage_totals() -> dict[str, Any]:
+    """Lifetime totals over every meter (``ai`` and ``tts``) since the last reset."""
     db = _get_db()
     row = db.execute(
         """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
@@ -251,7 +252,7 @@ def get_usage_totals() -> dict[str, Any]:
                   COALESCE(SUM(cost), 0) as totalCost,
                   COUNT(*) as requestCount,
                   COALESCE(SUM(1 - priced), 0) as unpricedCount
-           FROM usage_log WHERE meter = 'ai'"""
+           FROM usage_log"""
     ).fetchone()
     return dict(row) if row else {
         "totalInputTokens": 0,

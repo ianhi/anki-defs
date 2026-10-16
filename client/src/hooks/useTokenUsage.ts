@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { TokenUsage } from 'shared';
 import { isUnpriced } from '@/lib/utils';
 import { computeCost } from 'shared';
-import { sessionApi } from '@/lib/api';
+import { USAGE_CHANGED_EVENT, sessionApi } from '@/lib/api';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('Usage');
@@ -62,3 +62,11 @@ export const useTokenUsage = create<TokenUsageState>()((set) => ({
 
 // Fetch server-side usage on startup
 useTokenUsage.getState().fetchUsage();
+
+// Server-side spend the client never sees as a streamed usage event (card audio,
+// TTS speak) is folded in by refetching the totals.
+if (typeof window !== 'undefined') {
+  window.addEventListener(USAGE_CHANGED_EVENT, () => {
+    void useTokenUsage.getState().fetchUsage();
+  });
+}

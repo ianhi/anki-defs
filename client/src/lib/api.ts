@@ -38,6 +38,14 @@ export type { TtsVoiceInfo };
 
 const API_BASE = '/api';
 
+/**
+ * Fired after calls that may have spent on the server without streaming usage to
+ * the client (card audio on note creation, TTS speak). The usage store refetches
+ * its totals; it is a plain local GET, never an AI call.
+ */
+export const USAGE_CHANGED_EVENT = 'anki-defs:usage-changed';
+const notifyUsageChanged = () => window.dispatchEvent(new Event(USAGE_CHANGED_EVENT));
+
 /** A non-OK HTTP response. `message` is the server's `{error}` verbatim; `body` is the parsed JSON (or null). */
 export class ApiError extends Error {
   status: number;
@@ -211,6 +219,7 @@ export const ttsApi = {
       body: JSON.stringify(body),
     });
     if (!response.ok) await throwHttpError(response);
+    notifyUsageChanged();
     return response.blob();
   },
   getVoices: (provider: string, locale: string) => {
@@ -260,6 +269,7 @@ export const ankiApi = {
       }
     }
     if (!resp.ok) await throwHttpError(resp);
+    notifyUsageChanged();
     return resp.json() as Promise<{ noteId: number; modelName: string }>;
   },
   verifyNote: (id: number, signal?: AbortSignal) =>

@@ -1,6 +1,9 @@
+
 """Tests for session service."""
 
 from __future__ import annotations
+
+import pytest
 
 from anki_defs.services.session import (
     add_card,
@@ -107,10 +110,17 @@ def test_usage_tracking():
         },
         0.001,
     )
+    # TTS spend counts toward the header total too (it has no tokens).
+    record_usage(
+        {"inputTokens": 0, "outputTokens": 0, "provider": "openrouter", "model": "tts-m"},
+        0.0002,
+        meter="tts",
+    )
     totals = get_usage_totals()
     assert totals["totalInputTokens"] == 100
     assert totals["totalOutputTokens"] == 50
-    assert totals["requestCount"] == 1
+    assert totals["requestCount"] == 2
+    assert totals["totalCost"] == pytest.approx(0.0012)
 
 
 def test_clear_usage():
