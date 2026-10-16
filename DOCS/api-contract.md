@@ -516,7 +516,13 @@ or be auto-generated from the language code.
 ```json
 {
   "languages": [
-    { "code": "bn-IN", "name": "Bangla (India)", "nativeName": "বাংলা", "script": "bengali", "ttsLocale": "bn-IN" }
+    {
+      "code": "bn-IN",
+      "name": "Bangla (India)",
+      "nativeName": "বাংলা",
+      "script": "bengali",
+      "ttsLocale": "bn-IN"
+    }
   ]
 }
 ```

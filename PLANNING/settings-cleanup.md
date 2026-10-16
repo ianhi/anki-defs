@@ -1,6 +1,6 @@
 # Settings cleanup
 
-**Status:** in progress (2026-10-15). Backend half DONE (python-server + add-on: shape, startup migration, save-time normalize, readers, `/api/tts/voices?model`); client half pending/parallel. Inventory done; the design below is decided (Ian: "clean it all up then I'll try it out"). Backend and client are implemented in parallel against the spec in "Decided design".
+**Status:** shipped to main 2026-10-15; needs QA with real data. Known gaps: voice previews use the saved model (save before previewing a model change); the audio cache filename does not include the model, so after a model switch a cached clip of the same voice+text can replay from the old model; the migration treats OpenRouter as available only from the stored or keyring key, not `OPENROUTER_API_KEY`.
 
 ## The problem, in Ian's words
 

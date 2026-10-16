@@ -1,7 +1,7 @@
 # Cleanup audit (2026-10-15)
 
 **Status:** proposed. Findings from a read-only audit at d316600. Settings is excluded,
-because it is covered by `settings-cleanup.md`. Items marked * touch files the settings
+because it is covered by `settings-cleanup.md`. Items marked \* touch files the settings
 rewrite also changes, so do them after it merges.
 
 ## High
@@ -15,6 +15,7 @@ rewrite also changes, so do them after it merges.
    - (probably) `update_model_templates`
 
    Fix: a shared `services/note_type_sync.py` with a small I/O adapter per engine. Size M–L.
+
 2. **Dead add-on SSE module.** `anki-addon/server/sse.py` is used only by its own test.
    Delete both. Size S.
 3. **`PdfScoutStep` cost-safety gap.**

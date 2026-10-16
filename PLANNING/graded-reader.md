@@ -39,6 +39,7 @@ a word already defines it and offers a card.
 
   One button with an inline "1 AI call" note. The result goes into the Reader via
   `setPassage`, with comprehensibility on.
+
 - **Known vocabulary.** Tiers via Anki search:
   - mature: `prop:ivl>=21 -is:suspended`
   - learning
@@ -46,6 +47,7 @@ a word already defines it and offers a card.
 
   Needs a new `AnkiBackend` known-words method in both engines. Extract the headword-field
   heuristic from `_do_refresh_locked` first.
+
 - **Prompt budget.** Send about 300–600 words (~2–4k tokens), in this priority:
   1. recently reviewed / lapsed
   2. a random mature sample

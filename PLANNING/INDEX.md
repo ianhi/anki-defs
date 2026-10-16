@@ -4,10 +4,12 @@
 
 ### Ready now
 
-- **Settings cleanup (next session's focus).** Settings are too complex, scattered and
-  partly duplicated; there's no explicit language list, and voice pools aren't tied to the
-  selected TTS model. Start with an inventory, then agree an IA with Ian. See
-  [settings-cleanup.md](settings-cleanup.md).
+- **Cleanup wave 2** (outside settings): dead code, the PdfScoutStep cost-safety brake,
+  `cancel` on non-streaming AI routes, deduplicating the two Anki engines. See
+  [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
+
+- **Graded reader** (generated stories from known vocabulary): design done, waiting on
+  Ian's answers to its open questions. See [graded-reader.md](graded-reader.md).
 
 - **Phone smoke test over Tailscale**, plus a cloze card added end-to-end. The phone is not in
   the tailnet yet, so the phone pass waits on that. See
@@ -16,6 +18,15 @@
 Other open items are in [next-steps.md](next-steps.md).
 
 ### Recently shipped (needs QA)
+
+0. **Settings cleanup (2026-10-15)**:
+   - a "Languages I study" list, where each language has its decks, locale and audio
+     (provider → model → voices limited to that model);
+   - a v2 startup migration in both backends (backed up to `pre-settings-v2-*`);
+   - patch-only Save;
+   - `Settings.tsx` split into `components/settings/`.
+
+   Needs Ian's real-data try-out. See [settings-cleanup.md](settings-cleanup.md).
 
 1. **Reader mode v1 (tap-to-define)** — Paste text → tappable tokens →
    streaming definition in a side panel / bottom sheet. UI not yet visually
@@ -61,7 +72,9 @@ Other open items are in [next-steps.md](next-steps.md).
 | [reader-mode.md](reader-mode.md)                                         | Reader mode (tap-to-define): pasted text v1, phrase select v2, OCR v3                                                                                                                                                                                                                                                                                                                                                                                     |
 | [reader-translation-mode.md](reader-translation-mode.md)                 | Reader add-on: natural side-by-side English translation per sentence (design only)                                                                                                                                                                                                                                                                                                                                                                        |
 | [addon-testing-session.md](addon-testing-session.md)                     | Full log of addon e2e test session                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [settings-cleanup.md](settings-cleanup.md)                               | **Next focus.** Settings simplification: explicit language list, voices tied to model, one locale source, dead keys, split Settings.tsx                                                                                                                                                                                                                                                                                                                   |
+| [settings-cleanup.md](settings-cleanup.md)                               | Settings simplification. **Shipped 2026-10-15, needs QA**                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [graded-reader.md](graded-reader.md)                                     | Graded reader: generated stories from known vocabulary (design, open questions)                                                                                                                                                                                                                                                                                                                                                                           |
+| [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md)                     | Prioritized cleanups outside settings (audit 2026-10-15)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [next-steps.md](next-steps.md)                                           | Full feature list with details                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [cloze-research-prompt.md](cloze-research-prompt.md)                     | Cloze card research (mostly done)                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [tts-followups.md](tts-followups.md)                                     | Deferred work from the multi-provider TTS landing (DRY + MMS impl + kurdishtts verification)                                                                                                                                                                                                                                                                                                                                                              |
