@@ -116,6 +116,13 @@ if [ "$(whoami)" != "$(stat -c '%U' "$ROOT")" ]; then
     sudo chown -h "$REPO_OWNER" "$ADDON_DIR/_services" 2>/dev/null || true
 fi
 
+# Marker that enables the dev-only POST /api/dev/reload (see anki-addon/dev_reload.py).
+# Gitignored; build-addon.sh excludes it and check-addon-package.py refuses it.
+# Created before the Anki symlink is touched, and only if missing (it may be
+# owned by the other dev user), so a failure here never leaves Anki without
+# the add-on.
+[ -e "$ADDON_DIR/.dev-install" ] || touch "$ADDON_DIR/.dev-install"
+
 echo "==> Symlinking addon into Anki..."
 if [ -L "$LINK_PATH" ]; then
     echo "   Removing existing symlink: $LINK_PATH"
@@ -125,10 +132,6 @@ elif [ -d "$LINK_PATH" ]; then
     echo "   Remove it manually if you want to replace it with a dev symlink."
     exit 1
 fi
-
-# Marker that enables the dev-only POST /api/dev/reload (see anki-addon/dev_reload.py).
-# Gitignored; build-addon.sh excludes it and check-addon-package.py refuses it.
-touch "$ADDON_DIR/.dev-install"
 
 ln -s "$ADDON_DIR" "$LINK_PATH"
 echo "==> Installed: $LINK_PATH -> $ADDON_DIR"
