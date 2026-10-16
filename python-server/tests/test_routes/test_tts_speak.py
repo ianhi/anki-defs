@@ -18,8 +18,9 @@ from anki_defs.services.tts_providers.base import ConfigField
 
 SETTINGS = {
     "ttsEnabled": True,
-    "ttsProviderByLanguage": {"kmr": "fake"},
-    "ttsVoicesByProviderLanguage": {"fake": {"tr-TR": ["v1", "v2", "v3"]}},
+    "languages": [
+        {"code": "kmr", "tts": {"provider": "fake", "voices": ["v1", "v2", "v3"]}},
+    ],
 }
 
 
@@ -57,9 +58,7 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeProvider:
     provider = FakeProvider()
     monkeypatch.setattr(tts_providers, "PROVIDERS_BY_ID", {"fake": provider})
     monkeypatch.setattr(settings_routes, "get_settings", lambda: SETTINGS)
-    monkeypatch.setattr(
-        ai, "get_language_by_code", lambda code: {"code": "kmr", "ttsLocale": "tr-TR"}
-    )
+    monkeypatch.setattr(ai, "get_language_by_code", lambda code: {"code": "kmr"})
     monkeypatch.setattr(tts, "CONFIG_DIR", tmp_path / "cfg")
     return provider
 

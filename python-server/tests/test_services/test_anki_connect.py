@@ -65,7 +65,7 @@ BN_LANG = {
 
 class TestEnsureLanguageModels:
     def test_creates_missing_models(self, patched):
-        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", ["vocab"])
+        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         assert result["vocab"] == "anki-defs-bn-IN"
         create_calls = [c for c in patched.calls if c[0] == "createModel"]
         assert len(create_calls) == 1
@@ -80,19 +80,19 @@ class TestEnsureLanguageModels:
 
     def test_idempotent_when_model_already_exists(self, patched):
         patched.existing_models = ["anki-defs-bn-IN"]
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", ["vocab"])
+        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         create_calls = [c for c in patched.calls if c[0] == "createModel"]
         assert create_calls == []
 
     def test_caches_across_calls(self, patched):
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", ["vocab"])
+        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         first_call_count = len(patched.calls)
         # Second call: cache hit → no additional AnkiConnect calls at all.
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", ["vocab"])
+        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         assert len(patched.calls) == first_call_count
 
     def test_all_three_defaults(self, patched):
-        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs")
+        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN")
         assert set(result.keys()) == {"vocab", "cloze", "mcCloze"}
         created_names = [
             c[1]["modelName"] for c in patched.calls if c[0] == "createModel"

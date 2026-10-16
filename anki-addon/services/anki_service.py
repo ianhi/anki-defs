@@ -9,6 +9,7 @@ import logging
 import httpx
 from anki.errors import NotFoundError
 from anki_defs._services import note_types as _note_types
+from anki_defs._services import tts as _tts
 from anki_defs._services.ai import get_language_by_code as _get_language_by_code
 from anki_defs._services.ai import get_language_for_deck as _get_language_for_deck
 from anki_defs._services.note_types import (
@@ -139,7 +140,7 @@ def create_model(model_name, fields, css, is_cloze, templates):
 
 
 @main_thread
-def ensure_language_models(language, note_type_prefix, card_types=None, anki_tts_locale_override=None):
+def ensure_language_models(language, note_type_prefix, tts_locale, card_types=None):
     """Ensure note types exist in the Anki collection for the given language.
 
     Returns a dict mapping card_type -> model name. Idempotent: checks the
@@ -162,7 +163,7 @@ def ensure_language_models(language, note_type_prefix, card_types=None, anki_tts
 
     col = _col()
     for ct in missing:
-        rendered = _render_note_type(ct, language, note_type_prefix, anki_tts_locale_override)
+        rendered = _render_note_type(ct, language, note_type_prefix, tts_locale)
         model_name = rendered["modelName"]
         existing = col.models.by_name(model_name)
         if existing is None:
@@ -181,7 +182,7 @@ def ensure_language_models(language, note_type_prefix, card_types=None, anki_tts
 
 
 @main_thread
-def check_pending_migrations(language, note_type_prefix, card_types=None, anki_tts_locale_override=None):
+def check_pending_migrations(language, note_type_prefix, tts_locale, card_types=None):
     """Check for note types that need field additions (without modifying anything).
 
     Returns a list of {"modelName": ..., "newFields": [...]} dicts for models
@@ -203,7 +204,7 @@ def check_pending_migrations(language, note_type_prefix, card_types=None, anki_t
     pending = []
 
     for ct in to_check:
-        rendered = _render_note_type(ct, language, note_type_prefix, anki_tts_locale_override)
+        rendered = _render_note_type(ct, language, note_type_prefix, tts_locale)
         model_name = rendered["modelName"]
         existing = col.models.by_name(model_name)
         if existing is None:
@@ -223,9 +224,8 @@ def check_migrations_for_deck(deck, card_types=None):
     settings = get_settings()
     prefix = settings.get("noteTypePrefix", "anki-defs")
     language = _get_language_for_deck(deck)
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
-    tts_override = tts_overrides.get(language["code"])
-    return check_pending_migrations(language, prefix, card_types, tts_override)
+    tts_locale = _tts.resolve_locale(settings, language["code"])
+    return check_pending_migrations(language, prefix, tts_locale, card_types)
 
 
 def _migrate_existing_model(model, rendered):
@@ -258,7 +258,6 @@ def check_template_versions(note_type_prefix):
     from .settings_service import get_settings
 
     settings = get_settings()
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
 
     col = _col()
     model_list = col.models.all_names_and_ids()
@@ -290,9 +289,8 @@ def check_template_versions(note_type_prefix):
         if language is None:
             continue
 
-        tts_override = tts_overrides.get(lang_code)
         rendered = _render_note_type(
-            card_type, language, note_type_prefix, tts_override
+            card_type, language, note_type_prefix, _tts.resolve_locale(settings, lang_code)
         )
 
         # Check fields
@@ -366,7 +364,6 @@ def update_model_templates(model_name, note_type_prefix, template_overrides=None
     from .settings_service import get_settings
 
     settings = get_settings()
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
 
     prefix_with_dash = note_type_prefix + "-"
     remainder = model_name[len(prefix_with_dash):]
@@ -386,9 +383,8 @@ def update_model_templates(model_name, note_type_prefix, template_overrides=None
     if language is None:
         raise ValueError("Unknown language code: {}".format(lang_code))
 
-    tts_override = tts_overrides.get(lang_code)
     rendered = _render_note_type(
-        card_type, language, note_type_prefix, tts_override
+        card_type, language, note_type_prefix, _tts.resolve_locale(settings, lang_code)
     )
 
     col = _col()
@@ -432,12 +428,10 @@ def _make_audio_generator(locale, language_code, settings):
     Must be called from the main thread (inside ``@main_thread`` functions)
     because ``mw.col.media.write_data`` requires it.
     """
-    from anki_defs._services import tts
-
     def store(filename, data):
         _col().media.write_data(filename, data)
 
-    return tts.make_audio_generator(locale, language_code, settings, store)
+    return _tts.make_audio_generator(locale, language_code, settings, store)
 
 
 @main_thread
@@ -464,9 +458,8 @@ def create_card(
     settings = get_settings()
     note_type_prefix = settings.get("noteTypePrefix", "anki-defs")
     language = _get_language_for_deck(deck)
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
-    tts_override = tts_overrides.get(language["code"])
-    models = ensure_language_models(language, note_type_prefix, [card_type], tts_override)
+    tts_locale = _tts.resolve_locale(settings, language["code"])
+    models = ensure_language_models(language, note_type_prefix, tts_locale, [card_type])
     model_name = models[card_type]
 
     if card_type == "vocab" and vocab_templates is None:
@@ -484,15 +477,9 @@ def create_card(
     )
 
     # --- TTS audio injection (best-effort) ---
-    from anki_defs._services import tts as _tts
     from anki_defs._services.note_types import embed_audio_fields as _embed_audio
 
     if _tts.is_enabled(settings):
-        tts_locale = (
-            tts_overrides.get(language["code"])
-            or language.get("ttsLocale")
-            or language["code"]
-        )
         generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             _embed_audio(fields, card_type, word, example, generate_fn)

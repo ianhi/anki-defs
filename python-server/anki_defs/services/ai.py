@@ -5,7 +5,7 @@ logic matching Express ai.ts, plus AI calls via the metered gateway (OpenRouter)
 
 Language resolution: each deck can map to a language via deckLanguages setting.
 Deck hierarchy is walked (e.g. "A::B::C" checks "A::B::C", then "A::B", then "A")
-before falling back to the global targetLanguage setting.
+before falling back to the primary language (see ``primary_language_code``).
 """
 
 from __future__ import annotations
@@ -16,29 +16,16 @@ import re
 import threading
 from typing import Any
 
-from ..config import LANGUAGES_DIR, PROMPTS_DIR
-from . import ai_circuit, gateway
+from ..config import PROMPTS_DIR
+from . import ai_circuit, gateway, languages
 from ._utils import UsageAccumulator
 from .settings import get_settings
 
 log = logging.getLogger(__name__)
 
+DEFAULT_LANGUAGE_CODE = "bn-IN"
+
 # --- Language loading ---
-
-
-def _load_all_languages() -> dict[str, dict[str, Any]]:
-    """Load all language files from shared/languages/."""
-    langs: dict[str, dict[str, Any]] = {}
-    if not LANGUAGES_DIR.exists():
-        return langs
-    for path in LANGUAGES_DIR.glob("*.json"):
-        try:
-            with open(path, encoding="utf-8") as f:
-                lang = json.load(f)
-                langs[lang["code"]] = lang
-        except (json.JSONDecodeError, KeyError, OSError) as e:
-            log.warning("Failed to load language file %s: %s", path, e)
-    return langs
 
 
 def _default_language(code: str, name: str) -> dict[str, Any]:
@@ -103,17 +90,51 @@ def _resolve_language(code: str, settings: dict[str, Any]) -> dict[str, Any]:
         base = code.split("-", 1)[0]
         if base in _languages:
             return _languages[base]
-    for custom in settings.get("customLanguages", []):
-        if custom.get("code") == code:
-            return _default_language(code, custom["name"])
+    custom = _custom_language(code, settings)
+    if custom is not None:
+        return _default_language(code, custom["name"])
     return _default_language(code, code)
 
 
+def _custom_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | None:
+    """The ``languages[]`` entry for a custom language *code* (one with a name), if any."""
+    for entry in settings.get("languages") or []:
+        if entry.get("code") == code and entry.get("custom") and entry.get("name"):
+            return entry
+    return None
+
+
+def _code_for_deck(deck: str, settings: dict[str, Any]) -> str | None:
+    """The ``deckLanguages`` code for *deck*, walking up the ``::`` hierarchy."""
+    deck_langs = settings.get("deckLanguages") or {}
+    parts = deck.split("::")
+    while parts:
+        code = deck_langs.get("::".join(parts))
+        if code:
+            return code
+        parts.pop()
+    return None
+
+
+def primary_language_code(settings: dict[str, Any]) -> str:
+    """The language used when no deck says otherwise.
+
+    The language of ``defaultDeck``, else the first of ``languages``, else
+    ``bn-IN``. (The client has the same rule in ``lib/languages.ts``.)
+    """
+    from_deck = _code_for_deck(settings.get("defaultDeck") or "", settings)
+    if from_deck:
+        return from_deck
+    for entry in settings.get("languages") or []:
+        if entry.get("code"):
+            return entry["code"]
+    return DEFAULT_LANGUAGE_CODE
+
+
 def _get_default_language() -> dict[str, Any]:
-    """Get the default language (from targetLanguage setting)."""
+    """The primary language (see ``primary_language_code``)."""
     settings = get_settings()
-    code = settings.get("targetLanguage", "bn")
-    return _resolve_language(code, settings)
+    return _resolve_language(primary_language_code(settings), settings)
 
 
 def get_language_by_code(code: str) -> dict[str, Any] | None:
@@ -122,10 +143,8 @@ def get_language_by_code(code: str) -> dict[str, Any] | None:
     lang = _resolve_language(code, settings)
     # _resolve_language always returns a dict (falls back to default),
     # but we return None if the code doesn't match any known language file
-    # and isn't in customLanguages.
-    if code not in _languages and not any(
-        c.get("code") == code for c in settings.get("customLanguages", [])
-    ):
+    # and isn't a custom entry in ``languages``.
+    if code not in _languages and _custom_language(code, settings) is None:
         # Check base code for regional variants (es-MX → es)
         base = code.split("-", 1)[0] if "-" in code else ""
         if base and base not in _languages:
@@ -136,19 +155,7 @@ def get_language_by_code(code: str) -> dict[str, Any] | None:
 def get_language_for_deck(deck: str) -> dict[str, Any]:
     """Resolve language for a deck using :: hierarchy inheritance."""
     settings = get_settings()
-    deck_langs = settings.get("deckLanguages", {})
-
-    # Walk up deck hierarchy
-    parts = deck.split("::")
-    while parts:
-        name = "::".join(parts)
-        if name in deck_langs:
-            code = deck_langs[name]
-            return _resolve_language(code, settings)
-        parts.pop()
-
-    # Fallback to global targetLanguage
-    code = settings.get("targetLanguage", "bn")
+    code = _code_for_deck(deck, settings) or primary_language_code(settings)
     return _resolve_language(code, settings)
 
 
@@ -159,6 +166,7 @@ def get_available_languages() -> list[dict[str, str]]:
             "code": lang["code"],
             "name": lang["name"],
             "nativeName": lang.get("nativeName", ""),
+            "ttsLocale": lang.get("ttsLocale") or lang["code"],
             "script": lang.get("script", "latin"),
         }
         for lang in _languages.values()
@@ -215,7 +223,7 @@ def _load_all_prompts() -> dict[str, Any]:
 
 # Cached at startup; reload_prompts() refreshes from disk
 _variables: dict[str, Any] = _load_variables()
-_languages: dict[str, dict[str, Any]] = _load_all_languages()
+_languages: dict[str, dict[str, Any]] = languages.load_all_languages()
 _prompt_templates: dict[str, Any] = _load_all_prompts()
 
 
@@ -223,7 +231,7 @@ def reload_prompts() -> None:
     """Reload prompt templates, variables, and languages from disk."""
     global _variables, _prompt_templates, _languages
     _variables = _load_variables()
-    _languages = _load_all_languages()
+    _languages = languages.load_all_languages()
     _prompt_templates = _load_all_prompts()
 
 
@@ -652,7 +660,7 @@ def get_vision_extraction(
     """Extract vocab pairs from an image using the configured vision model (OpenRouter).
 
     ``language`` supplies the {{languageRules}} / {{phraseRules}} placeholders;
-    None falls back to the global targetLanguage.
+    None falls back to the primary language.
 
     Returns {"pairs": [...], "usage": {...}}.
     """

@@ -22,7 +22,8 @@ class TestSharedSettingsDefaults:
         assert "ttsGoogleApiKey" in data
         assert "defaultDeck" in data
         assert "noteTypePrefix" in data
-        assert "targetLanguage" in data
+        assert data["languages"] == []
+        assert "targetLanguage" not in data
         assert "vocabCardTemplates" in data
         assert isinstance(data["vocabCardTemplates"], dict)
         # Dead fields from the old manual note-type pipeline must not

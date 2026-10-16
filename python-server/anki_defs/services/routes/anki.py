@@ -327,7 +327,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             ])
 
         settings = get_settings()
-        target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
+        target_deck = rq_deck or settings["defaultDeck"]
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:

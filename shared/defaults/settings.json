@@ -8,11 +8,10 @@
   "ankiConnectUrl": "http://localhost:8765",
   "apiToken": "",
   "translationPrefix": "bn:",
-  "targetLanguage": "bn-IN",
   "autoDetectEnglish": true,
   "aiDeckLemmatization": false,
   "deckLanguages": {},
-  "customLanguages": [],
+  "languages": [],
   "defaultCardTypes": ["vocab"],
   "vocabCardTemplates": {
     "recognition": true,
@@ -20,14 +19,10 @@
     "listening": true
   },
   "noteTypePrefix": "anki-defs",
-  "ankiTtsLocaleByLanguage": {},
   "ttsEnabled": false,
   "ttsDefaultProvider": "openrouter",
-  "ttsProviderByLanguage": {},
   "ttsProviderConfig": {},
-  "ttsVoicesByProviderLanguage": {},
   "kurdishttsApiKey": "",
-  "ttsOpenaiApiKey": "",
   "onboardingComplete": false,
   "ttsGoogleApiKey": ""
 }

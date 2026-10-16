@@ -125,22 +125,28 @@ class TestLanguageForDeck:
     @pytest.mark.parametrize(
         "deck,settings,code",
         [
-            ("Spanish", {"deckLanguages": {"Spanish": "es"}, "targetLanguage": "bn"}, "es"),
+            ("Spanish", {"deckLanguages": {"Spanish": "es"}, "languages": [{"code": "bn"}]}, "es"),
             (
                 "Languages::Spanish::Verbs",
                 {
                     "deckLanguages": {"Languages": "bn", "Languages::Spanish": "es"},
-                    "targetLanguage": "bn",
+                    "languages": [{"code": "bn"}],
                 },
                 "es",
             ),
             (
                 "Languages::Spanish::Verbs",
-                {"deckLanguages": {"Languages": "fr"}, "targetLanguage": "bn"},
+                {"deckLanguages": {"Languages": "fr"}, "languages": [{"code": "bn"}]},
                 "fr",
             ),
-            ("Unmapped", {"deckLanguages": {}, "targetLanguage": "bn"}, "bn"),
-            ("Some", {"targetLanguage": "hi"}, "hi"),
+            ("Unmapped", {"deckLanguages": {}, "languages": [{"code": "bn"}]}, "bn"),
+            # defaultDeck's own language beats the first listed language
+            (
+                "Unmapped",
+                {"defaultDeck": "Es", "deckLanguages": {"Es": "es"}, "languages": [{"code": "bn"}]},
+                "es",
+            ),
+            ("Some", {}, "bn-IN"),
         ],
     )
     def test_resolution(self, deck: str, settings: dict[str, Any], code: str):
@@ -163,5 +169,5 @@ class TestLocaleFallback:
         assert "preamble" in lang
 
     def test_custom_language_name_is_used(self):
-        settings = {"customLanguages": [{"code": "tlh", "name": "Klingon"}]}
+        settings = {"languages": [{"code": "tlh", "name": "Klingon", "custom": True}]}
         assert ai._resolve_language("tlh", settings)["name"] == "Klingon"

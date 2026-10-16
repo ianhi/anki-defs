@@ -35,28 +35,8 @@ def _response_settings(settings: dict) -> dict:
     result = get_masked(settings)
     result["_keyringAvailable"] = keyring_available()
     result["_insecureStorageConsent"] = has_insecure_consent()
-    result["_ttsEffective"] = _tts_effective(settings)
+    result["_ttsEffective"] = tts.effective_providers(settings)
     return result
-
-
-def _tts_effective(settings: dict) -> dict:
-    """``tts.effective_providers`` for every language the app knows or the user uses."""
-    codes = {lang["code"] for lang in ai.get_available_languages()}
-    codes.update(c["code"] for c in settings.get("customLanguages") or [] if c.get("code"))
-    codes.update(c for c in (settings.get("deckLanguages") or {}).values() if c)
-    if settings.get("targetLanguage"):
-        codes.add(settings["targetLanguage"])
-    locales: dict[str, str] = {}
-    samples: dict[str, str | None] = {}
-    for code in sorted(codes):
-        language = ai.get_language_by_code(code)
-        locales[code] = tts.resolve_locale(language, settings) if language else code
-        samples[code] = language.get("ttsSample") if language else None
-    effective = tts.effective_providers(settings, locales)
-    for code, entry in effective.items():
-        entry["locale"] = locales[code]
-        entry["sample"] = samples[code]  # short fixed sentence for the voice preview
-    return effective
 
 
 def register(app: Any) -> None:
@@ -139,6 +119,9 @@ def register(app: Any) -> None:
         Query params:
         - ``provider`` (required): provider id (``google``, ``kurdishtts`` …).
         - ``locale`` (required): BCP-47 code, e.g. ``es-US``.
+        - ``model`` (optional): list the voices of this model instead of the saved
+          one (the Settings picker edits an unsaved draft model). 400 if the
+          provider does not know the model.
 
         Returns ``{"voices": [{id, displayName, gender, category}, ...]}``.
         Providers without a discovery endpoint return ``[]`` — the UI then
@@ -146,11 +129,14 @@ def register(app: Any) -> None:
         """
         provider_id = request.query.get("provider") or ""
         locale = request.query.get("locale") or ""
+        model = request.query.get("model") or None
         if not provider_id or not locale:
             return {"voices": []}
-        return {
-            "voices": tts.list_available_voices(provider_id, locale)
-        }
+        try:
+            return {"voices": tts.list_available_voices(provider_id, locale, model=model)}
+        except ValueError as e:
+            response.status = 400
+            return {"error": str(e)}
 
     @app.post("/api/tts/speak")
     def speak_tts() -> Any:
@@ -177,7 +163,7 @@ def register(app: Any) -> None:
             response.status = 400
             return {"error": "No TTS provider is enabled for this language"}
         provider = tts_providers.get_provider(provider_id)
-        locale = tts.resolve_locale(language, settings)
+        locale = tts.resolve_locale(settings, language["code"])
         voice = str(body.get("voice") or "") or None
         if voice is not None:
             allowed = provider.allowed_voices(settings)
@@ -185,7 +171,7 @@ def register(app: Any) -> None:
                 response.status = 400
                 return {"error": f"Voice {voice!r} is not offered by the configured model"}
         else:
-            voice = tts.note_voice(provider_id, locale, settings, seed)
+            voice = tts.note_voice(settings, language["code"], seed)
         try:
             filename, audio = tts.synthesize_cached(
                 provider, provider_id, text, locale, settings, voice

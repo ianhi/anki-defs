@@ -40,7 +40,12 @@ VISIBLE_SECRET_FIELDS = (
 # middleware) but never returned to the browser and never settable through
 # the client-facing settings API. Server-side code may still write them via
 # save_settings() directly (e.g. ensure_api_token at startup).
-SERVER_OWNED_FIELDS = ("apiToken", "_providerMigrationDone", "_ttsEffective")
+SERVER_OWNED_FIELDS = (
+    "apiToken",
+    "_providerMigrationDone",
+    "_ttsEffective",
+    "_settingsSchema",
+)
 
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
@@ -134,57 +139,65 @@ else:
 # ---------------------------------------------------------------------------
 
 
-# Settings fields that belonged to the old manual-note-type pipeline.
-# When loading on-disk settings we delete these outright -- they are no
-# longer referenced anywhere in the codebase, and leaving them around only
-# confuses anyone reading the config file.
-_DEAD_FIELDS = (
-    "defaultModel",
-    "fieldMapping",
-    "clozeNoteType",
-    "clozeFieldMapping",
-    "mcClozeNoteType",
-    "mcClozeFieldMapping",
-)
+def normalize_languages(settings: dict[str, Any]) -> list[dict[str, Any]]:
+    """The ``languages`` list in its canonical form, for the post-save *settings*.
 
+    Run by both backends on every save (and at the end of the v2 migration):
 
-def _migrate_settings(data: dict[str, Any]) -> dict[str, Any]:
-    """Rewrite legacy on-disk settings to the current shape.
-
-    This is a one-shot cleanup, not a compatibility shim: dead fields from
-    the manual note-type pipeline are stripped, and pre-locale language
-    codes (``bn`` -> ``bn-IN``) are promoted to the BCP-47 form the shared
-    language files and TTS templates now expect.
+    - entries without a code are dropped and duplicate codes collapse (first wins);
+    - ``ttsLocale`` is stored in hyphen form (``es_US`` -> ``es-US``);
+    - every ``deckLanguages`` value missing from the list is appended, with
+      ``tts.provider = ttsDefaultProvider`` (or ``None``);
+    - each ``tts.voices`` is filtered to what the language's provider accepts under
+      the post-save ``ttsProviderConfig``, so changing a model prunes stale voices.
+      Providers without a static voice list (Google, kurdishtts) are left as-is.
     """
-    if "englishToBanglaPrefix" in data and "translationPrefix" not in data:
-        data["translationPrefix"] = data.pop("englishToBanglaPrefix")
+    from . import tts_providers  # lazy: provider modules import route helpers
 
-    for field in _DEAD_FIELDS:
-        data.pop(field, None)
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
 
-    if data.get("targetLanguage") == "bn":
-        data["targetLanguage"] = "bn-IN"
+    def add(raw: dict[str, Any]) -> None:
+        code = str(raw.get("code") or "").strip()
+        if not code:
+            return
+        if code in seen:
+            log.info("Dropping duplicate language entry %s", code)
+            return
+        seen.add(code)
+        entry: dict[str, Any] = {k: v for k, v in raw.items() if k not in ("tts", "ttsLocale")}
+        entry["code"] = code
+        locale = str(raw.get("ttsLocale") or "").strip().replace("_", "-")
+        if locale:
+            entry["ttsLocale"] = locale
+        tts_cfg: dict[str, Any] = raw["tts"] if isinstance(raw.get("tts"), dict) else {}
+        provider_id = tts_cfg.get("provider") or None
+        voices = [v for v in tts_cfg.get("voices") or [] if isinstance(v, str) and v.strip()]
+        provider = tts_providers.PROVIDERS_BY_ID.get(provider_id) if provider_id else None
+        if provider is not None:
+            try:
+                allowed = provider.allowed_voices(settings)
+            except ValueError:  # unknown model: leave the pool, the provider reports it
+                allowed = None
+            if allowed is not None:
+                kept = [v for v in voices if v in allowed]
+                if len(kept) != len(voices):
+                    log.info(
+                        "Dropped %d voice(s) of %s that its configured model does not offer",
+                        len(voices) - len(kept), code,
+                    )
+                voices = kept
+        entry["tts"] = {"provider": provider_id, "voices": voices}
+        out.append(entry)
 
-    if "noteTypePrefix" not in data:
-        data["noteTypePrefix"] = "anki-defs"
-
-    if "vocabCardTemplates" not in data:
-        data["vocabCardTemplates"] = {
-            "recognition": True,
-            "production": False,
-            "listening": True,
-        }
-
-    # Multi-provider TTS: ttsDefaultProvider serves every language without a
-    # ttsProviderByLanguage entry (see services/tts.select_provider_id).
-    if "ttsProviderByLanguage" not in data:
-        data["ttsProviderByLanguage"] = {}
-    if "ttsProviderConfig" not in data:
-        data["ttsProviderConfig"] = {}
-    if "ttsVoicesByProviderLanguage" not in data:
-        data["ttsVoicesByProviderLanguage"] = {}
-
-    return data
+    for raw in settings.get("languages") or []:
+        if isinstance(raw, dict):
+            add(raw)
+    default_provider = settings.get("ttsDefaultProvider") or None
+    for code in (settings.get("deckLanguages") or {}).values():
+        if code and code not in seen:
+            add({"code": code, "tts": {"provider": default_provider, "voices": []}})
+    return out
 
 
 def keyring_available() -> bool:

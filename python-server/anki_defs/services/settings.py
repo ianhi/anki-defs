@@ -17,7 +17,6 @@ from ..config import CONFIG_DIR, DEFAULTS_DIR, SETTINGS_FILE
 from . import settings_base, settings_migration
 from .settings_base import (
     SECRET_FIELDS,
-    _migrate_settings,
     get_masked,
     get_secrets,
     has_new_secrets,
@@ -175,8 +174,6 @@ def get_settings() -> dict[str, Any]:
         if keyring_available():
             for field in SECRET_FIELDS:
                 file_settings.pop(field, None)
-        # Migrate legacy setting names
-        file_settings = _migrate_settings(file_settings)
         _cached_file_settings = {**_get_defaults(), **file_settings}
         _cached_mtime = mtime
 
@@ -209,7 +206,8 @@ def _write_stored(data: dict[str, Any]) -> None:
 def run_startup_migrations() -> bool:
     """Run once-per-start data migrations (see ``settings_migration``)."""
     global _cached_file_settings, _cached_mtime
-    changed = settings_migration.migrate_removed_provider_settings(
+    changed = settings_migration.run_startup_migrations(
+        defaults=_get_defaults(),
         read_stored=_read_stored,
         write_stored=_write_stored,
         fallback_read=_fallback_read,
@@ -255,6 +253,9 @@ def save_settings(updates: dict[str, Any]) -> dict[str, Any]:
             file_settings.pop(field, None)
 
     file_settings.update(file_updates)
+    file_settings["languages"] = settings_base.normalize_languages(
+        {**_get_defaults(), **file_settings}
+    )
     with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
         json.dump(file_settings, f, indent=2)
     os.chmod(SETTINGS_FILE, stat.S_IRUSR | stat.S_IWUSR)

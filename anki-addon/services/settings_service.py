@@ -145,6 +145,7 @@ def save_settings(updates):
         for field in SECRET_FIELDS:
             config.pop(field, None)
     config.update(config_updates)
+    config["languages"] = settings_base.normalize_languages({**_load_defaults(), **config})
     mw.addonManager.writeConfig(_addon_name, config)
 
     return get_settings()
@@ -164,7 +165,8 @@ def run_startup_migrations():
     def write_stored(data):
         mw.addonManager.writeConfig(_addon_name, data)
 
-    return settings_migration.migrate_removed_provider_settings(
+    return settings_migration.run_startup_migrations(
+        defaults=_load_defaults(),
         read_stored=read_stored,
         write_stored=write_stored,
         fallback_read=_fallback_read,
