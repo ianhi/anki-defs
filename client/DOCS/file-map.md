@@ -18,11 +18,17 @@
 - `AlertBanner.tsx` -- Shared full-width banner shell (tone, title, optional dismiss) used by `CircuitBreakerBanner` and `UnauthorizedBanner`.
 - `UnauthorizedBanner.tsx` -- Persistent banner shown when `/anki/status` answers 401 (`useAuthDenied` in `hooks/useAnki.ts`, `isUnauthorizedError` in `lib/api.ts`); the header deck selector shows "Not authorized" instead of "Anki not connected", and the status poll stops on 401.
 - `ApiTokenSection.tsx` -- Preferences-tab block to show/set/rotate the API token (`authApi`); fixed layout, disabled with a note when the server is not on this computer.
-- `Settings.tsx` -- Tabbed settings modal (AI: OpenRouter key + registry-driven text/vision model pickers via `ModelPicker` + embedded TTS audio, Anki, Preferences, Debug). The Anki tab has per-deck languages (default deck, language per deck with subdeck inheritance), default card types and vocab card templates. The AI tab's TTS section has the audio toggle (with Cloud TTS availability check; the `openrouter` provider reuses the OpenRouter key and shows a model picker whose option labels, with prices, come from the server `configSchema.optionLabels`). The Debug tab provides controls to reset onboarding / clear chat history / forget deck languages for re-testing the new-user flow.
+- `Settings.tsx` -- Settings modal shell: owns the draft + loaded baseline, tab bar (Languages | AI & Audio | Anki | Preferences | Debug) and Save. Save PUTs only the keys that differ from the baseline (`diffSettings`), so a `deckLanguages` write made from the header is never clobbered; fresh server data is three-way merged (`rebaseDraft`).
+- `settings/` -- One file per Settings section. Tabs get `{draft, update, dirty}` (`types.ts`; `update` takes a patch or a function of the latest draft):
+  - `LanguagesTab.tsx` -- "Languages I study": a `LanguageCard` per entry, `AddLanguage` (file-backed list minus already-added + Custom...), `DeckLanguageMap` (deck -> language, choosing only from the list; both selects always rendered, no shift). Removing a language with mapped decks asks first and clears those mappings.
+  - `LanguageCard.tsx` -- name, mapped decks, locale override (placeholder = default), move up / remove. `LanguageAudio.tsx` -- provider select (the language's own `tts.provider`, no fallback), read-only model line, `VoicePicker`, click-only previews, and the "what will play" line from `_ttsEffective` (dimmed + "Stale" while there are unsaved edits).
+  - `VoicePicker.tsx` -- provider voice pool picker; query key `ttsVoicesKey(provider, locale, model)` and the draft model go to `GET /api/tts/voices?model=`, so only that model's voices are listed. Collapsed by default; the opened panel reserves height. Previews are `SpeakButton`s (click-only, cached server-side).
+  - `AiAudioTab.tsx` -- OpenRouter key, text/vision `ModelPicker`, Spoken audio toggle, "provider for newly added languages" (`ttsDefaultProvider`), and a `ProviderBlock` (key / model / test) for each provider in use. Changing the OpenRouter TTS model in the draft refetches (free lookup) and filters each OpenRouter language's voices to the new model (cleared if the list can't load).
+  - `ProviderBlock.tsx`, `providers.ts` (`providerSupports`), `ModelPicker.tsx`, `AnkiTab.tsx` (default deck, card types, vocab templates, note type health), `PreferencesTab.tsx`, `ThemeSelector.tsx`, `BrowserVoicePicker.tsx` (the BROWSER SpeechSynthesis voice, formerly `TtsVoicePicker`), `NoteTypeRepairButton.tsx`, `DebugTab.tsx`.
 - `HeaderDeckSelector.tsx` -- Unified deck selector (short name on mobile, full-screen picker). Refetches deck list on open; prompts for language via `DeckLanguagePrompt` when user picks a deck with no configured language (walks `::` ancestors first).
 - `DeckLanguagePrompt.tsx` -- Small modal asking which language a newly-selected deck is in; uses the shared `LanguageDropdown` and writes via `useSettingsStore.setDeckLanguage`.
-- `LanguageDropdown.tsx` -- Shared Select of languages (server-provided + custom) with an optional `Custom...` entry. Used by Settings, OnboardingModal, and DeckLanguagePrompt.
-- `OnboardingModal.tsx` -- First-run setup wizard (3 steps: OpenRouter API key + text model (vision model defaults from the registry) + inline keyring notice, deck + language, usage tips). Seeds `deckLanguages[defaultDeck]` on finish.
+- `LanguageDropdown.tsx` -- Shared Select of language files plus the user's custom `languages` entries, with an optional `Custom...` entry and an `exclude` list. Used by `settings/AddLanguage`, OnboardingModal, and DeckLanguagePrompt.
+- `OnboardingModal.tsx` -- First-run setup wizard (3 steps: OpenRouter API key + text model (vision model defaults from the registry) + inline keyring notice, deck + language, usage tips). On finish seeds `deckLanguages[defaultDeck]` and the first `languages` entry (provider = `ttsDefaultProvider`).
 - `HelpPage.tsx` -- In-app help/documentation page
 - `ErrorBoundary.tsx` -- React error boundary
 - `KeyringWarning.tsx` -- Reusable insecure storage consent dialog
@@ -39,7 +45,8 @@
 
 - `useChat.ts` -- Chat state + SSE streaming + input draft persistence (Zustand + persist)
 - `useAnki.ts` -- TanStack Query hooks for Anki API calls (sync invalidates all queries), `useLanguages()` for language list
-- `useSettings.ts` -- Zustand settings store (persisted)
+- `useSettings.ts` -- Zustand settings store; `resolveActiveLanguage` = deck language, else `primaryLanguage`
+- `useTtsProviders.ts` -- cached `/api/tts/providers` registry
 - `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
 - `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` refetches
 - `usePlatform.ts` -- Platform detection (web / anki-addon)
@@ -47,6 +54,7 @@
 ## Lib (`src/lib/`)
 
 - `api.ts` -- API client (`photoApi.estimateGenerate` / `pdfApi.estimateExtract` return the planned AI-call count for the confirm prompt; REST fetch wrappers + SSE stream (non-2xx responses throw `ApiError{status, body}` whose message is the server's `{error}` text verbatim; a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through `setCircuitTripListener`; `circuitNoticeFrom(err)` extracts the notice) + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
+- `languages.ts` -- Pure helpers: `primaryLanguage` (language of `defaultDeck`, else `languages[0]`, else `bn-IN`), `resolveDeckLanguage`, `newLanguageEntry`, `languageLabel`, `effectiveLocale`, `normalizeLocale`, `diffSettings` (patch of changed keys), `rebaseDraft`. Tested in `languages.test.ts`.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
 - `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.

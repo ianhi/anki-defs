@@ -19,7 +19,7 @@ export function DeckLanguagePrompt({
   onCancel,
 }: DeckLanguagePromptProps) {
   const { data: languages } = useLanguages();
-  const customLanguages = useSettingsStore((s) => s.settings.customLanguages);
+  const customLanguages = useSettingsStore((s) => s.settings.languages);
   const [language, setLanguage] = useState(initialLanguage);
 
   return (

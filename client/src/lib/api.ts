@@ -229,8 +229,10 @@ export const ttsApi = {
     notifyUsageChanged();
     return response.blob();
   },
-  getVoices: (provider: string, locale: string) => {
+  /** Voices a provider offers for `locale`; `model` (OpenRouter) lists the draft model's voices. */
+  getVoices: (provider: string, locale: string, model?: string) => {
     const qs = new URLSearchParams({ provider, locale });
+    if (model) qs.set('model', model);
     return fetchJson<{ voices: TtsVoiceInfo[] }>(`/tts/voices?${qs.toString()}`);
   },
 };

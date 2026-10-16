@@ -40,9 +40,9 @@ exhaustive `switch`es.
 
 ## Settings & Models
 
-- `CustomLanguage` -- `{ code, name }` for user-defined languages without .json prompt files
-- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, defaultModel, ankiConnectUrl, fieldMapping, translationPrefix, targetLanguage, autoDetectEnglish, aiDeckLemmatization, deckLanguages, customLanguages, ttsEnabled, ttsDefaultProvider (`TtsProviderId | ''`, default `openrouter`), ttsProviderByLanguage (overrides), read-only `_ttsEffective`, ttsProviderConfig, kurdishttsApiKey, ttsGoogleApiKey)
-- `DEFAULT_SETTINGS` -- Const with sensible defaults for all Settings fields
+- `LanguageEntry` -- one "language I study": `{ code, name?, custom?, ttsLocale?, tts: { provider: TtsProviderId | null, voices: string[] } }`. `Settings.languages` is the ordered list (`languages[0]` is primary); custom entries carry `name` + `custom: true`. Effective locale = `ttsLocale ?? languageFile.ttsLocale ?? code`. Voices belong to the provider's configured model.
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
+- `DEFAULT_SETTINGS` -- Derived from `shared/defaults/settings.json` (the single source, also read by the Python backends); cast to `Settings` because the JSON's literal types are wider
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
 - `ModelOption` -- `{ value, label }` for model selector UI
