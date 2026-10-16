@@ -525,11 +525,7 @@ def create_card(
 
     # --- TTS audio injection (best-effort) ---
     if tts.is_enabled(settings):
-        tts_locale = (
-            tts_overrides.get(language["code"])
-            or language.get("ttsLocale")
-            or language["code"]
-        )
+        tts_locale = tts.resolve_locale(language, settings)
         generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             embed_audio_fields(fields, card_type, word, example, generate_fn)

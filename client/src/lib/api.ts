@@ -203,6 +203,16 @@ export const ttsApi = {
     );
   },
   getProviders: () => fetchJson<{ providers: TtsProviderInfo[] }>('/tts/providers'),
+  /** Server-generated (paid, cached) audio for one clip. Call only from an explicit click; never retried. */
+  speak: async (body: { text: string; language: string; seedText: string }): Promise<Blob> => {
+    const response = await fetch(`${API_BASE}/tts/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) await throwHttpError(response);
+    return response.blob();
+  },
   getVoices: (provider: string, locale: string) => {
     const qs = new URLSearchParams({ provider, locale });
     return fetchJson<{ voices: TtsVoiceInfo[] }>(`/tts/voices?${qs.toString()}`);

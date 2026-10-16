@@ -11,9 +11,14 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import re
+import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+from ..config import CONFIG_DIR
 from . import gateway, tts_providers
 from .ai_circuit import AICircuitTripped
 from .settings import get_settings
@@ -91,6 +96,113 @@ def pick_voice(
         return None
     digest = hashlib.sha256(seed.encode("utf-8")).digest()
     return voices[int.from_bytes(digest[:8], "big") % len(voices)]
+
+
+_BOLD_RE = re.compile(r"\*\*([^*]+)\*\*")
+_CLOZE_RE = re.compile(r"\{\{c\d+::(.*?)(?:::.*?)?\}\}")
+
+
+def spoken_text(text: str) -> str:
+    """Text as read aloud: cloze blanks filled in, ``**bold**`` markers dropped.
+
+    Every audio request (card creation and the chat preview button) normalizes
+    through this, so a vocab example and the matching cloze sentence share one
+    cached file and one voice seed.
+    """
+    return _BOLD_RE.sub(r"\1", _CLOZE_RE.sub(r"\1", text)).strip()
+
+
+def resolve_locale(language: dict[str, Any], settings: dict[str, Any]) -> str:
+    """The TTS locale for a language: user override, else the language file's, else its code."""
+    overrides = settings.get("ankiTtsLocaleByLanguage") or {}
+    return overrides.get(language["code"]) or language.get("ttsLocale") or language["code"]
+
+
+def note_voice(
+    provider_id: str, locale: str, settings: dict[str, Any], first_text: str
+) -> str | None:
+    """The one voice a note gets, seeded by its first audio text (word or cloze sentence)."""
+    return pick_voice(provider_id, locale, settings, spoken_text(first_text))
+
+
+# --- Disk cache: the same files card creation stores in Anki's media folder ---
+
+CACHE_MAX_BYTES = 200 * 1024 * 1024  # ~thousands of short clips; oldest-first eviction
+_cache_lock = threading.Lock()  # guards _inflight and eviction
+_inflight: dict[str, tuple[threading.Lock, int]] = {}  # filename -> (lock, waiters)
+
+
+def cache_dir() -> Path:
+    return CONFIG_DIR / "tts-cache"
+
+
+def _evict(directory: Path, keep: Path) -> None:
+    """Delete oldest-used files until the cache fits CACHE_MAX_BYTES (never *keep*)."""
+    try:
+        entries = [(p, p.stat()) for p in directory.iterdir() if p.is_file()]
+    except OSError as exc:
+        log.warning("TTS cache scan failed: %s", exc)
+        return
+    total = sum(st.st_size for _, st in entries)
+    for path, st in sorted(entries, key=lambda e: e[1].st_mtime):
+        if total <= CACHE_MAX_BYTES:
+            break
+        if path == keep:
+            continue
+        try:
+            path.unlink()
+            total -= st.st_size
+        except OSError as exc:
+            log.warning("TTS cache eviction failed for %s: %s", path.name, exc)
+
+
+def synthesize_cached(
+    provider: TtsProvider,
+    provider_id: str,
+    text: str,
+    locale: str,
+    settings: dict[str, Any],
+    voice: str | None,
+) -> tuple[str, bytes]:
+    """Return ``(filename, audio)``, synthesizing (paid, via the gateway) only on a cache miss.
+
+    The filename is the card-media name from ``audio_filename``, so a clip
+    previewed in chat is reused byte-for-byte when the card is added. Callers
+    asking for the same clip at once share one synthesis: the second waits on
+    a per-filename lock, then finds the file. Failures write nothing and are
+    never retried here, so a failed clip costs one gateway call per request.
+    """
+    filename = tts_providers.audio_filename(text, locale, provider_id, voice, provider.OUTPUT_EXT)
+    path = cache_dir() / filename
+    with _cache_lock:
+        lock, waiters = _inflight.get(filename, (threading.Lock(), 0))
+        _inflight[filename] = (lock, waiters + 1)
+    try:
+        with lock:
+            try:
+                audio = path.read_bytes()
+                os.utime(path)  # recency for eviction
+                return filename, audio
+            except FileNotFoundError:
+                pass
+            audio = gateway.synthesize_speech(provider, text, locale, settings, voice)
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(path.name + ".tmp")
+                tmp.write_bytes(audio)
+                tmp.replace(path)
+                with _cache_lock:
+                    _evict(path.parent, keep=path)
+            except OSError as exc:  # cache is an optimization; the audio is still good
+                log.warning("TTS cache write failed for %s: %s", filename, exc)
+            return filename, audio
+    finally:
+        with _cache_lock:
+            lock, waiters = _inflight[filename]
+            if waiters <= 1:
+                del _inflight[filename]
+            else:
+                _inflight[filename] = (lock, waiters - 1)
 
 
 def is_enabled(settings: dict[str, Any] | None = None) -> bool:
@@ -216,24 +328,26 @@ def make_audio_generator(
     Returns a no-op generator when no provider is configured for the language.
     One generator serves one note: the first non-blank fragment (the word, or the
     cloze sentence) seeds the voice choice, and every later fragment of the same
-    generator reuses that voice. See :func:`pick_voice`.
+    generator reuses that voice. See :func:`note_voice`. Audio goes through
+    :func:`synthesize_cached`, so a clip already previewed in chat is not paid for twice.
     """
     provider_id = select_provider_id(settings, language_code)
     if provider_id is None:
         return lambda _text: None
     provider = tts_providers.get_provider(provider_id)
-    note_voice: list[str | None] = []  # filled once, from the note's first text
+    voice_pick: list[str | None] = []  # filled once, from the note's first text
 
     def generate(text: str) -> str | None:
         if not text.strip():
             return None
         try:
-            if not note_voice:
-                note_voice.append(pick_voice(provider_id, locale, settings, text))
-            voice = note_voice[0]
-            audio_bytes = gateway.synthesize_speech(provider, text, locale, settings, voice)
-            filename = tts_providers.audio_filename(
-                text, locale, provider_id, voice, provider.OUTPUT_EXT
+            if not voice_pick:
+                voice_pick.append(note_voice(provider_id, locale, settings, text))
+            spoken = spoken_text(text)
+            if not spoken:
+                return None
+            filename, audio_bytes = synthesize_cached(
+                provider, provider_id, spoken, locale, settings, voice_pick[0]
             )
             store_fn(filename, audio_bytes)
             return f"[sound:{filename}]"

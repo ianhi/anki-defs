@@ -140,6 +140,18 @@ characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`
 | ------ | ------------ | ---------------------------------------------------------------------------- |
 | GET    | `/check`     | Probe a TTS provider's availability                                          |
 | GET    | `/providers` | List registered TTS providers with capabilities + per-provider config schema |
+| POST   | `/speak`     | Audio for the chat speaker button: `audio/mpeg` bytes (cached, paid on miss) |
+
+`/speak` body: `{text, language, seedText?}`. `language` is the deck's language code;
+`seedText` is the note's first audio text (the word, or the cloze sentence) so the
+preview gets the voice the note will get. `text` is normalised by `tts.spoken_text`
+(bold markers and cloze blanks removed), max 500 chars. 400 = TTS off / no provider for
+the language / bad body (client falls back to browser speech); 429 = breaker tripped
+(`{error, notice}`); 502 = provider HTTP error. Clips are cached on disk under
+`<config dir>/tts-cache/<audio_filename>` (add-on: `user_files/tts-cache`), the same
+filename card creation stores in Anki's media, and `make_audio_generator` reads that
+cache first, so adding the card does not pay again. The cache is capped at 200 MB
+(oldest-used files evicted); concurrent requests for one clip share a single provider call.
 
 `/check` query params:
 

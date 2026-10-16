@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import httpx
 from bottle import request, response
 
-from .. import ai, tts
+from .. import ai, tts, tts_providers
+from .._utils import format_http_error
 from ..settings import (
     get_settings,
     has_insecure_consent,
@@ -23,6 +25,9 @@ from ..settings_base import (
 )
 
 log = logging.getLogger(__name__)
+
+# One spoken clip is a word or a sentence; this stops a bad client buying a long read-aloud.
+MAX_SPEAK_CHARS = 500
 
 
 def _response_settings(settings: dict) -> dict:
@@ -125,3 +130,44 @@ def register(app: Any) -> None:
         return {
             "voices": tts.list_available_voices(provider_id, locale)
         }
+
+    @app.post("/api/tts/speak")
+    def speak_tts() -> Any:
+        """Audio for the chat preview's speaker button (``audio/mpeg`` bytes).
+
+        Body: ``{text, language, seedText?}``. ``seedText`` is the note's first
+        audio text (the word, or the cloze sentence) so the preview gets the
+        voice the note will get. Clips are cached under the card-media filename,
+        so adding the card later reuses them. A tripped breaker maps to 429 via
+        the shared plugin. 400 means "use browser speech instead".
+        """
+        body = request.json or {}
+        text = tts.spoken_text(str(body.get("text") or ""))
+        seed = str(body.get("seedText") or "") or text
+        language = ai.get_language_by_code(str(body.get("language") or ""))
+        settings = get_settings()
+        if not text or len(text) > MAX_SPEAK_CHARS or language is None:
+            response.status = 400
+            return {"error": "text and a known language are required"}
+        provider_id = tts.select_provider_id(settings, language["code"])
+        if not tts.is_enabled(settings) or provider_id is None:
+            response.status = 400
+            return {"error": "No TTS provider is enabled for this language"}
+        provider = tts_providers.get_provider(provider_id)
+        locale = tts.resolve_locale(language, settings)
+        voice = tts.note_voice(provider_id, locale, settings, seed)
+        try:
+            filename, audio = tts.synthesize_cached(
+                provider, provider_id, text, locale, settings, voice
+            )
+        except httpx.HTTPError as e:
+            log.error("tts/speak HTTP error: %s", e)
+            response.status = 502
+            return {"error": format_http_error(e)}
+        except (RuntimeError, ValueError, NotImplementedError, OSError) as e:
+            log.error("tts/speak failed: %s", e)
+            response.status = 500
+            return {"error": str(e)}
+        content_type = "audio/wav" if filename.endswith(".wav") else "audio/mpeg"
+        response.content_type = content_type
+        return audio

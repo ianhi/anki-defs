@@ -25,9 +25,8 @@ import {
   MessageSquare,
   ChevronDown,
   ChevronUp,
-  Volume2,
 } from 'lucide-react';
-import { speak, hasTTS } from '@/lib/tts';
+import { SpeakButton } from './SpeakButton';
 
 const log = createLogger('CardPreview');
 
@@ -175,6 +174,9 @@ export function CardPreview({
   const deleteNote = useDeleteNote();
 
   const currentWord = editedWord ?? preview.word;
+  // The note's first audio text fixes its voice: the word for a vocab note, else the cloze sentence.
+  const audioSeed =
+    selectedTypes.has('vocab') || !preview.exampleSentence ? currentWord : preview.exampleSentence;
   const currentDefinition = editedDefinition ?? preview.definition;
 
   // Check if word exists in session cards (in addition to Anki check from server)
@@ -381,17 +383,12 @@ export function CardPreview({
               <>
                 <div className="flex items-center gap-1.5">
                   <CardTitle className="text-lg sm:text-xl">{currentWord}</CardTitle>
-                  {hasTTS() && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      onClick={() => speak(currentWord, cardLanguage)}
-                      title="Pronounce"
-                    >
-                      <Volume2 className="h-4 w-4" />
-                    </Button>
-                  )}
+                  <SpeakButton
+                    text={currentWord}
+                    language={cardLanguage}
+                    seedText={audioSeed}
+                    title="Pronounce"
+                  />
                   {!isAdded && !isQueued && (
                     <Button
                       variant="ghost"
@@ -468,17 +465,13 @@ export function CardPreview({
             >
               {highlightBoldMarkers(preview.exampleSentence)}
             </button>
-            {hasTTS() && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 flex-shrink-0 mt-0.5"
-                onClick={() => speak(preview.exampleSentence, cardLanguage)}
-                title="Listen"
-              >
-                <Volume2 className="h-4 w-4" />
-              </Button>
-            )}
+            <SpeakButton
+              text={preview.exampleSentence}
+              language={cardLanguage}
+              seedText={audioSeed}
+              title="Listen"
+              className="h-7 w-7 flex-shrink-0 mt-0.5"
+            />
           </div>
           {preview.sentenceTranslation && (
             <p className="text-sm sm:text-base text-muted-foreground">

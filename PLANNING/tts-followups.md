@@ -166,3 +166,16 @@ Gemini TTS models (PCM-only) are out of scope.
   entry the model doesn't list falls back to the model default with a warning. The
   Settings picker offers every model's voices grouped by model name.
 - The add-on call shape is untested against a real Anki.
+
+## Chat preview plays server audio (shipped 2026-10-15)
+
+The speaker buttons in `CardPreview` call `POST /api/tts/speak` when `ttsEnabled` and a
+provider is set for the deck language (browser speech otherwise, or for one click after
+a non-breaker error). Clips are cached in `<config dir>/tts-cache` under the card-media
+filename (200 MB cap, oldest-used eviction) and `make_audio_generator` reuses them, so
+preview then add costs one synthesis. Audio text is normalised by `tts.spoken_text`, so a
+vocab example and the matching cloze sentence share one file; the voice seed goes through
+`tts.note_voice` for both preview and card creation.
+
+Open: the add-on's `create_card` computes the TTS locale inline (same result as `tts.resolve_locale`); swap it for the helper when `anki-addon/` is next touched. Cloze/mcCloze previews seed with the sentence only when the vocab type is
+deselected. Not tested against a real browser or Anki.

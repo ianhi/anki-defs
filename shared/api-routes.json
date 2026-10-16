@@ -249,6 +249,11 @@
         "description": "List supported TTS providers."
       },
       {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "description": "Audio for the chat preview's speaker button (``audio/mpeg`` bytes)."
+      },
+      {
         "method": "GET",
         "path": "/api/tts/voices",
         "description": "List available voices for a given provider/language."
