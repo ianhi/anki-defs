@@ -8,6 +8,27 @@ from __future__ import annotations
 import re
 from typing import Any
 
+MAX_SPELLING_CANDIDATES = 3
+
+
+def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
+    """Normalise the model's ``spellingCandidates`` into ``[{word, meaning}]`` (max 3).
+
+    Fewer than two usable candidates means the model was not actually unsure, so
+    the result is empty and the card is handled as usual.
+    """
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, str]] = []
+    for c in raw:
+        if not isinstance(c, dict):
+            continue
+        word = str(c.get("word", "")).strip()
+        if not word or any(o["word"] == word for o in out):
+            continue
+        out.append({"word": word, "meaning": str(c.get("meaning", "")).strip()})
+    return out[:MAX_SPELLING_CANDIDATES] if len(out) >= 2 else []
+
 
 def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
     """Validate and coerce a parsed AI response into card dicts. Raises if unrecoverable."""
@@ -18,7 +39,9 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
             raise ValueError(f"Card {i}: expected object, got {type(item).__name__}")
         word = str(item.get("word", "")).strip()
         # The model may omit meaningFound; only an explicit false means "not found".
-        found = item.get("meaningFound") is not False
+        candidates = _parse_spelling_candidates(item.get("spellingCandidates"))
+        # Ambiguous misspelling: never build a card from a guess.
+        found = item.get("meaningFound") is not False and not candidates
         if not word and found:
             raise ValueError(f'Card {i}: missing "word" field')
         card: dict[str, Any] = {
@@ -30,6 +53,9 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
         }
         if not found:
             card["meaningFound"] = False
+        if candidates:
+            card["spellingCandidates"] = candidates
+            card["misspelledWord"] = str(item.get("misspelledWord") or word).strip()
         spelling = item.get("spellingCorrection")
         if spelling:
             card["spellingCorrection"] = str(spelling)
@@ -39,20 +65,33 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
 
 def split_not_found(
     cards: list[dict[str, Any]], inputs: list[str], *, english_input: bool
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Separate cards the model flagged ``meaningFound: false`` from real ones.
 
-    Returns ``(found_cards, notices)``; each notice is ``{"word", "message"}``.
+    Returns ``(found_cards, notices)``; each notice is ``{"word", "message"}``, plus
+    ``spellingSuggestion`` (``{misspelled, candidates}``) when the model offered
+    ``spellingCandidates`` instead of guessing.
     ``inputs`` are the user's words in request order, used when the model left
     ``word`` blank on a not-found entry.
     """
     found: list[dict[str, Any]] = []
-    notices: list[dict[str, str]] = []
+    notices: list[dict[str, Any]] = []
     for i, card in enumerate(cards):
         if card.get("meaningFound", True):
             found.append(card)
             continue
         word = card.get("word") or (inputs[i] if i < len(inputs) else "")
+        candidates = card.get("spellingCandidates")
+        if candidates:
+            misspelled = card.get("misspelledWord") or word
+            notices.append(
+                {
+                    "word": word,
+                    "message": f"\u201c{misspelled}\u201d isn't a recognised word.",
+                    "spellingSuggestion": {"misspelled": misspelled, "candidates": candidates},
+                }
+            )
+            continue
         if english_input:
             message = (
                 f"\u201c{word}\u201d doesn't have a natural equivalent \u2014 no card generated."

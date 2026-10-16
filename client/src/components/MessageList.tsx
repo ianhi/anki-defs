@@ -1,5 +1,5 @@
 import { useRef, useLayoutEffect, useState, useCallback } from 'react';
-import type { Message } from 'shared';
+import type { Message, SpellingSuggestion } from 'shared';
 import { createLogger } from '@/lib/logger';
 import { CardPreview } from './CardPreview';
 import { Button } from './ui/Button';
@@ -39,6 +39,51 @@ interface MessageListProps {
   messages: Message[];
   isStreaming: boolean;
   retryWithContext?: (assistantMsgId: string, context: string) => void;
+  chooseSpelling?: (assistantMsgId: string, misspelled: string, replacement: string) => void;
+}
+
+/** "X isn't a word. Did you mean: A (gloss) · B (gloss)". Tapping a chip re-runs the lookup. */
+function SpellingSuggestions({
+  messageId,
+  suggestion,
+  disabled,
+  onPick,
+}: {
+  messageId: string;
+  suggestion: SpellingSuggestion;
+  disabled: boolean;
+  onPick?: (assistantMsgId: string, misspelled: string, replacement: string) => void;
+}) {
+  const [picked, setPicked] = useState(false);
+  return (
+    <div className="text-sm text-muted-foreground">
+      <p>
+        {'\u201c'}
+        {suggestion.misspelled}
+        {'\u201d'} isn{"'"}t a recognised word. Did you mean:
+      </p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {suggestion.candidates.map((c) => (
+          <Button
+            key={c.word}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || picked || !onPick}
+            onClick={() => {
+              setPicked(true);
+              onPick?.(messageId, suggestion.misspelled, c.word);
+            }}
+          >
+            {c.word}
+            {c.meaning && (
+              <span className="ml-1 font-normal text-muted-foreground">({c.meaning})</span>
+            )}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function CardPreviewList({
@@ -149,7 +194,12 @@ function CardPreviewList({
   );
 }
 
-export function MessageList({ messages, isStreaming, retryWithContext }: MessageListProps) {
+export function MessageList({
+  messages,
+  isStreaming,
+  retryWithContext,
+  chooseSpelling,
+}: MessageListProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Scroll to bottom before paint to avoid visible jump
@@ -233,6 +283,7 @@ export function MessageList({ messages, isStreaming, retryWithContext }: Message
                   {showStreamingIndicator &&
                     !message.cardPreviews?.length &&
                     !message.notFoundNotices?.length &&
+                    !message.spellingSuggestions?.length &&
                     !message.content && (
                       <div className="flex gap-1 py-2" role="status" aria-label="Loading response">
                         <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
@@ -261,6 +312,16 @@ export function MessageList({ messages, isStreaming, retryWithContext }: Message
                 <p key={notice} className="text-sm text-muted-foreground">
                   {notice}
                 </p>
+              ))}
+
+              {message.spellingSuggestions?.map((suggestion) => (
+                <SpellingSuggestions
+                  key={suggestion.misspelled}
+                  messageId={message.id}
+                  suggestion={suggestion}
+                  disabled={isStreaming}
+                  onPick={chooseSpelling}
+                />
               ))}
 
               {message.error && (

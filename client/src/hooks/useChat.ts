@@ -5,7 +5,7 @@ import { chatApi } from '@/lib/api';
 import { generateId } from '@/lib/utils';
 import { parseHighlightedWords, getCleanText } from '@/lib/focus';
 import { useSettingsStore } from '@/hooks/useSettings';
-import type { Message } from 'shared';
+import type { Message, NotFoundData } from 'shared';
 import { assertNever } from 'shared';
 import { useTokenUsage } from './useTokenUsage';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
@@ -66,6 +66,22 @@ const useChatStore = create<ChatState>()(
 /** Set an error on a specific assistant message. */
 function setMessageError(setMessages: ChatState['setMessages'], msgId: string, error: string) {
   setMessages((prev) => prev.map((msg) => (msg.id === msgId ? { ...msg, error } : msg)));
+}
+
+/** Record a `not_found` event: a plain notice, or "did you mean" chips for an ambiguous misspelling. */
+function addNotFound(setMessages: ChatState['setMessages'], msgId: string, data: NotFoundData) {
+  setMessages((prev) =>
+    prev.map((msg) => {
+      if (msg.id !== msgId) return msg;
+      if (data.spellingSuggestion) {
+        return {
+          ...msg,
+          spellingSuggestions: [...(msg.spellingSuggestions || []), data.spellingSuggestion],
+        };
+      }
+      return { ...msg, notFoundNotices: [...(msg.notFoundNotices || []), data.message] };
+    })
+  );
 }
 
 export function useChat() {
@@ -140,16 +156,7 @@ export function useChat() {
               );
               break;
             case 'not_found':
-              setMessages((prev) =>
-                prev.map((msg) =>
-                  msg.id === assistantMsgId
-                    ? {
-                        ...msg,
-                        notFoundNotices: [...(msg.notFoundNotices || []), event.data.message],
-                      }
-                    : msg
-                )
-              );
+              addNotFound(setMessages, assistantMsgId, event.data);
               break;
             case 'usage':
               useTokenUsage.getState().addUsage(event.data);
@@ -241,6 +248,7 @@ export function useChat() {
                 content: '',
                 cardPreviews: undefined,
                 notFoundNotices: undefined,
+                spellingSuggestions: undefined,
                 tokenUsage: undefined,
                 error: undefined,
                 refinements,
@@ -277,16 +285,7 @@ export function useChat() {
               );
               break;
             case 'not_found':
-              setMessages((prev) =>
-                prev.map((msg) =>
-                  msg.id === assistantMsgId
-                    ? {
-                        ...msg,
-                        notFoundNotices: [...(msg.notFoundNotices || []), event.data.message],
-                      }
-                    : msg
-                )
-              );
+              addNotFound(setMessages, assistantMsgId, event.data);
               break;
             case 'usage':
               useTokenUsage.getState().addUsage(event.data);
@@ -340,6 +339,26 @@ export function useChat() {
     [setMessages, incrementStreams, decrementStreams]
   );
 
+  /**
+   * The user tapped a "did you mean" chip: re-run the same lookup with the corrected
+   * word, keeping the rest of their input and its ** highlights. Exactly one new
+   * request per tap; nothing here runs automatically.
+   */
+  const chooseSpelling = useCallback(
+    (assistantMsgId: string, misspelled: string, replacement: string) => {
+      const msgs = useChatStore.getState().messages;
+      const idx = msgs.findIndex((m) => m.id === assistantMsgId);
+      const userMsg = msgs
+        .slice(0, Math.max(idx, 0))
+        .reverse()
+        .find((m) => m.role === 'user');
+      if (!userMsg || !userMsg.content.includes(misspelled)) return;
+      const corrected = userMsg.content.replace(misspelled, () => replacement);
+      return sendMessage(corrected, useSettingsStore.getState().settings.defaultDeck);
+    },
+    [sendMessage]
+  );
+
   const clearChat = useCallback(() => {
     // Abort all active streams
     for (const controller of activeControllersRef.current) {
@@ -356,6 +375,7 @@ export function useChat() {
     setInputDraft,
     sendMessage,
     retryWithContext,
+    chooseSpelling,
     clearMessages: clearChat,
   };
 }

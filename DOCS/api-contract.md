@@ -382,21 +382,28 @@ Loopback peers only (stricter than the global guard: no Tailscale, no bearer tok
 Every stream route emits a subset of the single `ServerEvent` union (`shared/events.ts`,
 re-exported from `shared/types.ts`):
 
-| `type`         | `data`                                                    | Emitted by                                                                           |
-| -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `card_preview` | `CardPreview`                                             | chat/stream, photo/generate, pdf/extract                                             |
-| `text`         | `string`                                                  | chat/stream (sentence translation)                                                   |
-| `not_found`    | `{ word, message }`                                       | chat/stream (model set `meaningFound: false`; shown instead of a card, not an error) |
-| `usage`        | `TokenUsage`                                              | chat/stream, photo/generate, pdf/extract                                             |
-| `skipped`      | `string`                                                  | pdf/extract (content type not extractable)                                           |
-| `cache_check`  | `{ total, cacheKnown, needingAi, ..., indexBuildCalls? }` | anki/comprehensibility                                                               |
-| `done`         | `null` (comprehensibility: the result)                    | all four                                                                             |
-| `error`        | `string`                                                  | all four                                                                             |
-| `circuit_open` | `CircuitNotice`                                           | all four (from `sse_stream`)                                                         |
+| `type`         | `data`                                                    | Emitted by                                                                                                                                          |
+| -------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card_preview` | `CardPreview`                                             | chat/stream, photo/generate, pdf/extract                                                                                                            |
+| `text`         | `string`                                                  | chat/stream (sentence translation)                                                                                                                  |
+| `not_found`    | `{ word, message, spellingSuggestion? }`                  | chat/stream (model set `meaningFound: false`, or returned `spellingCandidates` for an ambiguous misspelling; shown instead of a card, not an error) |
+| `usage`        | `TokenUsage`                                              | chat/stream, photo/generate, pdf/extract                                                                                                            |
+| `skipped`      | `string`                                                  | pdf/extract (content type not extractable)                                                                                                          |
+| `cache_check`  | `{ total, cacheKnown, needingAi, ..., indexBuildCalls? }` | anki/comprehensibility                                                                                                                              |
+| `done`         | `null` (comprehensibility: the result)                    | all four                                                                                                                                            |
+| `error`        | `string`                                                  | all four                                                                                                                                            |
+| `circuit_open` | `CircuitNotice`                                           | all four (from `sse_stream`)                                                                                                                        |
 
 Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
 `ComprehensibilityEvent`. Client handlers `switch` over their subset and end with
 `assertNever`, so a new event fails the typecheck until handled.
+
+**Ambiguous misspellings ("did you mean")**: when the input is not a real word and several real
+words are plausible, the model returns `spellingCandidates` (2-3 `{word, meaning}`, most likely
+first) plus `misspelledWord` and no card. The server emits `not_found` with
+`data.spellingSuggestion = { misspelled, candidates }`. The client shows chips; tapping one sends a
+fresh `chat/stream` request with the corrected text (one AI call per tap, never automatic).
+Unambiguous typos are still fixed silently via `spellingCorrection`.
 
 ## Settings Storage
 

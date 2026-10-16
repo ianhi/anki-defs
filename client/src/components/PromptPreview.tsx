@@ -8,7 +8,7 @@ import {
 } from '../lib/focus';
 import { chatApi } from '../lib/api';
 import { useSettingsStore } from '../hooks/useSettings';
-import type { CardPreview, TokenUsage } from 'shared';
+import type { CardPreview, NotFoundData, TokenUsage } from 'shared';
 import { DEFAULT_TEXT_MODEL, assertNever, computeCost } from 'shared';
 import { isCustomModel, modelOptionText, modelsWithCapability } from '@/lib/models';
 import { formatTotalCost, isUnpriced } from '@/lib/utils';
@@ -26,7 +26,7 @@ interface TestCase {
   value: string;
   description: string;
   mode?: 'english-to-target';
-  checks: (cards: CardPreview[]) => CheckResult[];
+  checks: (cards: CardPreview[], notFound: NotFoundData[]) => CheckResult[];
 }
 
 interface CheckResult {
@@ -321,6 +321,28 @@ const TEST_CASES: TestCase[] = [
       ];
     },
   },
+  {
+    label: 'Ambiguous misspelling',
+    value: 'প্ররিখা',
+    description:
+      'Not a word; could be পরীক্ষা (test, far more common) or পরিখা (trench). Must offer candidates, not a card',
+    checks: (cards, notFound) => {
+      const candidates = notFound[0]?.spellingSuggestion?.candidates ?? [];
+      return [
+        { label: 'Returns no card (no guessing)', pass: cards.length === 0 },
+        {
+          label: 'Returns 2-3 spellingCandidates',
+          pass: candidates.length >= 2 && candidates.length <= 3,
+          detail: candidates.map((c) => `${c.word} (${c.meaning})`).join(' | ') || '(missing)',
+        },
+        {
+          label: 'পরীক্ষা is the first candidate',
+          pass: candidates[0]?.word === 'পরীক্ষা',
+          detail: candidates[0]?.word,
+        },
+      ];
+    },
+  },
 ];
 
 interface LLMResult {
@@ -337,6 +359,7 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
   const start = Date.now();
 
   const cards: CardPreview[] = [];
+  const notFound: NotFoundData[] = [];
   let usage: TokenUsage | undefined;
   let error: string | undefined;
 
@@ -361,9 +384,11 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
         case 'circuit_open':
           error = event.data.message;
           break;
+        case 'not_found': // no card produced; the case's own checks decide pass/fail
+          notFound.push(event.data);
+          break;
         case 'text':
         case 'done':
-        case 'not_found': // no card produced; the case's own checks decide pass/fail
           break;
         default:
           assertNever(event);
@@ -377,7 +402,9 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
     cards,
     usage,
     error,
-    checks: error ? [{ label: 'No errors', pass: false, detail: error }] : tc.checks(cards),
+    checks: error
+      ? [{ label: 'No errors', pass: false, detail: error }]
+      : tc.checks(cards, notFound),
     durationMs: Date.now() - start,
   };
 }

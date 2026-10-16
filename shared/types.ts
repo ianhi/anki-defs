@@ -6,10 +6,23 @@ export interface Message {
   timestamp: number;
   cardPreviews?: CardPreview[];
   notFoundNotices?: string[]; // Non-error "no card generated" messages (word had no meaning/equivalent)
+  spellingSuggestions?: SpellingSuggestion[]; // "Did you mean" chips for ambiguous misspellings (no card made)
   tokenUsage?: TokenUsage;
   refinements?: string[];
   originalQuery?: string;
   error?: string; // Error message to display in the assistant bubble
+}
+
+/** One plausible intended word for an ambiguous misspelling. */
+export interface SpellingCandidate {
+  word: string; // standard spelling
+  meaning: string; // short English gloss
+}
+
+/** The input was not a real word and several real words are plausible. Most likely first. */
+export interface SpellingSuggestion {
+  misspelled: string; // the text exactly as the user typed it
+  candidates: SpellingCandidate[]; // 2-3 items
 }
 
 // Core card content (what makes up a flashcard)

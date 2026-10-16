@@ -18,6 +18,13 @@
   card creation, search, deletion, SSE streaming, settings/keyring, cloze
 - Rebuild frontend into addon after all recent UI changes
 
+### Ambiguous-misspelling "did you mean"
+
+- Shipped: prompts (`single-word`, `focused-words`) return `spellingCandidates` instead of guessing;
+  `not_found` carries `spellingSuggestion`; chat shows tappable chips. Unit-tested with mocked AI
+  only. TODO: paid real-model checks (`প্ররিখা`, and es-MX / ta-IN / kmr equivalents), optional
+  locale few-shot examples, and the same treatment for `sentence-translate` mode.
+
 ### Reader mode (tap-to-define)
 
 - V1 shipped (pasted text) — see [reader-mode.md](reader-mode.md).

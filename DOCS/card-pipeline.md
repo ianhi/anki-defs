@@ -60,7 +60,10 @@ Key details:
 
 - Target word is bolded with `**markers**` in `exampleSentence`
 - For focused words, `exampleSentence` is always the user's original sentence
-- `spellingCorrection` is optional — present only when the LLM detects a typo
+- `spellingCorrection` is optional — present only when the LLM detects an obvious typo
+- Ambiguous misspellings: instead of guessing, the model sets `meaningFound: false` and returns
+  `spellingCandidates` (`[{word, meaning}]`, 2-3, most likely first) and `misspelledWord`. The
+  server turns these into a `not_found` event carrying `spellingSuggestion`; no card is built.
 
 ### 3. JSON Parsing with Fault Tolerance
 

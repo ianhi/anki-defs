@@ -8,14 +8,28 @@
 //
 // Re-exported from `types.ts`, so import from 'shared'.
 
-import type { CardPreview, CircuitNotice, ComprehensibilityResponse, TokenUsage } from './types';
+import type {
+  CardPreview,
+  CircuitNotice,
+  ComprehensibilityResponse,
+  SpellingSuggestion,
+  TokenUsage,
+} from './types';
 
 export type CardPreviewEvent = { type: 'card_preview'; data: CardPreview };
 export type TextEvent = { type: 'text'; data: string };
 export type UsageEvent = { type: 'usage'; data: TokenUsage };
 export type DoneEvent = { type: 'done'; data: null };
+/** The payload of a `not_found` event. `spellingSuggestion` is present when the model
+ *  returned `spellingCandidates` (ambiguous misspelling): the client shows them as
+ *  tappable "did you mean" chips and `message` is only the lead-in text. */
+export interface NotFoundData {
+  word: string;
+  message: string;
+  spellingSuggestion?: SpellingSuggestion;
+}
 /** chat/stream: the model set `meaningFound: false`; shown instead of a card, not an error. */
-export type NotFoundEvent = { type: 'not_found'; data: { word: string; message: string } };
+export type NotFoundEvent = { type: 'not_found'; data: NotFoundData };
 export type ErrorEvent = { type: 'error'; data: string };
 /** The AI cost circuit breaker blocked a request. Emitted by `sse_stream` for
  *  every stream route; carries `AICircuitTripped.to_notice()`. Terminal. */

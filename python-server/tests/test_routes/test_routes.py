@@ -335,3 +335,17 @@ class TestChatNotFound:
         events = self._stream(client, monkeypatch, '{"word": "বাজার", "definition": "market"}')
         assert [e["data"]["word"] for e in events if e["type"] == "card_preview"] == ["বাজার"]
         assert not [e for e in events if e["type"] == "not_found"]
+
+    def test_spelling_candidates_emit_suggestion_and_no_card(self, client, monkeypatch):
+        events = self._stream(
+            client,
+            monkeypatch,
+            '{"word": "", "misspelledWord": "প্ররিখা", "spellingCandidates": ['
+            '{"word": "পরীক্ষা", "meaning": "test"}, {"word": "পরিখা", "meaning": "trench"}]}',
+        )
+        assert not [e for e in events if e["type"] in ("card_preview", "error")]
+        suggestion = next(e for e in events if e["type"] == "not_found")["data"][
+            "spellingSuggestion"
+        ]
+        assert suggestion["misspelled"] == "প্ররিখা"
+        assert [c["word"] for c in suggestion["candidates"]] == ["পরীক্ষা", "পরিখা"]

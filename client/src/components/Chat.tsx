@@ -5,8 +5,15 @@ import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 
 export function Chat() {
-  const { messages, isStreaming, inputDraft, setInputDraft, sendMessage, retryWithContext } =
-    useChat();
+  const {
+    messages,
+    isStreaming,
+    inputDraft,
+    setInputDraft,
+    sendMessage,
+    retryWithContext,
+    chooseSpelling,
+  } = useChat();
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const [sharedText, setSharedText] = useState<string | null>(null);
 
@@ -36,6 +43,7 @@ export function Chat() {
         messages={messages}
         isStreaming={isStreaming}
         retryWithContext={retryWithContext}
+        chooseSpelling={chooseSpelling}
       />
       <MessageInput onSend={handleSend} initialValue={inputDraft} onDraftChange={setInputDraft} />
     </div>

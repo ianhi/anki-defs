@@ -24,7 +24,7 @@ Declared in `shared/events.ts` (re-exported from `types.ts`): one discriminated 
 exhaustive `switch`es.
 
 - `{ type: 'card_preview', data: CardPreview }` -- Card preview from AI
-- `{ type: 'not_found', data: { word, message } }` -- Model flagged `meaningFound: false`; no card, show `message` (non-error). Stored on `Message.notFoundNotices`
+- `{ type: 'not_found', data: NotFoundData }` -- `{ word, message, spellingSuggestion? }`. Model flagged `meaningFound: false`; no card, show `message` (non-error). Stored on `Message.notFoundNotices`, or on `Message.spellingSuggestions` when `spellingSuggestion` (`SpellingSuggestion = { misspelled, candidates: SpellingCandidate[] }`, `SpellingCandidate = { word, meaning }`) is present: rendered as tappable "did you mean" chips
 - `{ type: 'text', data: string }` -- Markdown text response (e.g. sentence translation)
 - `{ type: 'usage', data: TokenUsage }` -- Token usage for the call
 - `{ type: 'done', data: null }` -- Stream complete (comprehensibility: `ComprehensibilityResponse`)
