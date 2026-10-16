@@ -2,28 +2,43 @@
 
 ## High Priority
 
-### Smoke-test and merge the architecture overhaul
+### Finish the architecture overhaul smoke test
 
-- Branch `overhaul/openrouter-2026-10` holds the whole overhaul
-  ([architecture-overhaul.md](architecture-overhaul.md)). Needs an OpenRouter
-  key, then a desktop + phone pass on python-server and the add-on before
-  merging to `main`.
-- Follow-ups are listed under "Open items" in that doc (port comprehensibility
-  to the add-on, Usage dashboard, whole-chapter PDF plan).
+- The overhaul (phases 0–4) is merged to `main` as of 2026-10-15, not yet pushed
+  to origin. Pushing `main` needs Ian's go-ahead.
+- Done: desktop web app (localhost:5173) and the Anki add-on inside real Anki
+  (definitions, TTS, hot reload).
+- Still open: phone over Tailscale (the phone is not in the tailnet yet), and
+  adding a cloze card end-to-end.
+- Other open items are listed under "Open items" in
+  [architecture-overhaul.md](architecture-overhaul.md).
+
+### Reconcile TTS cost
+
+- OpenRouter reports no per-request cost for speech, so the app records a
+  list-price estimate. Compare against the OpenRouter Activity page.
 
 ### Test and polish Anki add-on
 
-- Both backends now use Bottle (WSGI) — verify add-on works end-to-end inside Anki Desktop
-- Run `install-dev.sh` as ian, restart Anki, test all flows:
-  card creation, search, deletion, SSE streaming, settings/keyring, cloze
+- Both backends use Bottle (WSGI). Verified inside real Anki on 2026-10-15:
+  definitions, TTS, hot reload.
+- Not recorded as verified yet: search, deletion, settings/keyring, and a
+  cloze card end-to-end (run `install-dev.sh` as ian, restart Anki, test).
 - Rebuild frontend into addon after all recent UI changes
 
 ### Ambiguous-misspelling "did you mean"
 
 - Shipped: prompts (`single-word`, `focused-words`) return `spellingCandidates` instead of guessing;
   `not_found` carries `spellingSuggestion`; chat shows tappable chips. Unit-tested with mocked AI
-  only. TODO: paid real-model checks (`প্ররিখা`, and es-MX / ta-IN / kmr equivalents), optional
-  locale few-shot examples, and the same treatment for `sentence-translate` mode.
+  only.
+- Open: the chips have never triggered in four real tests. The model confidently auto-corrected
+  `প্ররিখা` to `পরিখা`. Next step: add a native-speaker confusable example to
+  `shared/languages/bn-IN.json`. Still TODO: es-MX / ta-IN / kmr real-model checks, and the same
+  treatment for `sentence-translate` mode.
+
+### Voice pool blind test (TTS)
+
+- Only the voice "sarah" has been heard in Bengali. A voice blind test is pending.
 
 ### Reader mode (tap-to-define)
 
@@ -70,7 +85,18 @@
 
 ## Recently Completed
 
-- Header shows today's cost (lifetime in popover); TTS default provider (`ttsDefaultProvider`, OpenRouter) for every language, server-resolved `_ttsEffective`, simplified TTS settings with per-voice click-to-hear preview
+- Architecture overhaul merged to `main` (2026-10-15): OpenRouter-only transport, model registry,
+  Tailscale-safe request guard, cancellation, contract-as-code, prompt engine, work plans
+- OpenRouter TTS provider (2026-10-15): default `elevenlabs/eleven-v4-turbo`, chosen by a blind
+  test with a native Bengali speaker; per-note voice pool; `ttsDefaultProvider` (default
+  `openrouter`) with server-resolved `_ttsEffective`; TTS settings on the AI tab with per-voice preview
+- Chat speaker button plays server audio via `POST /api/tts/speak`, reusing the disk cache at card creation
+- Header usage shows today plus lifetime, covering AI and TTS
+- Per-model `reasoning` in `shared/data/models.json`; Gemini 3.8 Flash runs at low effort, cutting
+  a single-word definition from $0.003–0.016 to about $0.0011
+- Default text model `google/gemini-3.8-flash`
+- "Did you mean" spelling chips for ambiguous misspellings (`spellingCandidates`)
+- Add-on dev hot reload (`scripts/addon-reload.sh`); add-on logs go to `anki-addon/user_files/anki_defs.log`
 
 - Embedded TTS audio in cards (Google Cloud TTS, opt-in `ttsEnabled` setting,
   shared between python-server and addon, MP3 for universal Anki client support)

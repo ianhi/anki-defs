@@ -34,7 +34,7 @@ in layers**, not one patch at a time. Every finding maps to a Pillar below.
 
 ## P1 — Metered Gateway, one transport
 
-**Status (2026-10-11, on `overhaul/openrouter-2026-10`):** backend done —
+**Status (2026-10-11, on `overhaul/openrouter-2026-10`; merged to `main` 2026-10-15):** backend done —
 gateway, `UsageAccumulator`, per-call cancellation, TTS metering (own `tts`
 breaker: 60/10s, 600/5min, 2000/hr latched — provisional, Ian to confirm),
 kurdishtts paid probe removed (availability = key configured; no free endpoint
@@ -46,7 +46,7 @@ has its own `ttsGoogleApiKey`; client Settings/Onboarding are
 OpenRouter-only with registry-driven text and vision pickers; unpriced calls
 show "—" and totals read "$x + N unpriced". The migration leaves old keyring
 entries in place so a code revert keeps the user's keys. **Phase 1 is complete
-on the branch (tag `phase1-gateway`), awaiting the smoke test before `main`.**
+(tag `phase1-gateway`); merged to `main` 2026-10-15, smoke test partial.**
 Not built: there is no Usage dashboard in the client that renders
 `/api/usage/series`, so TTS rows are not shown separately yet. Known follow-ups: there are no
 streaming completions today, so an in-flight call is never interrupted (only
@@ -115,7 +115,7 @@ model with clear error; pricing fallback works.
 
 ## P3 — Tailscale-safe network + sealed secrets
 
-**Status (2026-10-12, on the overhaul branch):** done — shared guard, Vite
+**Status (2026-10-12, on the overhaul branch; merged to `main` 2026-10-15):** done — shared guard, Vite
 `xfwd` with the forwarded address believed only from a loopback socket peer
 and taken from the RIGHT-most entry (the left-most is client-controlled; this
 plan originally said left-most, which was wrong), `/api/auth/token` + Settings
@@ -305,8 +305,8 @@ still blocks; plan-too-large rejected politely.
 
 **Phase 0 — hotfix trio (small, surgical, before anything else; ~0.5 day)**
 
-**Status: done on `overhaul/openrouter-2026-10` (2026-10-11), not yet on `main`
-— awaiting the phone + desktop smoke test.** Guard lives in
+**Status: done 2026-10-11 on `overhaul/openrouter-2026-10`; merged to `main`
+2026-10-15. Phone smoke test still open.** Guard lives in
 `python-server/anki_defs/services/request_guard.py`; preflight runs the Host
 and Origin checks only.
 
@@ -319,7 +319,7 @@ and Origin checks only.
 
 **Phase 1 — OpenRouter consolidation (P1 + P2; the migration itself)**
 
-**Status: done on `overhaul/openrouter-2026-10` (2026-10-11), not yet on `main`.**
+**Status: done 2026-10-11 on `overhaul/openrouter-2026-10`; merged to `main` 2026-10-15.**
 
 Gateway, single transport, registry, models.json, settings/UI cleanup,
 Gemini/claude-direct removal, pricing normalization, gateway-level
@@ -397,7 +397,8 @@ always one command from green.
    test (phone + desktop) — not just CI.
 7. **Remote/off-machine backup**: push `overhaul/openrouter-2026-10` to origin
    each day (currently local-only, 39 commits ahead). Ask before pushing —
-   confirm the remote and no force-push ever.
+   confirm the remote and no force-push ever. Status 2026-10-15: the overhaul
+   is merged to `main` but not pushed to origin; pushing needs Ian's go-ahead.
 
 Escape hatch summary: `git checkout pre-overhaul-2026-10` at any moment gives
 the known-good build; per-phase tags give intermediate restore points; the
@@ -409,28 +410,51 @@ Not in this overhaul: TLS termination, keyring ecosystem repair (belt:
 0600 perms + plaintext consent UX stays), SSO/auth rotation, moving off
 Bottle/WSGI, Ollama transport, multi-user anything.
 
-## Overall status (2026-10-12)
+## Overall status (2026-10-15)
 
-All phases (0–4) are implemented on `overhaul/openrouter-2026-10` (tags
-`phase0-hotfix`, `phase1-gateway`, `phase4-complete`). Nothing is on `main`:
-the merge waits for Ian's smoke test with a real OpenRouter key, on desktop
-and phone, for both servers.
+All phases (0–4) were implemented on `overhaul/openrouter-2026-10` (2026-10-11
+to 2026-10-12; tags `phase0-hotfix`, `phase1-gateway`, `phase4-complete`). The
+overhaul and its same-day follow-ups were **merged into `main` on 2026-10-15**.
+Not yet pushed to origin.
+
+Smoke test, partly done:
+
+- Done: the desktop web app (localhost:5173) and the Anki add-on inside real
+  Anki, both working: definitions, TTS, hot reload.
+- Not yet done: the phone over Tailscale (the phone is not in the tailnet yet),
+  and adding a cloze card end-to-end.
+
+Shipped on 2026-10-15 with the merge: the OpenRouter TTS provider (default
+`elevenlabs/eleven-v4-turbo`), the chat speaker button, TTS settings on the AI
+tab, header usage (today and lifetime), per-model `reasoning`, the default text
+model `google/gemini-3.8-flash`, spelling chips, and add-on dev hot reload.
 
 ## Open items
 
-- **Add-on was unable to import its routes** (`routes/anki.py` imported
-  `anki_connect`, which the add-on never ships) — true at
-  `pre-overhaul-2026-10` as well, so the add-on built from `main` likely does
-  not start. Fixed on the branch; unverified in real Anki. A second bug behind
-  it: the SPA catch-all was registered before the API routes and shadowed
-  every dynamic API route.
+- **Phone smoke test over Tailscale** (phone not in the tailnet yet), and a
+  cloze card added end-to-end.
+- **TTS cost reconciliation.** OpenRouter reports no per-request cost for
+  speech, so the app records a list-price estimate. Reconcile on the
+  OpenRouter Activity page.
+- **Spelling chips never triggered in four real tests.** The model confidently
+  auto-corrected `প্ররিখা` to `পরিখা`. Next step: a native-speaker confusable
+  example in `shared/languages/bn-IN.json`.
+- **Voice pool:** only "sarah" has been heard in Bengali. A voice blind test is
+  pending.
+- **Push `main` to origin:** needs Ian's go-ahead.
 - Reader comprehensibility answers 501 in the add-on until the word cache /
   lemma index is ported behind `AnkiBackend`.
 - No client Usage dashboard renders `/api/usage/series` (TTS rows unseen).
+  Header usage shows today and lifetime, but that is not the dashboard.
 - Whole-job plan across PDF sections; plans for photo extract calls.
 - `clearCards` is not a tracked session op; the in-chat card badge does not
   show a failed session write.
 - Native-speaker check of the new es-MX / ta-IN / kmr prompt examples.
+- Photo OCR default: `google/gemini-3.8-flash` is set in
+  `shared/data/models.json`. The side-by-side on 10+ real pages (from P2) is not
+  recorded as done.
+- `transport:` vs `aiProvider:` naming in settings: decide when touching the
+  Settings UI. (Only OpenRouter ships; the naming is still open.)
 
 - `docs/…/architecture.mdx` lines 32/44/72 describe an Android backend using
   the Gemini API; there is no Android directory in this repo. Ian to decide.
@@ -444,7 +468,11 @@ and phone, for both servers.
 - `transport:` vs `aiProvider:` naming in settings once single-transport is
   real; decide when touching Settings UI.
 
-### Closed after the overhaul (2026-10-13, branch `worktree-overhaul-followups`)
+### Closed after the overhaul (2026-10-13, branch `worktree-overhaul-followups`; merged to `main` 2026-10-15)
+
+- The add-on could not import its routes (`routes/anki.py` imported
+  `anki_connect`, which the add-on never ships), and the SPA catch-all shadowed
+  the API routes. Both are fixed and verified inside real Anki (2026-10-15).
 
 - `docs/…/tailscale.mdx` documents token management and `ANKI_DEFS_BIND`.
 - `anki-addon/README.md`: install steps use the two scripts; stale
@@ -488,5 +516,6 @@ Assessment:
   a second response parser.
 
 Recommendation: do it only as an optional second transport, after the
-overhaul is smoke-tested and on `main`, with OpenRouter still the default and
+overhaul is smoke-tested (it is on `main` since 2026-10-15; the phone pass is
+still open), with OpenRouter still the default and
 the AI Studio cap set before the key is entered. Needs Ian's yes.
