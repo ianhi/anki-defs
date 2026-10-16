@@ -1,6 +1,6 @@
 # Settings cleanup
 
-**Status:** in progress (2026-10-15). Inventory done; the design below is decided (Ian: "clean it all up then I'll try it out"). Backend and client are implemented in parallel against the spec in "Decided design".
+**Status:** in progress (2026-10-15). Backend half DONE (python-server + add-on: shape, startup migration, save-time normalize, readers, `/api/tts/voices?model`); client half pending/parallel. Inventory done; the design below is decided (Ian: "clean it all up then I'll try it out"). Backend and client are implemented in parallel against the spec in "Decided design".
 
 ## The problem, in Ian's words
 

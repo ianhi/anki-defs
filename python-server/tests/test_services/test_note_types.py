@@ -14,7 +14,7 @@ from anki_defs.services.note_types import (
 class TestRenderNoteType:
     def test_vocab_model_name_and_locale_substitution(self):
         lang = {"code": "bn-IN", "ttsLocale": "bn-IN"}
-        rendered = render_note_type("vocab", lang, "anki-defs")
+        rendered = render_note_type("vocab", lang, "anki-defs", "bn-IN")
         assert rendered["modelName"] == "anki-defs-bn-IN"
         assert rendered["isCloze"] is False
         assert rendered["fields"][0] == "Word"
@@ -29,17 +29,11 @@ class TestRenderNoteType:
 
     def test_cloze_uses_suffix(self):
         lang = {"code": "es-MX", "ttsLocale": "es-MX"}
-        rendered = render_note_type("cloze", lang, "anki-defs")
+        rendered = render_note_type("cloze", lang, "anki-defs", "es-MX")
         assert rendered["modelName"] == "anki-defs-es-MX-cloze"
         assert rendered["isCloze"] is True
         back = rendered["templates"][0]["Back"]
         assert "tts es_MX:FullSentence" in back
-
-    def test_falls_back_to_code_when_no_ttslocale(self):
-        lang = {"code": "hi"}
-        rendered = render_note_type("vocab", lang, "anki-defs")
-        back = rendered["templates"][0]["Back"]
-        assert "tts hi:Word" in back
 
 
 class TestLocaleForAnki:

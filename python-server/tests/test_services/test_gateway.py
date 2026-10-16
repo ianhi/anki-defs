@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from anki_defs.services import ai, ai_circuit, gateway, providers, session, tts
+from anki_defs.services import ai, ai_circuit, gateway, providers, session, tts, tts_providers
 from anki_defs.services._utils import UsageAccumulator
 from anki_defs.services.ai_circuit import AICircuitTripped
 from anki_defs.services.tts_providers import TtsProvider, kurdishtts
@@ -165,6 +165,10 @@ def test_accumulator_adds_never_overwrites() -> None:
 
 class _FakeTts:
     PROVIDER_ID = "fake"
+    AVAILABLE = True
+
+    def supports_language(self, _code: str) -> bool:
+        return True
 
     def __init__(self) -> None:
         self.calls = 0
@@ -205,7 +209,9 @@ def test_tts_dispatcher_goes_through_gateway(monkeypatch: pytest.MonkeyPatch) ->
     fake = _FakeTts()
     fake.OUTPUT_EXT = "mp3"  # type: ignore[attr-defined]
     monkeypatch.setattr(tts, "_resolve_provider_id", lambda _pid: fake)
-    out = tts.synthesize("hola", "es-US", {"ttsProviderByLanguage": {"es": "fake"}}, "es")
+    monkeypatch.setattr(tts_providers, "PROVIDERS_BY_ID", {"fake": fake})
+    settings = {"languages": [{"code": "es", "tts": {"provider": "fake", "voices": []}}]}
+    out = tts.synthesize("hola", "es-US", settings, "es")
     assert out == b"audio"
     assert _rows()[0]["meter"] == "tts"
 

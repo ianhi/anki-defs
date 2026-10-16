@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from anki_defs.services.settings import get_settings, mask_key, save_settings
 
 
@@ -42,51 +44,61 @@ def test_mask_key():
     assert mask_key("ab") == "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022ab"
 
 
-class TestMigration:
-    def test_strips_dead_fields(self):
-        from anki_defs.services.settings_base import _migrate_settings
+def test_legacy_renames_run_through_the_shared_startup_path() -> None:
+    from anki_defs import config
+    from anki_defs.services.settings import run_startup_migrations
 
-        result = _migrate_settings(
+    config.SETTINGS_FILE.write_text(
+        json.dumps(
+            {"englishToBanglaPrefix": "bn:", "fieldMapping": {}, "openRouterModel": "x/y"}
+        ),
+        encoding="utf-8",
+    )
+    run_startup_migrations()
+    stored = json.loads(config.SETTINGS_FILE.read_text(encoding="utf-8"))
+    assert stored["translationPrefix"] == "bn:"
+    assert "englishToBanglaPrefix" not in stored and "fieldMapping" not in stored
+    assert stored["openRouterModel"] == "x/y"
+
+
+class TestSaveNormalizesLanguages:
+    def test_deck_language_write_adds_the_language(self):
+        """A header deck->language write (no languages key) still lists the language."""
+        save_settings({"deckLanguages": {"Tamil": "ta-IN"}})
+        (entry,) = get_settings()["languages"]
+        assert entry == {"code": "ta-IN", "tts": {"provider": "openrouter", "voices": []}}
+
+    def test_changing_the_model_prunes_voices_of_the_old_model(self):
+        eleven, grok = "elevenlabs/eleven-v4-turbo", "x-ai/grok-voice-tts-1.0"
+        pick = _voices_of("openrouter", eleven)[0]
+        assert pick not in _voices_of("openrouter", grok)
+        save_settings(
             {
-                "defaultModel": "Bangla (and reversed)",
-                "fieldMapping": {"Word": "Front"},
-                "clozeNoteType": "Cloze",
-                "clozeFieldMapping": {"Text": "Text"},
-                "mcClozeNoteType": "MC",
-                "mcClozeFieldMapping": {},
-                "openRouterModel": "x/y",
+                "ttsProviderConfig": {"openrouter": {"model": eleven}},
+                "languages": [{"code": "bn-IN", "tts": {"provider": "openrouter", "voices": [pick]}}],  # noqa: E501
             }
         )
-        assert "defaultModel" not in result
-        assert "fieldMapping" not in result
-        assert "clozeNoteType" not in result
-        assert "clozeFieldMapping" not in result
-        assert "mcClozeNoteType" not in result
-        assert "mcClozeFieldMapping" not in result
-        assert result["openRouterModel"] == "x/y"
+        assert get_settings()["languages"][0]["tts"]["voices"] == [pick]
+        save_settings({"ttsProviderConfig": {"openrouter": {"model": grok}}})  # no `languages` sent
+        assert get_settings()["languages"][0]["tts"]["voices"] == []
 
-    def test_renames_bn_to_bn_in(self):
-        from anki_defs.services.settings_base import _migrate_settings
+    def test_locale_is_hyphenated_and_duplicates_collapse(self):
+        save_settings(
+            {
+                "languages": [
+                    {"code": "es-MX", "ttsLocale": "es_US", "tts": {"provider": None}},
+                    {"code": "es-MX", "tts": {"provider": None, "voices": []}},
+                ]
+            }
+        )
+        (entry,) = get_settings()["languages"]
+        assert entry["ttsLocale"] == "es-US"
 
-        result = _migrate_settings({"targetLanguage": "bn"})
-        assert result["targetLanguage"] == "bn-IN"
 
-    def test_preserves_non_bn_target_language(self):
-        from anki_defs.services.settings_base import _migrate_settings
+def _voices_of(provider_id: str, model: str) -> list[str]:
+    from anki_defs.services import tts
 
-        result = _migrate_settings({"targetLanguage": "es-MX"})
-        assert result["targetLanguage"] == "es-MX"
-
-    def test_fills_missing_defaults_and_keeps_existing(self):
-        from anki_defs.services.settings_base import _migrate_settings
-
-        assert _migrate_settings({})["noteTypePrefix"] == "anki-defs"
-        assert _migrate_settings({})["vocabCardTemplates"] == {
-            "recognition": True,
-            "production": False,
-            "listening": True,
-        }
-        assert _migrate_settings({"noteTypePrefix": "custom"})["noteTypePrefix"] == "custom"
+    return [v["id"] for v in tts.list_available_voices(provider_id, "en-US", {}, model=model)]
 
 
 def test_file_permissions():

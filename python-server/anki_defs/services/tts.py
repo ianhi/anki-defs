@@ -1,10 +1,11 @@
 """TTS dispatcher.
 
-Single entry point for embedded-audio synthesis. Routes per-language to
-the configured provider (``ttsProviderByLanguage``), falling back to
-``ttsDefaultProvider`` (see ``select_provider_id``). Importers should always go through this module
-rather than calling a specific provider directly — that's what makes
-multi-provider config transparent to the rest of the app.
+Single entry point for embedded-audio synthesis. Every decision comes from the
+language's entry in ``settings["languages"]`` (``tts.provider``, ``tts.voices``,
+``ttsLocale``): see ``language_entry``, ``select_provider_id``, ``get_voices`` and
+``resolve_locale``. Importers should always go through this module rather than
+calling a specific provider directly -- that's what makes multi-provider config
+transparent to the rest of the app.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config import CONFIG_DIR
-from . import gateway, tts_providers
+from . import gateway, languages, tts_providers
 from .ai_circuit import AICircuitTripped
 from .settings import get_settings
 from .tts_providers import TtsProvider
@@ -27,69 +28,96 @@ from .tts_providers import TtsProvider
 log = logging.getLogger(__name__)
 
 
+def language_entry(settings: dict[str, Any], code: str | None) -> dict[str, Any] | None:
+    """The ``languages[]`` entry for *code* (exact code, then its base code), or ``None``."""
+    if not code:
+        return None
+    entries = [e for e in settings.get("languages") or [] if isinstance(e, dict)]
+    for wanted in (code, code.split("-", 1)[0]):
+        for entry in entries:
+            if entry.get("code") == wanted:
+                return entry
+    return None
+
+
+def resolve_provider(
+    settings: dict[str, Any], language_code: str | None
+) -> tuple[str | None, str | None]:
+    """``(provider_id, reason)`` for *language_code*.
+
+    ``provider_id`` is the language's own ``tts.provider`` when that provider can
+    serve it right now. Otherwise it is ``None`` and ``reason`` says why:
+    a short human sentence ("no provider set", "no OpenRouter key", "X does not
+    support bn-IN", ...). A language set to the browser voice reads "no provider set".
+    There is no fallback to any other provider.
+    """
+    entry = language_entry(settings, language_code)
+    pid = ((entry or {}).get("tts") or {}).get("provider")
+    if language_code is None:
+        return None, None
+    if not pid:
+        return None, "no provider set"
+    provider = tts_providers.PROVIDERS_BY_ID.get(pid)
+    if provider is None or not provider.AVAILABLE:
+        return None, f"{pid} is not available"
+    if not provider.supports_language(language_code):
+        return None, f"{provider.label(settings)} does not support {language_code}"
+    if pid == "openrouter" and not settings.get("openRouterApiKey"):
+        return None, "no OpenRouter key"
+    return pid, None
+
+
 def select_provider_id(
     settings: dict[str, Any], language_code: str | None
 ) -> str | None:
     """Pick the provider id for *language_code*, or ``None`` for browser voice only.
 
-    The single source of truth for provider routing: a ``ttsProviderByLanguage``
-    entry (exact code, then base code) wins; otherwise ``ttsDefaultProvider``
-    applies if it supports the language. The client never re-implements this;
-    it reads the result from ``effective_providers`` (via ``GET /api/settings``).
-
-    Exposed (no leading underscore) so callers like ``make_audio_generator``
-    can resolve once and avoid re-resolving on every text fragment.
+    The single source of truth for provider routing (see ``resolve_provider``).
+    The client never re-implements this; it reads ``effective_providers`` (via
+    ``GET /api/settings``). Exposed (no leading underscore) so callers like
+    ``make_audio_generator`` can resolve once.
     """
-    if not language_code:
-        return None
-    by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
-    if language_code in by_lang:
-        return by_lang[language_code] or None
-    if "-" in language_code:
-        base_code = language_code.split("-", 1)[0]
-        if base_code in by_lang:
-            return by_lang[base_code] or None
-    return _default_provider_id(settings, language_code)
+    return resolve_provider(settings, language_code)[0]
 
 
-def _default_provider_id(settings: dict[str, Any], language_code: str) -> str | None:
-    """The ``ttsDefaultProvider`` if it can serve *language_code*, else ``None``.
+def resolve_locale(settings: dict[str, Any], code: str) -> str:
+    """The TTS locale for language *code*, hyphen form. The only place it is computed.
 
-    OpenRouter only counts when an OpenRouter key is configured, so enabling TTS
-    without a key never picks a provider that cannot synthesize.
+    The language entry's ``ttsLocale`` override, else the language file's
+    ``ttsLocale``, else the code itself. Anki's ``{{tts}}`` tag derives from this
+    through ``note_types.locale_for_anki``.
     """
-    pid = settings.get("ttsDefaultProvider")
-    if not pid:
-        return None
-    provider = tts_providers.PROVIDERS_BY_ID.get(pid)
-    if provider is None or not provider.AVAILABLE or not provider.supports_language(language_code):
-        return None
-    if pid == "openrouter" and not settings.get("openRouterApiKey"):
-        return None
-    return pid
+    entry = language_entry(settings, code)
+    file_language = languages.file_language(code)
+    locale = (
+        (entry or {}).get("ttsLocale")
+        or (file_language or {}).get("ttsLocale")
+        or code
+    )
+    return str(locale).replace("_", "-")
 
 
-def effective_providers(
-    settings: dict[str, Any], locales: dict[str, str]
-) -> dict[str, dict[str, Any]]:
-    """What TTS will do per language, for the settings summary and the client mirror.
+def effective_providers(settings: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """What TTS will do per language in ``languages[]``, for the settings summary.
 
-    *locales* maps language code -> TTS locale (voice pools are keyed by locale).
-    Returns ``{code: {provider, providerName, voiceCount, source}}`` where
-    ``source`` is ``"language"`` (explicit override), ``"default"`` or ``None``.
-    Built on ``select_provider_id``, so it cannot disagree with synthesis.
+    Returns ``{code: {provider, providerName, voiceCount, reason, locale, sample}}``.
+    Built on ``resolve_provider``, so it cannot disagree with synthesis.
     """
-    by_lang: dict[str, str] = settings.get("ttsProviderByLanguage") or {}
     out: dict[str, dict[str, Any]] = {}
-    for code, locale in locales.items():
-        pid = select_provider_id(settings, code)
+    for entry in settings.get("languages") or []:
+        code = entry.get("code")
+        if not code:
+            continue
+        pid, reason = resolve_provider(settings, code)
         provider = tts_providers.PROVIDERS_BY_ID.get(pid) if pid else None
-        explicit = code in by_lang or code.split("-", 1)[0] in by_lang
+        file_language = languages.file_language(code)
         out[code] = {
             "provider": pid,
             "providerName": provider.label(settings) if provider else None,
-            "voiceCount": len(get_voices(pid, locale, settings)) if pid else 0,
-            "source": None if pid is None else ("language" if explicit else "default"),
+            "voiceCount": len(get_voices(settings, code)) if pid else 0,
+            "reason": reason,
+            "locale": resolve_locale(settings, code),
+            "sample": (file_language or {}).get("ttsSample"),
         }
     return out
 
@@ -101,30 +129,19 @@ def _resolve_provider_id(provider_id: str) -> TtsProvider:
         raise ValueError(f"Unknown TTS provider: {provider_id!r}") from exc
 
 
-def get_voices(
-    provider_id: str, locale: str, settings: dict[str, Any]
-) -> list[str]:
-    """Return the user-configured voice pool for *provider_id* + *locale*.
+def get_voices(settings: dict[str, Any], language_code: str) -> list[str]:
+    """The voice pool configured for *language_code* (its entry's ``tts.voices``).
 
-    Looks up ``ttsVoicesByProviderLanguage[provider_id][locale]``, falling
-    back to the same map keyed by the bare language code (so a `kmr` pool
-    serves `kmr-IQ`). Returns an empty list when nothing is configured —
-    callers either pick a per-provider default or pass ``None``.
+    Empty when nothing is chosen -- callers pass ``None`` and the provider uses
+    its model default. Save-time normalization keeps the pool inside the
+    provider's configured model.
     """
-    by_provider: dict[str, dict[str, list[str]]] = (
-        settings.get("ttsVoicesByProviderLanguage") or {}
-    )
-    by_locale = by_provider.get(provider_id) or {}
-    voices = by_locale.get(locale)
-    if not voices and "-" in locale:
-        voices = by_locale.get(locale.split("-", 1)[0])
-    if not voices:
-        voices = by_locale.get("*")  # pool shared by every language
+    voices = (((language_entry(settings, language_code) or {}).get("tts")) or {}).get("voices")
     return [v for v in (voices or []) if isinstance(v, str) and v.strip()]
 
 
 def pick_voice(
-    provider_id: str, locale: str, settings: dict[str, Any], seed: str = ""
+    settings: dict[str, Any], language_code: str, seed: str = ""
 ) -> str | None:
     """Choose one voice from the configured pool by *seed*, or ``None`` if empty.
 
@@ -134,7 +151,7 @@ def pick_voice(
     pool, and a retry/regeneration of the same note picks the same voice.
     ``audio_filename`` folds the voice into the dedup hash.
     """
-    voices = get_voices(provider_id, locale, settings)
+    voices = get_voices(settings, language_code)
     if not voices:
         return None
     digest = hashlib.sha256(seed.encode("utf-8")).digest()
@@ -155,17 +172,9 @@ def spoken_text(text: str) -> str:
     return _BOLD_RE.sub(r"\1", _CLOZE_RE.sub(r"\1", text)).strip()
 
 
-def resolve_locale(language: dict[str, Any], settings: dict[str, Any]) -> str:
-    """The TTS locale for a language: user override, else the language file's, else its code."""
-    overrides = settings.get("ankiTtsLocaleByLanguage") or {}
-    return overrides.get(language["code"]) or language.get("ttsLocale") or language["code"]
-
-
-def note_voice(
-    provider_id: str, locale: str, settings: dict[str, Any], first_text: str
-) -> str | None:
+def note_voice(settings: dict[str, Any], language_code: str, first_text: str) -> str | None:
     """The one voice a note gets, seeded by its first audio text (word or cloze sentence)."""
-    return pick_voice(provider_id, locale, settings, spoken_text(first_text))
+    return pick_voice(settings, language_code, spoken_text(first_text))
 
 
 # --- Disk cache: the same files card creation stores in Anki's media folder ---
@@ -273,7 +282,7 @@ def synthesize(
             f"No TTS provider configured for language {language_code!r}"
         )
     provider = _resolve_provider_id(pid)
-    voice = pick_voice(pid, locale, settings, text)
+    voice = pick_voice(settings, language_code or "", text)
     return gateway.synthesize_speech(provider, text, locale, settings, voice)
 
 
@@ -310,7 +319,7 @@ def check_available(
     """Probe a provider's availability for the settings 'Test' button.
 
     If *provider_id* is given, check that one specifically. Otherwise resolve
-    via the per-language map.
+    via the language entry.
     """
     if settings is None:
         settings = get_settings()
@@ -328,14 +337,18 @@ def check_available(
 
 
 def list_available_voices(
-    provider_id: str, locale: str, settings: dict[str, Any] | None = None
+    provider_id: str,
+    locale: str,
+    settings: dict[str, Any] | None = None,
+    model: str | None = None,
 ) -> list[dict[str, Any]]:
     """Ask *provider_id* what voices it has for *locale*.
 
     Drives the Settings voice-picker UI: providers with a discovery
     endpoint (Google) return a list of ``{id, displayName, gender,
     category}`` dicts; others return ``[]`` and the UI falls back to the
-    plain text input.
+    plain text input. *model* lists a not-yet-saved model's voices instead of
+    the configured one (``ValueError`` if the provider rejects it).
     """
     if settings is None:
         settings = get_settings()
@@ -343,6 +356,10 @@ def list_available_voices(
         provider = _resolve_provider_id(provider_id)
     except ValueError:
         return []
+    if model:
+        config = dict(settings.get("ttsProviderConfig") or {})
+        config[provider_id] = {**(config.get(provider_id) or {}), "model": model}
+        settings = {**settings, "ttsProviderConfig": config}
     return provider.list_voices(settings, locale)
 
 
@@ -363,7 +380,7 @@ def make_audio_generator(
     """Return a closure that synthesizes + stores audio for a single text fragment.
 
     Resolves the provider once at construction time; the inner closure runs
-    per word + sentence so we don't want it re-walking the per-language map.
+    per word + sentence so we don't want it re-resolving the language entry.
     Each backend supplies its own ``store_fn`` (AnkiConnect HTTP vs direct
     ``mw.col.media.write_data``); the rest of the pipeline is identical.
     Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
@@ -385,7 +402,7 @@ def make_audio_generator(
             return None
         try:
             if not voice_pick:
-                voice_pick.append(note_voice(provider_id, locale, settings, text))
+                voice_pick.append(note_voice(settings, language_code, text))
             spoken = spoken_text(text)
             if not spoken:
                 return None

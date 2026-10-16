@@ -258,3 +258,47 @@ def test_restore_script_roundtrip(tmp_path: Path) -> None:
         check=True,
     )
     assert backup.name in listing.stdout
+
+
+# ---------------------------------------------------------------------------
+# Settings schema v2: languages[]
+# ---------------------------------------------------------------------------
+
+
+def test_v2_migration_builds_languages_from_the_old_shape() -> None:
+    _write_old_settings(
+        defaultDeck="Bangla",
+        deckLanguages={"Bangla": "bn-IN", "Kurdish": "kmr"},
+        targetLanguage="es-MX",
+        customLanguages=[{"code": "tlh", "name": "Klingon"}],
+        ankiTtsLocaleByLanguage={"bn-IN": "bn_BD"},
+        ttsProviderByLanguage={"kmr": "kurdishtts"},
+        ttsProviderConfig={"openrouter": {"model": "elevenlabs/eleven-v4-turbo"}},
+        ttsVoicesByProviderLanguage={
+            "kurdishtts": {"kmr": ["kurmanji_236"]},  # keyed by code, read by locale tr-TR
+            "openrouter": {"bn-BD": ["george", "eve"]},  # "eve" is not an ElevenLabs voice
+        },
+        ttsOpenaiApiKey="plaintext-dead-key",
+    )
+    keyring.set_password("anki-defs", "openRouterApiKey", "or-key")
+    _make_db()
+
+    assert run_startup_migrations() is True
+
+    stored = _stored()
+    assert stored["_settingsSchema"] == 2
+    for gone in settings_migration.V2_REMOVED_SETTINGS:
+        assert gone not in stored
+    by_code = {e["code"]: e for e in stored["languages"]}
+    assert list(by_code) == ["bn-IN", "es-MX", "kmr", "tlh"]  # defaultDeck's language first
+    assert by_code["bn-IN"]["ttsLocale"] == "bn-BD"  # differs from the file's bn-IN
+    assert by_code["bn-IN"]["tts"] == {"provider": "openrouter", "voices": ["george"]}
+    assert "ttsLocale" not in by_code["es-MX"]  # nothing to override
+    assert by_code["kmr"]["tts"] == {"provider": "kurdishtts", "voices": ["kurmanji_236"]}
+    assert by_code["tlh"]["custom"] is True and by_code["tlh"]["name"] == "Klingon"
+    assert keyring.get_password("anki-defs", "openRouterApiKey") == "or-key"  # secrets untouched
+
+    backups = [b for b in _backups() if b.name.startswith("pre-settings-v2-")]
+    assert len(backups) == 1
+    assert "ttsOpenaiApiKey" in (backups[0] / "settings.json").read_text(encoding="utf-8")
+    assert run_startup_migrations() is False  # once

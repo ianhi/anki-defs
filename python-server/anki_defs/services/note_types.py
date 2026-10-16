@@ -63,20 +63,18 @@ def render_note_type(
     card_type: CardType,
     language: dict[str, Any],
     note_type_prefix: str,
-    anki_tts_locale_override: str | None = None,
+    tts_locale: str,
 ) -> dict[str, Any]:
     """Return a concrete, ready-to-create Anki model definition for a language.
 
     The returned dict has keys: ``modelName``, ``fields``, ``css``, ``isCloze``,
     ``templates`` (list of ``{"Name", "Front", "Back"}``).
 
-    ``anki_tts_locale_override`` lets the user pin a different locale for the
-    Anki TTS template tag, e.g. an ``es-MX`` deck whose voices are installed
-    under ``es_US``. Accepts either ``es_US`` or ``es-US`` form.
+    ``tts_locale`` is the language's TTS locale from ``tts.resolve_locale``
+    (e.g. ``es-US`` for ``es-MX``); the Anki ``{{tts}}`` tag derives from it.
     """
     definition = get_note_type_definition(card_type)
     code = language["code"]
-    tts_locale = anki_tts_locale_override or language.get("ttsLocale") or code
     anki_locale = locale_for_anki(tts_locale)
 
     suffix = definition.get("modelNameSuffix", "")

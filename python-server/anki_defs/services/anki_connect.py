@@ -127,8 +127,8 @@ def create_model(
 def ensure_language_models(
     language: dict[str, Any],
     note_type_prefix: str,
+    tts_locale: str,
     card_types: list[CardType] | None = None,
-    anki_tts_locale_override: str | None = None,
 ) -> dict[str, str]:
     """Ensure note types exist in Anki for the given language.
 
@@ -154,7 +154,7 @@ def ensure_language_models(
     # Query Anki once for the full model list, then create whatever's absent.
     existing_models = set(_invoke("modelNames") or [])
     for ct in missing:
-        rendered = render_note_type(ct, language, note_type_prefix, anki_tts_locale_override)
+        rendered = render_note_type(ct, language, note_type_prefix, tts_locale)
         model_name = rendered["modelName"]
         if model_name not in existing_models:
             log.info("Auto-creating Anki note type: %s", model_name)
@@ -176,8 +176,8 @@ def ensure_language_models(
 def check_pending_migrations(
     language: dict[str, Any],
     note_type_prefix: str,
+    tts_locale: str,
     card_types: list[CardType] | None = None,
-    anki_tts_locale_override: str | None = None,
 ) -> list[dict[str, Any]]:
     """Check for note types that need field additions (without modifying anything).
 
@@ -201,7 +201,7 @@ def check_pending_migrations(
     pending: list[dict[str, Any]] = []
 
     for ct in to_check:
-        rendered = render_note_type(ct, language, note_type_prefix, anki_tts_locale_override)
+        rendered = render_note_type(ct, language, note_type_prefix, tts_locale)
         model_name = rendered["modelName"]
         if model_name not in existing_models:
             continue  # New model — will be created, not migrated
@@ -223,9 +223,8 @@ def check_migrations_for_deck(
     settings = get_settings()
     prefix = settings.get("noteTypePrefix", "anki-defs")
     language = ai.get_language_for_deck(deck)
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
-    tts_override = tts_overrides.get(language["code"])
-    return check_pending_migrations(language, prefix, card_types, tts_override)
+    tts_locale = tts.resolve_locale(settings, language["code"])
+    return check_pending_migrations(language, prefix, tts_locale, card_types)
 
 
 def check_template_versions(
@@ -238,7 +237,6 @@ def check_template_versions(
     from .settings import get_settings
 
     settings = get_settings()
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
 
     existing_models = _invoke("modelNames") or []
     prefix_with_dash = note_type_prefix + "-"
@@ -268,9 +266,8 @@ def check_template_versions(
         if language is None:
             continue
 
-        tts_override = tts_overrides.get(lang_code)
         rendered = note_types.render_note_type(
-            card_type, language, note_type_prefix, tts_override
+            card_type, language, note_type_prefix, tts.resolve_locale(settings, lang_code)
         )
 
         # Check fields
@@ -338,7 +335,6 @@ def update_model_templates(
     from .settings import get_settings
 
     settings = get_settings()
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
 
     prefix_with_dash = note_type_prefix + "-"
     remainder = model_name[len(prefix_with_dash):]
@@ -358,9 +354,8 @@ def update_model_templates(
     if language is None:
         raise ValueError(f"Unknown language code: {lang_code}")
 
-    tts_override = tts_overrides.get(lang_code)
     rendered = note_types.render_note_type(
-        card_type, language, note_type_prefix, tts_override
+        card_type, language, note_type_prefix, tts.resolve_locale(settings, lang_code)
     )
 
     # Add missing fields
@@ -502,9 +497,8 @@ def create_card(
     note_type_prefix = settings.get("noteTypePrefix", "anki-defs")
 
     language = ai.get_language_for_deck(deck)
-    tts_overrides = settings.get("ankiTtsLocaleByLanguage") or {}
-    tts_override = tts_overrides.get(language["code"])
-    models = ensure_language_models(language, note_type_prefix, [card_type], tts_override)
+    tts_locale = tts.resolve_locale(settings, language["code"])
+    models = ensure_language_models(language, note_type_prefix, tts_locale, [card_type])
     model_name = models[card_type]
 
     # Fall back to the global vocabCardTemplates default when the caller
@@ -525,7 +519,6 @@ def create_card(
 
     # --- TTS audio injection (best-effort) ---
     if tts.is_enabled(settings):
-        tts_locale = tts.resolve_locale(language, settings)
         generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
         try:
             embed_audio_fields(fields, card_type, word, example, generate_fn)

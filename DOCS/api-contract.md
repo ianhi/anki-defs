@@ -95,7 +95,8 @@ Model names follow the pattern `${noteTypePrefix}-${languageCode}` for vocab,
 with `-cloze` / `-mc-cloze` suffixes for the cloze variants — e.g.
 `anki-defs-bn-IN`, `anki-defs-es-MX-cloze`. `{{LOCALE}}` in the template
 strings is replaced with the Anki-style underscore form (`bn_IN`, `es_MX`)
-taken from the language file's `ttsLocale` field.
+taken from `tts.resolve_locale(settings, code)` (the language entry's `ttsLocale`, else the
+language file's, else the code).
 
 Note creation uses `allowDuplicate: true` so users can add multiple cards for
 the same word with different definitions.
@@ -158,7 +159,7 @@ cache first, so adding the card does not pay again. The cache is capped at 200 M
 `/check` query params:
 
 - `provider` (optional): explicit provider id (`google`, `mms`, `kurdishtts`, `openrouter`).
-  When omitted, resolves via the per-language map → default.
+  When omitted, resolves via the language's `languages[]` entry.
 - `language` (optional): BCP-47 code used for per-language routing and passed to
   the provider's check (some need it for voice discovery).
 
@@ -175,33 +176,30 @@ A `configSchema` field may carry `optionLabels` (display text per select option)
 existing `openRouterApiKey` (no extra secret; `/check` only verifies the key is set,
 no paid probe). Config: `ttsProviderConfig.openrouter.model` (default
 `elevenlabs/eleven-v4-turbo`, voice `sarah`; alternatives `elevenlabs/eleven-v4`,
-`x-ai/grok-voice-tts-1.0`). `/voices` and `/speak`'s `voice` apply to the configured model only. Models, voices and per-character prices come from
+`x-ai/grok-voice-tts-1.0`). `/speak`'s `voice` applies to the configured model only; `/voices` takes an
+optional `model` query param (OpenRouter) so the picker can list a not-yet-saved draft model's voices
+(400 `{error}` for an unknown model). Models, voices and per-character prices come from
 `shared/data/tts-models.json`. `/voices` lists the configured model's voices (with
 `isDefault` on the model default); a voice that does not belong to it is rejected before any
 request. Opt-in via `ttsEnabled`.
 
-**Voice pool and rotation.** `ttsVoicesByProviderLanguage[provider][language]` is a list
-of voices (the pool; empty = model default, `sarah` for ElevenLabs). Each note gets one
-voice: `sha256(first audio text of the note) % len(pool)` (the word, or the cloze
-sentence), and all of that note's audio fields reuse it. No randomness, so a retry of
-the same note picks the same voice. A pool entry the configured model does not list
-falls back to the model's default voice with a logged warning.
+**Voice pool and rotation.** `languages[i].tts.voices` is the pool (empty = model default, `sarah` for
+ElevenLabs). Each note gets one voice: `sha256(first audio text of the note) % len(pool)` (the word, or
+the cloze sentence), and all of that note's audio fields reuse it. No randomness, so a retry of the same
+note picks the same voice. Every save filters each pool to `provider.allowed_voices(settings)` under the
+post-save `ttsProviderConfig`, so changing a model prunes stale voices (providers without a static list,
+Google and kurdishtts, are left as-is).
 
-**Provider routing.** At synth time the dispatcher picks a provider via:
-
-1. `settings.ttsProviderByLanguage[<language code>]` — exact match
-2. `settings.ttsProviderByLanguage[<base code>]` — region fallback (`es-MX` → `es`)
-3. `settings.ttsDefaultProvider` (default `"openrouter"`; `""` = none) — only if that provider is
-   available and supports the language, and, for `openrouter`, an OpenRouter key is set.
-4. Otherwise no provider: browser voice only.
-
-This is implemented once, in `services/tts.select_provider_id`. `GET`/`PUT /api/settings`
-also return a read-only `_ttsEffective: {<code>: {provider, providerName, voiceCount, source,
-locale, sample}}` for every known/used language, built from that same function; the client
-(`hasServerTts`, the Settings "What will play" list) reads it instead of re-deriving the rule.
-`PUT` ignores `_ttsEffective`. A voice pool under the key `"*"` in
-`ttsVoicesByProviderLanguage[provider]` serves every language without its own pool
-(OpenRouter voices are multilingual).
+**Provider routing.** A language uses exactly its `languages[i].tts.provider` (entry found by exact code,
+then base code: `es-MX` -> `es`); `null` means browser voice only. There is no fallback to another provider.
+If the chosen provider is unusable (unknown, no OpenRouter key, language unsupported) the result is also
+"browser voice" and `_ttsEffective` says why. `ttsDefaultProvider` only seeds the provider of a newly
+added language. Implemented once, in `services/tts.resolve_provider` / `select_provider_id`.
+`GET`/`PUT /api/settings` also return a read-only
+`_ttsEffective: {<code>: {provider, providerName, voiceCount, reason, locale, sample}}`, one entry per
+`languages[]` entry and built from that same function. `reason` is `null` when audio will play, else a
+short sentence ("no provider set", "no OpenRouter key", "Kurdish TTS does not support bn-IN"). `locale` is
+`tts.resolve_locale`; `sample` is the language file's `ttsSample` (or null). `PUT` ignores `_ttsEffective`.
 
 ### Session Routes (`/api/session`)
 
@@ -435,24 +433,49 @@ Settings include language and auto-created note-type configuration:
 {
   "openRouterModel": "google/gemini-3.8-flash",
   "openRouterVisionModel": "google/gemini-3.8-flash",
-  "targetLanguage": "bn-IN",
-  "deckLanguages": { "Spanish": "es-MX", "Languages::Hindi": "hi" },
-  "customLanguages": [{ "code": "tl", "name": "Tagalog" }],
+  "defaultDeck": "Bangla",
+  "deckLanguages": { "Bangla": "bn-IN", "Spanish": "es-MX" },
+  "languages": [
+    { "code": "bn-IN", "tts": { "provider": "openrouter", "voices": ["george"] } },
+    { "code": "es-MX", "ttsLocale": "es-US", "tts": { "provider": null, "voices": [] } },
+    { "code": "tl", "name": "Tagalog", "custom": true, "tts": { "provider": null, "voices": [] } }
+  ],
   "defaultCardTypes": ["vocab"],
-  "vocabCardTemplates": {
-    "recognition": true,
-    "production": false,
-    "listening": true
-  },
+  "vocabCardTemplates": { "recognition": true, "production": false, "listening": true },
   "noteTypePrefix": "anki-defs",
   ...
 }
 ```
 
+`languages[]` ("Languages I study", ordered) is the root of language/TTS configuration: `code` (BCP-47),
+`name` + `custom: true` only for a language without a `shared/languages` file, optional `ttsLocale`
+override (hyphen form; effective locale = `ttsLocale` ?? language file `ttsLocale` ?? code), and
+`tts: {provider: TtsProviderId | null, voices: string[]}`. `deckLanguages` (deck -> code) values must be
+`languages[].code`s. `targetLanguage`, `customLanguages`, `ankiTtsLocaleByLanguage`,
+`ttsProviderByLanguage`, `ttsVoicesByProviderLanguage` and `ttsOpenaiApiKey` no longer exist.
+
+**Save-time normalization** (`settings_base.normalize_languages`, run by both backends on every save):
+`deckLanguages` values missing from `languages` are appended (provider = `ttsDefaultProvider`); duplicate
+codes collapse; `ttsLocale` `_` becomes `-`; voices are filtered as described under TTS routes.
+**Primary language** (replaces `targetLanguage`): the language of `defaultDeck`, else `languages[0].code`,
+else `bn-IN` (`ai.primary_language_code`). `_settingsSchema: 2` is a server-owned marker (never returned
+or accepted by `/api/settings`).
+
+**Settings schema v2 migration** (`settings_migration.migrate_settings_v2`, part of the shared startup
+path in `settings_migration.run_startup_migrations`, which both backends' `run_startup_migrations` call;
+order: provider removal, legacy renames, v2). Skipped when `_settingsSchema >= 2` or when the store has no
+legacy key and no `deckLanguages` (fresh install). Otherwise it backs up to
+`backups/pre-settings-v2-<timestamp>/` (skipping the migration if that fails), seeds `languages` from the
+language of `defaultDeck`, `targetLanguage`, `deckLanguages` values, `customLanguages` and
+`ttsProviderByLanguage` keys naming a known language, then per language: `ttsLocale` only if the old
+override differed from the file default; `tts.provider` as the old rules resolved it; `tts.voices` from the
+old pool (by effective locale, its base, the code, its base, then `"*"`) filtered to the configured model.
+It drops the removed keys. Keyring secrets are never touched.
+
 The legacy fields `defaultModel`, `fieldMapping`, `clozeNoteType`,
 `clozeFieldMapping`, `mcClozeNoteType`, and `mcClozeFieldMapping` are gone:
-on-disk settings are stripped of them when loaded (see `_migrate_settings`
-in `settings_base.py`), and the client never sends model names or field
+stored settings are stripped of them at startup (`settings_migration.migrate_legacy_renames`,
+run by both backends), and the client never sends model names or field
 maps to the server anymore.
 
 **AI provider settings (OpenRouter only).** `aiProvider`, `claudeApiKey`,
@@ -484,14 +507,18 @@ back stored settings, stop the server and run
 (it saves the files it replaces under `backups/pre-restore-<timestamp>/`).
 
 Language resolution for a deck walks the `::` hierarchy (e.g. `A::B::C` checks
-`A::B::C`, then `A::B`, then `A`) before falling back to `targetLanguage`.
-Languages can come from `shared/languages/*.json` files, `customLanguages`
-setting, or be auto-generated from the language code.
+`A::B::C`, then `A::B`, then `A`) before falling back to the primary language.
+Languages can come from `shared/languages/*.json` files, custom `languages[]` entries,
+or be auto-generated from the language code.
 
-`GET /api/anki/languages` returns the list of file-backed languages:
+`GET /api/anki/languages` returns the list of file-backed languages (`ttsLocale` is the file's default, `code` if the file has none):
 
 ```json
-{ "languages": [{ "code": "bn-IN", "name": "Bangla (India)", "nativeName": "বাংলা" }] }
+{
+  "languages": [
+    { "code": "bn-IN", "name": "Bangla (India)", "nativeName": "বাংলা", "script": "bengali", "ttsLocale": "bn-IN" }
+  ]
+}
 ```
 
 Regional codes (e.g. `es-MX`) fall back to the bare language (`es`) if no

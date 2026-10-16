@@ -51,7 +51,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     ai.reload_prompts()
                 settings = get_settings()
-                target_deck = deck or settings.get("defaultDeck", "Bangla")
+                target_deck = deck or settings["defaultDeck"]
                 language = ai.get_language_for_deck(target_deck)
                 prompts = ai.get_system_prompts(
                     settings.get("showTransliteration", False), language
@@ -94,7 +94,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": "word, sentence, and definition are required"}
 
         try:
-            target_deck = rq_deck or get_settings().get("defaultDeck", "Bangla")
+            target_deck = rq_deck or get_settings()["defaultDeck"]
             distractors = ai.generate_distractors(
                 word, sentence, definition, ai.get_language_for_deck(target_deck)
             )
@@ -123,7 +123,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         try:
             settings = get_settings()
-            target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
+            target_deck = rq_deck or settings["defaultDeck"]
             language = ai.get_language_for_deck(target_deck)
             lemmas, usage = ai.lemmatize_batch(forms, language)
             return {"lemmas": lemmas, "usage": usage}
@@ -149,7 +149,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         try:
             settings = get_settings()
-            target_deck = rq_deck or settings.get("defaultDeck", "Bangla")
+            target_deck = rq_deck or settings["defaultDeck"]
             language = ai.get_language_for_deck(target_deck)
             prompt = ai.get_relemmatize_prompt(word, sentence, language)
             resp = ai.get_completion(prompt, word, purpose="relemmatize")

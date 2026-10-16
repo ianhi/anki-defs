@@ -114,7 +114,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             _save_dev_image(image_base64, mime_type)
 
         language = ai.get_language_for_deck(
-            deck or get_settings().get("defaultDeck", "Bangla")
+            deck or get_settings()["defaultDeck"]
         )
         try:
             result = ai.get_vision_extraction(
@@ -209,7 +209,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             ai.reload_prompts()
 
         settings = get_settings()
-        target_deck = deck or settings.get("defaultDeck", "Bangla")
+        target_deck = deck or settings["defaultDeck"]
         language = ai.get_language_for_deck(target_deck)
         transliteration = settings.get("showTransliteration", False)
 
@@ -337,7 +337,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     ai.reload_prompts()
                 settings = get_settings()
-                target_deck = deck or settings.get("defaultDeck", "Bangla")
+                target_deck = deck or settings["defaultDeck"]
                 language = ai.get_language_for_deck(target_deck)
                 transliteration = settings.get(
                     "showTransliteration", False

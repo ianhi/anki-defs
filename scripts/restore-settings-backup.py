@@ -2,8 +2,9 @@
 """Restore settings.json and session.db from a pre-migration backup.
 
 The server (and the add-on) back up the settings file and the session DB to
-``<config dir>/backups/pre-openrouter-<timestamp>/`` before the one-time
-migration off the Gemini/Claude providers. This script copies a chosen backup
+``<config dir>/backups/pre-openrouter-<timestamp>/`` (migration off the
+Gemini/Claude providers) or ``pre-settings-v2-<timestamp>/`` (the languages-list
+settings migration) before each one-time migration. This script copies a chosen backup
 back over the live files. The files being replaced are first saved to
 ``<config dir>/backups/pre-restore-<timestamp>/`` so a restore is itself
 undoable.
@@ -36,6 +37,7 @@ import time
 from pathlib import Path
 
 FILES = ("settings.json", "session.db")
+PREFIXES = ("pre-openrouter-", "pre-settings-v2-")
 DEFAULT_CONFIG_DIR = Path.home() / ".config" / "anki-defs"
 
 
@@ -44,7 +46,8 @@ def _backups(config_dir: Path) -> list[Path]:
     if not root.is_dir():
         return []
     return sorted(
-        p for p in root.iterdir() if p.is_dir() and p.name.startswith("pre-openrouter-")
+        (p for p in root.iterdir() if p.is_dir() and p.name.startswith(PREFIXES)),
+        key=lambda p: p.stat().st_mtime,
     )
 
 

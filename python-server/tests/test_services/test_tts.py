@@ -61,46 +61,77 @@ def fake_registry(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeProvider]:
     return by_id
 
 
+def _langs(**providers: str | None) -> dict[str, Any]:
+    """Settings with one `languages` entry per `code=provider` (underscores read as dashes)."""
+    return {
+        "languages": [
+            {"code": code.replace("_", "-"), "tts": {"provider": pid, "voices": []}}
+            for code, pid in providers.items()
+        ]
+    }
+
+
 # ---------------------------------------------------------------------------
-# _select_provider_id
+# select_provider_id / resolve_provider: exactly what the language entry says
 # ---------------------------------------------------------------------------
 
 
-def test_select_provider_explicit_per_language() -> None:
-    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
-    assert tts.select_provider_id(settings, "kmr") == "fake"
-
-
-@pytest.mark.parametrize(
-    "settings,language",
-    [
-        ({"ttsProviderByLanguage": {"kmr": "fake"}}, "es-MX"),  # unmapped: no global default
-        ({"ttsProviderByLanguage": {"kmr": "fake"}}, None),
-        ({}, "kmr"),
-    ],
-)
-def test_select_provider_returns_none(settings: dict[str, Any], language: str | None) -> None:
-    assert tts.select_provider_id(settings, language) is None
-
-
-def test_select_provider_strips_region_subtag() -> None:
-    """es-MX should match an explicit `es` mapping when es-MX itself isn't listed."""
-    settings = {"ttsProviderByLanguage": {"es": "fake"}}
-    assert tts.select_provider_id(settings, "es-MX") == "fake"
-
-
-def test_default_provider_covers_unmapped_languages_and_overrides_win(
+def test_select_provider_reads_the_language_entry(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
-    settings = {"ttsDefaultProvider": "wild", "ttsProviderByLanguage": {"kmr": "fake"}}
-    assert tts.select_provider_id(settings, "bn-IN") == "wild"  # no entry: default
-    assert tts.select_provider_id(settings, "kmr") == "fake"  # override beats default
-    # The default must support the language: "fake" only serves kmr/es.
-    assert tts.select_provider_id({"ttsDefaultProvider": "fake"}, "bn-IN") is None
-    # The client-facing summary comes from the same resolution.
-    eff = tts.effective_providers(settings, {"bn-IN": "bn-IN", "kmr": "tr-TR"})
-    assert eff["bn-IN"]["provider"] == "wild" and eff["bn-IN"]["source"] == "default"
-    assert eff["kmr"]["provider"] == "fake" and eff["kmr"]["source"] == "language"
+    settings = _langs(kmr="fake", es="fake", bn_IN=None)
+    assert tts.select_provider_id(settings, "kmr") == "fake"
+    assert tts.select_provider_id(settings, "es-MX") == "fake"  # base-code entry serves a region
+    assert tts.select_provider_id(settings, "bn-IN") is None  # null = browser voice
+    assert tts.select_provider_id(settings, "ja") is None  # not in languages[]: no fallback
+    assert tts.select_provider_id(settings, None) is None
+
+
+def test_unavailable_provider_gives_none_and_a_reason(
+    fake_registry: dict[str, FakeProvider],
+) -> None:
+    # "fake" only serves kmr/es; "nope" is not a registered provider.
+    reason = tts.resolve_provider(_langs(bn_IN="fake"), "bn-IN")[1]
+    assert reason == "Fake Provider does not support bn-IN"
+    assert tts.resolve_provider(_langs(bn_IN="nope"), "bn-IN") == (None, "nope is not available")
+    assert tts.resolve_provider(_langs(kmr=None), "kmr") == (None, "no provider set")
+
+
+def test_openrouter_needs_a_key() -> None:
+    settings = _langs(bn_IN="openrouter")
+    assert tts.resolve_provider(settings, "bn-IN") == (None, "no OpenRouter key")
+    assert tts.select_provider_id({**settings, "openRouterApiKey": "k"}, "bn-IN") == "openrouter"
+
+
+def test_effective_providers_is_keyed_by_languages_only(
+    fake_registry: dict[str, FakeProvider],
+) -> None:
+    settings = _langs(kmr="fake", bn_IN="nope")
+    settings["languages"][0]["tts"]["voices"] = ["a", "b"]
+    eff = tts.effective_providers(settings)
+    assert set(eff) == {"kmr", "bn-IN"}
+    assert eff["kmr"]["provider"] == "fake" and eff["kmr"]["voiceCount"] == 2
+    assert eff["kmr"]["locale"] == "tr-TR" and eff["kmr"]["sample"]
+    assert eff["bn-IN"]["provider"] is None and eff["bn-IN"]["reason"] == "nope is not available"
+
+
+# ---------------------------------------------------------------------------
+# resolve_locale: the single source
+# ---------------------------------------------------------------------------
+
+
+def test_resolve_locale_override_then_file_then_code() -> None:
+    assert tts.resolve_locale({}, "kmr") == "tr-TR"  # language file
+    assert tts.resolve_locale({}, "xx-YY") == "xx-YY"  # custom/unknown: the code
+    override = {"languages": [{"code": "kmr", "ttsLocale": "ku_TR"}]}
+    assert tts.resolve_locale(override, "kmr") == "ku-TR"  # entry wins, hyphenated
+
+
+def test_anki_tag_derives_from_resolve_locale() -> None:
+    from anki_defs.services.note_types import locale_for_anki
+
+    settings = {"languages": [{"code": "es-MX", "ttsLocale": "es-US"}]}
+    assert locale_for_anki(tts.resolve_locale(settings, "es-MX")) == "es_US"
 
 
 # ---------------------------------------------------------------------------
@@ -108,12 +139,11 @@ def test_default_provider_covers_unmapped_languages_and_overrides_win(
 # ---------------------------------------------------------------------------
 
 
-def test_synthesize_routes_to_per_language_provider(
+def test_synthesize_routes_to_the_language_provider(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
     fake = fake_registry["fake"]
-    settings = {"ttsProviderByLanguage": {"kmr": "fake"}}
-    out = tts.synthesize("silav", "tr-TR", settings, language_code="kmr")
+    out = tts.synthesize("silav", "tr-TR", _langs(kmr="fake"), language_code="kmr")
     assert out == b"FAKE_MP3"
     assert fake.calls == [("silav", "tr-TR", None)]
 
@@ -121,17 +151,8 @@ def test_synthesize_routes_to_per_language_provider(
 def test_synthesize_raises_when_no_provider_configured(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
-    settings = {"ttsProviderByLanguage": {}}
     with pytest.raises(ValueError, match="No TTS provider configured"):
-        tts.synthesize("hola", "es-MX", settings, language_code="es-MX")
-
-
-def test_synthesize_raises_for_unknown_provider_id(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    settings = {"ttsProviderByLanguage": {"en": "nope"}}
-    with pytest.raises(ValueError, match="Unknown TTS provider: 'nope'"):
-        tts.synthesize("x", "en", settings, language_code="en")
+        tts.synthesize("hola", "es-MX", _langs(kmr="fake"), language_code="es-MX")
 
 
 # ---------------------------------------------------------------------------
@@ -143,10 +164,8 @@ def test_audio_filename_includes_provider_id(
     fake_registry: dict[str, FakeProvider],
 ) -> None:
     """Switching provider should change the filename so cached audio doesn't get reused."""
-    settings_a = {"ttsProviderByLanguage": {"kmr": "fake"}}
-    settings_b = {"ttsProviderByLanguage": {"kmr": "wild"}}
-    name_a = tts.audio_filename("silav", "tr-TR", settings_a, language_code="kmr")
-    name_b = tts.audio_filename("silav", "tr-TR", settings_b, language_code="kmr")
+    name_a = tts.audio_filename("silav", "tr-TR", _langs(kmr="fake"), language_code="kmr")
+    name_b = tts.audio_filename("silav", "tr-TR", _langs(kmr="wild"), language_code="kmr")
     assert name_a is not None and name_b is not None
     assert name_a != name_b
     assert name_a.startswith("anki-defs-") and name_a.endswith(".mp3")
@@ -189,35 +208,25 @@ def test_supports_language() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _pool(*voices: str) -> dict[str, Any]:
+    tts_cfg = {"provider": "openrouter", "voices": list(voices)}
+    return {"languages": [{"code": "bn-IN", "tts": tts_cfg}]}
+
+
 def test_pick_voice_returns_none_when_pool_empty() -> None:
-    assert tts.pick_voice("kurdishtts", "kmr", {}) is None
-
-
-def test_pick_voice_returns_only_voice_when_pool_has_one() -> None:
-    settings = {
-        "ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["kurmanji_236"]}}
-    }
-    assert tts.pick_voice("kurdishtts", "kmr", settings) == "kurmanji_236"
-
-
-def test_pick_voice_falls_back_to_base_locale() -> None:
-    """A `kmr` pool should serve `kmr-IQ` (region subtag fallback)."""
-    settings = {"ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["kurmanji_3"]}}}
-    assert tts.pick_voice("kurdishtts", "kmr-IQ", settings) == "kurmanji_3"
+    assert tts.pick_voice({}, "bn-IN") is None
+    assert tts.pick_voice(_pool(), "bn-IN") is None
 
 
 def test_pick_voice_is_deterministic_per_note_and_rotates() -> None:
-    settings = {"ttsVoicesByProviderLanguage": {"openrouter": {"bn": ["a", "b"]}}}
-    pick = lambda text: tts.pick_voice("openrouter", "bn-IN", settings, text)  # noqa: E731
+    settings = _pool("a", "b")
+    pick = lambda text: tts.pick_voice(settings, "bn-IN", text)  # noqa: E731
     assert pick("বাড়ি") == pick("বাড়ি")
     assert {pick(w) for w in ("বাড়ি", "জল", "ভাত", "নদী", "আকাশ", "মাছ")} == {"a", "b"}
 
 
 def test_get_voices_filters_blanks() -> None:
-    settings = {
-        "ttsVoicesByProviderLanguage": {"kurdishtts": {"kmr": ["", " ", "kurmanji_1"]}}
-    }
-    assert tts.get_voices("kurdishtts", "kmr", settings) == ["kurmanji_1"]
+    assert tts.get_voices(_pool("", " ", "eve"), "bn-IN") == ["eve"]
 
 
 def test_list_available_voices_returns_empty_for_unknown_provider() -> None:
