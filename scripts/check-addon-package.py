@@ -3,7 +3,8 @@
 
 Usage: check-addon-package.py path/to/anki-defs.ankiaddon
 Exit status 1 (with a message on stderr) if the archive would ship Anki's
-``meta.json`` (may hold API keys), anything under ``user_files/`` (session
+``meta.json`` (may hold API keys), the ``.dev-install`` marker (enables the
+dev-only reload route), anything under ``user_files/`` (session
 database, backups), or lacks ``_vendor/bottle.py`` (the add-on imports it).
 """
 
@@ -18,6 +19,8 @@ def problems(names: list[str]) -> list[str]:
     for name in names:
         if name == "meta.json" or name.endswith("/meta.json"):
             found.append(f"contains {name} (user config, may hold secrets)")
+        elif name == ".dev-install":
+            found.append("contains .dev-install (would enable the dev reload route)")
         elif name.startswith("user_files/") or "/user_files/" in name:
             found.append(f"contains {name} (user data)")
     if "_vendor/bottle.py" not in names:

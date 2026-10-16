@@ -16,6 +16,7 @@ if os.path.isdir(_vendor_dir) and _vendor_dir not in sys.path:
     sys.path.insert(0, _vendor_dir)
 
 # D-Bus fix and keyring probe run at import time in settings_base
+from anki_defs import dev_reload  # noqa: E402
 from aqt import gui_hooks, mw  # noqa: E402
 from aqt.qt import QAction, qconnect  # noqa: E402
 
@@ -26,6 +27,15 @@ class AnkiDefsAddon:
     def __init__(self):
         self._server = None
         self._thread = None
+        # Dev installs only (marker file written by scripts/install-dev.sh).
+        self._reloader = None
+        if dev_reload.is_dev_install():
+            self._reloader = dev_reload.DevReloader(
+                stop_server=self.stop_server,
+                start_server=self.start_server,
+                get_port=self._port,
+                run_on_main=lambda fn: mw.taskman.run_on_main(fn),
+            )
 
     def _get_token(self):
         """Return the current API token (called per-request by auth hook)."""
@@ -35,6 +45,28 @@ class AnkiDefsAddon:
 
     def on_profile_loaded(self):
         """Called when user profile is loaded (collection available)."""
+        try:
+            self.start_server()
+        except OSError as e:
+            from aqt.utils import showWarning
+
+            showWarning(
+                f"anki-defs: Could not start server on port {self._port()}: {e}\n"
+                "Check if another instance is running."
+            )
+            self._server = None
+            self._thread = None
+
+    def _port(self):
+        config = mw.addonManager.getConfig(__name__) or {}
+        return config.get("port", PORT)
+
+    def start_server(self):
+        """Build the app and start serving. Raises OSError if the port is taken.
+
+        Re-runnable (the dev hot reload calls it again after purging the
+        ``anki_defs.*`` modules), so everything here must be idempotent.
+        """
         from anki_defs._services import api_token, log_redaction, secure_files
         from anki_defs._services.request_guard import bind_host
         from anki_defs.config import CONFIG_DIR, DB_FILE
@@ -51,10 +83,11 @@ class AnkiDefsAddon:
             private_dirs=[CONFIG_DIR / "backups"],
         )
         api_token.ensure_token()
-        config = mw.addonManager.getConfig(__name__) or {}
-        port = config.get("port", PORT)
+        port = self._port()
 
         configure_auth(self._get_token)
+        if self._reloader is not None:
+            dev_reload.register_routes(app, self._reloader)
         register_routes()
 
         from socketserver import ThreadingMixIn
@@ -98,34 +131,30 @@ class AnkiDefsAddon:
         class ThreadedWSGIServer(ThreadingMixIn, WSGIServer):
             daemon_threads = True
 
-        try:
-            self._server = make_server(
-                bind_host(), port, app,
-                server_class=ThreadedWSGIServer,
-                handler_class=QuietHandler,
-            )
-        except OSError as e:
-            from aqt.utils import showWarning
-
-            showWarning(
-                f"anki-defs: Could not start server on port {port}: {e}\n"
-                "Check if another instance is running."
-            )
-            self._server = None
-            return
-
+        self._server = make_server(
+            bind_host(), port, app,
+            server_class=ThreadedWSGIServer,
+            handler_class=QuietHandler,
+        )
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             daemon=True,
         )
         self._thread.start()
 
-    def on_profile_will_close(self):
-        """Cleanup before profile close."""
+    def stop_server(self):
         if self._server:
-            self._server.shutdown()
+            if self._thread and self._thread.is_alive():
+                self._server.shutdown()
+            self._server.server_close()
             self._server = None
         self._thread = None
+
+    def on_profile_will_close(self):
+        """Cleanup before profile close."""
+        if self._reloader is not None:
+            self._reloader.stop_fallback()
+        self.stop_server()
 
     def open_browser(self):
         config = mw.addonManager.getConfig(__name__) or {}
