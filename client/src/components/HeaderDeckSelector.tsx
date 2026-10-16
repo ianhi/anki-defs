@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, type RefObject } from 'react';
-import { useDecks, useAnkiStatus } from '@/hooks/useAnki';
+import { useDecks, useAnkiStatus, useAuthDenied } from '@/hooks/useAnki';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { ChevronDown, Database, AlertCircle, Check, X, Search } from 'lucide-react';
 import { Button } from './ui/Button';
@@ -89,6 +89,7 @@ export function HeaderDeckSelector() {
   const setDeckLanguage = useSettingsStore((s) => s.setDeckLanguage);
   const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
   const { data: connected } = useAnkiStatus();
+  const authDenied = useAuthDenied();
   const { data: decks, isLoading, refetch } = useDecks();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -127,6 +128,18 @@ export function HeaderDeckSelector() {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
+
+  if (authDenied) {
+    return (
+      <div
+        className="flex items-center gap-2 text-sm text-red-500 font-medium"
+        title="The server rejected this device (HTTP 401). See the banner above."
+      >
+        <AlertCircle className="h-4 w-4" />
+        <span className="hidden sm:inline">Not authorized</span>
+      </div>
+    );
+  }
 
   if (!connected) {
     return (

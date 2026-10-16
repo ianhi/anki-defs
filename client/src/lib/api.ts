@@ -50,6 +50,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Did the server reject this device (missing/invalid API token)? */
+export function isUnauthorizedError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
 /** Is `value` the payload of `AICircuitTripped.to_notice()`? */
 function isCircuitNotice(value: unknown): value is CircuitNotice {
   return (

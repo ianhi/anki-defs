@@ -1,13 +1,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ankiApi, languageApi } from '@/lib/api';
+import { ankiApi, isUnauthorizedError, languageApi } from '@/lib/api';
 import type { CreateNoteRequest } from 'shared';
 
 export function useAnkiStatus() {
   return useQuery({
     queryKey: ['anki', 'status'],
     queryFn: ankiApi.getStatus,
-    refetchInterval: 10000, // Check every 10 seconds
+    refetchInterval: (query) => (isUnauthorizedError(query.state.error) ? false : 10000),
+    retry: (count, err) => !isUnauthorizedError(err) && count < 1, // a 401 never fixes itself
   });
+}
+
+/** True when the server answered 401: the device is unauthorized, not Anki disconnected. */
+export function useAuthDenied() {
+  return isUnauthorizedError(useAnkiStatus().error);
 }
 
 export function useDecks() {
