@@ -75,7 +75,12 @@ class AnkiDefsAddon:
         from .server.app import app, configure_auth
         from .services.settings_service import run_startup_migrations
 
-        log_redaction.install_for_namespace("anki_defs", log_file=CONFIG_DIR / "anki_defs.log")
+        # Owner-only, except on the dev install where the other dev user reads it.
+        log_redaction.install_for_namespace(
+            "anki_defs",
+            log_file=CONFIG_DIR / "anki_defs.log",
+            file_mode=0o644 if dev_reload.is_dev_install() else 0o600,
+        )
         run_startup_migrations()
         secure_files.sweep(
             files=[Path(__file__).resolve().parent / "meta.json"],
