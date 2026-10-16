@@ -272,9 +272,26 @@ export interface AnkiNote {
 // Settings types
 export type CardType = 'vocab' | 'cloze' | 'mcCloze';
 
-export interface CustomLanguage {
+// One language the user studies ("Languages I study"). Ordered in Settings.languages;
+// languages[0] is the primary. TTS provider, voices and locale all live here.
+export interface LanguageEntry {
+  /** BCP-47 code, e.g. 'bn-IN'. File-backed (shared/languages) or custom. */
   code: string;
-  name: string;
+  /** Display name; required only when `custom`. */
+  name?: string;
+  /** True = no shared/languages file; generic prompts. */
+  custom?: boolean;
+  /**
+   * Locale override, hyphen form ('es-US'). Effective locale =
+   * ttsLocale ?? languageFile.ttsLocale ?? code. Drives Anki's {{tts}} tag and voice lists.
+   */
+  ttsLocale?: string;
+  tts: {
+    /** null = browser voice only. What this language uses is exactly this (no runtime fallback). */
+    provider: TtsProviderId | null;
+    /** All belong to the provider's configured model; [] = model default voice. */
+    voices: string[];
+  };
 }
 
 // Per-card-template gates for the vocab note type. Populating only the
@@ -305,41 +322,30 @@ export interface Settings {
   // this only governs the deck side. Enable for decks with inflected headwords.
   aiDeckLemmatization: boolean;
   // Per-deck language settings
-  deckLanguages: Record<string, string>; // Maps deck names to language codes
-  customLanguages: CustomLanguage[]; // User-defined languages without .json files
+  deckLanguages: Record<string, string>; // Deck name -> language code (a languages[].code)
+  // "Languages I study": the root of per-language settings (locale, TTS provider, voices).
+  // The server appends any deckLanguages value missing here on save.
+  languages: LanguageEntry[];
   // Card type defaults
   defaultCardTypes: CardType[];
   vocabCardTemplates: VocabCardTemplates;
-  targetLanguage: string;
   // Note type prefix used when auto-creating language-specific note types
   // (e.g. `${noteTypePrefix}-es-MX`, `${noteTypePrefix}-es-MX-cloze`)
   noteTypePrefix: string;
-  // Override the locale used in Anki's `{{tts X:Field}}` template tag, per
-  // language code. Useful when the user has voices installed for a different
-  // region (e.g. Spanish deck tagged `es-MX` but only `es_US` voices installed).
-  // Keyed by the language code (e.g. `es-MX`); value is the locale Anki should
-  // ask for (e.g. `es_US`). When unset, the language file's `ttsLocale` is used.
-  ankiTtsLocaleByLanguage: Record<string, string>;
   // Embedded TTS audio: master toggle for generating MP3 audio at card creation time.
   ttsEnabled: boolean;
-  // Provider for every language without a per-language entry. '' = none (browser
-  // voice only). Applies only if the provider supports the language; 'openrouter'
-  // additionally needs an OpenRouter key.
+  // Provider given to a newly added language ('' = none). Not a runtime fallback: what a
+  // language uses is exactly its `languages[].tts.provider`.
   ttsDefaultProvider: TtsProviderId | '';
-  // Per-language overrides, keyed by BCP-47 code (e.g. { kmr: 'kurdishtts' }).
-  // Exact code, then base code, wins over ttsDefaultProvider.
-  ttsProviderByLanguage: Record<string, TtsProviderId>;
   // Server-computed (read-only, never sent back): what TTS will actually do per
-  // language, from the same resolution synthesis uses. Present on GET/PUT /api/settings.
+  // language (keyed by languages[].code), from the same resolution synthesis uses.
+  // Present on GET/PUT /api/settings.
   _ttsEffective?: Record<string, TtsEffective>;
-  // Non-secret per-provider config blob, keyed by provider id. Each provider
+  // Server-owned settings schema version (never sent back).
+  _settingsSchema?: number;
+  // Non-secret per-provider config blob (one model/config per provider), keyed by provider id. Each provider
   // declares its own schema via `/api/tts/providers`.
   ttsProviderConfig: Partial<Record<TtsProviderId, Record<string, unknown>>>;
-  // Voice pool per (provider, language). The dispatcher picks one at random
-  // per call so cards get variety. Empty / missing means "let the provider
-  // pick its default voice". Shape:
-  //   { kurdishtts: { kmr: ['kurmanji_236', 'kurmanji_3'], ckb: ['sorani_1'] } }
-  ttsVoicesByProviderLanguage: Partial<Record<TtsProviderId, Record<string, string[]>>>;
   // Provider-specific API keys (kept top-level so they round-trip through the
   // existing keyring path). Empty when the provider isn't configured.
   kurdishttsApiKey: string;
@@ -361,6 +367,7 @@ export type CardDataField = (typeof CARD_DATA_FIELDS)[number];
 // Model registry. Source of truth: shared/data/models.json (also read by the
 // Python backends). Pricing is USD per million tokens; `null` means unpriced.
 import modelRegistry from './data/models.json' with { type: 'json' };
+import defaultSettings from './defaults/settings.json' with { type: 'json' };
 
 export type ModelCapability = 'text' | 'json' | 'vision';
 
@@ -376,37 +383,9 @@ export const MODEL_REGISTRY = modelRegistry.models as ModelInfo[];
 export const DEFAULT_TEXT_MODEL: string = modelRegistry.defaults.text;
 export const DEFAULT_VISION_MODEL: string = modelRegistry.defaults.vision;
 
-export const DEFAULT_SETTINGS: Settings = {
-  showTransliteration: false,
-  leftHanded: false,
-  openRouterApiKey: '',
-  openRouterModel: DEFAULT_TEXT_MODEL,
-  openRouterVisionModel: DEFAULT_VISION_MODEL,
-  defaultDeck: 'Bangla',
-  ankiConnectUrl: 'http://localhost:8765',
-  translationPrefix: 'bn:',
-  targetLanguage: 'bn-IN',
-  autoDetectEnglish: true,
-  aiDeckLemmatization: false,
-  deckLanguages: {},
-  customLanguages: [],
-  defaultCardTypes: ['vocab'],
-  vocabCardTemplates: {
-    recognition: true,
-    production: false,
-    listening: true,
-  },
-  noteTypePrefix: 'anki-defs',
-  ankiTtsLocaleByLanguage: {},
-  ttsEnabled: false,
-  ttsDefaultProvider: 'openrouter',
-  ttsProviderByLanguage: {},
-  ttsProviderConfig: {},
-  ttsVoicesByProviderLanguage: {},
-  kurdishttsApiKey: '',
-  ttsGoogleApiKey: '',
-  onboardingComplete: false,
-};
+// Single source of defaults: shared/defaults/settings.json (also read by the Python backends).
+// The JSON's literal types are wider than Settings (e.g. `[]`, string unions), hence the cast.
+export const DEFAULT_SETTINGS = defaultSettings as unknown as Settings;
 
 // TTS provider ids — keep in sync with `TtsProviderId` in
 // python-server/anki_defs/services/tts_providers/base.py.
@@ -419,7 +398,9 @@ export interface TtsEffective {
   providerName: string | null;
   /** Size of the voice pool for this language (0 = provider default voice). */
   voiceCount: number;
-  /** 'language' = per-language override, 'default' = ttsDefaultProvider. */
+  /** Why no provider will synthesize (no key, unsupported language, none chosen), when provider is null. */
+  reason?: string | null;
+  /** Where the provider came from; with per-language providers this is 'language' or null. */
   source: 'language' | 'default' | null;
   /** TTS locale voice pools are keyed by (e.g. 'es-US' for es-MX). */
   locale: string;

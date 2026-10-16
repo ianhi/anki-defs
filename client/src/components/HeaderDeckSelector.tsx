@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, type RefObject } from 'react';
 import { useDecks, useAnkiStatus, useAuthDenied } from '@/hooks/useAnki';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { primaryLanguage } from '@/lib/languages';
 import { ChevronDown, Database, AlertCircle, Check, X, Search } from 'lucide-react';
 import { Button } from './ui/Button';
 import { DeckLanguagePrompt } from './DeckLanguagePrompt';
@@ -84,7 +85,7 @@ function DeckList({
 
 export function HeaderDeckSelector() {
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const targetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const primary = useSettingsStore((s) => primaryLanguage(s.settings));
   const setDefaultDeck = useSettingsStore((s) => s.setDefaultDeck);
   const setDeckLanguage = useSettingsStore((s) => s.setDeckLanguage);
   const resolveDeckLanguage = useSettingsStore((s) => s.resolveDeckLanguage);
@@ -191,7 +192,7 @@ export function HeaderDeckSelector() {
         {pendingLanguageDeck && (
           <DeckLanguagePrompt
             deck={pendingLanguageDeck}
-            initialLanguage={targetLanguage}
+            initialLanguage={primary}
             onConfirm={(lang) => {
               setDeckLanguage(pendingLanguageDeck, lang);
               setPendingLanguageDeck(null);

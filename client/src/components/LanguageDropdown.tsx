@@ -1,12 +1,13 @@
 import type { ChangeEvent } from 'react';
-import type { CustomLanguage } from 'shared';
+import type { LanguageEntry } from 'shared';
 import { Select } from './ui/Select';
 
 export const CUSTOM_LANGUAGE_SENTINEL = '__custom__';
 
 export function buildLanguageOptions(
   languages: Array<{ code: string; name: string; nativeName: string }> | undefined,
-  customLanguages: CustomLanguage[]
+  customLanguages: LanguageEntry[],
+  exclude: string[] = []
 ) {
   const options: Array<{ code: string; label: string }> = [];
 
@@ -21,19 +22,22 @@ export function buildLanguageOptions(
 
   const serverCodes = new Set(languages?.map((l) => l.code) ?? []);
   for (const cl of customLanguages) {
-    if (!serverCodes.has(cl.code)) {
-      options.push({ code: cl.code, label: cl.name });
+    if (cl.custom && !serverCodes.has(cl.code)) {
+      options.push({ code: cl.code, label: cl.name ?? cl.code });
     }
   }
 
-  return options;
+  return options.filter((o) => !exclude.includes(o.code));
 }
 
 interface LanguageDropdownProps {
   id?: string;
   value: string;
   languages: Array<{ code: string; name: string; nativeName: string }> | undefined;
-  customLanguages: CustomLanguage[];
+  /** The user's `languages`; entries marked `custom` are listed after the file-backed ones. */
+  customLanguages: LanguageEntry[];
+  /** Codes to leave out (e.g. languages already in the list). */
+  exclude?: string[];
   onChange: (code: string) => void;
   onCustom?: () => void;
   className?: string;
@@ -45,12 +49,13 @@ export function LanguageDropdown({
   value,
   languages,
   customLanguages,
+  exclude,
   onChange,
   onCustom,
   className,
   placeholder = '-- select --',
 }: LanguageDropdownProps) {
-  const options = buildLanguageOptions(languages, customLanguages);
+  const options = buildLanguageOptions(languages, customLanguages, exclude);
   return (
     <Select
       id={id}

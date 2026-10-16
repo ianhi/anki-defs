@@ -5,5 +5,5 @@
     "outDir": "./dist",
     "rootDir": "."
   },
-  "include": ["./*.ts", "./data/*.json"]
+  "include": ["./*.ts", "./data/*.json", "./defaults/*.json"]
 }

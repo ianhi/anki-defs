@@ -3,6 +3,7 @@ import type { Settings } from 'shared';
 import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
 import { settingsApi } from '@/lib/api';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { newLanguageEntry, primaryLanguage } from '@/lib/languages';
 import { useDecks, useLanguages } from '@/hooks/useAnki';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from './ui/Button';
@@ -34,9 +35,10 @@ interface OnboardingModalProps {
 
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const initialDefaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const initialTargetLanguage = useSettingsStore((s) => s.settings.targetLanguage);
+  const initialTargetLanguage = useSettingsStore((s) => primaryLanguage(s.settings));
   const deckLanguages = useSettingsStore((s) => s.settings.deckLanguages);
-  const customLanguages = useSettingsStore((s) => s.settings.customLanguages);
+  const existingLanguages = useSettingsStore((s) => s.settings.languages);
+  const ttsDefaultProvider = useSettingsStore((s) => s.settings.ttsDefaultProvider);
   const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
   const initialVisionModel = useSettingsStore((s) => s.settings.openRouterVisionModel);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
@@ -80,7 +82,10 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     const updates: Partial<Settings> & { _insecureStorageConsent?: boolean } = {
       openRouterApiKey: apiKey,
       defaultDeck: deck,
-      targetLanguage: deckLanguage,
+      // The first `languages` entry: the language chosen for the deck (kept if already listed).
+      languages: existingLanguages.some((l) => l.code === deckLanguage)
+        ? existingLanguages
+        : [...existingLanguages, newLanguageEntry(deckLanguage, ttsDefaultProvider)],
       deckLanguages: { ...deckLanguages, [deck]: deckLanguage },
     };
 
@@ -216,7 +221,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   id="ob-lang"
                   value={deckLanguage}
                   languages={languages}
-                  customLanguages={customLanguages}
+                  customLanguages={existingLanguages}
                   onChange={setDeckLanguageInput}
                 />
                 <p className="text-xs text-muted-foreground">

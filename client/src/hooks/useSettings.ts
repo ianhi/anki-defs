@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Settings } from 'shared';
 import { DEFAULT_SETTINGS } from 'shared';
 import { settingsApi } from '@/lib/api';
+import { primaryLanguage, resolveDeckLanguage } from '@/lib/languages';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('Settings');
@@ -15,7 +16,7 @@ interface SettingsState {
   /**
    * Full resolution chain used by anything that needs "the language for
    * this deck right now": per-deck mapping (walks `::` ancestors), then
-   * the global `targetLanguage` as a final fallback. Prefer this over
+   * the primary language (`primaryLanguage`). Prefer this over
    * raw `resolveDeckLanguage` unless you specifically need to know
    * whether the deck has an explicit override (e.g. the language picker).
    */
@@ -51,18 +52,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   resolveDeckLanguage: (deck) => {
-    const deckLangs = get().settings.deckLanguages;
-    const parts = deck.split('::');
-    while (parts.length > 0) {
-      const name = parts.join('::');
-      if (deckLangs[name]) return deckLangs[name];
-      parts.pop();
-    }
-    return undefined;
+    return resolveDeckLanguage(get().settings.deckLanguages, deck);
   },
 
   resolveActiveLanguage: (deck) => {
-    return get().resolveDeckLanguage(deck) ?? get().settings.targetLanguage;
+    return get().resolveDeckLanguage(deck) ?? primaryLanguage(get().settings);
   },
 
   loadSettings: (settings) =>

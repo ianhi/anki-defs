@@ -97,7 +97,7 @@ implementation.
 ## Inventory findings (2026-10-15, read-only agent; file:line refs were at 31f5c33)
 
 - **"Voices from other models" has four causes.** (1) `GET /api/tts/voices` lists voices for
-  the *saved* OpenRouter model, but the picker edits an unsaved draft model. (2) The React
+  the _saved_ OpenRouter model, but the picker edits an unsaved draft model. (2) The React
   Query key `['tts-voices', provider, locale]` omits the model and is `staleTime: Infinity`.
   (3) Changing the model never prunes stored pools. (4) A pool can live under `"*"` (default
   provider picker) or under a locale (per-language override).
@@ -205,6 +205,17 @@ startup path so both backends run the same steps.
   `customLanguages` readers are replaced by the primary-language helper and `languages`.
 - **`DEFAULT_SETTINGS` derives** from `shared/defaults/settings.json` (single source).
 - Mobile: reserve height for async voice lists; no layout shift.
+
+### Client status (2026-10-15)
+
+Done on the client: the `Settings.tsx` split into `components/settings/*` with the five tabs;
+Languages tab (cards, add/custom/remove, deck mapping); model-scoped voice picker (key and API
+include the draft model) with click-only previews; OpenRouter model change filters voices;
+patch-only Save; `BrowserVoicePicker` rename; primary-language helper replacing every
+`targetLanguage` / `customLanguages` reader; onboarding creates the first `languages` entry;
+`DEFAULT_SETTINGS` derived from `shared/defaults/settings.json`. Assumed from the server:
+`languages`, `_ttsEffective` keyed by language code (optional `reason` when no provider),
+`GET /api/tts/voices?model=`.
 
 ### Work split (parallel worktrees)
 
