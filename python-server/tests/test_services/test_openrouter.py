@@ -229,7 +229,9 @@ def test_text_json_route_end_to_end_prices_from_registry(
     assert body["response_format"] == {"type": "json_object"}
     usage = resp.json["usage"]
     # OpenRouter sent no cost: priced from the registry, never silently $0.
-    expected = (100 * 0.259 + 20 * 0.8) / 1_000_000
+    prices = models.price_per_million(models.default_model("text"))
+    assert prices is not None
+    expected = (100 * prices[0] + 20 * prices[1]) / 1_000_000
     assert usage["priced"] is True and usage["cost"] == pytest.approx(expected)
 
 

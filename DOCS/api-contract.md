@@ -365,7 +365,7 @@ Settings include language and auto-created note-type configuration:
 
 ```json
 {
-  "openRouterModel": "deepseek/deepseek-v3.2",
+  "openRouterModel": "google/gemini-3.8-flash",
   "openRouterVisionModel": "google/gemini-3.8-flash",
   "targetLanguage": "bn-IN",
   "deckLanguages": { "Spanish": "es-MX", "Languages::Hindi": "hi" },

@@ -88,7 +88,9 @@ path; TTS meter inclusion; the AST bypass guard above.
 
 **Status (2026-10-11):** backend done — `shared/data/models.json` (10 models,
 default text `deepseek/deepseek-v3.2`, default vision
-`google/gemini-3.8-flash`), `services/models.py`, capability guard → 400,
+`google/gemini-3.8-flash`; on 2026-10-15 the text default became
+`google/gemini-3.8-flash` at Ian's request and `gemini-3-flash-preview` was
+replaced by `gemini-3.5-flash-lite`), `services/models.py`, capability guard → 400,
 separate `openRouterVisionModel` setting. `maxCompletionTokens` was folded
 into `maxOutputTokens`. Unlisted text/JSON model ids still run and show as
 unpriced unless OpenRouter reports a cost.

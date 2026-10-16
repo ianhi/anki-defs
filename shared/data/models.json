@@ -1,6 +1,6 @@
 {
   "defaults": {
-    "text": "deepseek/deepseek-v3.2",
+    "text": "google/gemini-3.8-flash",
     "vision": "google/gemini-3.8-flash"
   },
   "models": [
@@ -30,7 +30,7 @@
       "name": "Gemini 3.8 Flash",
       "capabilities": ["text", "json", "vision"],
       "maxOutputTokens": 65536,
-      "pricing": { "input": 0.75, "output": 3.75 }
+      "pricing": { "input": 0.825, "output": 4.125 }
     },
     {
       "id": "google/gemma-4-31b-it",
@@ -54,11 +54,11 @@
       "pricing": { "input": 0.1, "output": 0.5 }
     },
     {
-      "id": "google/gemini-3-flash-preview",
-      "name": "Gemini 3 Flash (Preview)",
+      "id": "google/gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash Lite",
       "capabilities": ["text", "json", "vision"],
       "maxOutputTokens": 65536,
-      "pricing": { "input": 0.5, "output": 3.0 }
+      "pricing": { "input": 0.3, "output": 2.5 }
     },
     {
       "id": "google/gemini-2.5-flash",
