@@ -26,12 +26,13 @@ from ._helpers import (
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
+    read_image_upload,
     require_confirmation,
     sse_event,
     sse_stream,
     strip_article,
 )
-from ._limits import MAX_IMAGE_BASE64_CHARS, MAX_TRANSCRIPTION_CHARS, too_large
+from ._limits import MAX_TRANSCRIPTION_CHARS, too_large
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
@@ -99,20 +100,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
     @app.post("/api/photo/extract")
     def extract() -> dict:
-        upload = request.files.get("image")  # type: ignore[attr-defined]
         deck: str = request.forms.get("deck", "")  # type: ignore[attr-defined]
         instructions: str = request.forms.get("instructions", "")  # type: ignore[attr-defined]
-        if not upload:
-            response.status = 400
-            return {"error": "image file is required"}
-
-        image_base64 = base64.b64encode(upload.file.read()).decode()
-        if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
-            response.status = 400
-            return too_large(
-                "image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters"
-            )
-        mime_type = upload.content_type or "image/jpeg"
+        image = read_image_upload()
+        if isinstance(image, dict):
+            return image
+        image_base64, mime_type = image
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()
@@ -171,18 +164,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
     @app.post("/api/photo/cloze-transcribe")
     def cloze_transcribe() -> dict:
-        upload = request.files.get("image")  # type: ignore[attr-defined]
-        if not upload:
-            response.status = 400
-            return {"error": "image file is required"}
-
-        image_base64 = base64.b64encode(upload.file.read()).decode()
-        if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
-            response.status = 400
-            return too_large(
-                "image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters"
-            )
-        mime_type = upload.content_type or "image/jpeg"
+        image = read_image_upload()
+        if isinstance(image, dict):
+            return image
+        image_base64, mime_type = image
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()

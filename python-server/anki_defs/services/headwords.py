@@ -7,11 +7,24 @@ Both Anki engines (AnkiConnect and the add-on) return notes in the same
 
 from __future__ import annotations
 
+import html
+import re
+import unicodedata
+from collections import Counter
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, NamedTuple
 
 KNOWN_QUERY_SUFFIX = "-is:new"  # a card has left the new queue (learning, review, lapsed)
 RECENT_QUERY_SUFFIX = "rated:7"  # reviewed in the last 7 days
+
+SENTENCE_FORM_MIN_NOTES = 2  # a form must appear in this many distinct notes to count as known
+SENTENCE_FORM_SAMPLE_CAP = 150  # most frequent sentence forms shown to the story model
+
+_CLOZE = re.compile(r"\{\{c\d+::(.*?)(?:::.*?)?\}\}", re.DOTALL)
+_SOUND = re.compile(r"\[sound:[^\]]*\]")
+_TAG = re.compile(r"<[^>]*>")
+# Joiners keep Bangla/Persian words whole; they are format characters, not letters.
+_JOINERS = "\u200c\u200d"
 
 
 def get_root_deck(deck_name: str) -> str:
@@ -76,3 +89,82 @@ def ordered_unique_headwords(notes: Iterable[dict[str, Any] | None], root_deck: 
             seen.add(key)
             words.append(value.strip())
     return words
+
+
+class KnownWords(NamedTuple):
+    """What the deck's studied notes teach: headwords, plus words seen only in sentences."""
+
+    headwords: list[str]  # recently reviewed first, deduplicated
+    forms: list[str]  # sentence forms not already headwords, most frequent first
+
+
+def _field_text(value: str) -> str:
+    """Plain text of a field: cloze answers kept (hints dropped), sound tags and HTML removed."""
+    value = _CLOZE.sub(r"\1", value)
+    value = _SOUND.sub(" ", value)
+    return html.unescape(_TAG.sub(" ", value))
+
+
+def tokenize(text: str) -> list[str]:
+    """Lowercased word tokens of ``text``.
+
+    A token is a run of letters and combining marks (plus ZWJ/ZWNJ inside a word).
+    Python's ``\\w`` does not match combining marks, so it would cut Bangla words at every
+    vowel sign (``বাড়িতে`` -> ``বাড়``) and virama; this scans Unicode categories instead.
+    Digits and punctuation separate tokens; pure-digit tokens never appear.
+    """
+    tokens: list[str] = []
+    current: list[str] = []
+    for ch in text.lower():
+        if unicodedata.category(ch)[0] in ("L", "M") or (current and ch in _JOINERS):
+            current.append(ch)
+        elif current:
+            tokens.append("".join(current).strip(_JOINERS))
+            current = []
+    if current:
+        tokens.append("".join(current).strip(_JOINERS))
+    return [t for t in tokens if t]
+
+
+def sentence_forms(
+    notes: Iterable[dict[str, Any] | None],
+    min_notes: int = SENTENCE_FORM_MIN_NOTES,
+    skip_ascii: bool = False,
+) -> list[str]:
+    """Surface forms in the text of at least ``min_notes`` distinct notes, most frequent first.
+
+    Reads every field (the headword field too, so the headword "চারখানা বই" yields বই),
+    which finds words the learner has studied only inside phrases and sentences. Free; no AI.
+    ``skip_ascii`` drops all-ASCII tokens: for a non-Latin-script deck they are English
+    glosses, not target-language words. Ties sort alphabetically so the order is stable.
+    """
+    counts: Counter[str] = Counter()
+    for note in notes:
+        if not note:
+            continue
+        seen: set[str] = set()
+        for field in note.get("fields", {}).values():
+            value = field.get("value") if isinstance(field, dict) else None
+            if value:
+                seen.update(tokenize(_field_text(value)))
+        if skip_ascii:
+            seen = {t for t in seen if not t.isascii()}
+        counts.update(seen)
+    ranked = sorted((-n, t) for t, n in counts.items() if n >= min_notes)
+    return [t for _, t in ranked]
+
+
+def deck_skips_ascii(deck: str) -> bool:
+    """True when ``deck``'s language is written in a non-Latin script (see ``sentence_forms``)."""
+    from . import language_resolver
+
+    return language_resolver.get_language_for_deck(deck).get("script", "latin") != "latin"
+
+
+def known_vocabulary(notes: list[dict[str, Any] | None], deck: str) -> KnownWords:
+    """Headwords of ``notes`` plus their top sentence forms (capped), for the story prompt."""
+    heads = ordered_unique_headwords(notes, get_root_deck(deck))
+    have = {h.casefold() for h in heads}
+    forms = [f for f in sentence_forms(notes, skip_ascii=deck_skips_ascii(deck)) if f not in have]
+    forms = forms[:SENTENCE_FORM_SAMPLE_CAP]
+    return KnownWords(heads, forms)

@@ -186,6 +186,11 @@
         "method": "POST",
         "path": "/api/reader/story",
         "description": "Generate and save a story from the deck's known words (SSE)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/transcribe",
+        "description": "Photo of a page -> plain text for the Reader (multipart ``image`` + ``deck``)."
       }
     ],
     "session": [

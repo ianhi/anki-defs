@@ -94,13 +94,24 @@ word cache until the next refresh (python-server's `create_card` calls `word_cac
   form into another pronoun. `bn-IN.json` now keeps pronoun case forms as their own headwords
   (both the card rule and the lemmatizer rule). Lemma-cache rows already written as তার→সে stay
   cached until that deck's cache is rebuilt.
-- **Open, words known only from sentences:** তার is in 86 studied notes, but only inside
-  sentences, never as a headword, so the story treats it as new. Proposed: also count surface
-  forms that appear in studied cards' sentence fields (free, no AI), perhaps requiring 2 or more
-  occurrences. Awaiting Ian.
-- **Open, level felt low:** the only knob today is the known-% chips. Options: the root-deck fix
+- **Done, words known only from sentences:** তার is in 86 studied notes but only inside sentences.
+  `headwords.sentence_forms` now counts surface forms found in 2 or more distinct studied notes (all fields,
+  HTML/sound/cloze stripped, Unicode-category tokenizer so Bangla vowel signs and virama stay in the word;
+  all-ASCII tokens skipped for non-Latin decks). `WordCache` unions them in (so the comprehensibility check
+  skips the paid lemmatize call for them) and the story sample appends the top 150 after the headwords.
+  Both engines use `headwords.known_vocabulary`. Not verified against a real collection.
+- **Done (level), was: level felt low:** `StoryRequest.level` / `storyLevel` setting (A1-C2, default A2) with a
+  per-level grammar descriptor in `graded-story.json`; the prompt says the level governs grammar and
+  `targetKnownPct` only the unknown-word share, and never to write below the level. Saved on `Story` (old rows
+  migrate to A2). Original notes: the only knob today is the known-% chips. Options: the root-deck fix
   above (a larger sample), a lower %, a prompt rule against writing "beneath" the sample, and
   a level/style input.
+
+## Photo to Reader text (2026-10-17)
+
+`POST /api/reader/transcribe` (both backends, `routes/story.py`): one vision call turns a page photo into
+plain text for the Reader. Upload validation is the shared `routes/_helpers.read_image_upload`, also used by
+the photo routes. Prompt `shared/prompts/reader-transcribe.json`.
 
 ## Later phases
 

@@ -9,7 +9,8 @@ import pytest
 from bottle import Bottle
 from webtest import TestApp
 
-from anki_defs.services import ai, ai_circuit, tts
+from anki_defs.services import ai, ai_circuit, gateway, tts
+from anki_defs.services.headwords import KnownWords
 from anki_defs.services.routes import common, settings, story
 
 VALID = {"deck": "Spanish", "lengthWords": 150}
@@ -20,9 +21,9 @@ class FakeAnki:
         self.words = words
         self.decks: list[str] = []
 
-    def known_words(self, deck: str, recent_first: bool = True) -> list[str]:
+    def known_words(self, deck: str, recent_first: bool = True) -> KnownWords:
         self.decks.append(deck)
-        return self.words
+        return KnownWords(self.words, [])
 
 
 def _client(words: list[str], anki: FakeAnki | None = None) -> Any:
@@ -82,6 +83,8 @@ KNOWN = [f"palabra{i}" for i in range(40)]
         {**VALID, "targetKnownPct": 60},
         {**VALID, "targetKnownPct": 99},
         {**VALID, "targetKnownPct": "90"},
+        {**VALID, "level": "A3"},
+        {**VALID, "level": 2},
         {**VALID, "topic": "x" * 1000},
         {**VALID, "targetWords": [f"w{i}" for i in range(11)]},
         {**VALID, "targetWords": "perro"},
@@ -169,7 +172,7 @@ def test_library_lists_newest_first_and_deletes(calls: _Calls) -> None:
 
     listed = client.get("/api/reader/stories").json["stories"]
     assert [s["id"] for s in listed] == [second["id"], first["id"]]
-    assert set(listed[0]) == {"id", "deck", "title", "lengthWords", "createdAt"}
+    assert set(listed[0]) == {"id", "deck", "title", "lengthWords", "level", "createdAt"}
 
     assert client.delete(f"/api/reader/stories/{first['id']}").json == {"success": True}
     assert client.delete(f"/api/reader/stories/{first['id']}", expect_errors=True).status_int == 404
@@ -188,3 +191,101 @@ def test_story_target_setting_is_clamped_on_save() -> None:
         client.put_json("/api/settings", {"storyTargetKnownPct": 10}).json["storyTargetKnownPct"]
         == 70
     )
+
+
+def test_level_and_target_words_are_saved_and_default_from_the_setting(calls: _Calls) -> None:
+    client = _client(KNOWN)
+
+    default = _events(client.post_json("/api/reader/story", VALID))[0]["data"]
+    assert default["level"] == "A2" and "targetWords" not in default
+
+    client.put_json("/api/settings", {"storyLevel": "B1"})
+    from_setting = _events(client.post_json("/api/reader/story", VALID))[0]["data"]
+    assert from_setting["level"] == "B1"
+
+    chosen = _events(
+        client.post_json("/api/reader/story", {**VALID, "level": "C1", "targetWords": ["perro"]})
+    )[0]["data"]
+    assert chosen["level"] == "C1" and chosen["targetWords"] == ["perro"]
+    assert client.get(f"/api/reader/stories/{chosen['id']}").json["story"] == chosen
+    assert calls.n == 3
+
+
+def test_unknown_story_level_setting_falls_back_to_a2() -> None:
+    client = _client(KNOWN)
+
+    assert client.put_json("/api/settings", {"storyLevel": "Z9"}).json["storyLevel"] == "A2"
+
+
+def test_level_descriptor_reaches_the_prompt() -> None:
+    system, user = ai.prompt_builder.get_graded_story_prompt(["a"], 150, 90, "C1")
+
+    assert "C1 (advanced)" in system and "CEFR level: C1" in user
+    assert "{{" not in system
+
+
+class _Vision:
+    """Stands in for ``gateway.call`` and counts the paid vision calls."""
+
+    def __init__(self) -> None:
+        self.n = 0
+
+    def __call__(self, spec: Any, cancel: Any = None) -> Any:
+        self.n += 1
+        assert spec.capability == "vision_text" and len(spec.images) == 1
+        result = {"text": " Page text.\n\nMore. ", "usage": {"inputTokens": 1}}
+        return type("R", (), {"as_dict": lambda self: result})()
+
+
+@pytest.fixture
+def vision(monkeypatch: pytest.MonkeyPatch) -> _Vision:
+    fake = _Vision()
+    monkeypatch.setattr(gateway, "call", fake)
+    return fake
+
+
+def test_transcribe_is_one_vision_call(vision: _Vision) -> None:
+    resp = _client(KNOWN).post(
+        "/api/reader/transcribe",
+        {"deck": "Spanish"},
+        upload_files=[("image", "page.jpg", b"\xff\xd8fake", "image/jpeg")],
+    )
+
+    assert resp.json == {"text": "Page text.\n\nMore.", "usage": {"inputTokens": 1}}
+    assert vision.n == 1
+
+
+def test_transcribe_rejects_missing_and_oversize_images_before_any_call(
+    vision: _Vision, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(KNOWN)
+
+    missing = client.post("/api/reader/transcribe", {"deck": "Spanish"}, expect_errors=True)
+    assert missing.status_int == 400
+
+    monkeypatch.setattr("anki_defs.services.routes._helpers.MAX_IMAGE_BASE64_CHARS", 10)
+    big = client.post(
+        "/api/reader/transcribe",
+        {"deck": "Spanish"},
+        upload_files=[("image", "page.jpg", b"x" * 100, "image/jpeg")],
+        expect_errors=True,
+    )
+    assert big.status_int == 400 and "too large" in big.json["error"]
+    assert vision.n == 0
+
+
+def test_transcribe_breaker_trip_is_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    trip = ai_circuit.AICircuitTripped("long", 201, 200, 3600, ai_circuit.LATCH)
+
+    def _trip(*_a: Any, **_k: Any) -> None:
+        raise trip
+
+    monkeypatch.setattr(ai_circuit, "record_and_check", _trip)
+    resp = _client(KNOWN).post(
+        "/api/reader/transcribe",
+        {"deck": "Spanish"},
+        upload_files=[("image", "page.jpg", b"img", "image/jpeg")],
+        expect_errors=True,
+    )
+
+    assert resp.status_int == 429 and resp.json["notice"] == trip.to_notice()

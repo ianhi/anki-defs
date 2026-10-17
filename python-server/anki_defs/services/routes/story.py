@@ -22,8 +22,14 @@ from .. import ai, graded_story, language_resolver
 from .. import session as session_service
 from ..headwords import get_root_deck
 from ..settings import get_settings
-from ..settings_base import STORY_PCT_MAX, STORY_PCT_MIN, clamp_story_pct
-from ._helpers import format_http_error, sse_event, sse_stream
+from ..settings_base import (
+    STORY_LEVELS,
+    STORY_PCT_MAX,
+    STORY_PCT_MIN,
+    clamp_story_pct,
+    normalize_story_level,
+)
+from ._helpers import format_http_error, read_image_upload, sse_event, sse_stream
 from ._limits import (
     MAX_DECK_NAME_CHARS,
     MAX_STORY_TARGET_WORD_CHARS,
@@ -44,12 +50,14 @@ class _Request:
         target_known_pct: int,
         topic: str,
         target_words: list[str],
+        level: str,
     ) -> None:
         self.deck = deck
         self.length_words = length_words
         self.target_known_pct = target_known_pct
         self.topic = topic
         self.target_words = target_words
+        self.level = level
 
 
 def _is_int(value: Any) -> bool:
@@ -78,6 +86,12 @@ def _parse_request(body: Any) -> _Request | str:
     elif not _is_int(pct) or not STORY_PCT_MIN <= pct <= STORY_PCT_MAX:
         return f"targetKnownPct must be an integer from {STORY_PCT_MIN} to {STORY_PCT_MAX}"
 
+    level = body.get("level")
+    if level is None:
+        level = normalize_story_level(get_settings().get("storyLevel"))
+    elif not isinstance(level, str) or level not in STORY_LEVELS:
+        return f"level must be one of {', '.join(STORY_LEVELS)}"
+
     topic = body.get("topic")
     if topic is None:
         topic = ""
@@ -99,7 +113,7 @@ def _parse_request(body: Any) -> _Request | str:
     if longest > MAX_STORY_TARGET_WORD_CHARS:
         return too_large("a target word", longest, MAX_STORY_TARGET_WORD_CHARS)["error"]
 
-    return _Request(deck, length_words, pct, topic, target_words)
+    return _Request(deck, length_words, pct, topic, target_words, level)
 
 
 def _error_stream(status: int, message: str) -> Iterator[str]:
@@ -132,10 +146,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
         except (RuntimeError, ValueError) as e:
             log.error("story: known words fetch failed: %s", e)
             return _error_stream(500, str(e))
-        if len(known) < graded_story.MIN_KNOWN_WORDS:
+        studied = len(known.headwords) + len(known.forms)
+        if studied < graded_story.MIN_KNOWN_WORDS:
             return _error_stream(
                 400,
-                f'"{source_deck}" has {len(known)} studied words; a story needs at least '
+                f'"{source_deck}" has {studied} studied words; a story needs at least '
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",
             )
 
@@ -150,6 +165,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     sample,
                     rq.length_words,
                     rq.target_known_pct,
+                    rq.level,
                     rq.topic,
                     rq.target_words,
                     language,
@@ -169,10 +185,13 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     **content,
                     "lengthWords": rq.length_words,
                     "targetKnownPct": rq.target_known_pct,
+                    "level": rq.level,
                     "createdAt": session_service.now_ms(),
                 }
                 if rq.topic:
                     story["topic"] = rq.topic
+                if rq.target_words:
+                    story["targetWords"] = rq.target_words
                 session_service.add_story(story)
                 q.put(sse_event({"type": "story", "data": story}))
                 if usage:
@@ -186,6 +205,37 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)
+
+    @app.post("/api/reader/transcribe")
+    def transcribe() -> dict[str, Any]:
+        """Photo of a page -> plain text for the Reader (multipart ``image`` + ``deck``).
+
+        One paid vision call, made only after the upload passed validation (400 otherwise).
+        ``AICircuitTripped`` and the capability error are left to the route plugin
+        (429 / 400); nothing here retries.
+        """
+        deck = str(request.forms.get("deck", "")).strip()  # type: ignore[attr-defined]
+        if len(deck) > MAX_DECK_NAME_CHARS:
+            response.status = 400
+            return too_large("deck name", len(deck), MAX_DECK_NAME_CHARS)
+        image = read_image_upload()
+        if isinstance(image, dict):
+            return image
+        image_base64, mime_type = image
+        language = language_resolver.get_language_for_deck(
+            deck or get_settings().get("defaultDeck", "")
+        )
+        try:
+            result = ai.transcribe_reader_page(image_base64, mime_type, language)
+        except httpx.HTTPStatusError as e:
+            log.error("reader transcribe HTTP error: %s", e)
+            response.status = e.response.status_code
+            return {"error": format_http_error(e)}
+        except (httpx.HTTPError, ValueError, OSError) as e:
+            log.error("reader transcribe failed: %s", e, exc_info=True)
+            response.status = 500
+            return {"error": f"Failed to transcribe image: {e}"}
+        return {"text": result["text"], "usage": result["usage"]}
 
     @app.get("/api/reader/stories")
     def list_stories() -> dict[str, Any]:

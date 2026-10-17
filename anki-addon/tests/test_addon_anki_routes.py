@@ -69,7 +69,7 @@ def test_known_words_are_deduped_headwords_recent_first(monkeypatch):
     col = FakeCol()
     monkeypatch.setattr(aqt.mw, "col", col)
 
-    assert anki_service.known_words("Spanish") == ["casa", "gato", "Perro"]
+    assert anki_service.known_words("Spanish").headwords == ["casa", "gato", "Perro"]
     assert all("-is:new" in q for q in col.queries)
     assert "rated:7" in col.queries[0]
 

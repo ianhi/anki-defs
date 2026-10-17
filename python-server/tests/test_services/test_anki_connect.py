@@ -172,7 +172,7 @@ class TestKnownWords:
         with patch.object(anki_connect, "_invoke", side_effect=invoke):
             words = anki_connect.known_words("Spanish::Verbs")
 
-        assert words == ["casa", "perro", "gato"]
+        assert words.headwords == ["casa", "perro", "gato"]
         assert all("-is:new" in q for q in queries)
         assert queries[0].endswith("rated:7")
         assert '"deck:Spanish::Verbs::*"' in queries[0]
