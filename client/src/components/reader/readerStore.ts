@@ -1,0 +1,118 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { READER_STORAGE_KEY } from '@/lib/storage-keys';
+
+export type TranslationMode = 'off' | 'inline' | 'parallel';
+
+export interface TranslationCache {
+  passage: string;
+  language: string;
+  sentenceTexts: string[];
+  translations: string[];
+}
+
+export interface ComprehensibilityCache {
+  passage: string;
+  deck: string;
+  total: number;
+  knownCount: number;
+  unknownSurfaces: string[];
+}
+
+interface ReaderPersistedState {
+  passage: string;
+  isReading: boolean;
+  translationMode: TranslationMode;
+  translationCache: TranslationCache | null;
+  showComprehensibility: boolean;
+  comprehensibilityCache: ComprehensibilityCache | null;
+  /**
+   * Attempt keys of paid auto-runs that started and never produced a cached result
+   * (failed, aborted, or the page reloaded mid-request). Persisted so a reload cannot
+   * silently re-fire them: a marked key waits for an explicit Retry click.
+   */
+  failedAttempts: string[];
+}
+
+interface ReaderStore extends ReaderPersistedState {
+  setPassage: (p: string) => void;
+  setIsReading: (r: boolean) => void;
+  setTranslationMode: (m: TranslationMode) => void;
+  setTranslationCache: (c: TranslationCache | null) => void;
+  setShowComprehensibility: (v: boolean) => void;
+  setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
+  markAttemptStarted: (key: string) => void;
+  clearAttempt: (key: string) => void;
+  reset: () => void;
+}
+
+const MAX_FAILED_ATTEMPTS = 8;
+
+// Same keys the per-mount brakes use: result + passage + deck/language.
+export const translationAttemptKey = (language: string, passage: string) =>
+  `translate\u0000${language}\u0000${passage}`;
+export const comprehensibilityAttemptKey = (deck: string, passage: string) =>
+  `comprehensibility\u0000${deck}\u0000${passage}`;
+
+export const TRANSLATION_FAILED_MESSAGE =
+  'Translation did not finish last time. It will not run again until you retry.';
+export const COMPREHENSIBILITY_FAILED_MESSAGE =
+  'The comprehension check did not finish last time. It will not run again until you retry.';
+
+const DEFAULT_TEST_PASSAGE =
+  'চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ। চর্যার রচনার সঠিক সময়কাল নিয়ে ইতিহাস গবেষকদের মধ্যে মতবিরোধ আছে। বৌদ্ধ ধর্মের গূঢ় অর্থ সাংকেতিক রূপের আশ্রয়ে ব্যাখ্যার উদ্দেশ্যেই তাঁরা পদগুলি রচনা করেছিলেন। বাংলা সাধন সংগীতের শাখাটির সূত্রপাতও এই চর্যাপদ থেকেই হয়। এই বিবেচনায় এটি ধর্মগ্রন্থজাতীয় রচনা। একই সঙ্গে সমকালীন বাংলার সামাজিক ও প্রাকৃতিক চিত্রাবলি এই পদগুলিতে উজ্জ্বল। এর সাহিত্যগুণ আজও চিত্তাকর্ষক।';
+
+export const useReaderStore = create<ReaderStore>()(
+  persist(
+    (set) => ({
+      passage: DEFAULT_TEST_PASSAGE,
+      isReading: false,
+      translationMode: 'off',
+      translationCache: null,
+      showComprehensibility: false,
+      comprehensibilityCache: null,
+      failedAttempts: [],
+      setPassage: (passage) =>
+        set({ passage, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
+      setIsReading: (isReading) => set({ isReading }),
+      setTranslationMode: (translationMode) => set({ translationMode }),
+      setTranslationCache: (translationCache) => set({ translationCache }),
+      setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
+      setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
+      markAttemptStarted: (key) =>
+        set((s) => ({
+          failedAttempts: [...s.failedAttempts.filter((k) => k !== key), key].slice(
+            -MAX_FAILED_ATTEMPTS
+          ),
+        })),
+      clearAttempt: (key) =>
+        set((s) =>
+          s.failedAttempts.includes(key)
+            ? { failedAttempts: s.failedAttempts.filter((k) => k !== key) }
+            : s
+        ),
+      reset: () =>
+        set({
+          passage: '',
+          isReading: false,
+          translationMode: 'off',
+          translationCache: null,
+          showComprehensibility: false,
+          comprehensibilityCache: null,
+          failedAttempts: [],
+        }),
+    }),
+    {
+      name: READER_STORAGE_KEY,
+      partialize: (state): ReaderPersistedState => ({
+        passage: state.passage,
+        isReading: state.isReading,
+        translationMode: state.translationMode,
+        translationCache: state.translationCache,
+        showComprehensibility: state.showComprehensibility,
+        comprehensibilityCache: state.comprehensibilityCache,
+        failedAttempts: state.failedAttempts,
+      }),
+    }
+  )
+);

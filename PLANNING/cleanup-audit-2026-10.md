@@ -62,7 +62,7 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
 8. **Raw HTML controls instead of `components/ui`:** CardPreview (13), ExtractStep (7),
    ClozeReviewStep (4) and others. Watch for mobile layout shift.
 9. **Oversized files** (after Settings):
-   - `Reader.tsx` (1276): extract `useReaderLookup`, `useComprehensibility`, `ReaderPanel`.
+   - ~~`Reader.tsx` (1376)~~ done: now ~215 lines; hooks/panel/views in `components/reader/`.
    - `ai.py` (815): split into languages / prompt render / dispatch.
    - `anki_connect.py` (777): move the word cache + lemma refresh into its own module.
    - `CardPreview.tsx` (724).

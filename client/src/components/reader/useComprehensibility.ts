@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ComprehensibilityEvent } from 'shared';
+import { assertNever } from 'shared';
+import { ankiApi } from '@/lib/api';
+import { useStreamingFetch } from '@/hooks/useStreamingFetch';
+import { useRefreshCircuit } from '@/hooks/useCircuitStatus';
+import { createLogger } from '@/lib/logger';
+import { pendingIndexBuildCalls } from '@/lib/indexBuild';
+import type { TokenizeResult } from '@/lib/tokenize';
+import {
+  useReaderStore,
+  comprehensibilityAttemptKey,
+  COMPREHENSIBILITY_FAILED_MESSAGE,
+} from './readerStore';
+
+const log = createLogger('Reader');
+
+interface Options {
+  passage: string;
+  defaultDeck: string;
+  isReading: boolean;
+  tokenized: TokenizeResult;
+}
+
+export interface ComprehensibilityProgress {
+  cacheKnown: number;
+  needingAi: number;
+  total: number;
+  lemmaIndexDegraded: boolean;
+}
+
+/**
+ * Paid auto-run: checks which passage words are in the deck when "Highlight unknown" is on.
+ * Brakes (all required): the per-mount `comprehensibilityAttemptRef`, the persisted
+ * `failedAttempts` marker (mark on start, clear on done / toggle-off / Retry). The server-side
+ * index build is never auto-confirmed. Effect deps are stable values only; `useStreamingFetch`
+ * returns a memoized object, and only its stable `run` is a dependency.
+ */
+export function useComprehensibility({ passage, defaultDeck, isReading, tokenized }: Options) {
+  const showComprehensibility = useReaderStore((s) => s.showComprehensibility);
+  const setShowComprehensibility = useReaderStore((s) => s.setShowComprehensibility);
+  const comprehensibilityCache = useReaderStore((s) => s.comprehensibilityCache);
+  const setComprehensibilityCache = useReaderStore((s) => s.setComprehensibilityCache);
+  const failedAttempts = useReaderStore((s) => s.failedAttempts);
+  const markAttemptStarted = useReaderStore((s) => s.markAttemptStarted);
+  const clearAttempt = useReaderStore((s) => s.clearAttempt);
+
+  const comprehensibilityStream = useStreamingFetch<ComprehensibilityEvent>();
+  const { run: runComprehensibility } = comprehensibilityStream;
+  const isChecking = comprehensibilityStream.isRunning;
+  const refreshCircuit = useRefreshCircuit();
+  // Guards the auto-check effect to exactly one attempt per (passage, deck).
+  // Without this, an errored or aborted run leaves the result cache empty,
+  // so the effect's success guard never engages and it retries forever.
+  const comprehensibilityAttemptRef = useRef<string | null>(null);
+  // AI calls of a deck index build the server skipped awaiting confirmation. Kept
+  // after the stream settles; only the button acts on it.
+  const [pendingIndexCalls, setPendingIndexCalls] = useState<number | null>(null);
+  const [comprehensibilityError, setComprehensibilityError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<ComprehensibilityProgress | null>(null);
+
+  const comprehensibility = useMemo(() => {
+    if (!comprehensibilityCache) return null;
+    if (comprehensibilityCache.passage !== passage) return null;
+    if (comprehensibilityCache.deck !== defaultDeck) return null;
+    return comprehensibilityCache;
+  }, [comprehensibilityCache, passage, defaultDeck]);
+
+  const unknownSurfaceSet = useMemo(() => {
+    if (!comprehensibility) return null;
+    return new Set(comprehensibility.unknownSurfaces.map((s) => s.toLowerCase()));
+  }, [comprehensibility]);
+
+  // Runs one comprehensibility check. `confirmIndexBuild` is true only when the
+  // user tapped the 'build deck index' button; the auto-run effect never sets it.
+  const startCheck = useCallback(
+    (confirmIndexBuild: boolean) => {
+      if (!defaultDeck) return;
+      // Dedupe surface forms (case-insensitive) and attach the sentence each
+      // form first appeared in for AI disambiguation.
+      const seen = new Map<string, { surface: string; sentence: string }>();
+      for (const tok of tokenized.tokens) {
+        const key = tok.text.toLowerCase();
+        if (seen.has(key)) continue;
+        const sentence = tokenized.sentences[tok.sentenceIndex]?.text.trim() ?? '';
+        seen.set(key, { surface: tok.text, sentence });
+      }
+      const forms = Array.from(seen.values());
+      if (forms.length === 0) return;
+
+      setComprehensibilityError(null);
+      setProgress(null);
+      setPendingIndexCalls(null);
+      runComprehensibility(
+        (signal) =>
+          ankiApi.comprehensibility(
+            { forms, deck: defaultDeck, ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}) },
+            signal
+          ),
+        {
+          onEvent: (event) => {
+            switch (event.type) {
+              case 'cache_check':
+                setProgress(event.data);
+                setPendingIndexCalls(pendingIndexBuildCalls(event.data.indexBuildCalls));
+                break;
+              case 'done':
+                clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
+                setComprehensibilityCache({
+                  passage,
+                  deck: defaultDeck,
+                  total: event.data.total,
+                  knownCount: event.data.knownCount,
+                  unknownSurfaces: event.data.unknownSurfaces,
+                });
+                break;
+              case 'circuit_open':
+                // Cost breaker tripped. Surface the actionable message here and
+                // refresh the global banner so it appears immediately.
+                setComprehensibilityError(event.data.message);
+                refreshCircuit();
+                break;
+              case 'error':
+                setComprehensibilityError(event.data);
+                break;
+              default:
+                assertNever(event);
+            }
+          },
+          onError: (msg) => {
+            log.error('Comprehensibility check failed', msg);
+            setComprehensibilityError(msg);
+          },
+          onSettled: () => setProgress(null),
+        }
+      );
+    },
+    [
+      tokenized.tokens,
+      tokenized.sentences,
+      passage,
+      defaultDeck,
+      setComprehensibilityCache,
+      runComprehensibility,
+      refreshCircuit,
+      clearAttempt,
+    ]
+  );
+
+  useEffect(() => {
+    if (!showComprehensibility) {
+      // Re-enabling after a disable is a fresh, user-initiated attempt.
+      comprehensibilityAttemptRef.current = null;
+      clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
+      return;
+    }
+    if (comprehensibility !== null) return;
+    if (!isReading) return;
+    if (tokenized.tokens.length === 0) return;
+    if (!defaultDeck) {
+      setComprehensibilityError('No deck selected; pick one before enabling this.');
+      return;
+    }
+
+    // One attempt per passage+deck. An error does NOT auto-retry — the user
+    // re-triggers by toggling off/on. This is the brake the original loop
+    // lacked; the circuit breaker is the server-side backstop.
+    const attemptKey = comprehensibilityAttemptKey(defaultDeck, passage);
+    if (comprehensibilityAttemptRef.current === attemptKey) return;
+    // Persisted marker: failed, or the page reloaded mid-request. Only Retry re-runs it.
+    if (failedAttempts.includes(attemptKey)) return;
+    comprehensibilityAttemptRef.current = attemptKey;
+    markAttemptStarted(attemptKey);
+
+    startCheck(false);
+  }, [
+    showComprehensibility,
+    comprehensibility,
+    isReading,
+    tokenized.tokens,
+    tokenized.sentences,
+    passage,
+    defaultDeck,
+    startCheck,
+    failedAttempts,
+    markAttemptStarted,
+    clearAttempt,
+  ]);
+
+  const notice =
+    comprehensibilityError ??
+    (showComprehensibility &&
+    comprehensibility === null &&
+    !isChecking &&
+    failedAttempts.includes(comprehensibilityAttemptKey(defaultDeck, passage))
+      ? COMPREHENSIBILITY_FAILED_MESSAGE
+      : null);
+
+  const toggle = () => {
+    setShowComprehensibility(!showComprehensibility);
+    setComprehensibilityError(null);
+  };
+
+  const retry = () => {
+    setComprehensibilityError(null);
+    comprehensibilityAttemptRef.current = null;
+    clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
+    setComprehensibilityCache(null);
+  };
+
+  return {
+    enabled: showComprehensibility,
+    result: comprehensibility,
+    unknownSurfaceSet,
+    isChecking,
+    progress,
+    pendingIndexCalls,
+    notice,
+    startCheck,
+    toggle,
+    retry,
+  };
+}
