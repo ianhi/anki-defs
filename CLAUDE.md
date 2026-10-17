@@ -172,7 +172,13 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   routes. Run it when routes change; `npm run check:py` fails on drift.
 - `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
   streaming.
-- `services/ai.py` — Prompt loading, rendering, provider dispatch. Add new prompts here.
+- `services/ai.py` — the paid AI calls (thin wrappers over `gateway.call`). Nothing else.
+- `services/prompt_builder.py` — prompt loading, rendering and per-feature builders. Add new
+  prompts here.
+- `services/language_resolver.py` — deck or code → language definition (settings-aware;
+  `languages.py` stays settings-free).
+- `services/note_type_sync.py` — note-type create/migrate/template-check logic shared by both
+  Anki engines through a small `NoteTypeStore` adapter.
 - `services/providers/openrouter.py` — the only AI transport (text, JSON, vision):
   `build_payload()`, `parse_response()`.
 - `services/models.py` — loads the model registry `shared/data/models.json` (capabilities,
