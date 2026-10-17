@@ -1,4 +1,4 @@
-import { settingsApi } from '@/lib/api';
+import { settingsApi } from '@/lib/api/settings';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
 import { Button } from '../ui/Button';

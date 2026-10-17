@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { ttsApi, type TtsVoiceInfo } from '@/lib/api';
+import { ttsApi, type TtsVoiceInfo } from '@/lib/api/tts';
 import type { TtsProviderId } from 'shared';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';

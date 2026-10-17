@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CardPreview as CardPreviewType } from 'shared';
 import { assertNever } from 'shared';
-import { chatApi } from '@/lib/api';
+import { chatApi } from '@/lib/api/chat';
 import { createLogger } from '@/lib/logger';
 import { capSentenceAroundToken } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';

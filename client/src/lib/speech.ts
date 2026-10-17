@@ -13,7 +13,8 @@
 /* global Audio, HTMLAudioElement */
 
 import type { Settings } from 'shared';
-import { ttsApi, circuitNoticeFrom } from './api';
+import { ttsApi } from './api/tts';
+import { circuitNoticeFrom } from './api/core';
 import { createLogger } from './logger';
 import { speak as browserSpeak } from './tts';
 

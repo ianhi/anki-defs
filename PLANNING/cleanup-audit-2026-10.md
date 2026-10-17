@@ -70,7 +70,7 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
      `parse_json_response` moved to `_utils.py`.
    - `anki_connect.py` (777): move the word cache + lemma refresh into its own module.
    - `CardPreview.tsx` (724).
-   - `lib/api.ts` (505): split by domain.
+   - `lib/api.ts` (505): **done (2026-10-17)** -- `lib/api/core.ts` (transport, breaker listener) plus `anki`, `chat`, `tts`, `photo`, `pdf`, `session`, `cost`, `settings` domain files; no barrel, importers use the domain file.
 10. **Add-on inline TTS locale\*.** Being fixed in the settings rewrite.
 11. **Old Gemini/Claude migration code** -- **done (2026-10-17)**: the provider-removal step, its tests and the restore script are gone; `backup_user_data` and the v2 migration stay in `settings_migration.py`. `_providerMigrationDone` stays in `SERVER_OWNED_FIELDS` so a leftover marker is never sent to the browser. Original note: `settings_migration.py`,
     `scripts/restore-settings-backup.py` and their tests can be deleted once Ian's real

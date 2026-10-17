@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CircuitNotice } from 'shared';
-import { ApiError, chatApi, circuitNoticeFrom, setCircuitTripListener, translateApi } from './api';
+import { ApiError, circuitNoticeFrom, setCircuitTripListener } from './core';
+import { chatApi, translateApi } from './chat';
 
 const notice: CircuitNotice = {
   title: 'AI requests paused',

@@ -11,7 +11,7 @@ if (typeof document === 'undefined') {
 }
 
 // Mock the API module before importing the store
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/session', () => ({
   sessionApi: {
     getState: vi.fn().mockResolvedValue({ cards: [], pendingQueue: [] }),
     addCard: vi.fn().mockResolvedValue(undefined),
@@ -30,7 +30,7 @@ vi.mock('@/lib/utils', () => ({
 
 // Import after mocks are set up
 const { useSessionCards } = await import('./useSessionCards');
-const { sessionApi } = await import('@/lib/api');
+const { sessionApi } = await import('@/lib/api/session');
 
 describe('useSessionCards store', () => {
   beforeEach(() => {

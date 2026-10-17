@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import type { TokenUsage, UsageTotals } from 'shared';
 import { isUnpriced } from '@/lib/utils';
 import { computeCost } from 'shared';
-import { USAGE_CHANGED_EVENT, sessionApi } from '@/lib/api';
+import { USAGE_CHANGED_EVENT } from '@/lib/api/core';
+import { sessionApi } from '@/lib/api/session';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('Usage');

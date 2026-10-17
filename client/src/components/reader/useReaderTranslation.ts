@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
-import { translateApi } from '@/lib/api';
+import { translateApi } from '@/lib/api/chat';
 import { createLogger } from '@/lib/logger';
 import { translatableSentences, alignTranslations } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';

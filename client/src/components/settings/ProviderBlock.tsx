@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { Loader2, CheckCircle, AlertTriangle } from 'lucide-react';
-import { ttsApi, type TtsProviderConfigField, type TtsProviderInfo } from '@/lib/api';
+import { ttsApi, type TtsProviderConfigField, type TtsProviderInfo } from '@/lib/api/tts';
 import type { Settings as SettingsType, TtsProviderId } from 'shared';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';

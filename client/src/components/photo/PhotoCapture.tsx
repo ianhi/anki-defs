@@ -3,7 +3,7 @@ import type { CardPreview as CardPreviewType, ClozeItem, VocabPair, TokenUsage }
 import { CONFIRM_ABOVE_CALLS, DEFAULT_VISION_MODEL, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { ArrowLeft } from 'lucide-react';
-import { photoApi } from '@/lib/api';
+import { photoApi } from '@/lib/api/photo';
 import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { parseTags } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';

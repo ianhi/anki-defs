@@ -3,7 +3,7 @@ import type { PdfContentType, PdfSection, ScoutedSection } from 'shared';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
-import { pdfApi } from '@/lib/api';
+import { pdfApi } from '@/lib/api/pdf';
 import { useSettingsStore } from '@/hooks/useSettings';
 
 interface Props {

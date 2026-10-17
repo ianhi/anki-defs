@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { costApi, setCircuitTripListener } from '@/lib/api';
+import { costApi } from '@/lib/api/cost';
+import { setCircuitTripListener } from '@/lib/api/core';
 
 const CIRCUIT_KEY = ['ai', 'circuit'] as const;
 

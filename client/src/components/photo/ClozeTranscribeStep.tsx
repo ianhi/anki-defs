@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ClozeItem, PhotoClozeExtractResponse, TokenUsage } from 'shared';
 import { Button } from '../ui/Button';
-import { photoApi } from '@/lib/api';
+import { photoApi } from '@/lib/api/photo';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { formatCost } from '@/lib/utils';
 

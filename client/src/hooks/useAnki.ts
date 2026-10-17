@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ankiApi, isUnauthorizedError, languageApi } from '@/lib/api';
+import { ankiApi, languageApi } from '@/lib/api/anki';
+import { isUnauthorizedError } from '@/lib/api/core';
 import type { CreateNoteRequest } from 'shared';
 
 export function useAnkiStatus() {

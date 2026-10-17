@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsApi } from '@/lib/api';
+import { settingsApi } from '@/lib/api/settings';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { diffSettings, rebaseDraft } from '@/lib/languages';
 import type { Settings as SettingsType } from 'shared';

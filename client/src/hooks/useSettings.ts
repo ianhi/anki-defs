@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Settings } from 'shared';
 import { DEFAULT_SETTINGS } from 'shared';
-import { settingsApi } from '@/lib/api';
+import { settingsApi } from '@/lib/api/settings';
 import { primaryLanguage, resolveDeckLanguage } from '@/lib/languages';
 import { createLogger } from '@/lib/logger';
 

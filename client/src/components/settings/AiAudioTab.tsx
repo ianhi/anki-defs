@@ -1,7 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Settings, TtsProviderId } from 'shared';
-import { ttsApi } from '@/lib/api';
+import { ttsApi } from '@/lib/api/tts';
 import { useTtsProviders } from '@/hooks/useTtsProviders';
 import { effectiveLocale } from '@/lib/languages';
 import { createLogger } from '@/lib/logger';
