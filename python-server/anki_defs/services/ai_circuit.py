@@ -312,6 +312,7 @@ _breakers: dict[str, _Breaker] = {
 # ``reset()`` clears it; a re-seed after a manual reset only looks at rows newer than
 # the persisted reset marker, so a reset is never undone.
 _seeded = False
+_seed_lock = threading.Lock()
 
 
 def needs_seed() -> bool:
@@ -328,7 +329,14 @@ def seed(rows: list[tuple[str, float, float]], now: float | None = None) -> None
     is sized in. Does not itself trip: the next call over a limit does.
     """
     global _seeded
-    t = _clock(now)
+    with _seed_lock:  # two first calls racing after a restart must not double-count
+        if _seeded:
+            return
+        _seed(rows, _clock(now))
+        _seeded = True
+
+
+def _seed(rows: list[tuple[str, float, float]], t: float) -> None:
     for meter, age, cost in rows:
         b = _breakers.get(meter)
         if b is None:
@@ -342,7 +350,6 @@ def seed(rows: list[tuple[str, float, float]], now: float | None = None) -> None
         with b.lock:
             b.plan_calls = deque(sorted(b.plan_calls))
             b.chars = deque(sorted(b.chars))
-    _seeded = True
 
 
 def _clock(now: float | None) -> float:
@@ -584,6 +591,7 @@ def status(now: float | None = None) -> dict[str, object]:
 def reset() -> None:
     """Clear all state on every meter and close the breakers (manual recovery / tests)."""
     global _seeded
-    _seeded = False
+    with _seed_lock:
+        _seeded = False
     for b in _breakers.values():
         b.reset()
