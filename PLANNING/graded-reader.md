@@ -22,7 +22,7 @@ a word already defines it and offers a card.
   - Lemmatizes only the misses (`ai.lemmatize_batch`, passes `cancel`).
   - Returns `{total, knownCount, unknownSurfaces, lemmas}`.
   - python-server only: the add-on answers 501 (no word cache).
-- **"Known" is crude:** every note in the deck counts (`anki_connect._do_refresh_locked`);
+- **"Known" is crude:** every note in the deck counts (`word_cache.WordCache._do_refresh_locked`);
   no interval or suspended filter.
 - **Lemma index** (`services/lemma_index.py`): confirm gate above 5 calls, `work_plan`.
 - **TTS:** `/api/tts/speak` caps text at 500 characters, so a story needs per-paragraph audio.

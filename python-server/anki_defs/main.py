@@ -121,7 +121,7 @@ def error_500(err: Exception) -> str:
 # --- Mount route modules ---
 
 common.register(app, "web")  # health/platform + AICircuitTripped -> 429
-anki.register(app, anki_connect)
+anki.register(app, anki_connect, anki_connect.word_cache)
 auth.register(app)
 chat.register(app, anki_connect)
 pdf.register(app, anki_connect)

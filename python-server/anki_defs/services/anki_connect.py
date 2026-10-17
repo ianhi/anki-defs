@@ -1,57 +1,29 @@
 """AnkiConnect HTTP client for standalone server.
 
 Communicates with Anki Desktop via the AnkiConnect add-on API (localhost:8765).
-Includes an SQLite-backed word cache for offline duplicate detection, and
-auto-creates per-language note types on demand via `ensure_language_models`.
+Owns the single ``word_cache`` instance (see ``word_cache.py``), fed by AnkiConnect
+reads, and auto-creates per-language note types on demand via `ensure_language_models`.
 """
 
 from __future__ import annotations
 
 import base64
 import logging
-import threading
-import time
-from collections import defaultdict
 from typing import Any
 
 import httpx
 
-from . import language_resolver, lemma_index, note_type_sync
+from . import note_type_sync
 from .ai_circuit import AICircuitTripped
-from .gateway import AICancelled
 from .note_type_sync import ModelSnapshot, TemplateTexts
 from .note_types import CardType
-from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
+from .word_cache import WordCache, get_root_deck
 
 log = logging.getLogger(__name__)
 
 _client: httpx.Client | None = None
 _client_url: str | None = None
-
-# AnkiBackend protocol: this backend maintains the word cache / lemma index.
-supports_word_cache = True
-
-# Word cache for offline duplicate detection (SQLite-backed). Contains both
-# the original Anki surface forms AND their AI-resolved lemmas, so a lookup
-# by either form will hit.
-_word_cache: dict[str, set[str]] = load_word_cache()
-if _word_cache:
-    for deck, words in _word_cache.items():
-        # Merge lemma forms in at startup so a process restart doesn't
-        # temporarily lose coverage while waiting for a TTL refresh.
-        words |= lemma_index.lemma_values(deck)
-        log.info('Loaded %d cached words for "%s" from disk', len(words), deck)
-
-_last_cache_refresh_per_deck: dict[str, int] = {}
-_CACHE_TTL_MS = 5 * 60 * 1000  # 5 minutes
-# Root decks whose lemma-index build was already considered this process (see _refresh_word_cache).
-_index_attempted: set[str] = set()
-
-# Serializes concurrent refreshes for the same root deck. Two Bottle worker
-# threads can race into _refresh_word_cache; without this, both would
-# notesInfo + AI-lemmatize the same surfaces.
-_refresh_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 
 # Cache of (note_type_prefix, language_code, card_type) -> model_name for
 # models we have already verified exist in Anki this process lifetime.
@@ -85,10 +57,21 @@ def _invoke(action: str, **params: Any) -> Any:
     return data.get("result")
 
 
-def _get_root_deck(deck_name: str) -> str:
-    """Get the top-level deck name (e.g. 'Bangla::Foo::Bar' -> 'Bangla')."""
-    sep = deck_name.find("::")
-    return deck_name[:sep] if sep != -1 else deck_name
+def _fetch_deck_notes(root_deck: str) -> list[dict[str, Any]]:
+    """notesInfo for ``root_deck`` and all its descendants (the ``WordCache`` fetcher)."""
+    escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
+    # Anki's `deck:NAME` matches only the named deck, not its descendants;
+    # `deck:NAME::*` matches all descendants. Union both so a parent-deck
+    # cache covers everything under it.
+    query = f'("deck:{escaped_deck}" OR "deck:{escaped_deck}::*")'
+    note_ids = _invoke("findNotes", query=query)
+    if not note_ids:
+        return []
+    return _invoke("notesInfo", notes=note_ids)
+
+
+# The one word cache for this engine; main.py hands it to the routes that need it.
+word_cache = WordCache(_fetch_deck_notes)
 
 
 # --- Public API ---
@@ -245,7 +228,7 @@ def search_word(word: str, deck_name: str) -> dict[str, Any] | None:
     unreachable, returning a stub note so duplicate detection still works
     offline.
     """
-    root_deck = _get_root_deck(deck_name)
+    root_deck = get_root_deck(deck_name)
     try:
         escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
         escaped_word = word.replace("\\", "\\\\").replace('"', '\\"')
@@ -258,8 +241,7 @@ def search_word(word: str, deck_name: str) -> dict[str, Any] | None:
         notes = search_notes(query)
         return notes[0] if notes else None
     except (httpx.HTTPError, RuntimeError):
-        cached = _word_cache.get(root_deck)
-        if cached and word.lower() in cached:
+        if word.lower() in word_cache.cached_words(root_deck):
             return {"noteId": 0, "modelName": "", "tags": [], "fields": {}}
         return None
 
@@ -341,7 +323,7 @@ def create_card(
 
     # Add to word cache
     if word:
-        add_word_to_cache(word, deck)
+        word_cache.add_word(word, deck)
 
     return note_id, model_name
 
@@ -365,208 +347,12 @@ def test_connection() -> bool:
         # Free refresh only (AnkiConnect reads): this is the status poll, which must never
         # start a paid lemma-index build. The build runs from the comprehensibility route.
         try:
-            _refresh_word_cache()
+            word_cache.refresh()
         except (httpx.HTTPError, RuntimeError, AICircuitTripped) as e:
             log.warning("Word cache refresh failed: %s", e)
         return True
     except (httpx.HTTPError, RuntimeError):
         return False
-
-
-# --- Word cache ---
-
-def _refresh_word_cache(
-    deck_name: str | None = None,
-    force: bool = False,
-    cancel: threading.Event | None = None,
-    confirm_index: bool = False,
-    index_build: bool = False,
-) -> None:
-    """Refresh the word cache for ``deck_name`` (or the default deck).
-
-    ``index_build`` allows the (paid) lemma-index build; only the comprehensibility route
-    asks for it. The default is a free refresh, which is all the status poll gets.
-
-    Per-deck TTL: a refresh for deck A doesn't suppress a needed refresh
-    for deck B. Pass ``force=True`` to bypass the TTL (e.g. on
-    comprehensibility request — the user wants accurate counts).
-    """
-    if deck_name is None:
-        settings = get_settings()
-        deck_name = settings.get("defaultDeck", "")
-    if not deck_name:
-        return
-
-    root_deck = _get_root_deck(deck_name)
-    with _refresh_locks[root_deck]:
-        # Re-check the TTL after taking the lock: a sibling thread may
-        # have just finished refreshing this deck while we waited.
-        now = int(time.time() * 1000)
-        last = _last_cache_refresh_per_deck.get(root_deck, 0)
-        age_ms = now - last
-        # A free refresh stamps the TTL too, so an index build that was never attempted
-        # for this deck must not be skipped by it.
-        needs_index = index_build and root_deck not in _index_attempted
-        if not force and not needs_index and last > 0 and age_ms < _CACHE_TTL_MS:
-            log.debug(
-                'TTL hit for "%s" (age %dms < %dms), skip refresh',
-                root_deck,
-                age_ms,
-                _CACHE_TTL_MS,
-            )
-            return
-        log.info(
-            'Refreshing "%s" (force=%s, age=%s)',
-            root_deck,
-            force,
-            "first-call" if last == 0 else f"{age_ms}ms",
-        )
-        _do_refresh_locked(root_deck, cancel, confirm_index, index_build)
-        if index_build:
-            _index_attempted.add(root_deck)
-        # Stamp only after a successful refresh: a failed one (AnkiConnect
-        # down, breaker, cancel) raised above, so the next request retries
-        # instead of serving stale/empty data for the whole TTL. One attempt
-        # per request; nothing here loops.
-        _last_cache_refresh_per_deck[root_deck] = int(time.time() * 1000)
-
-
-def _do_refresh_locked(
-    root_deck: str,
-    cancel: threading.Event | None = None,
-    confirm_index: bool = False,
-    index_build: bool = False,
-) -> None:
-    escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
-
-    # Anki's `deck:NAME` matches only the named deck, not its descendants;
-    # `deck:NAME::*` matches all descendants. Union both so a parent-deck
-    # cache covers everything under it.
-    query = f'("deck:{escaped_deck}" OR "deck:{escaped_deck}::*")'
-    note_ids = _invoke("findNotes", query=query)
-    if not note_ids:
-        log.info('Word cache: no notes match deck:"%s"', root_deck)
-        _word_cache[root_deck] = set()
-        replace_deck_cache(root_deck, set())
-        return
-
-    notes_info = _invoke("notesInfo", notes=note_ids)
-
-    words: set[str] = set()
-    field_name_counts: dict[str, int] = {}
-    for note in notes_info:
-        if not note:
-            continue
-        fields = note.get("fields", {})
-        # Track every field name we see so we can diagnose when the
-        # heuristic below misses a non-standard note model.
-        for fname in fields:
-            field_name_counts[fname] = field_name_counts.get(fname, 0) + 1
-        # Word-field name conventions, in priority order:
-        #   "Word"            — auto-generated by this tool
-        #   "Front"           — legacy / generic flashcard schemas
-        #   <root_deck>       — common when a single deck per language
-        #                       names the headword field after the deck
-        #                       (e.g. deck "Bangla" has field "Bangla")
-        value = (
-            fields.get("Word", {}).get("value")
-            or fields.get("Front", {}).get("value")
-            or fields.get(root_deck, {}).get("value")
-        )
-        if value:
-            words.add(value.lower())
-
-    replace_deck_cache(root_deck, words)
-
-    # Deck-side lemmatization is opt-in (settings.aiDeckLemmatization). It costs
-    # one AI call per ~150 new surfaces and only helps decks whose headwords are
-    # stored *inflected*. For a deck that already stores lemmas it maps each word
-    # to itself — redundant paid work. When off we still union any lemmas already
-    # cached from a previous run (already paid for), but make no new AI calls.
-    # Passage words are lemmatized regardless, in the comprehensibility route.
-    if index_build and get_settings().get("aiDeckLemmatization"):
-        language = language_resolver.get_language_for_deck(root_deck)
-        new_lemmas = lemma_index.lemmatize_new_surfaces(
-            root_deck, words, language, cancel=cancel, confirmed=confirm_index
-        )
-    else:
-        new_lemmas = {}
-
-    final_cache = words | lemma_index.lemma_values(root_deck)
-    _word_cache[root_deck] = final_cache
-
-    if len(words) < max(1, len(note_ids) // 4):
-        log.warning(
-            'Word cache: only %d/%d notes for "%s" yielded a Word/Front field. '
-            "Field names seen: %s",
-            len(words),
-            len(note_ids),
-            root_deck,
-            sorted(field_name_counts.items(), key=lambda x: -x[1])[:10],
-        )
-    else:
-        log.info(
-            'Word cache refreshed for "%s": %d surfaces from %d notes '
-            "(+%d new lemmas, %d total entries)",
-            root_deck,
-            len(words),
-            len(note_ids),
-            len(new_lemmas),
-            len(final_cache),
-        )
-
-
-
-def get_cached_words(deck_name: str) -> set[str]:
-    """Return the lowercased word-cache set for a deck's root.
-
-    Walks to the root deck (so sub-decks share their parent's cache).
-    Returns an empty set if the deck has no cache yet.
-    """
-    root_deck = _get_root_deck(deck_name)
-    return _word_cache.get(root_deck, set())
-
-
-def is_lemma_index_degraded(deck_name: str) -> bool:
-    """Whether the last lemma-indexing pass for ``deck_name`` was incomplete."""
-    return lemma_index.is_degraded(_get_root_deck(deck_name))
-
-
-def pending_lemma_index_calls(deck_name: str) -> int:
-    """AI calls a skipped (unconfirmed) lemma-index build for the deck would make."""
-    return lemma_index.pending_calls(_get_root_deck(deck_name))
-
-
-def refresh_word_cache_for(
-    deck_name: str,
-    force: bool = False,
-    cancel: threading.Event | None = None,
-    confirm_index: bool = False,
-) -> None:
-    """Refresh the cache for ``deck_name`` (callers outside this module).
-
-    The connection-time refresh only covers the *default* deck. Callers
-    that need a fresh count for an arbitrary deck (e.g. comprehensibility)
-    should call this first.
-    """
-    try:
-        _refresh_word_cache(
-            deck_name, force=force, cancel=cancel, confirm_index=confirm_index, index_build=True
-        )
-    except AICancelled:
-        raise
-    except (httpx.HTTPError, RuntimeError) as e:
-        log.warning("Word cache refresh failed for %s: %s", deck_name, e)
-
-
-def add_word_to_cache(word: str, deck_name: str) -> None:
-    """Add a word to the cache after successful card creation."""
-    root_deck = _get_root_deck(deck_name)
-    lower = word.lower()
-    if root_deck not in _word_cache:
-        _word_cache[root_deck] = set()
-    _word_cache[root_deck].add(lower)
-    add_word_to_db_cache(lower, root_deck)
 
 
 def reset_ensured_models_cache() -> None:
