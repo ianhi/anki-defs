@@ -105,6 +105,7 @@ def generate_graded_story(
     known_words: list[str],
     length_words: int,
     target_known_pct: int,
+    level: str,
     topic: str,
     target_words: list[str],
     language: dict[str, Any] | None,
@@ -116,7 +117,7 @@ def generate_graded_story(
     the calls made (recording is done by the gateway). The caller validates the shape.
     """
     system_prompt, user_message = prompt_builder.get_graded_story_prompt(
-        known_words, length_words, target_known_pct, topic, target_words, language
+        known_words, length_words, target_known_pct, level, topic, target_words, language
     )
     result = get_json_completion(
         system_prompt,
@@ -133,6 +134,28 @@ def generate_graded_story(
         log.error("graded story: JSON parse failed even after healing")
         parsed = None
     return parsed, acc.total()
+
+
+def transcribe_reader_page(
+    image_base64: str,
+    mime_type: str,
+    language: dict[str, Any] | None = None,
+    cancel: threading.Event | None = None,
+) -> dict[str, Any]:
+    """One metered vision call: a page photo -> ``{"text": str, "usage": {...}}``.
+
+    A non-vision model is rejected by the gateway's capability guard (HTTP 400 upstream).
+    """
+    system_prompt, user_message = prompt_builder.build_reader_transcribe_prompt(language)
+    spec = gateway.CallSpec(
+        "vision_text",
+        system_prompt,
+        user_message,
+        "reader-transcribe",
+        images=(gateway.ImageInput(image_base64, mime_type),),
+    )
+    result = gateway.call(spec, cancel).as_dict()
+    return {"text": result.get("text", "").strip(), "usage": result.get("usage")}
 
 
 DISTRACTOR_COUNT = 3

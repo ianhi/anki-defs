@@ -187,3 +187,30 @@ def test_replace_deck_cache():
     assert "old" not in cache.get("Bangla", set())
     assert "new1" in cache["Bangla"]
     assert "new2" in cache["Bangla"]
+
+
+def test_stories_table_migrates_old_rows_to_level_a2():
+    import json
+    import sqlite3
+
+    from anki_defs.services import session
+
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute(
+        """CREATE TABLE stories (id TEXT PRIMARY KEY, deck TEXT NOT NULL, title TEXT NOT NULL,
+        titleTranslation TEXT NOT NULL DEFAULT '', paragraphs TEXT NOT NULL,
+        newWords TEXT NOT NULL, lengthWords INTEGER NOT NULL, targetKnownPct INTEGER NOT NULL,
+        topic TEXT NOT NULL DEFAULT '', createdAt INTEGER NOT NULL)"""
+    )
+    db.execute(
+        "INSERT INTO stories VALUES ('old', 'Bangla', 't', '', ?, '[]', 150, 90, '', 1)",
+        (json.dumps(["p"]),),
+    )
+
+    session._init_tables(db)
+    session._init_tables(db)  # idempotent
+
+    row = db.execute("SELECT * FROM stories WHERE id = 'old'").fetchone()
+    assert session._story_from_row(row)["level"] == "A2"
+    assert "targetWords" not in session._story_from_row(row)

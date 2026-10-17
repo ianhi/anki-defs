@@ -95,6 +95,8 @@ def _init_tables(db: sqlite3.Connection) -> None:
             lengthWords INTEGER NOT NULL,
             targetKnownPct INTEGER NOT NULL,
             topic TEXT NOT NULL DEFAULT '',
+            level TEXT NOT NULL DEFAULT 'A2',
+            targetWords TEXT NOT NULL DEFAULT '[]',
             createdAt INTEGER NOT NULL
         );
 
@@ -119,6 +121,18 @@ def _init_tables(db: sqlite3.Connection) -> None:
     for ddl in (
         "ALTER TABLE usage_log ADD COLUMN priced INTEGER NOT NULL DEFAULT 1",
         "ALTER TABLE usage_log ADD COLUMN meter TEXT NOT NULL DEFAULT 'ai'",
+    ):
+        try:
+            db.execute(ddl)
+        except sqlite3.OperationalError as e:
+            if "duplicate column" not in str(e):
+                raise
+
+    # Migration: stories gain `level` (stories saved before levels existed were written for
+    # A2) and `targetWords` (JSON list of the request's must-use words).
+    for ddl in (
+        "ALTER TABLE stories ADD COLUMN level TEXT NOT NULL DEFAULT 'A2'",
+        "ALTER TABLE stories ADD COLUMN targetWords TEXT NOT NULL DEFAULT '[]'",
     ):
         try:
             db.execute(ddl)
@@ -416,8 +430,8 @@ def add_story(story: dict[str, Any]) -> None:
     db.execute(
         """INSERT OR REPLACE INTO stories
         (id, deck, title, titleTranslation, paragraphs, newWords, lengthWords,
-         targetKnownPct, topic, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+         targetKnownPct, topic, level, targetWords, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             story["id"],
             story["deck"],
@@ -428,6 +442,8 @@ def add_story(story: dict[str, Any]) -> None:
             story["lengthWords"],
             story["targetKnownPct"],
             story.get("topic") or "",
+            story["level"],
+            json.dumps(story.get("targetWords") or [], ensure_ascii=False),
             story["createdAt"],
         ),
     )
@@ -444,8 +460,12 @@ def _story_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "newWords": json.loads(row["newWords"]),
         "lengthWords": row["lengthWords"],
         "targetKnownPct": row["targetKnownPct"],
+        "level": row["level"],
         "createdAt": row["createdAt"],
     }
+    target_words = json.loads(row["targetWords"])
+    if target_words:
+        story["targetWords"] = target_words
     if row["topic"]:
         story["topic"] = row["topic"]
     return story
@@ -455,7 +475,7 @@ def list_stories() -> list[dict[str, Any]]:
     """Library summaries, newest first."""
     db = _get_db()
     rows = db.execute(
-        "SELECT id, deck, title, lengthWords, createdAt FROM stories "
+        "SELECT id, deck, title, lengthWords, level, createdAt FROM stories "
         "ORDER BY createdAt DESC, rowid DESC"
     ).fetchall()
     return _rows_to_list(rows)

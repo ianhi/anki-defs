@@ -90,7 +90,7 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
         lambda: {"defaultDeck": "Bangla", "aiDeckLemmatization": True},
     )
     monkeypatch.setattr(word_cache, "get_root_deck", lambda d: d)
-    monkeypatch.setattr(word_cache.language_resolver, "get_language_for_deck", lambda d: None)
+    monkeypatch.setattr(word_cache.language_resolver, "get_language_for_deck", lambda d: {})
     ai_calls: list[int] = []
 
     def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
@@ -112,3 +112,35 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
         assert ai_calls == []  # the 10 s status poll is free
         anki_connect.word_cache.refresh_for("Bangla")  # TTL-fresh, yet the index still builds
     assert ai_calls == [1]
+
+
+def test_refresh_adds_sentence_forms_without_any_ai_call(monkeypatch):
+    notes = [
+        {"fields": {"Word": {"value": "চারখানা বই"}, "Definition": {"value": "four books"}}},
+        {
+            "fields": {
+                "Word": {"value": "বই"},
+                "Definition": {"value": "book"},
+                "Ex": {"value": "তার বই"},
+            }
+        },
+        {"fields": {"Word": {"value": "কলম"}, "Ex": {"value": "তার কলম"}}},
+    ]
+
+    def forbidden(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a free refresh must not call the AI")
+
+    cache = word_cache.WordCache(lambda deck: notes)
+    monkeypatch.setattr(word_cache, "get_settings", lambda: {"aiDeckLemmatization": False})
+    monkeypatch.setattr(
+        word_cache.language_resolver, "get_language_for_deck", lambda d: {"script": "bengali"}
+    )
+    monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", forbidden)
+    monkeypatch.setattr(word_cache.lemma_index, "lemma_values", lambda deck: set())
+    monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
+
+    cache._do_refresh_locked("Bangla", index_build=True)
+
+    words = cache.cached_words("Bangla")
+    assert "তার" in words  # only ever inside sentences
+    assert "four" not in words and "চারখানা বই" in words

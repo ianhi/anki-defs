@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import queue
@@ -12,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from bottle import response
+from bottle import request, response
 
 from .. import ai_circuit, card_extraction
 
@@ -25,6 +26,7 @@ from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..ai_circuit import AICircuitTripped
 from ..gateway import AICancelled
 from ..models import ModelCapabilityError
+from ._limits import MAX_IMAGE_BASE64_CHARS, too_large
 
 if TYPE_CHECKING:
     from ._protocol import AnkiBackend
@@ -55,6 +57,23 @@ MIME_TO_EXT = {v: k for k, v in _EXT_TO_MIME.items() if k != ".jpeg"}
 
 def ext_to_mime(ext: str) -> str:
     return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
+
+
+def read_image_upload() -> tuple[str, str] | dict[str, str]:
+    """The request's multipart ``image`` as ``(base64, mime_type)``.
+
+    A missing or oversize image returns the 400 body (and sets the status) so the route can
+    return it before any AI call.
+    """
+    upload = request.files.get("image")  # type: ignore[attr-defined]
+    if not upload:
+        response.status = 400
+        return {"error": "image file is required"}
+    image_base64 = base64.b64encode(upload.file.read()).decode()
+    if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
+        response.status = 400
+        return too_large("image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters")
+    return image_base64, upload.content_type or "image/jpeg"
 
 
 def require_confirmation(body: dict[str, Any], estimated_calls: int) -> dict[str, Any] | None:

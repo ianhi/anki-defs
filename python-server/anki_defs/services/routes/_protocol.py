@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Protocol
 
+from ..headwords import KnownWords
 from ..note_types import CardType
 
 
@@ -51,10 +52,11 @@ class AnkiBackend(Protocol):
         self, word: str, deck_name: str
     ) -> dict[str, Any] | None: ...
 
-    def known_words(self, deck: str, recent_first: bool = True) -> list[str]:
-        """Headwords of notes in ``deck`` (and subdecks) with a card out of the new queue.
+    def known_words(self, deck: str, recent_first: bool = True) -> KnownWords:
+        """Studied vocabulary of ``deck`` (and subdecks): notes with a card out of the new queue.
 
-        Deduplicated; recently reviewed first when ``recent_first``. Free (no AI).
+        ``headwords`` deduplicated, recently reviewed first when ``recent_first``; ``forms``
+        the most frequent words seen only inside sentences. Free (no AI).
         """
         ...
 

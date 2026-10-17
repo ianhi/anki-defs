@@ -59,6 +59,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "translatePassage": _load_json("translate-passage.json"),
         "lemmatizeBatch": _load_json("lemmatize-batch.json"),
         "gradedStory": _load_json("graded-story.json"),
+        "readerTranscribe": _load_json("reader-transcribe.json"),
     }
 
 
@@ -307,6 +308,7 @@ def get_graded_story_prompt(
     known_words: list[str],
     length_words: int,
     target_known_pct: int,
+    level: str,
     topic: str = "",
     target_words: list[str] | None = None,
     language: dict[str, Any] | None = None,
@@ -314,17 +316,27 @@ def get_graded_story_prompt(
     """Build the graded-story prompt. Returns ``(system_prompt, user_message)``."""
     lang = language or get_default_language()
     template = _prompt_templates["gradedStory"]
-    system_prompt = _render_prompt(template["system"], False, lang)
+    system_prompt = _render_prompt(template["system"], False, lang).replace(
+        "{{levelDescriptor}}", template["levels"][level]
+    )
     user_message = (
         template["user_template"]
         .replace("{{lengthWords}}", str(length_words))
         .replace("{{targetKnownPct}}", str(target_known_pct))
+        .replace("{{level}}", level)
         .replace("{{topic}}", topic or "(your choice)")
         .replace("{{targetWords}}", ", ".join(target_words) if target_words else "(none)")
         .replace("{{knownCount}}", str(len(known_words)))
         .replace("{{knownWords}}", ", ".join(known_words))
     )
     return system_prompt, user_message
+
+
+def build_reader_transcribe_prompt(language: dict[str, Any] | None = None) -> tuple[str, str]:
+    """Build the page-photo transcription prompt for the Reader. ``(system, user)``."""
+    lang = language or get_default_language()
+    template = _prompt_templates["readerTranscribe"]
+    return _render_prompt(template["system"], False, lang), template["user_template"]
 
 
 def get_translate_passage_prompt(

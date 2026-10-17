@@ -74,7 +74,7 @@ def test_oversize_image_is_400_with_no_ai_call(
 ) -> None:
     app, calls = client
     monkeypatch.setattr(limits, "MAX_IMAGE_BASE64_CHARS", 100)
-    monkeypatch.setattr(photo, "MAX_IMAGE_BASE64_CHARS", 100)
+    monkeypatch.setattr("anki_defs.services.routes._helpers.MAX_IMAGE_BASE64_CHARS", 100)
     resp = app.post(
         "/api/photo/extract", upload_files=[("image", "p.jpg", b"x" * 200)], expect_errors=True
     )

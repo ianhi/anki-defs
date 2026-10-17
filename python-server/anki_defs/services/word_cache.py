@@ -24,7 +24,7 @@ import httpx
 
 from . import language_resolver, lemma_index
 from .gateway import AICancelled
-from .headwords import get_root_deck, headword
+from .headwords import deck_skips_ascii, get_root_deck, headword, sentence_forms
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
 
@@ -142,6 +142,10 @@ class WordCache:
             value = headword(note, root_deck)
             if value:
                 words.add(value.lower())
+
+        # Words studied only inside sentences/phrases ("চারখানা বই" teaches বই). Free (no AI),
+        # and being in ``words`` keeps them out of the paid lemmatize call below.
+        words.update(sentence_forms(notes_info, skip_ascii=deck_skips_ascii(root_deck)))
 
         replace_deck_cache(root_deck, words)
 

@@ -8,9 +8,10 @@ from anki.errors import NotFoundError
 from anki_defs._services import note_type_sync as _note_type_sync
 from anki_defs._services.headwords import (
     deck_scope,
+    KnownWords,
     get_root_deck,
     known_query,
-    ordered_unique_headwords,
+    known_vocabulary,
 )
 from anki_defs._services.word_cache import WordCache
 from anki_defs.server.bridge import main_thread
@@ -372,14 +373,16 @@ def fetch_deck_notes(root_deck):
 def known_words(deck, recent_first=True):
     """Headwords of ``deck`` (and subdecks) whose cards have left the new queue.
 
-    Recently reviewed (``rated:7``) first when ``recent_first``; deduplicated. Two searches
-    and one SQL read on the main thread; free (no AI).
+    Recently reviewed (``rated:7``) first when ``recent_first``; deduplicated, plus the most
+    frequent words seen only in sentences (``known_vocabulary``). Two searches and one SQL read on the main thread; free (no AI).
     """
     col = _col()
     ids = list(col.find_notes(known_query(deck, recent_only=True))) if recent_first else []
     seen = set(ids)
     ids += [i for i in col.find_notes(known_query(deck)) if i not in seen]
-    return ordered_unique_headwords(_notes_by_ids(col, ids), get_root_deck(deck))
+    if not ids:
+        return KnownWords([], [])
+    return known_vocabulary(_notes_by_ids(col, ids), deck)
 
 
 @main_thread

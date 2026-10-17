@@ -52,6 +52,10 @@ STORY_PCT_MIN = 70
 STORY_PCT_MAX = 98
 STORY_PCT_DEFAULT = 90
 
+# Graded reader CEFR levels (mirrors ``STORY_LEVELS`` in shared/types.ts).
+STORY_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+STORY_LEVEL_DEFAULT = "A2"
+
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
 
@@ -295,11 +299,18 @@ def clamp_story_pct(value: Any) -> int:
     return max(STORY_PCT_MIN, min(STORY_PCT_MAX, int(value)))
 
 
+def normalize_story_level(value: Any) -> str:
+    """A ``storyLevel`` value, or the default for anything that is not a known level."""
+    return value if isinstance(value, str) and value in STORY_LEVELS else STORY_LEVEL_DEFAULT
+
+
 def normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
     """Validate/clamp client-supplied settings before they are saved (both backends)."""
     result = dict(updates)
     if "storyTargetKnownPct" in result:
         result["storyTargetKnownPct"] = clamp_story_pct(result["storyTargetKnownPct"])
+    if "storyLevel" in result:
+        result["storyLevel"] = normalize_story_level(result["storyLevel"])
     return result
 
 

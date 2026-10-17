@@ -364,23 +364,27 @@ Returns `PhotoClozeExtractResponse`:
 `POST /api/reader/story` (SSE; `StoryRequest` -> `StoryStreamEvent`). Registered by both backends
 (`services/routes/story.py`). **One paid call per request** (plus at most one JSON heal).
 
-Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, topic?, targetWords?: string[] }`;
-`targetKnownPct` defaults to the `storyTargetKnownPct` setting. `deck` is where the user files new
+Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, level?: 'A1'..'C2', topic?, targetWords?: string[] }`;
+`targetKnownPct` defaults to the `storyTargetKnownPct` setting and `level` to the `storyLevel` setting (default `A2`).
+The level governs grammar/style; `targetKnownPct` only how many unknown words appear. `deck` is where the user files new
 cards (the client sends `defaultDeck`, e.g. `Bangla::Immersion`); known words and the language come from
 its top-level deck (`Bangla`), and the saved `Story.deck` is that top-level deck. Order of work:
 
 1. Validate. Any failure is HTTP **400** with a single SSE `error` event (`data` is the message), no AI call.
    Limits (`_limits.py`): `deck` non-empty, at most 200 chars; `topic` at most 200 chars; `targetWords` at most
-   10 strings of at most 60 chars each.
-2. `anki.known_words(deck)` (free): headwords of notes with a card out of the new queue (search
-   `deck:"X" -is:new`, subdecks included), recently reviewed (`rated:7`) first, deduplicated. Fewer than 30
+   10 strings of at most 60 chars each; an unknown `level` is a 400.
+2. `anki.known_words(deck)` (free) returns `KnownWords(headwords, forms)`. `headwords`: notes with a card out
+   of the new queue (search `deck:"X" -is:new`, subdecks included), recently reviewed (`rated:7`) first,
+   deduplicated. `forms`: up to 150 surface forms found in the text of at least 2 distinct studied notes (all
+   fields; HTML, `[sound:]` and cloze markup stripped; `headwords.sentence_forms`), most frequent first, minus
+   headwords; all-ASCII tokens are skipped for non-Latin-script decks. Headwords + forms fewer than 30
    -> HTTP **400** with an `error` event ("... needs at least 30. Study more cards first."), no AI call.
    An Anki/AnkiConnect failure is 500 (502 for an HTTP error) with an `error` event.
-3. Sample 450 headwords (up to 150 most recent, then random), one `ai.get_json_completion`
+3. Sample 450 headwords (up to 150 most recent, then random) followed by the `forms`, one `ai.get_json_completion`
    (`purpose="graded-story"`), validate the JSON, split any paragraph over `tts.MAX_SPEAK_CHARS` (500) at
    sentence boundaries, save to the library.
 
-Events on success, in order: `story` (the saved `Story`), `usage` (calls summed, heal included), `done`
+Saved stories carry `level` and, when the request had them, `targetWords`. Events on success, in order: `story` (the saved `Story`), `usage` (calls summed, heal included), `done`
 (`data: null`). An unusable model reply (no paragraphs, not JSON after healing): `usage` then `error`
 (HTTP status stays 200, the stream has begun), nothing saved. A tripped breaker: a single `circuit_open`.
 
@@ -393,7 +397,15 @@ The library (SQLite table `stories` in `session.db`, one DB per backend):
 | DELETE | `/api/reader/stories/<id>` | `{ success: true }`, or 404 `{ error: "Story not found" }` when it's gone |
 
 Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/settings` on both backends
-(a non-number resets it to 90).
+(a non-number resets it to 90). Setting `storyLevel` (default `A2`) falls back to `A2` when not one of
+`A1`..`C2`. `StorySummary` items include `level`. Stories saved before levels existed read as `A2` (the
+`stories` table gains `level` and `targetWords` columns by migration).
+
+`POST /api/reader/transcribe` (multipart `image` file + `deck` field; `ReaderTranscribeResponse`
+`{ text, usage? }`). Photo of a page to plain text for the Reader: paragraphs separated by a blank line, empty
+`text` when none is readable. Same upload handling as `/api/photo/extract` (`read_image_upload`: missing image
+or over 14,000,000 base64 chars is 400, no AI call). **One paid vision call** (`purpose="reader-transcribe"`,
+prompt `shared/prompts/reader-transcribe.json`); a non-vision model is 400, a breaker trip is 429.
 
 ### Input limits (single-call AI routes)
 
@@ -405,7 +417,7 @@ AI call. All constants live in `services/routes/_limits.py`.
 | `POST /api/chat/stream`                        | `newMessage` at most 20,000 characters                                  |
 | `POST /api/translate/passage`                  | `passage` + all `sentences` at most 40,000 characters                   |
 | `POST /api/anki/merge-templates`               | `current` and `proposed` each at most 50,000 characters                 |
-| `POST /api/photo/extract`, `/cloze-transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
+| `POST /api/photo/extract`, `/cloze-transcribe`, `/api/reader/transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
 | `POST /api/photo/cloze-extract`                | `transcription` at most 20,000 characters                               |
 | `POST /api/pdf/scout`                          | at most 500 sections and 400,000 characters of section JSON             |
 | `POST /api/pdf/extract`                        | primary text and joined supporting text each at most 100,000 characters |

@@ -10,6 +10,7 @@ import random
 import re
 from typing import Any
 
+from .headwords import KnownWords
 from .tts import MAX_SPEAK_CHARS
 
 STORY_LENGTHS = (80, 150, 300)
@@ -23,18 +24,23 @@ MAX_NEW_WORDS = 60
 _SENTENCE_END = re.compile(r"(?<=[.!?…।॥؟])[\"'”’)\]]*\s+")
 
 
-def sample_known_words(words: list[str], rng: random.Random | None = None) -> list[str]:
-    """Pick the words shown to the model: the recent head first, then a random fill.
+def sample_known_words(known: KnownWords, rng: random.Random | None = None) -> list[str]:
+    """Pick the words shown to the model: the recent head first, then a random fill of
+    headwords, then the sentence forms (pronouns, particles), all of them.
 
-    ``words`` arrive recently-reviewed first (``AnkiBackend.known_words``). At most
-    ``SAMPLE_SIZE`` are returned; a smaller list is returned whole.
+    Headwords arrive recently-reviewed first (``AnkiBackend.known_words``). At most
+    ``SAMPLE_SIZE`` headwords are returned (a smaller list whole), then the capped
+    ``forms`` (most frequent first).
     """
+    words = known.headwords
     if len(words) <= SAMPLE_SIZE:
-        return list(words)
-    rng = rng or random.Random()
-    head = words[:RECENT_SHARE]
-    rest = words[RECENT_SHARE:]
-    return head + rng.sample(rest, SAMPLE_SIZE - len(head))
+        sample = list(words)
+    else:
+        rng = rng or random.Random()
+        head = words[:RECENT_SHARE]
+        rest = words[RECENT_SHARE:]
+        sample = head + rng.sample(rest, SAMPLE_SIZE - len(head))
+    return sample + known.forms
 
 
 def split_paragraph(text: str, cap: int = MAX_SPEAK_CHARS) -> list[str]:
