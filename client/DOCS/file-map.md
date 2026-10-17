@@ -3,7 +3,7 @@
 ## Entry Points
 
 - `src/main.tsx` -- React entry point, QueryClient config, scroll restoration fix
-- `src/App.tsx` -- Main app component, layout, modal routing (settings, help, onboarding)
+- `src/App.tsx` -- Main app component, layout, modal routing (settings, help, onboarding). One `mainView` (chat / reader / photo / pdf, persisted under `MAIN_VIEW_STORAGE_KEY`); each header button switches to its screen, tapping it again returns to chat
 - `src/index.css` -- CSS entry with Tailwind v4 (`@theme` tokens, dark mode)
 - `src/vite-env.d.ts` -- Vite client types (import.meta.env)
 

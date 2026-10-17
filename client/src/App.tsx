@@ -1,3 +1,4 @@
+import { MAIN_VIEW_STORAGE_KEY } from './lib/storage-keys';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { Chat } from './components/Chat';
 import { Settings } from './components/Settings';
@@ -58,6 +59,17 @@ function needsOnboarding(settings: {
   return !settings.openRouterApiKey;
 }
 
+type MainView = 'chat' | 'reader' | 'photo' | 'pdf';
+
+function readMainView(): MainView {
+  try {
+    const v = localStorage.getItem(MAIN_VIEW_STORAGE_KEY);
+    return v === 'reader' || v === 'photo' || v === 'pdf' ? v : 'chat';
+  } catch {
+    return 'chat';
+  }
+}
+
 function MainApp() {
   useEffect(() => initSessionCards(), []);
 
@@ -65,9 +77,17 @@ function MainApp() {
   const [showHistory, setShowHistory] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showPhoto, setShowPhoto] = useState(() => localStorage.getItem('showPhoto') === 'true');
-  const [showPdf, setShowPdf] = useState(false);
-  const [showReader, setShowReader] = useState(() => localStorage.getItem('showReader') === 'true');
+  // One main screen at a time; the header buttons switch between them (tap again for chat).
+  const [mainView, setMainViewState] = useState<MainView>(readMainView);
+  const setMainView = (next: MainView) => {
+    setMainViewState(next);
+    try {
+      localStorage.setItem(MAIN_VIEW_STORAGE_KEY, next);
+    } catch {
+      // storage unavailable (private mode): the choice just isn't remembered
+    }
+  };
+  const toggleView = (v: MainView) => setMainView(mainView === v ? 'chat' : v);
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
@@ -137,33 +157,25 @@ function MainApp() {
               <History className="h-4 w-4" />
             </Button>
             <Button
-              variant={showPhoto ? 'secondary' : 'ghost'}
+              variant={mainView === 'photo' ? 'secondary' : 'ghost'}
               size="icon"
-              onClick={() => {
-                const next = !showPhoto;
-                setShowPhoto(next);
-                localStorage.setItem('showPhoto', String(next));
-              }}
+              onClick={() => toggleView('photo')}
               title="Photo to flashcards"
             >
               <Camera className="h-4 w-4" />
             </Button>
             <Button
-              variant={showPdf ? 'secondary' : 'ghost'}
+              variant={mainView === 'pdf' ? 'secondary' : 'ghost'}
               size="icon"
-              onClick={() => setShowPdf((v) => !v)}
+              onClick={() => toggleView('pdf')}
               title="PDF to flashcards"
             >
               <FileText className="h-4 w-4" />
             </Button>
             <Button
-              variant={showReader ? 'secondary' : 'ghost'}
+              variant={mainView === 'reader' ? 'secondary' : 'ghost'}
               size="icon"
-              onClick={() => {
-                const next = !showReader;
-                setShowReader(next);
-                localStorage.setItem('showReader', String(next));
-              }}
+              onClick={() => toggleView('reader')}
               title="Reader mode"
             >
               <BookOpen className="h-4 w-4" />
@@ -178,22 +190,12 @@ function MainApp() {
         </header>
         <NoteTypeHealth />
         <ErrorBoundary>
-          {showReader ? (
-            <Reader
-              onBack={() => {
-                setShowReader(false);
-                localStorage.setItem('showReader', 'false');
-              }}
-            />
-          ) : showPdf ? (
-            <PdfPage onBack={() => setShowPdf(false)} />
-          ) : showPhoto ? (
-            <PhotoCapture
-              onBack={() => {
-                setShowPhoto(false);
-                localStorage.setItem('showPhoto', 'false');
-              }}
-            />
+          {mainView === 'reader' ? (
+            <Reader onBack={() => setMainView('chat')} />
+          ) : mainView === 'pdf' ? (
+            <PdfPage onBack={() => setMainView('chat')} />
+          ) : mainView === 'photo' ? (
+            <PhotoCapture onBack={() => setMainView('chat')} />
           ) : (
             <Chat />
           )}
