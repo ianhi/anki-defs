@@ -87,6 +87,17 @@ class CallResult:
         return {"text": self.text, "usage": self.usage}
 
 
+def _ensure_seeded() -> None:
+    """Seed the breaker's hourly windows from ``usage_log`` once, so a restart or add-on
+    hot reload does not clear the latch. Best-effort: a DB error leaves it unseeded."""
+    if not ai_circuit.needs_seed():
+        return
+    try:
+        ai_circuit.seed(session.usage_for_breaker(3600.0))
+    except sqlite3.Error:
+        log.error("Could not seed the circuit breaker from usage_log", exc_info=True)
+
+
 def _check_cancel(cancel: threading.Event | None) -> None:
     if cancel is not None and cancel.is_set():
         raise AICancelled("call cancelled before it started")
@@ -217,6 +228,7 @@ def call(
     model, setting = resolve_model(spec.capability)
     _check_model(spec.capability, model, setting)  # 400-class: no breaker hit, no spend
     log.debug("gateway.call %s via openrouter:%s (%s)", spec.purpose, model, spec.capability)
+    _ensure_seeded()
     ai_circuit.record_and_check(plan=plan)
     raw = _invoke(spec, model)
     usage, cost, priced = normalize_usage(raw.get("usage"))
@@ -247,7 +259,8 @@ def synthesize_speech(
     recorded and is never retried here.
     """
     _check_cancel(cancel)
-    ai_circuit.record_and_check(meter="tts")
+    _ensure_seeded()
+    ai_circuit.record_and_check(meter="tts", units=len(text))
     audio = provider.synthesize(text, locale, settings, voice)
     info = provider.usage_for(text, settings, voice)
     cost = info["cost"]

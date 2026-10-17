@@ -26,9 +26,6 @@ from ..settings_base import (
 
 log = logging.getLogger(__name__)
 
-# One spoken clip is a word or a sentence; this stops a bad client buying a long read-aloud.
-MAX_SPEAK_CHARS = 500
-
 
 def _response_settings(settings: dict) -> dict:
     """Mask keys and add keyring metadata to settings response."""
@@ -155,7 +152,7 @@ def register(app: Any) -> None:
         seed = str(body.get("seedText") or "") or text
         language = ai.get_language_by_code(str(body.get("language") or ""))
         settings = get_settings()
-        if not text or len(text) > MAX_SPEAK_CHARS or language is None:
+        if not text or len(text) > tts.MAX_SPEAK_CHARS or language is None:
             response.status = 400
             return {"error": "text and a known language are required"}
         provider_id = tts.select_provider_id(settings, language["code"])

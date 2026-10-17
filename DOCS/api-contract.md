@@ -155,6 +155,10 @@ the language / bad body (client falls back to browser speech); 429 = breaker tri
 filename card creation stores in Anki's media, and `make_audio_generator` reads that
 cache first, so adding the card does not pay again. The cache is capped at 200 MB
 (oldest-used files evicted); concurrent requests for one clip share a single provider call.
+The 500-char cap (`tts.MAX_SPEAK_CHARS`) is enforced inside `tts.synthesize_cached`, so card
+creation obeys it too: an over-cap fragment is skipped with a log warning (no audio for that
+field, the card is still created). The TTS meter also has an hourly **character budget** that
+latches (see the circuit breaker below).
 
 `/check` query params:
 
@@ -246,7 +250,14 @@ dict carries `costEstimated: true`.
 The circuit breaker (`services/ai_circuit.py`) is called only by the gateway.
 It trips on three sliding windows — short
 (25/10s), medium (120/5min), long (400/hr, **latches** until reset) — and is
-env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`.
+env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`. The TTS meter has the same three
+windows with higher call limits plus a **character budget** of 100,000 chars/hr (latches;
+`ANKI_DEFS_TTS_CHARS_LIMIT`): `$4.00` divided by the most expensive `pricePerChar` in
+`shared/data/tts-models.json` (4e-5), so a runaway costs at most about $4 per hour. Its trip is a
+`circuit_open` notice with `window: "tts_chars"`. At the first paid call after startup the
+hourly windows are seeded from the last hour of `usage_log` (so a restart or add-on hot reload
+does not clear a latch; TTS characters are estimated from cost at the max price). A manual
+`POST /api/ai/circuit/reset` persists a marker so earlier usage is not reseeded.
 
 **Budgets, not walls.** Deliberate bulk work declares a _work plan_ (its call count) before
 starting. The breaker admits the whole plan against a separate allowance (default 300 calls per

@@ -38,6 +38,7 @@ def register(app: Any) -> None:
     @app.post("/api/ai/circuit/reset")
     def circuit_reset() -> dict:
         """Manually close the breaker (e.g. after a latched hourly trip)."""
+        session_service.mark_breaker_reset()  # a restart must not reseed the cleared latch
         ai_circuit.reset()
         log.info("AI circuit breaker manually reset via API")
         return {"ok": True, "status": ai_circuit.status()}

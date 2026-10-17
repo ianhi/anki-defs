@@ -83,6 +83,11 @@ def _init_tables(db: sqlite3.Connection) -> None:
             cost REAL NOT NULL DEFAULT 0,
             createdAt INTEGER NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
     """)
 
     # Migration: add nativeDefinition column to existing tables
@@ -104,6 +109,9 @@ def _init_tables(db: sqlite3.Connection) -> None:
         except sqlite3.OperationalError as e:
             if "duplicate column" not in str(e):
                 raise
+
+    # The breaker reseeds from the last hour of usage at startup (one range scan).
+    db.execute("CREATE INDEX IF NOT EXISTS idx_usage_created ON usage_log(createdAt)")
 
     # Migration: rename banglaDefinition → nativeDefinition
     for table in ("cards", "pending"):
@@ -241,6 +249,38 @@ def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai"
             ),
         )
         db.commit()
+
+
+_BREAKER_RESET_KEY = "breakerResetMs"
+
+
+def mark_breaker_reset() -> None:
+    """Persist 'the user reset the breaker now': usage older than this never reseeds it."""
+    with _db_lock:
+        db = _get_db()
+        db.execute(
+            "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)",
+            (_BREAKER_RESET_KEY, str(now_ms())),
+        )
+        db.commit()
+
+
+def usage_for_breaker(window_s: float) -> list[tuple[str, float, float]]:
+    """``(meter, age_seconds, cost)`` of paid calls in the last ``window_s`` seconds.
+
+    Rows from before the last manual breaker reset are excluded. One indexed range scan.
+    """
+    now = now_ms()
+    with _db_lock:
+        db = _get_db()
+        marker = db.execute(
+            "SELECT value FROM app_meta WHERE key = ?", (_BREAKER_RESET_KEY,)
+        ).fetchone()
+        since = max(now - int(window_s * 1000), int(marker["value"]) if marker else 0)
+        rows = db.execute(
+            "SELECT meter, createdAt, cost FROM usage_log WHERE createdAt >= ?", (since,)
+        ).fetchall()
+    return [(r["meter"], max(0.0, (now - r["createdAt"]) / 1000), float(r["cost"])) for r in rows]
 
 
 def _local_midnight_ms(now: float | None = None) -> int:
