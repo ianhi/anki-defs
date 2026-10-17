@@ -43,6 +43,7 @@ async function mountReader(failed: boolean) {
   seed(failed);
   comprehensibilityApi.mockImplementation(async function* () {
     await new Promise(() => {}); // never settles
+    yield* [];
   });
   const { Reader } = await import('./Reader');
   render(<Reader onBack={() => {}} />);

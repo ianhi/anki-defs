@@ -173,6 +173,9 @@ breaker banner's limits line. Also done: the Reader's explicit comprehensibility
 small index build (≤5 calls) can be retried inside its backoff; the automatic run never sends it
 (`Reader.comprehensibility.test.tsx`).
 
+SSE streams now write a `: ping` heartbeat comment every 10 s while the worker is silent, so a
+client disconnect cancels the worker promptly instead of at its next event (`test_sse_heartbeat.py`).
+
 | #    | Finding                                                                                                                                                                   | Fix                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | G1✓  | Card-creation TTS has no text-length cap (`/api/tts/speak` caps at 500; `POST /api/anki/notes` → `synthesize_cached` does not). The breaker counts clips, not characters. | Cap inside `synthesize_cached`; character budget in the TTS meter. |

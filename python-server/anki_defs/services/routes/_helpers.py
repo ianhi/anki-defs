@@ -35,8 +35,12 @@ log = logging.getLogger(__name__)
 # connection forever. Generous: even 30 sentences × 2s of AI = under 5
 # minutes.
 STREAM_MAX_SECONDS = 10 * 60
-# How long _generate waits on the queue between liveness checks.
-STREAM_POLL_SECONDS = 5
+# How long _generate waits on the queue before writing a heartbeat comment. A
+# threaded WSGI server only notices a closed client socket on a write, so a long
+# silent AI call would otherwise keep spending until its first event; the periodic
+# write makes the disconnect raise GeneratorExit promptly (which sets ``cancel``).
+STREAM_HEARTBEAT_SECONDS = 10
+SSE_HEARTBEAT = ": ping\n\n"  # SSE comment line; clients ignore it
 
 # Bidirectional MIME <-> extension mapping
 _EXT_TO_MIME = {
@@ -149,12 +153,13 @@ def sse_stream(
         # Bounded loop: poll the queue with a timeout so a worker that
         # dies without putting the None sentinel (or hangs in an external
         # call past our deadline) can't leave the generator blocked
-        # forever. We also break if the overall lifetime is exceeded.
+        # forever. Each idle timeout writes a heartbeat comment (see
+        # STREAM_HEARTBEAT_SECONDS). We also break if the overall lifetime is exceeded.
         deadline = time.monotonic() + STREAM_MAX_SECONDS
         try:
             while time.monotonic() < deadline:
                 try:
-                    item = q.get(timeout=STREAM_POLL_SECONDS)
+                    item = q.get(timeout=STREAM_HEARTBEAT_SECONDS)
                 except queue.Empty:
                     if not worker_thread.is_alive():
                         # Worker died without signalling; surface as
@@ -162,6 +167,7 @@ def sse_stream(
                         log.warning("SSE worker exited without sentinel")
                         yield sse_event({"type": "error", "data": "stream worker died"})
                         return
+                    yield SSE_HEARTBEAT
                     continue
                 if item is None:
                     return

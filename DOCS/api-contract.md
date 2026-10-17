@@ -446,6 +446,11 @@ Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
 `ComprehensibilityEvent`. Client handlers `switch` over their subset and end with
 `assertNever`, so a new event fails the typecheck until handled.
 
+**Heartbeat.** While the worker is silent, `sse_stream` writes an SSE comment line (`: ping`) every
+10 s (`STREAM_HEARTBEAT_SECONDS`). It is not an event: clients ignore any line not starting with
+`data: ` (`streamSSE` does). Its purpose is server-side: a closed client socket is only noticed on a
+write, so the heartbeat makes a disconnect raise promptly and cancel the worker before its next paid call.
+
 **Ambiguous misspellings ("did you mean")**: when the input is not a real word and several real
 words are plausible, the model returns `spellingCandidates` (2-3 `{word, meaning}`, most likely
 first) plus `misspelledWord` and no card. The server emits `not_found` with
