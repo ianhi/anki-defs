@@ -55,6 +55,7 @@ from .services.routes import (  # noqa: E402
     prompts,
     session,
     settings,
+    story,
     translate,
     usage,
 )
@@ -130,6 +131,7 @@ prompts.register(app)
 session.register(app)
 translate.register(app)
 settings.register(app)
+story.register(app, anki_connect)
 usage.register(app)
 
 # --- Static file serving (production) ---

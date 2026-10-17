@@ -20,7 +20,7 @@ All types are defined in `types.ts`. This is the API contract source of truth.
 
 Declared in `shared/events.ts` (re-exported from `types.ts`): one discriminated union
 `ServerEvent` with a uniform `{ type, data }` shape, plus per-route subsets `ChatStreamEvent`,
-`PhotoGenerateEvent`, `PdfExtractEvent`, `ComprehensibilityEvent` and `assertNever` for
+`PhotoGenerateEvent`, `PdfExtractEvent`, `ComprehensibilityEvent`, `StoryStreamEvent` and `assertNever` for
 exhaustive `switch`es.
 
 - `{ type: 'card_preview', data: CardPreview }` -- Card preview from AI
@@ -30,6 +30,7 @@ exhaustive `switch`es.
 - `{ type: 'done', data: null }` -- Stream complete (comprehensibility: `ComprehensibilityResponse`)
 - `{ type: 'error', data: string }` -- Error message
 - `{ type: 'circuit_open', data: CircuitNotice }` -- AI circuit breaker blocked the call (terminal)
+- `{ type: 'story', data: Story }` -- reader/story: the generated story, already saved to the library (followed by `usage`, `done`)
 - `{ type: 'skipped', data: string }` -- pdf/extract: section not extractable (informational)
 - `{ type: 'cache_check', data: {...} }` -- comprehensibility progress (`indexBuildCalls?`: a deck index build awaits confirmation)
 
@@ -41,7 +42,7 @@ exhaustive `switch`es.
 ## Settings & Models
 
 - `LanguageEntry` -- one "language I study": `{ code, name?, custom?, ttsLocale?, tts: { provider: TtsProviderId | null, voices: string[] } }`. `Settings.languages` is the ordered list (`languages[0]` is primary); custom entries carry `name` + `custom: true`. Effective locale = `ttsLocale ?? languageFile.ttsLocale ?? code`. Voices belong to the provider's configured model.
-- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `storyTargetKnownPct` (graded reader target, 70-98, default 90, clamped on save), `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
 - `DEFAULT_SETTINGS` -- Derived from `shared/defaults/settings.json` (the single source, also read by the Python backends); cast to `Settings` because the JSON's literal types are wider
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
@@ -54,6 +55,12 @@ exhaustive `switch`es.
 - `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day)
 - `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, voiceCount, source, locale, sample
 - `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
+
+## Graded Reader
+
+- `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call)
+- `Story` -- `{ id, deck, title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, topic?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
+- `StorySummary` -- `{ id, deck, title, lengthWords, createdAt }`, the library list item (`GET /api/reader/stories` -> `{ stories }`; `GET /api/reader/stories/<id>` -> `{ story }`)
 
 ## Request Types
 

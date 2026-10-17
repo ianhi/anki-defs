@@ -17,9 +17,11 @@ uv run --project python-server python scripts/export-api-contract.py --check  # 
 `--check` runs in `npm run check:py`, in CI, and as a pytest
 (`tests/test_routes/test_api_contract.py`). Dev-only routes (`/api/photo/examples*`) are
 included. The python-server serves every route; the Anki add-on registers every route
-module (see `anki-addon/handlers/__init__.py`), except that `POST /api/anki/comprehensibility`
-answers **501** there (SSE `error` event: the word cache / lemma index is not ported to the
-add-on; no AI calls are made). python-server passes its `word_cache.WordCache` to `anki.register(app, anki, word_cache)`; the add-on passes none, which is what makes the route answer 501.
+module (see `anki-addon/handlers/__init__.py`), including `POST /api/anki/comprehensibility`:
+each backend gives `anki.register(app, anki, word_cache)` its own `word_cache.WordCache` (python-server over
+AnkiConnect, the add-on over `anki_service.fetch_deck_notes` on the main thread). Passing none would make
+that route answer 501. The add-on's cache is refreshed only by the comprehensibility route (it has no
+status-poll refresh); the paid lemma-index build keeps all its gates.
 A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ## Endpoints
@@ -357,6 +359,40 @@ Returns `PhotoClozeExtractResponse`:
 }
 ```
 
+### Reader Routes (`/api/reader`) -- graded reader
+
+`POST /api/reader/story` (SSE; `StoryRequest` -> `StoryStreamEvent`). Registered by both backends
+(`services/routes/story.py`). **One paid call per request** (plus at most one JSON heal).
+
+Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, topic?, targetWords?: string[] }`;
+`targetKnownPct` defaults to the `storyTargetKnownPct` setting. Order of work:
+
+1. Validate. Any failure is HTTP **400** with a single SSE `error` event (`data` is the message), no AI call.
+   Limits (`_limits.py`): `deck` non-empty, at most 200 chars; `topic` at most 200 chars; `targetWords` at most
+   10 strings of at most 60 chars each.
+2. `anki.known_words(deck)` (free): headwords of notes with a card out of the new queue (search
+   `deck:"X" -is:new`, subdecks included), recently reviewed (`rated:7`) first, deduplicated. Fewer than 30
+   -> HTTP **400** with an `error` event ("... needs at least 30. Study more cards first."), no AI call.
+   An Anki/AnkiConnect failure is 500 (502 for an HTTP error) with an `error` event.
+3. Sample 450 headwords (up to 150 most recent, then random), one `ai.get_json_completion`
+   (`purpose="graded-story"`), validate the JSON, split any paragraph over `tts.MAX_SPEAK_CHARS` (500) at
+   sentence boundaries, save to the library.
+
+Events on success, in order: `story` (the saved `Story`), `usage` (calls summed, heal included), `done`
+(`data: null`). An unusable model reply (no paragraphs, not JSON after healing): `usage` then `error`
+(HTTP status stays 200, the stream has begun), nothing saved. A tripped breaker: a single `circuit_open`.
+
+The library (SQLite table `stories` in `session.db`, one DB per backend):
+
+| Method | Endpoint                   | Response                                                                  |
+| ------ | -------------------------- | ------------------------------------------------------------------------- |
+| GET    | `/api/reader/stories`      | `{ stories: StorySummary[] }`, newest first                               |
+| GET    | `/api/reader/stories/<id>` | `{ story: Story }`, or 404 `{ error: "Story not found" }`                 |
+| DELETE | `/api/reader/stories/<id>` | `{ success: true }`, or 404 `{ error: "Story not found" }` when it's gone |
+
+Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/settings` on both backends
+(a non-number resets it to 90).
+
 ### Input limits (single-call AI routes)
 
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
@@ -439,7 +475,8 @@ re-exported from `shared/types.ts`):
 | `usage`        | `TokenUsage`                                              | chat/stream, photo/generate, pdf/extract                                                                                                            |
 | `skipped`      | `string`                                                  | pdf/extract (content type not extractable)                                                                                                          |
 | `cache_check`  | `{ total, cacheKnown, needingAi, ..., indexBuildCalls? }` | anki/comprehensibility                                                                                                                              |
-| `done`         | `null` (comprehensibility: the result)                    | all four                                                                                                                                            |
+| `story`        | `Story`                                                   | reader/story                                                                                                                                        |
+| `done`         | `null` (comprehensibility: the result)                    | all four, reader/story                                                                                                                              |
 | `error`        | `string`                                                  | all four                                                                                                                                            |
 | `circuit_open` | `CircuitNotice`                                           | all four (from `sse_stream`)                                                                                                                        |
 

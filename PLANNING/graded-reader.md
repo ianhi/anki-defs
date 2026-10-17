@@ -1,7 +1,7 @@
 # Graded reader: generated stories from known vocabulary
 
-**Status:** decided 2026-10-17 (Ian answered the open questions; see "Decisions"). Phase 1 in
-progress. Contract: `shared/types.ts` (`StoryRequest`, `Story`, `StorySummary`,
+**Status:** decided 2026-10-17 (Ian answered the open questions; see "Decisions"). Phase 1:
+**backend done** on both backends (see "Phase 1 backend status"); client in progress. Contract: `shared/types.ts` (`StoryRequest`, `Story`, `StorySummary`,
 `storyTargetKnownPct`) and `shared/events.ts` (`StoryStreamEvent`).
 
 ## Idea
@@ -23,7 +23,7 @@ a word already defines it and offers a card.
   - Pre-filters forms against the deck word cache.
   - Lemmatizes only the misses (`ai.lemmatize_batch`, passes `cancel`).
   - Returns `{total, knownCount, unknownSurfaces, lemmas}`.
-  - python-server only: the add-on answers 501 (no word cache).
+  - python-server only at 2026-10-15; the add-on now has its own `WordCache` (Phase 1).
 - **"Known" is crude:** every note in the deck counts (`word_cache.WordCache._do_refresh_locked`);
   no interval or suspended filter.
 - **Lemma index** (`services/lemma_index.py`): confirm gate above 5 calls, `work_plan`.
@@ -69,6 +69,20 @@ From Ian's answers (kept verbatim at the bottom):
     buttons and "Play all".
 - **Cost:** 1 generation (+ ≤ 1 heal) per tap; comprehensibility adds 0–1 lemmatize calls;
   audio only on tap. Button-only, never an effect. Never catch `AICircuitTripped`.
+
+### Phase 1 backend status (2026-10-17)
+
+Shipped in `python-server/` and `anki-addon/`: `AnkiBackend.known_words` in both engines on the shared
+`services/headwords.py` heuristic; the add-on's own `WordCache` (comprehensibility no longer 501);
+`services/routes/story.py` + `services/graded_story.py` (sampling, output validation, TTS-fit splitting);
+`shared/prompts/graded-story.json`; the `stories` table in `session.py`; `storyTargetKnownPct` clamped
+70-98 on save. Wire details: `DOCS/api-contract.md` ("Reader Routes").
+
+Still unverified with real systems: the add-on's `known_words` / `fetch_deck_notes` against a real
+collection (tests use a fake `col`; the SQL read uses `notes.id/mid/flds`), and how well a real model
+obeys the known-percentage target per language (no server-side coverage check; the client's
+comprehensibility readout is the check). Known gap: cards created through the add-on do not update its
+word cache until the next refresh (python-server's `create_card` calls `word_cache.add_word`).
 
 ## Later phases
 

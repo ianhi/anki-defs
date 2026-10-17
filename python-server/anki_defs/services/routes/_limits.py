@@ -17,6 +17,10 @@ MAX_TRANSCRIPTION_CHARS = 20_000  # POST /api/photo/cloze-extract transcription
 MAX_PDF_SCOUT_JSON_CHARS = 400_000  # POST /api/pdf/scout: the sections as JSON
 MAX_PDF_SCOUT_SECTIONS = 500  # POST /api/pdf/scout
 MAX_PDF_EXTRACT_CHARS = 100_000  # POST /api/pdf/extract: primary text, and supporting text
+MAX_STORY_TOPIC_CHARS = 200  # POST /api/reader/story topic
+MAX_STORY_TARGET_WORDS = 10  # POST /api/reader/story targetWords (count)
+MAX_STORY_TARGET_WORD_CHARS = 60  # POST /api/reader/story, each target word
+MAX_DECK_NAME_CHARS = 200  # POST /api/reader/story deck
 
 
 def too_large(what: str, size: int, limit: int, unit: str = "characters") -> dict[str, str]:
