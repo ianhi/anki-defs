@@ -134,7 +134,8 @@ cost-sensitive and guard it on **three** levels:
   `circuit_open` event; `routes/common.py`'s plugin turns it into HTTP 429 `{error, notice}`.
   `AICircuitTripped` deliberately does not subclass `RuntimeError`: route code must not catch
   it, and any broad catch around an AI or TTS call must re-raise it. On the client, trips go to
-  the breaker banner through the API layer's listener — never a retry.
+  the breaker banner through the API layer's listener (`setCircuitTripListener` in
+  `lib/api/core.ts`) — never a retry.
 - **SSE workers pass their `cancel` event into every AI call** so an aborted stream stops
   spending. An unknown price is `priced: false` / cost `None`, never a silent `$0`.
 - **No client effect may auto-retry an AI request on failure.** A `useEffect` that starts a
@@ -191,8 +192,10 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 
 - `shared/events.ts` — the one `ServerEvent` union and per-route subsets. Stream handlers are
   exhaustive switches ending in `assertNever`; add new server events here first.
-- `lib/api.ts` — `ApiError{status, body}` for non-OK responses (server message verbatim).
-- `lib/api.ts` — `streamSSE()` handles SSE fetch+parse for any endpoint. Wrap it, don't
+- `lib/api/core.ts` — the transport: `fetchJson`, `streamSSE`, `throwHttpError`, `ApiError{status, body}`
+  (server message verbatim). Every request goes through it so 429 breaker trips reach the banner.
+  Domain clients live in `lib/api/{anki,chat,tts,photo,pdf,session,cost,settings}.ts`.
+- `lib/api/core.ts` — `streamSSE()` handles SSE fetch+parse for any endpoint. Wrap it, don't
   rewrite the buffer/line-splitting logic.
 - `lib/utils.ts` — `generateId()`, `cn()`, `markdownBoldToHtml()`, `sentenceToCloze()`.
 - `components/ui/` — Button, Input, Card, Badge, Label, Select. Use these, not raw HTML.
