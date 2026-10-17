@@ -349,3 +349,30 @@ class TestChatNotFound:
         ]
         assert suggestion["misspelled"] == "প্ররিখা"
         assert [c["word"] for c in suggestion["candidates"]] == ["পরীক্ষা", "পরিখা"]
+
+
+class TestLemmaIndexBackoff:
+    def test_failed_build_is_not_retried_within_backoff_unless_confirmed(self, monkeypatch):
+        from anki_defs.services import ai, lemma_index
+
+        lemma_index._index.clear()
+        lemma_index._failed_at.clear()
+        monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
+        calls = {"n": 0}
+
+        def failing(forms, language, cancel=None, plan=None):
+            calls["n"] += 1
+            raise RuntimeError("provider down")
+
+        monkeypatch.setattr(ai, "lemmatize_batch", failing)
+        clock = {"t": 1000.0}
+        monkeypatch.setattr(lemma_index.time, "monotonic", lambda: clock["t"])
+
+        lemma_index.lemmatize_new_surfaces("D", {"a"}, None)
+        lemma_index.lemmatize_new_surfaces("D", {"a"}, None)  # every word-cache refresh
+        assert calls["n"] == 1
+        lemma_index.lemmatize_new_surfaces("D", {"a"}, None, confirmed=True)
+        assert calls["n"] == 2
+        clock["t"] += lemma_index.FAILURE_BACKOFF_S + 1
+        lemma_index.lemmatize_new_surfaces("D", {"a"}, None)
+        assert calls["n"] == 3

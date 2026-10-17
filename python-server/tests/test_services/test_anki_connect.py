@@ -198,7 +198,7 @@ class TestDeckLemmatizationGating:
         monkeypatch.setattr(anki_connect.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
         monkeypatch.setattr(anki_connect.lemma_index, "lemma_values", lambda deck: set())
         monkeypatch.setattr(anki_connect, "replace_deck_cache", lambda deck, words: None)
-        anki_connect._do_refresh_locked("Bangla")
+        anki_connect._do_refresh_locked("Bangla", index_build=True)
         return called["count"]
 
     def test_off_skips_ai_lemmatization(self, monkeypatch):
@@ -230,3 +230,41 @@ class TestWordCacheRefreshStamp:
         anki_connect.refresh_word_cache_for("StampDeck")  # next request retries, once
         assert calls["n"] == 2
         assert anki_connect._last_cache_refresh_per_deck["StampDeck"] > 0
+
+
+def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monkeypatch):
+    from anki_defs.services import ai, lemma_index
+
+    lemma_index._index.clear()
+    lemma_index._failed_at.clear()
+    anki_connect._last_cache_refresh_per_deck.clear()
+    anki_connect._index_attempted.clear()
+    monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
+    monkeypatch.setattr(
+        anki_connect,
+        "get_settings",
+        lambda: {"defaultDeck": "Bangla", "aiDeckLemmatization": True},
+    )
+    monkeypatch.setattr(anki_connect, "_get_root_deck", lambda d: d)
+    monkeypatch.setattr(anki_connect.ai, "get_language_for_deck", lambda d: None)
+    ai_calls: list[int] = []
+
+    def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
+        ai_calls.append(len(forms))
+        return {f["surface"]: f["surface"] for f in forms}, None
+
+    monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
+
+    def invoke(action: str, **params: Any) -> Any:
+        if action == "findNotes":
+            return [1]
+        if action == "notesInfo":
+            return [{"fields": {"Word": {"value": "বাজারে"}}}]
+        return 6
+
+    with patch.object(anki_connect, "_invoke", side_effect=invoke):
+        for _ in range(3):
+            assert anki_connect.test_connection() is True
+        assert ai_calls == []  # the 10 s status poll is free
+        anki_connect.refresh_word_cache_for("Bangla")  # TTL-fresh, yet the index still builds
+    assert ai_calls == [1]

@@ -44,7 +44,7 @@ A missing note is `404 {"error":"Note not found"}` on both backends.
 | GET    | `/notes/:id`           | Get note details             |
 | DELETE | `/notes/:id`           | Delete a note                |
 | POST   | `/sync`                | Trigger Anki sync            |
-| GET    | `/status`              | Check AnkiConnect connection |
+| GET    | `/status`              | Check AnkiConnect connection (polled every 10 s; refreshes the word cache for free, **never** makes an AI call) |
 | GET    | `/languages`           | List available languages     |
 
 `POST /api/anki/notes` takes a **domain payload**, not a pre-built field map.
@@ -277,7 +277,10 @@ reserved}`), `refusal` (the last refused plan's notice for two minutes, else `nu
 asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). `POST
 /api/anki/comprehensibility` skips a deck lemma-index build of more than 5 calls (deck marked
 degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
-(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it). `/api/usage/series`
+(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).
+The deck index build runs only from this route (never from `/status`). A failed or partial build
+is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the request carries
+`confirmIndexBuild: true`; the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns

@@ -44,6 +44,8 @@ if _word_cache:
 
 _last_cache_refresh_per_deck: dict[str, int] = {}
 _CACHE_TTL_MS = 5 * 60 * 1000  # 5 minutes
+# Root decks whose lemma-index build was already considered this process (see _refresh_word_cache).
+_index_attempted: set[str] = set()
 
 # Serializes concurrent refreshes for the same root deck. Two Bottle worker
 # threads can race into _refresh_word_cache; without this, both would
@@ -573,7 +575,8 @@ def get_status() -> dict[str, bool]:
 def test_connection() -> bool:
     try:
         _invoke("version")
-        # Refresh word cache on successful connection
+        # Free refresh only (AnkiConnect reads): this is the status poll, which must never
+        # start a paid lemma-index build. The build runs from the comprehensibility route.
         try:
             _refresh_word_cache()
         except (httpx.HTTPError, RuntimeError, AICircuitTripped) as e:
@@ -590,8 +593,12 @@ def _refresh_word_cache(
     force: bool = False,
     cancel: threading.Event | None = None,
     confirm_index: bool = False,
+    index_build: bool = False,
 ) -> None:
     """Refresh the word cache for ``deck_name`` (or the default deck).
+
+    ``index_build`` allows the (paid) lemma-index build; only the comprehensibility route
+    asks for it. The default is a free refresh, which is all the status poll gets.
 
     Per-deck TTL: a refresh for deck A doesn't suppress a needed refresh
     for deck B. Pass ``force=True`` to bypass the TTL (e.g. on
@@ -610,7 +617,10 @@ def _refresh_word_cache(
         now = int(time.time() * 1000)
         last = _last_cache_refresh_per_deck.get(root_deck, 0)
         age_ms = now - last
-        if not force and last > 0 and age_ms < _CACHE_TTL_MS:
+        # A free refresh stamps the TTL too, so an index build that was never attempted
+        # for this deck must not be skipped by it.
+        needs_index = index_build and root_deck not in _index_attempted
+        if not force and not needs_index and last > 0 and age_ms < _CACHE_TTL_MS:
             log.debug(
                 'TTL hit for "%s" (age %dms < %dms), skip refresh',
                 root_deck,
@@ -624,7 +634,9 @@ def _refresh_word_cache(
             force,
             "first-call" if last == 0 else f"{age_ms}ms",
         )
-        _do_refresh_locked(root_deck, cancel, confirm_index)
+        _do_refresh_locked(root_deck, cancel, confirm_index, index_build)
+        if index_build:
+            _index_attempted.add(root_deck)
         # Stamp only after a successful refresh: a failed one (AnkiConnect
         # down, breaker, cancel) raised above, so the next request retries
         # instead of serving stale/empty data for the whole TTL. One attempt
@@ -633,7 +645,10 @@ def _refresh_word_cache(
 
 
 def _do_refresh_locked(
-    root_deck: str, cancel: threading.Event | None = None, confirm_index: bool = False
+    root_deck: str,
+    cancel: threading.Event | None = None,
+    confirm_index: bool = False,
+    index_build: bool = False,
 ) -> None:
     escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -682,7 +697,7 @@ def _do_refresh_locked(
     # to itself — redundant paid work. When off we still union any lemmas already
     # cached from a previous run (already paid for), but make no new AI calls.
     # Passage words are lemmatized regardless, in the comprehensibility route.
-    if get_settings().get("aiDeckLemmatization"):
+    if index_build and get_settings().get("aiDeckLemmatization"):
         language = ai.get_language_for_deck(root_deck)
         new_lemmas = lemma_index.lemmatize_new_surfaces(
             root_deck, words, language, cancel=cancel, confirmed=confirm_index
@@ -748,7 +763,9 @@ def refresh_word_cache_for(
     should call this first.
     """
     try:
-        _refresh_word_cache(deck_name, force=force, cancel=cancel, confirm_index=confirm_index)
+        _refresh_word_cache(
+            deck_name, force=force, cancel=cancel, confirm_index=confirm_index, index_build=True
+        )
     except AICancelled:
         raise
     except (httpx.HTTPError, RuntimeError) as e:
