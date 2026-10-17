@@ -74,6 +74,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
             # Scout output scales with section count (~100 tokens each).
             # Default 4096 truncates at ~40 sections.
             max_tokens = max(4096, len(sections) * 120)
+            # One call plus at most one heal retry (parse_json_with_healing). No
+            # cancel: a plain request can't observe a client disconnect (see
+            # _helpers.sse_stream), and the gateway only checks it before a call.
             result = ai.get_json_completion(
                 system_prompt,
                 user_message,
@@ -333,6 +336,9 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
                 passage_text, batch_text, ctx.language, ctx.transliteration
             )
             cards = parse_cards_with_healing(
-                _ai_json(ctx, sys1, usr1), lambda u: _emit_usage(ctx, u), cancel=ctx.cancel
+                _ai_json(ctx, sys1, usr1),
+                lambda u: _emit_usage(ctx, u),
+                cancel=ctx.cancel,
+                plan=ctx.plan,
             )
             _stream_previews(ctx, cards)

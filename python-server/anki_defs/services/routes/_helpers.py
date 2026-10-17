@@ -135,6 +135,13 @@ def sse_stream(
     the cleanup). Workers should check ``cancel.is_set()`` before doing
     expensive work (e.g. before calling the AI) so that a disconnected
     request doesn't keep burning paid API time.
+
+    Plain (non-SSE) routes get no such event: a threaded WSGI handler cannot
+    observe a client disconnect, and ``gateway.call`` checks ``cancel`` only
+    before a call starts. So they pass none; they are bounded instead by
+    making at most one call plus one JSON heal retry (``parse_json_with_healing``),
+    with the breaker metering both. Anything beyond that belongs in an SSE
+    route with a ``work_plan``.
     """
     response_obj.content_type = "text/event-stream"
     response_obj.set_header("Cache-Control", "no-cache")
