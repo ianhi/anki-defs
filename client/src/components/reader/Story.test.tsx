@@ -91,7 +91,7 @@ beforeEach(() => {
       pause() {}
       play() {
         this.ended = true;
-        queueMicrotask(() => this.l.get('ended')?.());
+        void Promise.resolve().then(() => this.l.get('ended')?.());
         return Promise.resolve();
       }
     }
