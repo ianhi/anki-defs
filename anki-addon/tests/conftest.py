@@ -123,3 +123,17 @@ if "anki" not in sys.modules:
     _anki_errors = types.ModuleType("anki.errors")
     _anki_errors.NotFoundError = type("NotFoundError", (Exception,), {})  # type: ignore[attr-defined]
     sys.modules["anki.errors"] = _anki_errors
+
+
+# Same guard as python-server's tests: no real provider keys, no real outbound HTTP.
+import importlib.util  # noqa: E402
+
+import pytest  # noqa: E402,F401
+
+_spec = importlib.util.spec_from_file_location(
+    "_no_network", Path(addon_dir).parent / "python-server" / "tests" / "no_network.py"
+)
+assert _spec and _spec.loader
+_no_network = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_no_network)
+_no_real_network = _no_network._no_real_network
