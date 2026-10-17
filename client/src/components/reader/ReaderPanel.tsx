@@ -1,0 +1,128 @@
+import Markdown from 'react-markdown';
+import { Loader2, X, BookOpen } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '../ui/Button';
+import { CardPreview } from '../CardPreview';
+import type { LookupState } from './useReaderLookup';
+
+interface ReaderPanelProps {
+  lookup: LookupState | null;
+  history: number[];
+  tokenWordFor: (tokenStart: number) => string;
+  isExpanded: boolean;
+  leftHanded: boolean;
+  onClose: () => void;
+  onHistoryTap: (tokenStart: number) => void;
+  onRetryWithContext: (assistantMsgId: string, context: string) => void;
+}
+
+export function ReaderPanel({
+  lookup,
+  history,
+  tokenWordFor,
+  isExpanded,
+  leftHanded,
+  onClose,
+  onHistoryTap,
+  onRetryWithContext,
+}: ReaderPanelProps) {
+  // Collapsed: ~h-20 (just header + history strip). Expanded: ~h-[50vh]
+  // mobile / sidebar desktop. Always mounted, but the collapsed height is
+  // small enough that the lower passage stays tappable.
+  return (
+    <aside
+      className={cn(
+        'fixed inset-x-0 bottom-0 bg-card border-t border-border z-30 flex flex-col',
+        'md:left-auto md:right-0 md:top-12 sm:md:top-14 md:bottom-0 md:w-[360px] md:border-l md:border-t-0',
+        // Mobile height switches on expand state. Desktop is always full height.
+        isExpanded ? 'h-[50vh] md:h-auto' : 'h-auto md:h-auto'
+      )}
+      aria-label="Definition panel"
+    >
+      <div
+        className={cn(
+          'flex items-center justify-between px-3 py-2 border-b border-border flex-shrink-0',
+          leftHanded ? 'flex-row-reverse' : 'flex-row'
+        )}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <BookOpen className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          <span className="text-sm font-medium truncate">
+            {lookup?.word ?? 'Tap a word to look it up'}
+          </span>
+          {lookup?.isStreaming && (
+            <Loader2 className="h-3 w-3 animate-spin text-muted-foreground flex-shrink-0" />
+          )}
+        </div>
+        {lookup && (
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} title="Close">
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      {history.length > 0 && (
+        <div className="flex-shrink-0 px-2 py-1.5 border-b border-border overflow-x-auto">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="text-xs text-muted-foreground flex-shrink-0 pr-1">Recent:</span>
+            {history.map((ts) => {
+              const isCurrent = lookup?.tokenStart === ts;
+              return (
+                <button
+                  key={ts}
+                  type="button"
+                  onClick={() => onHistoryTap(ts)}
+                  className={cn(
+                    'text-xs px-2 py-0.5 rounded-full border transition-colors flex-shrink-0',
+                    isCurrent
+                      ? 'bg-yellow-200 dark:bg-yellow-500/30 border-yellow-400 dark:border-yellow-500/50'
+                      : 'bg-muted hover:bg-muted/70 border-border'
+                  )}
+                >
+                  {tokenWordFor(ts)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {isExpanded && (
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+          {!lookup ? (
+            <p className="text-sm text-muted-foreground italic">
+              Tap a word in the passage to see its definition here.
+            </p>
+          ) : (
+            <>
+              {lookup.text && (
+                <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed">
+                  <Markdown>{lookup.text}</Markdown>
+                </div>
+              )}
+              {lookup.cardPreviews.map((preview, idx) => (
+                <CardPreview
+                  key={`${lookup.tokenStart}-${preview.word}-${idx}`}
+                  preview={preview}
+                  assistantMsgId={`reader-${lookup.tokenStart}`}
+                  onRetryWithContext={onRetryWithContext}
+                />
+              ))}
+              {lookup.error && (
+                <div className="p-3 rounded bg-destructive/10 border border-destructive/20">
+                  <p className="text-sm text-destructive">{lookup.error}</p>
+                </div>
+              )}
+              {lookup.isStreaming && !lookup.text && lookup.cardPreviews.length === 0 && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Looking up…</span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}

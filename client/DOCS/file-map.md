@@ -10,7 +10,15 @@
 ## Components (`src/components/`)
 
 - `Chat.tsx` -- Primary chat interface, passes draft persistence to MessageInput
-- `Reader.tsx` -- Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`), plus `failedAttempts`: keys of paid auto-runs (translate, comprehensibility) that started without caching a result; a marked key never auto-runs on reload, the error box shows a Retry button instead. Added-word dotted underline derived from `useSessionCards`.
+- `Reader.tsx` -- Thin composer (~215 lines) for Reader mode; logic lives in `reader/` (below). Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`), plus `failedAttempts`: keys of paid auto-runs (translate, comprehensibility) that started without caching a result; a marked key never auto-runs on reload, the error box shows a Retry button instead. Added-word dotted underline derived from `useSessionCards`.
+- `reader/` -- Reader pieces (same folder style as `settings/`, `pdf/`):
+  - `readerStore.ts` -- persisted `useReaderStore` (passage, mode, caches, `failedAttempts`), attempt-key builders, failed-run messages.
+  - `useReaderTranslation.ts` -- paid auto-run translation effect with its brakes (`translationAttemptRef`, persisted marker, deferred `setTimeout(0)` start); returns mode, aligned translations, notice, retry.
+  - `useComprehensibility.ts` -- paid auto-run deck-knowledge check (`comprehensibilityAttemptRef`, persisted marker, `useStreamingFetch`); never auto-confirms an index build.
+  - `useReaderLookup.ts` -- tap-to-define streaming, per-passage result cache, history, abort on new tap/close/unmount.
+  - `ReaderPanel.tsx` -- definition side panel / bottom sheet (always mounted, no layout shift).
+  - `SentenceView.tsx` -- tokens, sentence prose, inline/parallel translation view.
+  - `ReaderControls.tsx` -- translation-mode and highlight-unknown toggles, script-mismatch banner.
 - `SpeakButton.tsx` -- Pronounce button used by `CardPreview` (word + example) and, with `voice`, the per-voice preview in Settings. Fixed-size; spinner replaces the icon while loading and the button is disabled, so no layout shift and no parallel clicks.
 - `MessageList.tsx` -- Message rendering (no avatar icons, full-width on mobile); also renders `SpellingSuggestions` "did you mean" chips (tap -> `useChat().chooseSpelling` re-runs the lookup with the corrected word)
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)

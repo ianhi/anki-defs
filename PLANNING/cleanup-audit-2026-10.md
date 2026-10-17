@@ -62,7 +62,9 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
 8. **Raw HTML controls instead of `components/ui`:** CardPreview (13), ExtractStep (7),
    ClozeReviewStep (4) and others. Watch for mobile layout shift.
 9. **Oversized files** (after Settings):
-   - `Reader.tsx` (1276): extract `useReaderLookup`, `useComprehensibility`, `ReaderPanel`.
+   - `Reader.tsx` (1376): **done (2026-10-17)** -- ~215-line composer; store, hooks
+     (`useReaderTranslation`, `useComprehensibility`, `useReaderLookup`), panel and views in
+     `components/reader/`. Cost brakes carried over unchanged.
    - `ai.py` (815): **done (2026-10-17)** -- split into `language_resolver.py` (168),
      `prompt_builder.py` (453) and a 221-line `ai.py` (paid calls only);
      `parse_json_response` moved to `_utils.py`.
