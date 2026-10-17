@@ -50,7 +50,7 @@ export function sentenceToCloze(sentence: string, startIndex = 1): { text: strin
 }
 
 /** Dollar amount with precision that keeps small totals visible. */
-export function formatUsd(cost: number): string {
+function formatUsd(cost: number): string {
   return `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}`;
 }
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -214,13 +215,16 @@ def test_tts_tripped_breaker_blocks_provider(monkeypatch: pytest.MonkeyPatch) ->
     assert fake.calls == 0
 
 
-def test_tts_dispatcher_goes_through_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tts_dispatcher_goes_through_gateway(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(tts, "CONFIG_DIR", tmp_path)
     fake = _FakeTts()
     fake.OUTPUT_EXT = "mp3"  # type: ignore[attr-defined]
     monkeypatch.setattr(tts, "_resolve_provider_id", lambda _pid: fake)
     monkeypatch.setattr(tts_providers, "PROVIDERS_BY_ID", {"fake": fake})
     settings = {"languages": [{"code": "es", "tts": {"provider": "fake", "voices": []}}]}
-    out = tts.synthesize("hola", "es-US", settings, "es")
+    _name, out = tts.synthesize_cached(fake, "fake", "hola", "es-US", settings, None)  # type: ignore[arg-type]
     assert out == b"audio"
     assert _rows()[0]["meter"] == "tts"
 

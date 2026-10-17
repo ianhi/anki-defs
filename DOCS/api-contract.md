@@ -496,7 +496,7 @@ or accepted by `/api/settings`).
 
 **Settings schema v2 migration** (`settings_migration.migrate_settings_v2`, part of the shared startup
 path in `settings_migration.run_startup_migrations`, which both backends' `run_startup_migrations` call;
-order: provider removal, legacy renames, v2). Skipped when `_settingsSchema >= 2` or when the store has no
+order: legacy renames, v2). Skipped when `_settingsSchema >= 2` or when the store has no
 legacy key and no `deckLanguages` (fresh install). Otherwise it backs up to
 `backups/pre-settings-v2-<timestamp>/` (skipping the migration if that fails), seeds `languages` from the
 language of `defaultDeck`, `targetLanguage`, `deckLanguages` values, `customLanguages` and
@@ -517,27 +517,7 @@ maps to the server anymore.
 Google Cloud TTS has its own secret `ttsGoogleApiKey` (like `kurdishttsApiKey`; secrets are masked in `GET /api/settings`). The env
 vars `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `GEMINI_MODEL` and `AI_PROVIDER` are ignored; `OPENROUTER_API_KEY`,
-`OPENROUTER_MODEL` and `OPENROUTER_VISION_MODEL` override stored values.
-
-**One-time migration** (`services/settings_migration.py`, run at server start
-and add-on profile load): it runs only if a removed setting is still in the
-stored settings (file / add-on config), or if a Gemini key exists, `ttsGoogleApiKey`
-is empty and the stored `_providerMigrationDone` marker is absent; otherwise it
-does nothing and makes no backup. When it runs, the settings and `session.db` are
-first copied to `<config dir>/backups/pre-openrouter-<timestamp>/` (python-server:
-`~/.config/anki-defs/backups/...`; add-on: `<addon>/user_files/backups/...`, with
-the add-on config dumped as `settings.json`). If the backup fails nothing is
-changed and the next start retries. Then `geminiApiKey` is copied to
-`ttsGoogleApiKey` (unless already set or the marker shows the migration already
-ran, so clearing the TTS key sticks), the four removed settings are deleted from
-the stored settings, and the marker is written (server-owned: never returned by
-or accepted from `/api/settings`). **Keyring entries for `geminiApiKey` and
-`claudeApiKey` are left in place** (they are not in the backup, so a code revert
-still finds them); they are just unused. Plaintext-fallback secrets live in the
-settings file, so they are removed from it and the backup holds them. To roll
-back stored settings, stop the server and run
-`scripts/restore-settings-backup.py [--list | <backup name>] [--config-dir DIR]`
-(it saves the files it replaces under `backups/pre-restore-<timestamp>/`).
+`OPENROUTER_MODEL` and `OPENROUTER_VISION_MODEL` override stored values. Stored values of the removed settings are no longer migrated or deleted: they are simply ignored (the old Gemini key is not copied to `ttsGoogleApiKey` anymore).
 
 Language resolution for a deck walks the `::` hierarchy (e.g. `A::B::C` checks
 `A::B::C`, then `A::B`, then `A`) before falling back to the primary language.

@@ -405,7 +405,6 @@ anki-defs/                          # Add-on root (folder name = add-on ID)
 |   |-- __init__.py
 |   |-- web.py                      # Non-blocking HTTP server (socket + select)
 |   |-- router.py                   # URL routing and request dispatch
-|   |-- sse.py                      # SSE response helper
 |
 |-- handlers/
 |   |-- __init__.py

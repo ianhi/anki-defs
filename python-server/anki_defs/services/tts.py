@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 
 # Longest text one clip may carry (code points, after ``spoken_text``). Enforced inside
-# ``synthesize_cached`` / ``synthesize`` so every caller (chat preview, card creation)
+# ``synthesize_cached`` so every caller (chat preview, card creation)
 # gets it; the hourly character budget lives in ``ai_circuit``.
 MAX_SPEAK_CHARS = 500
 
@@ -282,55 +282,6 @@ def is_enabled(settings: dict[str, Any] | None = None) -> bool:
     return bool(settings.get("ttsEnabled"))
 
 
-def synthesize(
-    text: str,
-    locale: str,
-    settings: dict[str, Any],
-    language_code: str | None = None,
-) -> bytes:
-    """Generate audio bytes for *text* via the provider chosen for *language_code*.
-
-    Picks a voice from the configured pool (deterministic on *text*) and passes it through.
-    Raises ``ValueError`` if no provider is configured for the language or
-    the configured id is unknown, ``NotImplementedError`` if the provider is
-    a stub, and provider-specific HTTP errors otherwise.
-    """
-    pid = select_provider_id(settings, language_code)
-    if pid is None:
-        raise ValueError(
-            f"No TTS provider configured for language {language_code!r}"
-        )
-    provider = _resolve_provider_id(pid)
-    _check_length(text)
-    voice = pick_voice(settings, language_code or "", text)
-    return gateway.synthesize_speech(provider, text, locale, settings, voice)
-
-
-def audio_filename(
-    text: str,
-    locale: str,
-    settings: dict[str, Any] | None = None,
-    language_code: str | None = None,
-    voice: str | None = None,
-) -> str | None:
-    """Deterministic filename for media-folder dedup.
-
-    Returns ``None`` when no provider is configured for the language. The
-    *voice* argument should be the SAME voice the dispatcher passed to
-    ``synthesize`` for this call — see ``make_audio_generator`` for the
-    fused operation that handles this automatically.
-    """
-    if settings is None:
-        settings = get_settings()
-    provider_id = select_provider_id(settings, language_code)
-    if provider_id is None:
-        return None
-    provider = _resolve_provider_id(provider_id)
-    return tts_providers.audio_filename(
-        text, locale, provider_id, voice, provider.OUTPUT_EXT
-    )
-
-
 def check_available(
     settings: dict[str, Any] | None = None,
     provider_id: str | None = None,
@@ -385,10 +336,6 @@ def list_available_voices(
 
 def list_providers() -> list[dict[str, Any]]:
     return [p.metadata() for p in tts_providers.ALL_PROVIDERS]
-
-
-def reset_clients() -> None:
-    tts_providers.reset_clients()
 
 
 def make_audio_generator(

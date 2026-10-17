@@ -17,7 +17,7 @@ import threading
 from typing import Any
 
 from ..config import PROMPTS_DIR
-from . import ai_circuit, gateway, languages
+from . import ai_circuit, gateway, languages, tts_providers
 from ._utils import UsageAccumulator
 from .settings import get_settings
 
@@ -599,16 +599,6 @@ def generate_distractors(
 # --- Provider dispatch (all paid calls go through services/gateway.py) ---
 
 
-def get_completion(
-    system_prompt: str,
-    user_message: str,
-    *,
-    purpose: str = "completion",
-    cancel: threading.Event | None = None,
-) -> str:
-    return get_text_completion(system_prompt, user_message, purpose=purpose, cancel=cancel)["text"]
-
-
 def get_json_completion(
     system_prompt: str,
     user_message: str,
@@ -639,9 +629,7 @@ def get_text_completion(
 
 def reset_clients() -> None:
     gateway.reset_clients()
-    from . import tts as _tts
-
-    _tts.reset_clients()
+    tts_providers.reset_clients()
 
 
 def parse_json_response(raw: str) -> Any:

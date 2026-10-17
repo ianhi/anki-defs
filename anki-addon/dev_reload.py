@@ -153,7 +153,7 @@ class DevReloader:
                 len(purged), added, removed,
             )
             self._set(state="ok", reloadedAt=_now(), error=None, traceback=None)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - see comment above the try
             tb = traceback.format_exc()
             # WARNING, not ERROR: ERROR reaches stderr, which Anki shows as a dialog;
             # the failure is reported by GET /api/dev/reload/status instead.

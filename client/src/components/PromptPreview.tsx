@@ -6,7 +6,7 @@ import {
   getCleanText,
   isEnglishToTarget as isEnglishToTargetMode,
 } from '../lib/focus';
-import { chatApi } from '../lib/api';
+import { chatApi, promptApi, type PromptPreviewResult } from '../lib/api';
 import { useSettingsStore } from '../hooks/useSettings';
 import type { CardPreview, NotFoundData, TokenUsage } from 'shared';
 import { DEFAULT_TEXT_MODEL, assertNever, computeCost } from 'shared';
@@ -14,12 +14,6 @@ import { isCustomModel, modelOptionText, modelsWithCapability } from '@/lib/mode
 import { formatTotalCost, isUnpriced } from '@/lib/utils';
 import { Select } from './ui/Select';
 import { Loader2, Play, Check, X } from 'lucide-react';
-
-interface PromptResult {
-  mode: string;
-  systemPrompt: string;
-  userMessage: string;
-}
 
 interface TestCase {
   label: string;
@@ -409,26 +403,18 @@ async function runTestCase(tc: TestCase): Promise<LLMResult> {
   };
 }
 
-async function fetchPreview(text: string, mode?: string): Promise<PromptResult> {
+async function fetchPreview(text: string, mode?: string): Promise<PromptPreviewResult> {
   const highlightedWords = parseHighlightedWords(text);
-  const cleanText = getCleanText(text);
-
-  const res = await fetch('/api/prompts/preview', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      newMessage: cleanText,
-      highlightedWords: highlightedWords.length > 0 ? highlightedWords : undefined,
-      mode,
-    }),
+  return promptApi.preview({
+    newMessage: getCleanText(text),
+    highlightedWords: highlightedWords.length > 0 ? highlightedWords : undefined,
+    mode,
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
 export function PromptPreview() {
   const [input, setInput] = useState('');
-  const [result, setResult] = useState<PromptResult | null>(null);
+  const [result, setResult] = useState<PromptPreviewResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Map<string, LLMResult>>(new Map());
   const [runningTests, setRunningTests] = useState<Set<string>>(new Set());

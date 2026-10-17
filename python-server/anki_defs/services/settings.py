@@ -211,7 +211,6 @@ def run_startup_migrations() -> bool:
         read_stored=_read_stored,
         write_stored=_write_stored,
         fallback_read=_fallback_read,
-        fallback_write=_fallback_write,
         snapshot_settings=settings_migration.copy_settings_file(SETTINGS_FILE),
     )
     _cached_file_settings = None

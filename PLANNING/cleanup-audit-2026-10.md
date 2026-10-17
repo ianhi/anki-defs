@@ -16,8 +16,7 @@ rewrite also changes, so do them after it merges.
 
    Fix: a shared `services/note_type_sync.py` with a small I/O adapter per engine. Size M–L.
 
-2. **Dead add-on SSE module.** `anki-addon/server/sse.py` is used only by its own test.
-   Delete both. Size S.
+2. **Dead add-on SSE module** -- **done (2026-10-17)**: `sse.py` and its test deleted.
 3. **Client paid-call effects** -- **done (2026-10-17)**.
    - `PdfScoutStep`: attempt-key brake, abort on unmount, explicit Retry button, signal
      through `pdfApi.scout`.
@@ -31,16 +30,17 @@ rewrite also changes, so do them after it merges.
 
 ## Medium
 
-5. **Dead client code:**
+5. **Dead client code** -- **done (2026-10-17)**: `SessionCardsPanel` (+ test; it was rendered nowhere), `usePlatform`, `setLogLevel` and `ONBOARDED_STORAGE_KEY` deleted; the other listed exports were used only inside their own module and are no longer exported. `LanguageDropdown` re-check still open.
+   Original list:
    - Unused files: `SessionCardsPanel.tsx`, `hooks/usePlatform.ts` (or adopt it, as CLAUDE.md
      prescribes).
    - Unused exports: `priceLabel`, `formatUsd`, `hasServerTts`, `setLogLevel`,
      `normalizeLine`, `drawShape` / `MaskTool`, `ONBOARDED_STORAGE_KEY`,
      `NOTE_NOT_FOUND_MESSAGE`.
    - Re-check `LanguageDropdown` exports after the settings rewrite.
-6. **Dead TTS wrapper.** `tts.audio_filename` is used only by a test. Google TTS is live (it
+6. **Dead TTS wrapper** -- **done (2026-10-17)**: `tts.audio_filename` and the uncached `tts.synthesize` deleted with their tests. The MMS/kurdishtts stubs stay (Kurmanji is deferred). Original note: `tts.audio_filename` is used only by a test. Google TTS is live (it
    stays); the MMS stub is `AVAILABLE=False`, so decide whether it stays.
-7. **Dev pages in the production bundle.**
+7. **Dev pages in the production bundle** -- **done (2026-10-17)**: `RetryUxDemo` deleted; `PromptPreview` was already DEV-gated and now calls `promptApi.preview`.
    - `RetryUxDemo.tsx` (401 lines; throwaway mock): delete it.
    - `PromptPreview.tsx`: gate it behind `import.meta.env.DEV` with a dynamic import, and
      move its raw `fetch` into the API layer.
@@ -53,7 +53,7 @@ rewrite also changes, so do them after it merges.
    - `CardPreview.tsx` (724).
    - `lib/api.ts` (505): split by domain.
 10. **Add-on inline TTS locale\*.** Being fixed in the settings rewrite.
-11. **Old Gemini/Claude migration code\*.** `settings_migration.py`,
+11. **Old Gemini/Claude migration code** -- **done (2026-10-17)**: the provider-removal step, its tests and the restore script are gone; `backup_user_data` and the v2 migration stay in `settings_migration.py`. `_providerMigrationDone` stays in `SERVER_OWNED_FIELDS` so a leftover marker is never sent to the browser. Original note: `settings_migration.py`,
     `scripts/restore-settings-backup.py` and their tests can be deleted once Ian's real
     settings are confirmed migrated. The settings v2 migration may reuse the backup helper,
     so extract that first.
@@ -61,13 +61,12 @@ rewrite also changes, so do them after it merges.
 ## Low
 
 12. **Hardcoded `"Bangla"` default deck\*.** Being fixed in the settings rewrite.
-13. **`ai.get_completion`** has a single caller: inline it.
-14. **`reset_clients`** is duplicated in four modules: collapse it.
-15. **`except Exception`** in `anki-addon/dev_reload.py:156`: tighten it. (`bridge.py` is
+13. **`ai.get_completion`** -- **done (2026-10-17)**: inlined.
+14. **`reset_clients`** -- **partly done (2026-10-17)**: it is a delegation chain (`ai` -> `gateway` / `tts_providers`), not four copies; the `tts` hop is removed. The rest is real work.
+15. **`except Exception`** in `anki-addon/dev_reload.py` -- **done (2026-10-17)**: now a named tuple of reload errors. (`bridge.py` is
     legitimate.)
-16. **Test cruft.** `anki-addon/tests/test_shared_data.py` only restates data.
-17. **Stale docs.** `client/DOCS/file-map.md` (SessionCardsPanel, usePlatform); INDEX test
-    counts.
+16. **Test cruft** -- **done (2026-10-17)**: `test_shared_data.py` deleted.
+17. **Stale docs** -- **partly done (2026-10-17)**: `client/DOCS/file-map.md` fixed; INDEX test counts still to refresh.
 
 ## Suggested order
 

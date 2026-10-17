@@ -19,11 +19,7 @@ const LEVEL_PRIORITY: Record<LogLevel, number> = {
 // Default: show warnings and errors in production, everything in dev
 const DEFAULT_LEVEL: LogLevel = import.meta.env.DEV ? 'debug' : 'warn';
 
-let globalLevel: LogLevel = DEFAULT_LEVEL;
-
-export function setLogLevel(level: LogLevel) {
-  globalLevel = level;
-}
+const globalLevel: LogLevel = DEFAULT_LEVEL;
 
 export interface Logger {
   debug: (...args: unknown[]) => void;

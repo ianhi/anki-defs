@@ -112,7 +112,7 @@ function findRunningHeaderFooterTexts(pages: PageData[], pageHeight: number): Se
 }
 
 // Text preprocessing applied to every line before we use it.
-export function normalizeLine(s: string): string {
+function normalizeLine(s: string): string {
   return (
     s
       // soft hyphen at end of line → rejoin (drop the soft hyphen)

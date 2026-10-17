@@ -170,7 +170,6 @@ def run_startup_migrations():
         read_stored=read_stored,
         write_stored=write_stored,
         fallback_read=_fallback_read,
-        fallback_write=_fallback_write,
         snapshot_settings=settings_migration.dump_settings_dict(read_stored),
     )
 
