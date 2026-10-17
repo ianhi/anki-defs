@@ -3,38 +3,15 @@
 Each platform adapter's ``run_startup_migrations`` calls :func:`run_startup_migrations`
 here, so the web server and the add-on run identical steps, in this order:
 
-1. :func:`migrate_removed_provider_settings` -- off the direct Gemini / Claude providers.
-2. :func:`migrate_legacy_renames` -- old setting names and dead fields.
-3. :func:`migrate_settings_v2` -- the ``languages[]`` shape.
+1. :func:`migrate_legacy_renames` -- old setting names and dead fields.
+2. :func:`migrate_settings_v2` -- the ``languages[]`` shape.
 
-Step 1 in detail. OpenRouter became the only AI transport, so the settings that
-served the other providers are gone. This module is the ONLY code that still knows
-their names. On startup:
+A migration that rewrites settings first backs up the settings and the session DB
+to ``<config dir>/backups/<name>-<timestamp>/`` (:func:`backup_user_data`); if the
+backup fails nothing is changed and the migration retries on the next start.
+Secrets in the keyring are never touched. Key values are never logged.
 
-1. It runs only if a removed setting is still in the stored settings (file /
-   add-on config), or if a Gemini key exists, ``ttsGoogleApiKey`` is empty and
-   the stored ``_providerMigrationDone`` marker is absent. Otherwise it does
-   nothing and creates no backup.
-2. It backs up the settings and the session DB to a timestamped directory
-   under ``<config dir>/backups/``. If the backup fails, nothing is changed
-   and the migration is retried on the next start.
-3. The old ``geminiApiKey`` also served Google Cloud TTS, so it is copied to
-   ``ttsGoogleApiKey`` (unless that is set, or the marker shows the migration
-   already ran, so clearing ``ttsGoogleApiKey`` on purpose sticks).
-4. The removed settings are dropped from the stored settings and the marker is
-   written (server-owned: never sent to or accepted from the browser).
-
-Keyring entries for ``geminiApiKey`` / ``claudeApiKey`` are NOT deleted: they
-are not part of the backup, so deleting them would make a code revert lose the
-user's keys. They simply become unused. (Plaintext-fallback secrets live in
-the settings file, so they are removed from it, and the backup holds them.)
-
-Key values are never logged, and never written into the backup unless the
-platform already keeps them in the settings file (keyring-stored secrets are
-not exported). ``scripts/restore-settings-backup.py`` restores a backup.
-
-Platform-agnostic: storage is reached through callbacks, like
-``settings_base``.
+Platform-agnostic: storage is reached through callbacks, like ``settings_base``.
 """
 
 from __future__ import annotations
@@ -54,16 +31,12 @@ from . import languages, settings_base
 
 log = logging.getLogger(__name__)
 
-REMOVED_SETTINGS = ("aiProvider", "claudeApiKey", "geminiApiKey", "geminiModel")
-MIGRATED_MARKER = "_providerMigrationDone"
 BACKUP_DIRNAME = "backups"
 SETTINGS_BACKUP_NAME = "settings.json"
 DB_BACKUP_NAME = "session.db"
 
 
-def backup_user_data(
-    snapshot_settings: Callable[[Path], None], name: str = "pre-openrouter"
-) -> Path:
+def backup_user_data(snapshot_settings: Callable[[Path], None], name: str) -> Path:
     """Copy settings (via ``snapshot_settings(dest_file)``) and the session DB.
 
     The directory is ``<config dir>/backups/<name>-<timestamp>``. Returns it.
@@ -115,52 +88,6 @@ def dump_settings_dict(read_stored: Callable[[], dict[str, Any]]) -> Callable[[P
         dest.write_text(json.dumps(read_stored(), indent=2), encoding="utf-8")
 
     return _snapshot
-
-
-def migrate_removed_provider_settings(
-    *,
-    read_stored: Callable[[], dict[str, Any]],
-    write_stored: Callable[[dict[str, Any]], None],
-    fallback_read: Callable[[str], str],
-    fallback_write: Callable[[str, str], None],
-    snapshot_settings: Callable[[Path], None],
-) -> bool:
-    """Run the migration; return True if it changed anything."""
-    stored = read_stored()
-    done = bool(stored.get(MIGRATED_MARKER))
-    gemini_key = settings_base.read_secret("geminiApiKey", fallback_read) or str(
-        stored.get("geminiApiKey") or ""
-    )
-    has_tts_key = bool(settings_base.read_secret("ttsGoogleApiKey", fallback_read))
-    present = [f for f in REMOVED_SETTINGS if f in stored]
-    needs_copy = bool(gemini_key) and not has_tts_key and not done
-    if not present and not needs_copy:
-        return False
-
-    try:
-        backup_dir = backup_user_data(snapshot_settings)
-    except (OSError, sqlite3.Error):
-        log.error(
-            "Settings migration skipped: could not back up settings/session DB "
-            "(nothing was changed; will retry next start)",
-            exc_info=True,
-        )
-        return False
-    log.info("Backed up settings and session DB to %s before migrating", backup_dir)
-
-    if needs_copy:
-        settings_base.write_secret("ttsGoogleApiKey", gemini_key, fallback_write)
-        log.info("Copied the Gemini API key to ttsGoogleApiKey (Google Cloud TTS)")
-
-    # Keyring entries for the removed secrets are deliberately left alone: they
-    # are not in the backup, and a code revert must still find them.
-    stored = read_stored()  # fallback_write may have changed it
-    for field in REMOVED_SETTINGS:
-        stored.pop(field, None)
-    stored[MIGRATED_MARKER] = True
-    write_stored(stored)
-    log.info("Removed obsolete AI provider settings from storage: %s", ", ".join(present) or "none")
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -379,18 +306,10 @@ def run_startup_migrations(
     read_stored: Callable[[], dict[str, Any]],
     write_stored: Callable[[dict[str, Any]], None],
     fallback_read: Callable[[str], str],
-    fallback_write: Callable[[str, str], None],
     snapshot_settings: Callable[[Path], None],
 ) -> bool:
     """Run every startup migration in order; return True if any changed something."""
-    changed = migrate_removed_provider_settings(
-        read_stored=read_stored,
-        write_stored=write_stored,
-        fallback_read=fallback_read,
-        fallback_write=fallback_write,
-        snapshot_settings=snapshot_settings,
-    )
-    changed |= migrate_legacy_renames(read_stored=read_stored, write_stored=write_stored)
+    changed = migrate_legacy_renames(read_stored=read_stored, write_stored=write_stored)
     changed |= migrate_settings_v2(
         defaults=defaults,
         read_stored=read_stored,

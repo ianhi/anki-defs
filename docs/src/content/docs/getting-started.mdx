@@ -58,18 +58,6 @@ You need three things on your machine:
 
 </Steps>
 
-<Aside type="note">
-  Upgrading from a version that used Gemini or Claude directly? If the app finds settings for those
-  providers, it first backs up your settings and session database to
-  `~/.config/anki-defs/backups/pre-openrouter-<timestamp>/` (for the add-on, `user_files/backups/`
-  inside the add-on folder). It then copies an existing Gemini key to the Google Cloud
-  text-to-speech key (once) and removes the old provider settings from the settings file. Keys
-  stored in the system keyring are left in place but unused, so add your OpenRouter key. If keys
-  were kept in the settings file instead, they are removed from it, and the backup keeps a copy.
-  To restore a backup, stop the server or quit Anki, then run
-  `scripts/restore-settings-backup.py --list` from the repository.
-</Aside>
-
 ## Try your first word
 
 Type a Bangla word like `ভালোবাসা` in the input box and press Enter. The AI streams back:
