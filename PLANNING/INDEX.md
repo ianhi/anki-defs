@@ -4,8 +4,13 @@
 
 ### Ready now
 
-- **Cleanup wave 2** (outside settings): dead code, the PdfScoutStep cost-safety brake,
-  `cancel` on non-streaming AI routes, deduplicating the two Anki engines. See
+- **Cost-safety audits 1 and 2: done (2026-10-17).** Client effect brakes, plain-route bounds,
+  TTS length cap + character budget, breaker survives restarts, no paid work on the status poll,
+  input caps, tests cannot reach the network. See
+  [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
+
+- **Cleanup wave 2** (outside settings): dead code, deduplicating the two Anki engines, file
+  splits. See
   [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
 
 - **Graded reader** (generated stories from known vocabulary): design done, waiting on
@@ -56,7 +61,7 @@ Other open items are in [next-steps.md](next-steps.md).
 | Photo cloze                                         | Working    | Two-stage pipeline: vision transcribe → LLM cloze extract. Review/edit UI with per-item add-to-Anki.                                                                                 |
 | Shared prompts (`shared/prompts/`)                  | Working    | Parameterized templates + language files in `shared/languages/`. Tight definition rules enforced.                                                                                    |
 | Note-type templates (`shared/data/note-types.json`) | Working    | Audio fields with TTS fallback. `{{LOCALE}}` from `ttsLocale`. Bold markdown → HTML conversion.                                                                                      |
-| Tests                                               | 305/108/31 | python-server pytest (305) + vitest (108 client) + add-on pytest (31)                                                                                                                |
+| Tests                                               | 322/117/31 | python-server pytest (322) + vitest (117 client) + add-on pytest (31)                                                                                                                |
 | CI                                                  | Working    | `.github/workflows/ci.yml`                                                                                                                                                           |
 | Docs site (`docs/`)                                 | Updated    | Tailscale docs rewritten with addon support + Chrome HTTP flag                                                                                                                       |
 

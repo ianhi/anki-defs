@@ -136,6 +136,19 @@ reaches a provider without it, there is no retry transport, and no paid call run
 on settings save or from add-on hooks. The gaps are around it. Items marked ✓ were re-checked by
 the coordinator in code.
 
+**Status (2026-10-17): fixed and merged**, except G5 and G9 (accepted). Each fix has a test that
+fails without it. Chosen limits: TTS text 500 chars per clip everywhere
+(`tts.MAX_SPEAK_CHARS`); TTS budget 100,000 chars/hour, latched (= $4/h at the most expensive
+`pricePerChar`; `ANKI_DEFS_TTS_CHARS_LIMIT` overrides); per-route input caps in
+`services/routes/_limits.py` (see `DOCS/api-contract.md` "Input limits"); lemma-index failure
+backoff 30 min. Review also found and fixed: multi-paragraph Reader translations never hit
+their cache and were misaligned (blank-line segments), the bulk confirm counted notes rather
+than paid calls, and breaker seeding could double-count under a race.
+
+Open follow-ups: the TTS character budget is not shown in `GET /api/ai/circuit` (contract
+change); a failed small index build (≤5 calls) cannot be overridden within its backoff except by
+a restart.
+
 | #    | Finding                                                                                                                                                                   | Fix                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | G1✓  | Card-creation TTS has no text-length cap (`/api/tts/speak` caps at 500; `POST /api/anki/notes` → `synthesize_cached` does not). The breaker counts clips, not characters. | Cap inside `synthesize_cached`; character budget in the TTS meter. |
