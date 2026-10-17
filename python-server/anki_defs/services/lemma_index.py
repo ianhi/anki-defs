@@ -91,12 +91,14 @@ def lemmatize_new_surfaces(
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
     confirmed: bool = False,
+    retry: bool = False,
 ) -> dict[str, str]:
     """Lemmatize surfaces not already in the persisted index.
 
     A build of more than ``ai_circuit.CONFIRM_ABOVE_CALLS`` calls is NOT started unless
     ``confirmed``: the deck is marked degraded and the call count is left in
-    :func:`pending_calls` for the caller to report. Otherwise the build runs
+    :func:`pending_calls` for the caller to report. ``retry`` (an explicit user Retry)
+    bypasses only the failure backoff, never that size gate. Otherwise the build runs
     under a declared work plan, refused up front if it does not fit.
 
     Persists new (surface, lemma) pairs and updates the in-memory index.
@@ -118,7 +120,7 @@ def lemmatize_new_surfaces(
         _degraded.add(deck)
         return {}
     _pending.pop(deck, None)
-    if not confirmed and _in_backoff(deck):
+    if not (confirmed or retry) and _in_backoff(deck):
         log.info("Lemma index for %s failed recently; not retrying until the backoff ends", deck)
         _degraded.add(deck)
         return {}

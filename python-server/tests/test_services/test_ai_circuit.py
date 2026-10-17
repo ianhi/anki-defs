@@ -200,6 +200,15 @@ class TestTtsCharBudget:
         with pytest.raises(AICircuitTripped):  # latched until a manual reset
             ai_circuit.record_and_check(now=9000.0, meter="tts", units=1)
 
+    def test_status_reports_the_char_budget_and_usage(self):
+        ai_circuit.record_and_check(now=1000.0, meter="tts", units=120)
+        chars = ai_circuit.status(now=1010.0)["ttsChars"]
+        assert chars == {
+            "seconds": ai_circuit.TTS_CHAR_WINDOW_S,
+            "limit": ai_circuit.TTS_CHAR_LIMIT,
+            "used": 120,
+        }
+
 
 class TestSeedFromUsageLog:
     def test_latch_survives_restart_when_seeded_from_usage(self):

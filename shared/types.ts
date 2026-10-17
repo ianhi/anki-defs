@@ -102,6 +102,10 @@ export interface ComprehensibilityRequest {
    *  `cache_check.indexBuildCalls`; without it a build above
    *  CONFIRM_ABOVE_CALLS calls is skipped. */
   confirmIndexBuild?: boolean;
+  /** The user clicked Retry after a failed run: skips only the 30-minute failure backoff of a
+   *  small index build. Never bypasses the CONFIRM_ABOVE_CALLS size gate (that needs
+   *  `confirmIndexBuild`). */
+  retryIndexBuild?: boolean;
 }
 
 export interface ComprehensibilityResponse {
@@ -161,6 +165,8 @@ export interface CircuitStatus {
   refusal: CircuitNotice | null;
   /** Limits of the separate TTS meter (no live counts). */
   ttsWindows: Array<Omit<CircuitWindowState, 'count'>>;
+  /** The TTS hourly character budget (latches when exceeded) and characters spent in the window. */
+  ttsChars: { seconds: number; limit: number; used: number };
 }
 
 // --- Usage dashboard ---

@@ -376,3 +376,29 @@ class TestLemmaIndexBackoff:
         clock["t"] += lemma_index.FAILURE_BACKOFF_S + 1
         lemma_index.lemmatize_new_surfaces("D", {"a"}, None)
         assert calls["n"] == 3
+
+    def test_retry_lifts_the_backoff_but_never_the_size_gate(self, monkeypatch):
+        from anki_defs.services import ai, ai_circuit, lemma_index
+
+        lemma_index._index.clear()
+        lemma_index._failed_at.clear()
+        lemma_index._pending.clear()
+        monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
+        calls = {"n": 0}
+
+        def failing(forms, language, cancel=None, plan=None):
+            calls["n"] += 1
+            raise RuntimeError("provider down")
+
+        monkeypatch.setattr(ai, "lemmatize_batch", failing)
+
+        lemma_index.lemmatize_new_surfaces("small", {"a"}, None)  # fails, starts the backoff
+        assert calls["n"] == 1
+        lemma_index.lemmatize_new_surfaces("small", {"a"}, None, retry=True)
+        assert calls["n"] == 2  # an explicit Retry runs inside the backoff
+
+        big = {f"w{i}" for i in range((ai_circuit.CONFIRM_ABOVE_CALLS + 1) * 150)}
+        assert lemma_index.planned_calls("big", big) > ai_circuit.CONFIRM_ABOVE_CALLS
+        lemma_index.lemmatize_new_surfaces("big", big, None, retry=True)
+        assert calls["n"] == 2  # still waiting for confirmation: no paid call
+        assert lemma_index.pending_calls("big") > ai_circuit.CONFIRM_ABOVE_CALLS

@@ -26,6 +26,7 @@ class WordCacheBackend(Protocol):
         force: bool = False,
         cancel: threading.Event | None = None,
         confirm_index: bool = False,
+        retry_index: bool = False,
     ) -> None: ...
 
     def pending_index_calls(self, deck_name: str) -> int: ...

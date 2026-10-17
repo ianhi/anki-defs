@@ -224,11 +224,11 @@ short sentence ("no provider set", "no OpenRouter key", "Kurdish TTS does not su
 
 Cost-safety surface. None of these make AI calls.
 
-| Method | Endpoint                | Description                                                                                                          |
-| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/ai/circuit`       | Breaker state, limits (`windows`, `plan`, `ttsWindows`), `notice` when tripped, `refusal` after a refused batch plan |
-| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)                                                        |
-| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`)                                              |
+| Method | Endpoint                | Description                                                                                                                      |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/ai/circuit`       | Breaker state, limits (`windows`, `plan`, `ttsWindows`, `ttsChars`), `notice` when tripped, `refusal` after a refused batch plan |
+| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)                                                                    |
+| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`)                                                          |
 
 Every paid call (AI completion or TTS synthesis) goes through the metered
 gateway (`services/gateway.py`), the only module allowed to reach provider
@@ -269,8 +269,9 @@ normally, so a runaway loop still trips while a plan is active. Plans expire wit
 window and release unused reservation when the job ends. The long (hourly) window counts plan
 calls too and stays the absolute ceiling. Bulk fan-outs (photo generate, deck index build) run at
 most 3 calls concurrently. `GET /api/ai/circuit` also returns `plan` (`{seconds, limit, used,
-reserved}`), `refusal` (the last refused plan's notice for two minutes, else `null`) and
-`ttsWindows` (TTS meter limits).
+reserved}`), `refusal` (the last refused plan's notice for two minutes, else `null`),
+`ttsWindows` (TTS meter limits) and `ttsChars` (`{seconds, limit, used}`: the TTS character
+budget and characters spent in the last window).
 
 **Estimate before fanning out.** `POST /api/photo/generate` and `POST /api/pdf/extract` accept
 `"estimateOnly": true` and then return `{ "plannedCalls": n }` without any AI call; the client
@@ -280,7 +281,8 @@ degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: tr
 (the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).
 The deck index build runs only from this route (never from `/status`). A failed or partial build
 is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the request carries
-`confirmIndexBuild: true`; the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
+`confirmIndexBuild: true` or `retryIndexBuild: true` (the Reader's explicit Retry click; it lifts
+only this backoff and never the >5-call size gate, which needs `confirmIndexBuild`); the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns
@@ -388,8 +390,10 @@ data-URI content parts.
 A route that needs a capability the configured model lacks (e.g.
 `openRouterVisionModel` is text-only, or is not in the registry at all) answers
 **HTTP 400** `{ "error": "<what to change>" }` before any breaker count, network
-call or spend. `POST /api/photo/extract` and `POST /api/photo/cloze-transcribe`
-return it. 429 stays reserved for circuit-breaker trips.
+call or spend. This holds for **every** AI route, not just the photo ones: the
+`CircuitBreakerPlugin` in `routes/common.py` maps `ModelCapabilityError` to the 400 on plain
+routes, and `sse_stream` surfaces it as the usual `error` event. 429 stays reserved for
+circuit-breaker trips.
 
 ### Circuit-breaker trips (all AI routes)
 
@@ -442,6 +446,11 @@ re-exported from `shared/types.ts`):
 Per-route subsets: `ChatStreamEvent`, `PhotoGenerateEvent`, `PdfExtractEvent`,
 `ComprehensibilityEvent`. Client handlers `switch` over their subset and end with
 `assertNever`, so a new event fails the typecheck until handled.
+
+**Heartbeat.** While the worker is silent, `sse_stream` writes an SSE comment line (`: ping`) every
+10 s (`STREAM_HEARTBEAT_SECONDS`). It is not an event: clients ignore any line not starting with
+`data: ` (`streamSSE` does). Its purpose is server-side: a closed client socket is only noticed on a
+write, so the heartbeat makes a disconnect raise promptly and cancel the worker before its next paid call.
 
 **Ambiguous misspellings ("did you mean")**: when the input is not a real word and several real
 words are plausible, the model returns `spellingCandidates` (2-3 `{word, meaning}`, most likely

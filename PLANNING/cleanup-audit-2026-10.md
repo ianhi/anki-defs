@@ -153,9 +153,10 @@ passes the breaker. A future bulk mcCloze add must declare a plan and estimate f
 `except Exception` is `tts.py:416`, which re-raises `AICircuitTripped` first. All routes reach
 the AI only via `services/ai.py` -> `gateway`.
 
-**Left alone:** `ModelCapabilityError` on non-vision plain routes (e.g. a model without JSON
-support) is uncaught and becomes a generic 500; only vision routes use `capability_400`. Not a
-cost issue; worth a follow-up. The client-side `PdfScoutStep` brake (item 3) is separate.
+**Fixed (follow-up):** `ModelCapabilityError` now maps to HTTP 400 `{error}` on every route via
+`routes/common.py`'s plugin (the vision-only `capability_400` decorator is gone); SSE routes
+already surfaced it as an `error` event. Test: `test_circuit_trip.py`. The client-side
+`PdfScoutStep` brake (item 3) is separate.
 
 ## Cost-safety audit 2 (2026-10-17, at 35c460f)
 
@@ -173,9 +174,14 @@ backoff 30 min. Review also found and fixed: multi-paragraph Reader translations
 their cache and were misaligned (blank-line segments), the bulk confirm counted notes rather
 than paid calls, and breaker seeding could double-count under a race.
 
-Open follow-ups: the TTS character budget is not shown in `GET /api/ai/circuit` (contract
-change); a failed small index build (≤5 calls) cannot be overridden within its backoff except by
-a restart.
+Follow-up done: `GET /api/ai/circuit` now returns `ttsChars` (`{seconds, limit, used}`), shown in the
+breaker banner's limits line. Also done: the Reader's explicit comprehensibility Retry click sends `retryIndexBuild`, which lifts
+only the failure backoff of a small index build (≤5 calls), never the size gate; the automatic run
+sends neither
+(`Reader.comprehensibility.test.tsx`).
+
+SSE streams now write a `: ping` heartbeat comment every 10 s while the worker is silent, so a
+client disconnect cancels the worker promptly instead of at its next event (`test_sse_heartbeat.py`).
 
 | #    | Finding                                                                                                                                                                   | Fix                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |

@@ -553,7 +553,8 @@ def status(now: float | None = None) -> dict[str, object]:
 
     ``windows`` are the AI storm windows (the last one is the latched ceiling,
     counting plan calls too); ``plan`` is the bulk allowance; ``ttsWindows``
-    the TTS meter's limits; ``refusal`` the notice of a recently refused plan.
+    the TTS meter's limits; ``ttsChars`` its hourly character budget with live usage;
+    ``refusal`` the notice of a recently refused plan.
     """
     b = _breakers["ai"]
     with b.lock:
@@ -585,6 +586,11 @@ def status(now: float | None = None) -> dict[str, object]:
             "ttsWindows": [
                 {"name": w.name, "seconds": w.seconds, "limit": w.limit} for w in tts.windows
             ],
+            "ttsChars": {
+                "seconds": TTS_CHAR_WINDOW_S,
+                "limit": tts.char_limit,
+                "used": sum(n for ts, n in tts.chars if ts >= t - TTS_CHAR_WINDOW_S),
+            },
         }
 
 

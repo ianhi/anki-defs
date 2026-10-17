@@ -126,3 +126,20 @@ def test_refused_plan_reaches_the_client_before_any_paid_call(
     [event] = [e for e in events if e["type"] == "circuit_open"]
     assert event["data"]["title"] == "That job is bigger than the AI allowance"
     assert event["data"]["advice"]
+
+
+def test_model_capability_error_is_400_on_a_plain_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Not only vision routes: any route whose model lacks a capability answers 400, not 500."""
+    from anki_defs.services import gateway, models
+
+    def _reject(*_a: Any, **_k: Any) -> None:
+        raise models.ModelCapabilityError("The model 'x' does not support json.")
+
+    monkeypatch.setattr(gateway, "_check_model", _reject)
+    app = Bottle()
+    common.register(app, "web")
+    translate.register(app)
+    client: Any = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
+    resp = client.post_json("/api/translate/passage", {"sentences": ["one"]}, expect_errors=True)
+    assert resp.status_code == 400
+    assert resp.json == {"error": "The model 'x' does not support json."}

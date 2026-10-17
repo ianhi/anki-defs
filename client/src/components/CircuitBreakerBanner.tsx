@@ -49,7 +49,9 @@ export function CircuitBreakerBanner() {
       </ul>
       <p className="text-xs opacity-60">
         Limits: {stormWindows} for ordinary use; batch jobs get {data.plan.limit} calls per{' '}
-        {Math.round(data.plan.seconds / 60)} min.
+        {Math.round(data.plan.seconds / 60)} min. Speech is capped at{' '}
+        {data.ttsChars.limit.toLocaleString()} characters per{' '}
+        {Math.round(data.ttsChars.seconds / 3600)} h ({data.ttsChars.used.toLocaleString()} used).
       </p>
       {notice.retryAfter != null && (
         <p className="opacity-75">

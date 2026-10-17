@@ -69,6 +69,7 @@ class WordCache:
         cancel: threading.Event | None = None,
         confirm_index: bool = False,
         index_build: bool = False,
+        retry_index: bool = False,
     ) -> None:
         """Refresh the word cache for ``deck_name`` (or the default deck).
 
@@ -109,7 +110,7 @@ class WordCache:
                 force,
                 "first-call" if last == 0 else f"{age_ms}ms",
             )
-            self._do_refresh_locked(root_deck, cancel, confirm_index, index_build)
+            self._do_refresh_locked(root_deck, cancel, confirm_index, index_build, retry_index)
             if index_build:
                 self._index_attempted.add(root_deck)
             # Stamp only after a successful refresh: a failed one (AnkiConnect
@@ -124,6 +125,7 @@ class WordCache:
         cancel: threading.Event | None = None,
         confirm_index: bool = False,
         index_build: bool = False,
+        retry_index: bool = False,
     ) -> None:
         notes_info = self._fetch_notes(root_deck)
         if not notes_info:
@@ -167,7 +169,12 @@ class WordCache:
         if index_build and get_settings().get("aiDeckLemmatization"):
             language = language_resolver.get_language_for_deck(root_deck)
             new_lemmas = lemma_index.lemmatize_new_surfaces(
-                root_deck, words, language, cancel=cancel, confirmed=confirm_index
+                root_deck,
+                words,
+                language,
+                cancel=cancel,
+                confirmed=confirm_index,
+                retry=retry_index,
             )
         else:
             new_lemmas = {}
@@ -217,15 +224,24 @@ class WordCache:
         force: bool = False,
         cancel: threading.Event | None = None,
         confirm_index: bool = False,
+        retry_index: bool = False,
     ) -> None:
         """Refresh the cache for ``deck_name``, allowing the paid index build.
+
+        ``retry_index`` (a user's explicit Retry) skips only the failure backoff of a small
+        build; the size gate still needs ``confirm_index``.
 
         The connection-time refresh only covers the *default* deck, and for free.
         The comprehensibility route calls this to get a fresh count for any deck.
         """
         try:
             self.refresh(
-                deck_name, force=force, cancel=cancel, confirm_index=confirm_index, index_build=True
+                deck_name,
+                force=force,
+                cancel=cancel,
+                confirm_index=confirm_index,
+                index_build=True,
+                retry_index=retry_index,
             )
         except AICancelled:
             raise
