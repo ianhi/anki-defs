@@ -5,6 +5,7 @@ import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { X } from 'lucide-react';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { parseTags } from '@/lib/utils';
 import { useCreateNote } from '@/hooks/useAnki';
 import { useSessionCards } from '@/hooks/useSessionCards';
@@ -153,6 +154,18 @@ export function ClozeReviewStep({
   }, []);
 
   const handleAddAll = useCallback(async () => {
+    if (addingAll) return;
+    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    const toAdd = items.filter((_, i) => !discarded.has(i));
+    if (
+      !confirmBulkAdd(
+        toAdd.map(() => ({ deck: defaultDeck, cardType: 'cloze' as const })),
+        settings,
+        resolveActiveLanguage
+      )
+    ) {
+      return;
+    }
     setAddingAll(true);
     setAddResult(null);
     let added = 0;
@@ -188,7 +201,9 @@ export function ClozeReviewStep({
           result.noteId
         );
         added++;
-      } catch {
+      } catch (err) {
+        // Breaker tripped: stop spending; the remaining items stay un-added.
+        if (isBreakerTrip(err)) break;
         addToPendingQueue(
           {
             word: clozeText,
@@ -206,7 +221,7 @@ export function ClozeReviewStep({
 
     setAddingAll(false);
     setAddResult({ added });
-  }, [items, discarded, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [addingAll, items, discarded, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
 
   return (
     <div className="p-4 space-y-4">

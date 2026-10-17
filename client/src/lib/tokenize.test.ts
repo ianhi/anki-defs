@@ -3,6 +3,8 @@ import {
   tokenizePassage,
   capSentenceAroundToken,
   indicSegmenterWorks,
+  translatableSentences,
+  alignTranslations,
   _resetIndicProbeForTests,
 } from './tokenize';
 
@@ -240,5 +242,18 @@ describe('Indic-segmenter probe and fallback', () => {
     expect(tokens.map((t) => t.text)).toContain('Cómo');
     expect(tokens.map((t) => t.text)).toContain('estás');
     spy.mockRestore();
+  });
+});
+
+describe('alignTranslations', () => {
+  it('keeps a multi-paragraph translation valid and on the right sentences', () => {
+    // Intl.Segmenter yields a separate "\n" sentence per blank line.
+    const { sentences } = tokenizePassage('One.\n\nTwo.', 'en');
+    const sent = translatableSentences(sentences);
+    expect(sent).toEqual(['One.', 'Two.']);
+    const aligned = alignTranslations(sentences, sent, ['Uno.', 'Dos.']);
+    expect(aligned).not.toBeNull();
+    expect(aligned!.filter(Boolean)).toEqual(['Uno.', 'Dos.']);
+    expect(aligned![sentences.length - 1]).toBe('Dos.');
   });
 });

@@ -264,3 +264,23 @@ export function capSentenceAroundToken(
 
   return passage.slice(start, end);
 }
+
+/** The sentences sent for translation: trimmed, blank ones (e.g. blank lines) skipped. */
+export function translatableSentences(sentences: SentenceRange[]): string[] {
+  return sentences.map((s) => s.text.trim()).filter(Boolean);
+}
+
+/**
+ * Map translations of {@link translatableSentences} back onto every sentence by index, with
+ * `''` for blank ones. Returns null when they were made for a different sentence list.
+ */
+export function alignTranslations(
+  sentences: SentenceRange[],
+  sentTexts: string[],
+  translations: string[]
+): string[] | null {
+  const texts = translatableSentences(sentences);
+  if (sentTexts.length !== texts.length || sentTexts.some((t, i) => t !== texts[i])) return null;
+  let next = 0;
+  return sentences.map((s) => (s.text.trim() ? (translations[next++] ?? '') : ''));
+}

@@ -12,6 +12,7 @@ vi.hoisted(() => {
     translationCache: null,
     showComprehensibility: false,
     comprehensibilityCache: null,
+    failedAttempts: [],
   };
   localStorage.setItem('anki-defs-reader', JSON.stringify({ state, version: 0 }));
 });

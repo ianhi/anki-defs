@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Chat } from './components/Chat';
 import { Settings } from './components/Settings';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -7,8 +7,6 @@ import { PhotoCapture } from './components/photo/PhotoCapture';
 import { PdfPage } from './components/pdf/PdfPage';
 import { Reader } from './components/Reader';
 import { HeaderDeckSelector } from './components/HeaderDeckSelector';
-import { RetryUxDemo } from './components/RetryUxDemo';
-import { PromptPreview } from './components/PromptPreview';
 import { HistoryPanel } from './components/HistoryPanel';
 import { NoteTypeHealth } from './components/NoteTypeHealth';
 import { TokenDisplay } from './components/TokenDisplay';
@@ -31,15 +29,32 @@ import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
 import { useTokenUsage } from './hooks/useTokenUsage';
 import { useAnkiSync, useAnkiStatus } from './hooks/useAnki';
-// Check for demo mode via URL search params
-const demoParam = new URLSearchParams(window.location.search).get('demo');
+// Dev-only demo pages. `PromptPreview` can fire dozens of parallel paid streams, so
+// they are neither reachable nor bundled in production: Vite folds the DEV branch away.
+const demoParam = import.meta.env.DEV
+  ? new URLSearchParams(window.location.search).get('demo')
+  : null;
+const RetryUxDemo = import.meta.env.DEV
+  ? lazy(() => import('./components/RetryUxDemo').then((m) => ({ default: m.RetryUxDemo })))
+  : null;
+const PromptPreview = import.meta.env.DEV
+  ? lazy(() => import('./components/PromptPreview').then((m) => ({ default: m.PromptPreview })))
+  : null;
 
 export default function App() {
-  if (demoParam === 'retry') {
-    return <RetryUxDemo />;
+  if (RetryUxDemo && demoParam === 'retry') {
+    return (
+      <Suspense fallback={null}>
+        <RetryUxDemo />
+      </Suspense>
+    );
   }
-  if (demoParam === 'prompts') {
-    return <PromptPreview />;
+  if (PromptPreview && demoParam === 'prompts') {
+    return (
+      <Suspense fallback={null}>
+        <PromptPreview />
+      </Suspense>
+    );
   }
 
   return <MainApp />;

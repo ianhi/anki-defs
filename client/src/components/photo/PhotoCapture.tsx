@@ -4,6 +4,7 @@ import { CONFIRM_ABOVE_CALLS, DEFAULT_VISION_MODEL, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { ArrowLeft } from 'lucide-react';
 import { photoApi } from '@/lib/api';
+import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { parseTags } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useCreateNote } from '@/hooks/useAnki';
@@ -170,6 +171,18 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
     const nonDuplicates = cardPreviews.filter((p) => !p.alreadyExists);
     if (nonDuplicates.length === 0) return;
 
+    if (addingAll) return;
+    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    if (
+      !confirmBulkAdd(
+        nonDuplicates.map(() => ({ deck: defaultDeck, cardType: 'vocab' as const })),
+        settings,
+        resolveActiveLanguage
+      )
+    ) {
+      return;
+    }
+
     setAddingAll(true);
     setAddAllResult(null);
     let added = 0;
@@ -188,7 +201,9 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
         });
         addCard(preview, defaultDeck, result.modelName, result.noteId);
         added++;
-      } catch {
+      } catch (err) {
+        // Breaker tripped: stop spending; the remaining previews stay un-added.
+        if (isBreakerTrip(err)) break;
         addToPendingQueue(preview, defaultDeck, '');
         added++;
       }
@@ -196,7 +211,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
 
     setAddingAll(false);
     setAddAllResult({ added });
-  }, [cardPreviews, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [addingAll, cardPreviews, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
 
   const handleReset = useCallback(() => {
     abortRef.current?.abort();
