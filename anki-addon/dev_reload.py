@@ -33,19 +33,6 @@ from typing import Any
 
 log = logging.getLogger("anki_defs.dev_reload")
 
-# What a reload of edited code can realistically raise (stop/start the server, relink, re-import).
-_RELOAD_ERRORS = (
-    OSError,
-    RuntimeError,
-    ImportError,
-    SyntaxError,
-    NameError,
-    AttributeError,
-    TypeError,
-    ValueError,
-    KeyError,
-)
-
 MARKER = Path(__file__).resolve().parent / ".dev-install"
 RELOAD_PATH = "/api/dev/reload"
 STATUS_PATH = "/api/dev/reload/status"
@@ -153,8 +140,8 @@ class DevReloader:
             self._state.update(fields)
 
     def _reload(self) -> None:
-        # Import-time errors in edited user code vary; list the realistic ones so they never
-        # escape into Anki's error dialog.
+        # Deliberately broad: import-time errors in edited user code are arbitrary
+        # (SyntaxError, AttributeError, ...) and must never escape into Anki's error dialog.
         try:
             self.stop_fallback()
             self._stop_server()
@@ -166,7 +153,7 @@ class DevReloader:
                 len(purged), added, removed,
             )
             self._set(state="ok", reloadedAt=_now(), error=None, traceback=None)
-        except _RELOAD_ERRORS as exc:
+        except Exception as exc:  # noqa: BLE001 - see comment above the try
             tb = traceback.format_exc()
             # WARNING, not ERROR: ERROR reaches stderr, which Anki shows as a dialog;
             # the failure is reported by GET /api/dev/reload/status instead.
