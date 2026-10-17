@@ -105,7 +105,8 @@ files outside your stated scope.
 
 - API contract changes must be coordinated across ALL backends.
 - Prompt templates live in `shared/prompts/*.json` -- not duplicated per-backend.
-- Platform-specific UI uses a platform detection hook, not separate components.
+- Platform-specific UI branches inside one component (on `platformApi` data), not separate
+  per-platform components.
 - This is an application, not a library. No backwards-compatibility shims.
 - **No duplication**: Always reuse shared constants, components, and utilities. Model lists
   and pricing live in the registry `shared/data/models.json`; types belong in `shared/`. UI components should be reused, not recreated.
