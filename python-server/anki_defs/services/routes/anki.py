@@ -17,7 +17,7 @@ from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
 from ._limits import MAX_TEMPLATE_CHARS, too_large
-from ._protocol import AnkiBackend
+from ._protocol import AnkiBackend, WordCacheBackend
 from .chat import MAX_LEMMA_BATCH
 
 log = logging.getLogger(__name__)
@@ -25,7 +25,9 @@ log = logging.getLogger(__name__)
 MAX_COMPREHENSIBILITY_FORMS = MAX_LEMMA_BATCH
 
 
-def register(app: Any, anki: AnkiBackend) -> None:
+def register(
+    app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = None
+) -> None:
     @app.get("/api/anki/decks")
     def get_decks() -> dict:
         try:
@@ -323,7 +325,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 })
             ])
 
-        if not anki.supports_word_cache:
+        if word_cache is None:
             response.status = 501
             return iter([
                 sse_event({
@@ -332,6 +334,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 })
             ])
 
+        cache_backend = word_cache  # narrowed for the worker closure
         settings = get_settings()
         target_deck = rq_deck or settings["defaultDeck"]
 
@@ -339,12 +342,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
             try:
                 if cancel.is_set():
                     return
-                anki.refresh_word_cache_for(
+                cache_backend.refresh_for(
                     target_deck, force=confirm_index, cancel=cancel, confirm_index=confirm_index
                 )
-                cache = anki.get_cached_words(target_deck)
-                degraded = anki.is_lemma_index_degraded(target_deck)
-                index_calls = anki.pending_lemma_index_calls(target_deck)
+                cache = cache_backend.cached_words(target_deck)
+                degraded = cache_backend.is_index_degraded(target_deck)
+                index_calls = cache_backend.pending_index_calls(target_deck)
 
                 lemmas: dict[str, str] = {}
                 forms_needing_ai: list[dict[str, str]] = []

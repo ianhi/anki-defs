@@ -19,7 +19,7 @@ uv run --project python-server python scripts/export-api-contract.py --check  # 
 included. The python-server serves every route; the Anki add-on registers every route
 module (see `anki-addon/handlers/__init__.py`), except that `POST /api/anki/comprehensibility`
 answers **501** there (SSE `error` event: the word cache / lemma index is not ported to the
-add-on; no AI calls are made). Backends declare this via `AnkiBackend.supports_word_cache`.
+add-on; no AI calls are made). python-server passes its `word_cache.WordCache` to `anki.register(app, anki, word_cache)`; the add-on passes none, which is what makes the route answer 501.
 A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ## Endpoints

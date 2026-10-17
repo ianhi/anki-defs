@@ -30,7 +30,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> tuple[TestApp, list[str]]:
     monkeypatch.setattr(pdf, "MAX_PDF_SCOUT_JSON_CHARS", 1_000)  # test requests stay small
     app = Bottle()
     common.register(app, "web")
-    anki.register(app, anki_connect)
+    anki.register(app, anki_connect, anki_connect.word_cache)
     for module in (chat, pdf, photo):
         module.register(app, _NoAnki())
     translate.register(app)

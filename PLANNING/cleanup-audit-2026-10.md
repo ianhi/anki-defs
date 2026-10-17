@@ -68,7 +68,10 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
    - `ai.py` (815): **done (2026-10-17)** -- split into `language_resolver.py` (168),
      `prompt_builder.py` (453) and a 221-line `ai.py` (paid calls only);
      `parse_json_response` moved to `_utils.py`.
-   - `anki_connect.py` (777): move the word cache + lemma refresh into its own module.
+   - `anki_connect.py` (777): **done (2026-10-17)** -- word cache + lemma refresh moved to
+     `word_cache.py` (240, `WordCache` class, injected fetcher, no AnkiConnect import);
+     `anki_connect.py` is now the 360-line HTTP engine and owns the one instance. Routes get it
+     via `anki.register(app, anki, word_cache)` (`WordCacheBackend`; `None` = add-on = 501).
    - `CardPreview.tsx` (724).
    - `lib/api.ts` (505): split by domain.
 10. **Add-on inline TTS locale\*.** Being fixed in the settings rewrite.
@@ -173,7 +176,7 @@ a restart.
 | G1✓  | Card-creation TTS has no text-length cap (`/api/tts/speak` caps at 500; `POST /api/anki/notes` → `synthesize_cached` does not). The breaker counts clips, not characters. | Cap inside `synthesize_cached`; character budget in the TTS meter. |
 | G2✓  | Reader brakes are per-mount refs, but `translationMode` / `showComprehensibility` persist, so every reload re-fires a failed paid request with no click.                  | Persist failed-attempt keys; retry only on a click.                |
 | G3   | A failed lemma-index build is retried on every word-cache refresh (≤5 calls each).                                                                                        | Per-deck backoff after failure.                                    |
-| G4✓  | `GET /api/anki/status` (polled every 10 s) runs `_refresh_word_cache()`, which can start a paid index build when `aiDeckLemmatization` is on.                             | No paid work on the status path.                                   |
+| G4✓  | `GET /api/anki/status` (polled every 10 s) runs `word_cache.refresh()`, which can start a paid index build when `aiDeckLemmatization` is on.                             | No paid work on the status path.                                   |
 | G5   | `estimateOnly` / confirm is client-side only; the server bound is the work plan.                                                                                          | Optional.                                                          |
 | G6   | Bulk Add All / Sync All with audio: up to 2 clips per card, no estimate or confirm.                                                                                       | Confirm above the estimate threshold.                              |
 | G7   | Single-call routes accept up to 20 MB input (`MEMFILE_MAX`).                                                                                                              | Per-route input caps → 400.                                        |

@@ -13,14 +13,14 @@ from typing import Any, Protocol
 from ..note_types import CardType
 
 
-class AnkiBackend(Protocol):
-    """Minimal Anki backend interface consumed by shared route handlers."""
+class WordCacheBackend(Protocol):
+    """The per-deck word cache / lemma index behind the comprehensibility route.
 
-    # Whether this backend keeps the per-deck word cache / lemma index that the
-    # comprehensibility route needs. The add-on does not (yet); its route answers 501.
-    supports_word_cache: bool
+    Only python-server has one (``word_cache.WordCache``); the add-on passes ``None``
+    and that route answers 501.
+    """
 
-    def refresh_word_cache_for(
+    def refresh_for(
         self,
         deck_name: str,
         force: bool = False,
@@ -28,11 +28,15 @@ class AnkiBackend(Protocol):
         confirm_index: bool = False,
     ) -> None: ...
 
-    def pending_lemma_index_calls(self, deck_name: str) -> int: ...
+    def pending_index_calls(self, deck_name: str) -> int: ...
 
-    def get_cached_words(self, deck_name: str) -> set[str]: ...
+    def cached_words(self, deck_name: str) -> set[str]: ...
 
-    def is_lemma_index_degraded(self, deck_name: str) -> bool: ...
+    def is_index_degraded(self, deck_name: str) -> bool: ...
+
+
+class AnkiBackend(Protocol):
+    """Minimal Anki backend interface consumed by shared route handlers."""
 
     def get_decks(self) -> list[str]: ...
 
