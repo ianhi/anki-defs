@@ -33,6 +33,16 @@ rewrite also changes, so do them after it merges.
 4. **Non-streaming AI routes pass no `cancel`** -- **done (2026-10-17)**; see
    "Item 4 conclusions" below. Size M.
 
+5a. **Add-on: card audio is synthesized on Anki's main thread** (found 2026-10-17 while
+reviewing item 1; pre-existing). `anki_service.create_card` is `@main_thread`, and the
+TTS embed in `note_type_sync.prepare_card` runs inside it, so a slow TTS call freezes
+Anki's UI, and past the bridge's 30 s timeout the client gets a 500 for a note that was
+created (a retry then duplicates it; an mcCloze distractor call is re-paid). Fix: synthesize
+audio off the main thread, then hop to main only for `store_media` + `create_note`. Nested
+`@main_thread` calls work today only because `taskman.run_on_main` runs the closure
+directly when already on the main thread (Qt AutoConnection) — worth a comment in
+`bridge.py`.
+
 ## Medium
 
 5. **Dead client code** -- **done (2026-10-17)**: `SessionCardsPanel` (+ test; it was rendered nowhere), `usePlatform`, `setLogLevel` and `ONBOARDED_STORAGE_KEY` deleted; the other listed exports were used only inside their own module and are no longer exported. `LanguageDropdown` re-check still open.
