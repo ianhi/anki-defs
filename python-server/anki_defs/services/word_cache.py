@@ -143,11 +143,11 @@ class WordCache:
             if value:
                 words.add(value.lower())
 
-        # Words studied only inside sentences/phrases ("চারখানা বই" teaches বই). Free (no AI),
-        # and being in ``words`` keeps them out of the paid lemmatize call below.
-        words.update(sentence_forms(notes_info, skip_ascii=deck_skips_ascii(root_deck)))
+        # Words studied only inside sentences/phrases ("চারখানা বই" teaches বই). Free (no AI).
+        # Kept apart from ``words`` so the paid deck-side index below sees headwords only.
+        forms = set(sentence_forms(notes_info, skip_ascii=deck_skips_ascii(root_deck)))
 
-        replace_deck_cache(root_deck, words)
+        replace_deck_cache(root_deck, words | forms)
 
         # Deck-side lemmatization is opt-in (settings.aiDeckLemmatization). It costs
         # one AI call per ~150 new surfaces and only helps decks whose headwords are
@@ -168,7 +168,7 @@ class WordCache:
         else:
             new_lemmas = {}
 
-        final_cache = words | lemma_index.lemma_values(root_deck)
+        final_cache = words | forms | lemma_index.lemma_values(root_deck)
         self._words[root_deck] = final_cache
 
         if len(words) < max(1, len(notes_info) // 4):

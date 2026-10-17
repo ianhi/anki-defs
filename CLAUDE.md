@@ -174,7 +174,7 @@ WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_servic
 - `scripts/export-api-contract.py` — generates `shared/api-routes.json` from the registered
   routes. Run it when routes change; `npm run check:py` fails on drift.
 - `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
-  streaming.
+  streaming. `read_image_upload()` for any multipart image route (size cap, 400 before AI).
 - `services/ai.py` — the paid AI calls (thin wrappers over `gateway.call`). Nothing else.
 - `services/prompt_builder.py` — prompt loading, rendering and per-feature builders. Add new
   prompts here.
@@ -183,9 +183,13 @@ WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_servic
 - `services/note_type_sync.py` — note-type create/migrate/template-check logic shared by both
   Anki engines through a small `NoteTypeStore` adapter.
 - `services/headwords.py` — the one headword-field heuristic and deck-scope / known-query
-  builders. Never re-copy it into an engine.
+  builders, plus `tokenize`/`sentence_forms`/`known_vocabulary` (words known from studied
+  sentences: in 2+ notes, free). Never re-copy it into an engine. Sentence forms are known but
+  never fed to the paid deck lemma index (headwords only).
 - `services/graded_story.py` + `routes/story.py` — graded reader: sampling, output validation,
-  paragraph splitting (each fits one TTS clip), story library. 1 paid call (+ ≤1 heal) per tap.
+  paragraph splitting (each fits one TTS clip), story library, CEFR level; known words come from
+  the top-level deck. 1 paid call (+ ≤1 heal) per tap. `POST /api/reader/transcribe`: page
+  photo → Reader text, 1 vision call per tap.
 - `services/word_cache.py` — per-deck known-word cache (`WordCache`, one instance per engine). Only `refresh_for` (the comprehensibility route) may start the paid
   lemma-index build; the status poll's `refresh()` is free.
 - `services/providers/openrouter.py` — the only AI transport (text, JSON, vision):
@@ -202,7 +206,8 @@ WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_servic
   exhaustive switches ending in `assertNever`; add new server events here first.
 - `lib/api/core.ts` — the transport: `fetchJson`, `streamSSE`, `throwHttpError`, `ApiError{status, body}`
   (server message verbatim). Every request goes through it so 429 breaker trips reach the banner.
-  Domain clients live in `lib/api/{anki,chat,tts,photo,pdf,session,cost,settings}.ts`.
+  Domain clients live in `lib/api/{anki,chat,tts,photo,pdf,session,cost,settings,story,reader}.ts`;
+  multipart uploads use `postForm`.
 - `lib/api/core.ts` — `streamSSE()` handles SSE fetch+parse for any endpoint. Wrap it, don't
   rewrite the buffer/line-splitting logic.
 - `lib/utils.ts` — `generateId()`, `cn()`, `markdownBoldToHtml()`, `sentenceToCloze()`.

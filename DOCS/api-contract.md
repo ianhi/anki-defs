@@ -412,15 +412,15 @@ prompt `shared/prompts/reader-transcribe.json`); a non-vision model is 400, a br
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
 AI call. All constants live in `services/routes/_limits.py`.
 
-| Route                                          | Limit                                                                   |
-| ---------------------------------------------- | ----------------------------------------------------------------------- |
-| `POST /api/chat/stream`                        | `newMessage` at most 20,000 characters                                  |
-| `POST /api/translate/passage`                  | `passage` + all `sentences` at most 40,000 characters                   |
-| `POST /api/anki/merge-templates`               | `current` and `proposed` each at most 50,000 characters                 |
+| Route                                                                    | Limit                                                                   |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `POST /api/chat/stream`                                                  | `newMessage` at most 20,000 characters                                  |
+| `POST /api/translate/passage`                                            | `passage` + all `sentences` at most 40,000 characters                   |
+| `POST /api/anki/merge-templates`                                         | `current` and `proposed` each at most 50,000 characters                 |
 | `POST /api/photo/extract`, `/cloze-transcribe`, `/api/reader/transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
-| `POST /api/photo/cloze-extract`                | `transcription` at most 20,000 characters                               |
-| `POST /api/pdf/scout`                          | at most 500 sections and 400,000 characters of section JSON             |
-| `POST /api/pdf/extract`                        | primary text and joined supporting text each at most 100,000 characters |
+| `POST /api/photo/cloze-extract`                                          | `transcription` at most 20,000 characters                               |
+| `POST /api/pdf/scout`                                                    | at most 500 sections and 400,000 characters of section JSON             |
+| `POST /api/pdf/extract`                                                  | primary text and joined supporting text each at most 100,000 characters |
 
 `POST /api/photo/generate` stops starting new chunks as soon as one chunk's worker raises.
 `ai.lemmatize_batch` raises `ValueError` when the model's reply is unusable even after healing

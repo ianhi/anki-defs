@@ -114,7 +114,7 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
     assert ai_calls == [1]
 
 
-def test_refresh_adds_sentence_forms_without_any_ai_call(monkeypatch):
+def test_sentence_forms_are_known_but_never_sent_to_the_paid_index(monkeypatch):
     notes = [
         {"fields": {"Word": {"value": "চারখানা বই"}, "Definition": {"value": "four books"}}},
         {
@@ -127,15 +127,18 @@ def test_refresh_adds_sentence_forms_without_any_ai_call(monkeypatch):
         {"fields": {"Word": {"value": "কলম"}, "Ex": {"value": "তার কলম"}}},
     ]
 
-    def forbidden(*args: Any, **kwargs: Any) -> Any:
-        raise AssertionError("a free refresh must not call the AI")
+    sent: list[set[str]] = []
+
+    def fake_lemmatize(deck, surfaces, language, cancel=None, confirmed=False, retry=False):  # noqa: ANN001
+        sent.append(set(surfaces))
+        return {}
 
     cache = word_cache.WordCache(lambda deck: notes)
-    monkeypatch.setattr(word_cache, "get_settings", lambda: {"aiDeckLemmatization": False})
+    monkeypatch.setattr(word_cache, "get_settings", lambda: {"aiDeckLemmatization": True})
     monkeypatch.setattr(
         word_cache.language_resolver, "get_language_for_deck", lambda d: {"script": "bengali"}
     )
-    monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", forbidden)
+    monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
     monkeypatch.setattr(word_cache.lemma_index, "lemma_values", lambda deck: set())
     monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
 
@@ -144,3 +147,5 @@ def test_refresh_adds_sentence_forms_without_any_ai_call(monkeypatch):
     words = cache.cached_words("Bangla")
     assert "তার" in words  # only ever inside sentences
     assert "four" not in words and "চারখানা বই" in words
+    # Deck-side lemmatization (opt-in, paid) sees headwords only, not thousands of forms.
+    assert sent == [{"চারখানা বই", "বই", "কলম"}]
