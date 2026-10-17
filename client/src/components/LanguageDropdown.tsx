@@ -2,9 +2,9 @@ import type { ChangeEvent } from 'react';
 import type { LanguageEntry } from 'shared';
 import { Select } from './ui/Select';
 
-export const CUSTOM_LANGUAGE_SENTINEL = '__custom__';
+const CUSTOM_LANGUAGE_SENTINEL = '__custom__';
 
-export function buildLanguageOptions(
+function buildLanguageOptions(
   languages: Array<{ code: string; name: string; nativeName: string }> | undefined,
   customLanguages: LanguageEntry[],
   exclude: string[] = []
