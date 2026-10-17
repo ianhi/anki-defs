@@ -365,7 +365,9 @@ Returns `PhotoClozeExtractResponse`:
 (`services/routes/story.py`). **One paid call per request** (plus at most one JSON heal).
 
 Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, topic?, targetWords?: string[] }`;
-`targetKnownPct` defaults to the `storyTargetKnownPct` setting. Order of work:
+`targetKnownPct` defaults to the `storyTargetKnownPct` setting. `deck` is where the user files new
+cards (the client sends `defaultDeck`, e.g. `Bangla::Immersion`); known words and the language come from
+its top-level deck (`Bangla`), and the saved `Story.deck` is that top-level deck. Order of work:
 
 1. Validate. Any failure is HTTP **400** with a single SSE `error` event (`data` is the message), no AI call.
    Limits (`_limits.py`): `deck` non-empty, at most 200 chars; `topic` at most 200 chars; `targetWords` at most

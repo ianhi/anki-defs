@@ -20,6 +20,7 @@ from bottle import request, response
 
 from .. import ai, graded_story, language_resolver
 from .. import session as session_service
+from ..headwords import get_root_deck
 from ..settings import get_settings
 from ..settings_base import STORY_PCT_MAX, STORY_PCT_MIN, clamp_story_pct
 from ._helpers import format_http_error, sse_event, sse_stream
@@ -119,9 +120,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if isinstance(parsed, str):
             return _error_stream(400, parsed)
         rq = parsed
+        # Known words come from the whole language deck (``Bangla``), wherever the user files
+        # new cards (``Bangla::Immersion``) -- same scope as the word cache.
+        source_deck = get_root_deck(rq.deck)
 
         try:
-            known = anki.known_words(rq.deck)
+            known = anki.known_words(source_deck)
         except httpx.HTTPError as e:
             log.error("story: known words fetch failed: %s", e)
             return _error_stream(502, format_http_error(e))
@@ -131,12 +135,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if len(known) < graded_story.MIN_KNOWN_WORDS:
             return _error_stream(
                 400,
-                f'"{rq.deck}" has {len(known)} studied words; a story needs at least '
+                f'"{source_deck}" has {len(known)} studied words; a story needs at least '
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",
             )
 
         sample = graded_story.sample_known_words(known)
-        language = language_resolver.get_language_for_deck(rq.deck)
+        language = language_resolver.get_language_for_deck(source_deck)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
@@ -161,7 +165,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     return
                 story: dict[str, Any] = {
                     "id": uuid.uuid4().hex,
-                    "deck": rq.deck,
+                    "deck": source_deck,
                     **content,
                     "lengthWords": rq.length_words,
                     "targetKnownPct": rq.target_known_pct,

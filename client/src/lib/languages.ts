@@ -28,6 +28,12 @@ export function resolveDeckLanguage(
   return undefined;
 }
 
+/** Top-level deck (`Bangla::Immersion` -> `Bangla`). Mirrors the server's `get_root_deck`. */
+export function rootDeck(deck: string): string {
+  const sep = deck.indexOf('::');
+  return sep === -1 ? deck : deck.slice(0, sep);
+}
+
 /**
  * The primary language (replaces the old `targetLanguage`): the language of
  * `defaultDeck`, else `languages[0]`, else `bn-IN`. Mirrors the server helper.

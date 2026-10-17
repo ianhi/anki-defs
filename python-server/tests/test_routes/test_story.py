@@ -18,15 +18,17 @@ VALID = {"deck": "Spanish", "lengthWords": 150}
 class FakeAnki:
     def __init__(self, words: list[str]) -> None:
         self.words = words
+        self.decks: list[str] = []
 
     def known_words(self, deck: str, recent_first: bool = True) -> list[str]:
+        self.decks.append(deck)
         return self.words
 
 
-def _client(words: list[str]) -> Any:
+def _client(words: list[str], anki: FakeAnki | None = None) -> Any:
     app = Bottle()
     common.register(app, "web")
-    story.register(app, FakeAnki(words))  # type: ignore[arg-type]
+    story.register(app, anki or FakeAnki(words))  # type: ignore[arg-type]
     settings.register(app)
     client: Any = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
     return client
@@ -119,6 +121,16 @@ def test_story_is_one_call_saved_and_split_to_fit_tts(calls: _Calls) -> None:
     assert client.get(f"/api/reader/stories/{saved['id']}").json["story"] == saved
 
 
+def test_known_words_come_from_the_whole_language_deck(calls: _Calls) -> None:
+    # New cards go to a subdeck; the story still draws on everything studied in the language.
+    anki = FakeAnki(KNOWN)
+    client = _client(KNOWN, anki)
+    resp = client.post_json("/api/reader/story", {**VALID, "deck": "Spanish::immersion"})
+
+    assert anki.decks == ["Spanish"]
+    assert _events(resp)[0]["data"]["deck"] == "Spanish"
+
+
 def test_tripped_breaker_is_circuit_open_and_saves_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -168,9 +180,11 @@ def test_story_target_setting_is_clamped_on_save() -> None:
     client = _client(KNOWN)
 
     assert client.get("/api/settings").json["storyTargetKnownPct"] == 90
-    assert client.put_json("/api/settings", {"storyTargetKnownPct": 120}).json[
-        "storyTargetKnownPct"
-    ] == 98
-    assert client.put_json("/api/settings", {"storyTargetKnownPct": 10}).json[
-        "storyTargetKnownPct"
-    ] == 70
+    assert (
+        client.put_json("/api/settings", {"storyTargetKnownPct": 120}).json["storyTargetKnownPct"]
+        == 98
+    )
+    assert (
+        client.put_json("/api/settings", {"storyTargetKnownPct": 10}).json["storyTargetKnownPct"]
+        == 70
+    )

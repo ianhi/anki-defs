@@ -108,6 +108,7 @@ export type StoryLength = 80 | 150 | 300;
 
 /** POST /api/reader/story (SSE). Validated (400) before any AI call. One paid call. */
 export interface StoryRequest {
+  /** The deck new cards go to (`defaultDeck`). Known words come from its top-level deck. */
   deck: string;
   lengthWords: StoryLength;
   /** Share of running words the user should already know (70–98). Defaults to the
@@ -126,6 +127,7 @@ export interface StoryNewWord {
 /** A generated story; saved to the library when generation succeeds. */
 export interface Story {
   id: string;
+  /** The top-level deck whose studied words the story drew on (e.g. `Bangla`). */
   deck: string;
   title: string;
   titleTranslation: string;

@@ -3,11 +3,10 @@ import { Loader2, Sparkles } from 'lucide-react';
 import type { StoryLength, StoryRequest } from 'shared';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
-import { useDecks } from '@/hooks/useAnki';
+import { rootDeck } from '@/lib/languages';
 import { Button } from '../ui/Button';
 import { Label } from '../ui/Label';
 import { Input } from '../ui/Input';
-import { Select } from '../ui/Select';
 import type { StoryGenerator } from './useStoryGenerator';
 
 const LENGTHS: StoryLength[] = [80, 150, 300];
@@ -79,26 +78,24 @@ export function StoryPanel({ generator }: StoryPanelProps) {
   const { generate, isGenerating, error, lastRequest } = generator;
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const settingPct = useSettingsStore((s) => s.settings.storyTargetKnownPct);
-  const { data: decks } = useDecks();
-
-  const [deck, setDeck] = useState<string | null>(lastRequest?.deck ?? null);
   const [length, setLength] = useState<StoryLength>(lastRequest?.lengthWords ?? 150);
   const [pct, setPct] = useState<number | null>(lastRequest?.targetKnownPct ?? null);
   const [topic, setTopic] = useState(lastRequest?.topic ?? '');
   const [wordsText, setWordsText] = useState(lastRequest?.targetWords?.join(', ') ?? '');
 
-  const effectiveDeck = deck ?? defaultDeck;
+  // The story draws on every studied word in the language deck; new cards keep going to
+  // `defaultDeck` (the server takes the root itself).
+  const sourceDeck = rootDeck(defaultDeck);
   const effectivePct = pct ?? settingPct;
   const pctChoices = PCT_CHOICES.includes(effectivePct)
     ? PCT_CHOICES
     : [...PCT_CHOICES, effectivePct].sort((a, b) => a - b);
-  const deckOptions = decks?.includes(effectiveDeck) ? decks : [effectiveDeck, ...(decks ?? [])];
 
   const onWrite = () => {
-    if (isGenerating || !effectiveDeck) return;
+    if (isGenerating || !defaultDeck) return;
     const targetWords = parseTargetWords(wordsText);
     const request: StoryRequest = {
-      deck: effectiveDeck,
+      deck: defaultDeck,
       lengthWords: length,
       targetKnownPct: effectivePct,
       ...(topic.trim() ? { topic: topic.trim() } : {}),
@@ -113,21 +110,10 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         <Sparkles className="h-4 w-4 text-muted-foreground" />
         Write me a story
       </div>
-      <div className="space-y-1">
-        <Label htmlFor="story-deck">Deck</Label>
-        <Select
-          id="story-deck"
-          value={effectiveDeck}
-          disabled={isGenerating}
-          onChange={(e) => setDeck(e.target.value)}
-        >
-          {deckOptions.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <p className="text-xs text-muted-foreground">
+        Uses the words you&apos;ve studied in <span className="text-foreground">{sourceDeck}</span>.
+        New cards go to <span className="text-foreground">{defaultDeck}</span>.
+      </p>
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <Chips
           label="Length (words)"
@@ -168,7 +154,7 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         />
       </div>
       <div className="flex items-center justify-between gap-3">
-        <Button onClick={onWrite} disabled={isGenerating || !effectiveDeck} size="sm">
+        <Button onClick={onWrite} disabled={isGenerating || !defaultDeck} size="sm">
           {isGenerating ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (

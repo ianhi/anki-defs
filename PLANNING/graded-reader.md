@@ -62,7 +62,8 @@ From Ian's answers (kept verbatim at the bottom):
   - Prompt `shared/prompts/graded-story.json`, builder in `prompt_builder.py`, call in `ai.py`.
   - Input caps in `routes/_limits.py` (topic, targetWords).
 - **Client** (`components/reader/`):
-  - `StoryPanel` in the Reader's empty state (fixed height): deck, length chips, comprehension
+  - `StoryPanel` in the Reader's empty state (fixed height): a line naming the
+    source deck (top level of `defaultDeck`, all subdecks) and where new cards go, length chips, comprehension
     chips, optional topic and must-use words, one button with "1 AI call".
   - Result → `setPassage` with comprehensibility on; shows "N% known, M new words".
   - "Try again" (one tap, one call). Library list (open / delete). Per-paragraph speaker

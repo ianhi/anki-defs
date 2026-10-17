@@ -1,6 +1,7 @@
 import { Loader2, Play, RefreshCw, Square } from 'lucide-react';
 import type { Story, StoryRequest } from 'shared';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { rootDeck } from '@/lib/languages';
 import { hasServerTts } from '@/lib/speech';
 import { Button } from '../ui/Button';
 import { SpeakButton } from '../SpeakButton';
@@ -19,7 +20,9 @@ interface StoryReadingProps {
 
 /** The inputs a "Try again" repeats: this session's request, else rebuilt from the saved story. */
 function requestFor(story: Story, last: StoryRequest | null): StoryRequest {
-  if (last && last.deck === story.deck && last.lengthWords === story.lengthWords) return last;
+  if (last && rootDeck(last.deck) === story.deck && last.lengthWords === story.lengthWords) {
+    return last;
+  }
   return {
     deck: story.deck,
     lengthWords: story.lengthWords,

@@ -58,8 +58,8 @@ exhaustive `switch`es.
 
 ## Graded Reader
 
-- `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call)
-- `Story` -- `{ id, deck, title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, topic?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
+- `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call); `deck` is the card deck, known words come from its top-level deck
+- `Story` -- `{ id, deck (top-level source deck), title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, topic?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
 - `StorySummary` -- `{ id, deck, title, lengthWords, createdAt }`, the library list item (`GET /api/reader/stories` -> `{ stories }`; `GET /api/reader/stories/<id>` -> `{ story }`)
 
 ## Request Types

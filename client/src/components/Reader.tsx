@@ -6,6 +6,7 @@ import { useLanguages } from '@/hooks/useAnki';
 import { tokenizePassage } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
+import { rootDeck } from '@/lib/languages';
 import { Button } from './ui/Button';
 import { useReaderStore } from './reader/readerStore';
 import { useReaderTranslation } from './reader/useReaderTranslation';
@@ -37,8 +38,10 @@ export function Reader({ onBack }: ReaderProps) {
   const storyGenerator = useStoryGenerator();
 
   const settingsDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  // A story is checked and defined against the deck it was written for.
-  const activeDeck = currentStory?.deck ?? settingsDeck;
+  // A story's `deck` is the language deck it drew on (`Bangla`); new cards still go to the
+  // current deck when it sits under it (`Bangla::Immersion`), else to the story's own deck.
+  const activeDeck =
+    currentStory && rootDeck(settingsDeck) !== currentStory.deck ? currentStory.deck : settingsDeck;
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
   const { data: languages } = useLanguages();
