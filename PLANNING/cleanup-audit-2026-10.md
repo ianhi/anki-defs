@@ -18,7 +18,10 @@ rewrite also changes, so do them after it merges.
 
 2. **Dead add-on SSE module.** `anki-addon/server/sse.py` is used only by its own test.
    Delete both. Size S.
-3. **`PdfScoutStep` cost-safety gap.**
+3. **`PdfScoutStep` cost-safety gap.** _Client side fixed:_ attempt-key brake, abort on
+   unmount, Retry button, signal through `pdfApi.scout`; a full effect audit also gave the
+   Reader translation effect the same brake (all other paid-call effects were already safe).
+   Server scout route honouring cancel is still open (see item 4).
    - `client/src/components/pdf/PdfScoutStep.tsx:31-52` starts a paid scout call from an
      effect with no attempt-key brake and no AbortController.
    - StrictMode double-fires it in dev.

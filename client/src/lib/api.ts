@@ -491,8 +491,12 @@ export const photoApi = {
 
 // PDF API
 export const pdfApi = {
-  scout: (req: PdfScoutRequest) =>
-    fetchJson<PdfScoutResponse>('/pdf/scout', { method: 'POST', body: JSON.stringify(req) }),
+  scout: (req: PdfScoutRequest, signal?: AbortSignal) =>
+    fetchJson<PdfScoutResponse>('/pdf/scout', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      signal,
+    }),
 
   extract: (req: PdfExtractRequest, signal?: AbortSignal) =>
     streamSSE<PdfExtractEvent>('/pdf/extract', req, signal),
