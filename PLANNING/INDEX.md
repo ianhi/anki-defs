@@ -23,8 +23,11 @@
   in CardPreview states and the photo ExtractStep chips; two concurrent chat lookups each show
   their own dots.
 
-- **Graded reader** (generated stories from known vocabulary): design done, waiting on
-  Ian's answers to its open questions. See [graded-reader.md](graded-reader.md).
+- **Graded reader Phase 1: built (2026-10-17), needs a real try-out.** Story panel in the Reader
+  (length, comprehension target, topic, must-use words), story library, per-paragraph audio,
+  both backends (add-on comprehensibility now works too). Needs: a few real stories in bn and
+  es (does the 90% target hold?), the add-on `known_words` SQL path in real Anki. Open idea:
+  a `style` input and "planned vs unplanned new words". See [graded-reader.md](graded-reader.md).
 
 - **Phone smoke test over Tailscale**, plus a cloze card added end-to-end. The phone is not in
   the tailnet yet, so the phone pass waits on that. See
@@ -70,7 +73,7 @@ Other open items are in [next-steps.md](next-steps.md).
 | Photo cloze                                         | Working    | Two-stage pipeline: vision transcribe → LLM cloze extract. Review/edit UI with per-item add-to-Anki.                                                                                 |
 | Shared prompts (`shared/prompts/`)                  | Working    | Parameterized templates + language files in `shared/languages/`. Tight definition rules enforced.                                                                                    |
 | Note-type templates (`shared/data/note-types.json`) | Working    | Audio fields with TTS fallback. `{{LOCALE}}` from `ttsLocale`. Bold markdown → HTML conversion.                                                                                      |
-| Tests                                               | 324/121/24 | python-server pytest (324) + vitest (121 client) + add-on pytest (24)                                                                                                                |
+| Tests                                               | 342/127/25 | python-server pytest (342) + vitest (127 client) + add-on pytest (25)                                                                                                                |
 | CI                                                  | Working    | `.github/workflows/ci.yml`                                                                                                                                                           |
 | Docs site (`docs/`)                                 | Updated    | Tailscale docs rewritten with addon support + Chrome HTTP flag                                                                                                                       |
 
