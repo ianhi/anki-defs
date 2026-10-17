@@ -208,7 +208,9 @@ def check_template_versions(note_type_prefix):
 
 
 @main_thread
-def update_model_templates(model_name, note_type_prefix, template_overrides=None, css_override=None):
+def update_model_templates(
+    model_name, note_type_prefix, template_overrides=None, css_override=None
+):
     """Update a model's templates and CSS (``template_overrides``: ``{name: {front, back}}``)."""
     from .settings_service import get_settings
 
@@ -217,12 +219,12 @@ def update_model_templates(model_name, note_type_prefix, template_overrides=None
     )
 
 
+@main_thread
 def _store_media(filename, data):
-    """Write into the collection's media folder; main thread only."""
+    """Write into the collection's media folder (hops to the main thread)."""
     _col().media.write_data(filename, data)
 
 
-@main_thread
 def create_card(
     deck,
     card_type,
@@ -237,8 +239,10 @@ def create_card(
 ):
     """Domain-payload wrapper around create_note.
 
-    Resolves the deck's language, ensures the matching auto-created note
-    type exists, builds the field map, then hands off to ``create_note``.
+    Deliberately NOT ``@main_thread``: it runs on the calling (Bottle) thread so the
+    slow, paid TTS synthesis inside ``prepare_card`` never blocks Qt's main thread.
+    The collection work hops to main in small steps -- ``ensure_language_models``,
+    each ``_store_media`` write and ``create_note`` are each ``@main_thread``.
     """
     # Local import to avoid a circular import during addon startup.
     from .settings_service import get_settings
