@@ -128,3 +128,28 @@ the AI only via `services/ai.py` -> `gateway`.
 **Left alone:** `ModelCapabilityError` on non-vision plain routes (e.g. a model without JSON
 support) is uncaught and becomes a generic 500; only vision routes use `capability_400`. Not a
 cost issue; worth a follow-up. The client-side `PdfScoutStep` brake (item 3) is separate.
+
+## Cost-safety audit 2 (2026-10-17, at 35c460f)
+
+An independent read-only audit of every paid path. The gateway is a real chokepoint: no path
+reaches a provider without it, there is no retry transport, and no paid call runs at startup,
+on settings save or from add-on hooks. The gaps are around it. Items marked ✓ were re-checked by
+the coordinator in code.
+
+| #    | Finding                                                                                                                                                                   | Fix                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| G1✓  | Card-creation TTS has no text-length cap (`/api/tts/speak` caps at 500; `POST /api/anki/notes` → `synthesize_cached` does not). The breaker counts clips, not characters. | Cap inside `synthesize_cached`; character budget in the TTS meter. |
+| G2✓  | Reader brakes are per-mount refs, but `translationMode` / `showComprehensibility` persist, so every reload re-fires a failed paid request with no click.                  | Persist failed-attempt keys; retry only on a click.                |
+| G3   | A failed lemma-index build is retried on every word-cache refresh (≤5 calls each).                                                                                        | Per-deck backoff after failure.                                    |
+| G4✓  | `GET /api/anki/status` (polled every 10 s) runs `_refresh_word_cache()`, which can start a paid index build when `aiDeckLemmatization` is on.                             | No paid work on the status path.                                   |
+| G5   | `estimateOnly` / confirm is client-side only; the server bound is the work plan.                                                                                          | Optional.                                                          |
+| G6   | Bulk Add All / Sync All with audio: up to 2 clips per card, no estimate or confirm.                                                                                       | Confirm above the estimate threshold.                              |
+| G7   | Single-call routes accept up to 20 MB input (`MEMFILE_MAX`).                                                                                                              | Per-route input caps → 400.                                        |
+| G8   | Breaker state is in memory: a restart or add-on hot reload clears the hourly latch.                                                                                       | Seed the long window from `usage_log` at import.                   |
+| G9   | `POST /api/ai/circuit/reset` clears all history for any authorized peer.                                                                                                  | Accepted: banner button only, never automatic.                     |
+| G10  | `/?demo=prompts` "Run all" fires 22 parallel paid streams; reachable in production.                                                                                       | Gate demos behind `import.meta.env.DEV`.                           |
+| G11✓ | Tests have no global network block and do not clear `OPENROUTER_API_KEY`.                                                                                                 | Autouse fixture: drop key env vars, make `httpx` sends raise.      |
+| G12  | Minor: photo-generate keeps calling other chunks after a worker `RuntimeError`; `lemmatize_batch` persists an identity map when healing fails (poisons the index).        | Stop the job on error; persist nothing on failure.                 |
+
+Not verifiable from code: OpenRouter account settings, whether failed requests are billed,
+provider-side input limits.
