@@ -201,11 +201,17 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
     setComprehensibilityError(null);
   };
 
+  // The Retry button is a user click, so it confirms the deck-index build: a failed small
+  // build (no confirm prompt) otherwise stays backed off server-side. It starts the check
+  // itself, with the same attempt ref and persisted marker as the auto-run, so the effect
+  // does not fire a second request; the automatic path never passes the confirmation.
   const retry = () => {
+    const attemptKey = comprehensibilityAttemptKey(defaultDeck, passage);
     setComprehensibilityError(null);
-    comprehensibilityAttemptRef.current = null;
-    clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
     setComprehensibilityCache(null);
+    comprehensibilityAttemptRef.current = attemptKey;
+    markAttemptStarted(attemptKey);
+    startCheck(true);
   };
 
   return {

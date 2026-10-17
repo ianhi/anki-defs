@@ -169,8 +169,9 @@ their cache and were misaligned (blank-line segments), the bulk confirm counted 
 than paid calls, and breaker seeding could double-count under a race.
 
 Follow-up done: `GET /api/ai/circuit` now returns `ttsChars` (`{seconds, limit, used}`), shown in the
-breaker banner's limits line. Open follow-up: a failed small index build (≤5 calls) cannot be overridden within its backoff except by
-a restart.
+breaker banner's limits line. Also done: the Reader's explicit comprehensibility Retry click sends `confirmIndexBuild`, so a failed
+small index build (≤5 calls) can be retried inside its backoff; the automatic run never sends it
+(`Reader.comprehensibility.test.tsx`).
 
 | #    | Finding                                                                                                                                                                   | Fix                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
