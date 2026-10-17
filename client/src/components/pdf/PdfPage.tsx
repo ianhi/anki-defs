@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { ScoutedSection } from 'shared';
-import { ArrowLeft } from 'lucide-react';
+import { useLeaveWarning } from '@/lib/leaveGuard';
 import { Button } from '../ui/Button';
 import { PdfUploadStep } from './PdfUploadStep';
 import { PdfChapterStep } from './PdfChapterStep';
@@ -30,6 +30,13 @@ export function PdfPage({ onBack }: { onBack: () => void }) {
     return outline.sections.filter((s) => ids.has(s.id));
   }, [outline, selectedChapterIds]);
 
+  // Scout and extract results are paid for and live only in component state.
+  useLeaveWarning(
+    step === 'scout' || step === 'extract'
+      ? 'Leaving now discards the scouted sections and any extracted cards that are not yet added to Anki. Leave anyway?'
+      : null
+  );
+
   const handleRestart = () => {
     setOutline(null);
     setSelectedChapterIds([]);
@@ -41,9 +48,6 @@ export function PdfPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-2 p-3 border-b border-border">
-        <Button variant="ghost" size="icon" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
         <h2 className="font-medium">PDF to flashcards</h2>
         <span className="ml-auto text-xs text-muted-foreground">{step}</span>
       </div>
@@ -92,6 +96,12 @@ export function PdfPage({ onBack }: { onBack: () => void }) {
             onRestart={handleRestart}
           />
         )}
+      </div>
+
+      <div className="border-t border-border px-3 py-2 flex-shrink-0">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          Back
+        </Button>
       </div>
     </div>
   );

@@ -59,8 +59,10 @@ breaking one.
 
 Track them here until fixed:
 
-- **Bulk loses results on mode switch.** PhotoCapture and PdfPage lose paid results when you
-  switch modes (state isn't persisted). See `PLANNING/app-modes.md`.
+- **Bulk drops results when you leave (now asks first).** Switching modes or pressing Back to the
+  Bulk home asks with a `window.confirm` while a job runs or results are unsaved, and cancelling
+  stays put. The results still live only in component state; persisting them is phase 2 of
+  `PLANNING/app-modes.md`.
 - **Shared text is lost outside Chat.** Share-to-app text reaches Chat only. If another mode is
   open, the share is lost.
 - **A share starts a paid call without a tap.** In Chat, shared text is sent as a lookup the
@@ -69,6 +71,3 @@ Track them here until fixed:
 - **PDF scout and extract start on open.** `PdfScoutStep` and `PdfExtractStep` start paid calls
   when the step mounts, not from a button. Safe only while the previous step's tap is the sole
   way to open them; must change before Bulk's place is persisted or kept mounted.
-- **Bulk has no home yet.** It's parked on `sketch/bulk-mode` (two tiles; decided: three, Word
-  list photo / Exercise photo / PDF), and Photo and PDF are still separate header buttons on
-  main. The header becomes a `Chat | Reader | Bulk` segmented control.

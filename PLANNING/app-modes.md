@@ -1,9 +1,18 @@
 # App modes: Chat, Reader, Bulk
 
-Status: **plan, decided; ready for phase 1** (2026-10-17). Header and Bulk tiles answered
-(segmented control, three tiles); the shared-text question is still open. A first sketch of the
-Bulk home is parked on the branch `sketch/bulk-mode` (not merged); it has two tiles and needs
-reworking to three.
+Status: **phase 1 done on a feature branch, awaiting merge** (2026-10-17): the `Chat | Reader | Bulk`
+segmented header, the three-tile Bulk home, and a confirm before leaving Bulk with unsaved
+results. Phases 2-4 remain, and the shared-text question is still open.
+
+**Phase 1 as built:** `ModeSwitch` replaces the camera, PDF and reader header buttons; `BulkHome` has
+three `OptionTiles` (Word list photo, Exercise photo, PDF); `PhotoCapture` takes a `mode` prop
+(no internal vocab/cloze toggle); Back is a bottom-left ghost button on every Bulk screen. Only
+the mode is persisted (stored `photo`/`pdf` load as the Bulk home). Leaving Bulk mid-job or with
+unadded results asks via `window.confirm` (`lib/leaveGuard.ts`); the results are still not
+persisted and the mode is not kept mounted, so nothing remounts into a paid call. The PDF
+scout/extract start-on-mount trap remains for phase 2. The guard is coarse: PDF warns on the scout and extract
+steps and the exercise flow warns on its transcribe and review steps even if everything was already
+added, because the parent cannot see the children's added state.
 
 ## Idea
 
@@ -76,12 +85,12 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 
 ## Phases
 
-1. Rework `sketch/bulk-mode` to three tiles and land it together with the segmented-control
-   header. This is client-only and small.
+1. ~~Rework `sketch/bulk-mode` to three tiles and land it together with the segmented-control
+   header.~~ **Done** (see Status).
 2. Persist per-mode place (Reader already does this; Bulk if cheap). First fix the
    start-on-open trap below, or restoring a step will start paid calls again.
 3. Shared image picker component for the Reader photo and the Bulk photo.
-4. Update the help page, `client/DOCS/file-map.md` and the docs site.
+4. ~~Help page and `client/DOCS/file-map.md`~~ (done with phase 1). Still to do: the docs site.
 
 ## Handoff notes (for the implementing agent)
 

@@ -3,13 +3,16 @@
 ## Entry Points
 
 - `src/main.tsx` -- React entry point, QueryClient config, scroll restoration fix
-- `src/App.tsx` -- Main app component, layout, modal routing (settings, help, onboarding). One `mainView` (chat / reader / photo / pdf, persisted under `MAIN_VIEW_STORAGE_KEY`); each header button switches to its screen, tapping it again returns to chat
+- `src/App.tsx` -- Main app component, layout, modal routing (settings, help, onboarding). One `mainView` (chat / reader / bulk / words / exercises / pdf); only the mode (chat, reader or bulk) is persisted under `MAIN_VIEW_STORAGE_KEY`, so a reload lands on the Bulk home, and unknown or legacy values fall back to chat. The header is the `ModeSwitch` segmented control (Chat | Reader | Bulk) plus compact utility icons (sync, history, help, settings); every mode change and Back goes through `setMainView`, which asks `confirmLeave()` first
 - `src/index.css` -- CSS entry with Tailwind v4 (`@theme` tokens, dark mode)
 - `src/vite-env.d.ts` -- Vite client types (import.meta.env)
 
 ## Components (`src/components/`)
 
 - `Chat.tsx` -- Primary chat interface, passes draft persistence to MessageInput
+- `ModeSwitch.tsx` -- the labelled `Chat | Reader | Bulk` segmented control (`Button`s, `aria-pressed`); tapping the active non-Chat segment returns to Chat.
+- `BulkHome.tsx` -- Bulk entry: three `OptionTiles` (Word list photo / Exercise photo / PDF); Back (bottom-left ghost button) goes to Chat. The tile picks `PhotoCapture`'s `mode`.
+- `ui/OptionTiles.tsx` -- equal-weight choice tiles shared by `ReaderHome` and `BulkHome`.
 - `Reader.tsx` -- Thin composer (~215 lines) for Reader mode; logic lives in `reader/` (below). Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`), plus `failedAttempts`: keys of paid auto-runs (translate, comprehensibility) that started without caching a result; a marked key never auto-runs on reload, the error box shows a Retry button instead. Added-word dotted underline derived from `useSessionCards`.
 - `reader/` -- Reader pieces (same folder style as `settings/`, `pdf/`):
   - `readerStore.ts` -- persisted `useReaderStore` (passage, `view` (`home|paste|photo|story`, the not-reading sub-view; Back from a sub-view or the reading view returns to `home`, only home Back calls `onBack`), `loadTranscription`, mode, caches, `failedAttempts`, `currentStory` + `loadStory`; any manual `setPassage` clears `currentStory`), attempt-key builders, failed-run messages.
@@ -54,8 +57,8 @@
 - `TokenDisplay.tsx` -- Header spend: button shows "Today $X" (AI + TTS, server-local day) at a fixed width (no layout shift), lifetime in the tooltip and popover with reset; unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
 - `PromptPreview.tsx` -- Debug prompt preview (dev server only, via ?demo=prompts; uses `promptApi`)
 - `ui/` -- Base UI primitives (Badge, Button, Card, Checkbox (unstyled native checkbox, size via className), Input, Label, Select)
-- `photo/` -- Photo-to-flashcards flow: `UploadStep` (capture/upload, owns `useImageInput` hook internally), `ExtractStep` (vision vocab extraction), `GenerateStep` (AI card generation), `MaskCanvas` (crop overlay), `PhotoCapture` (camera), `ClozeTranscribeStep` (vision transcription of exercise images), `ClozeReviewStep` (review/edit cloze items, add to Anki)
-- `pdf/` -- PDF-to-flashcards flow: `PdfPage` (step container), `PdfUploadStep` (pdfjs parse), `PdfChapterStep` (chapter picker from outline), `PdfScoutStep` (scouted TOC checkboxes; one scout call per deck+section-ids key via attempt-key ref, aborts on unmount, explicit Retry only), `PdfExtractStep` (stream CardPreviews with tags)
+- `photo/` -- Photo-to-flashcards flow: `UploadStep` (capture/upload, owns `useImageInput` hook internally), `ExtractStep` (vision vocab extraction), `GenerateStep` (AI card generation), `MaskCanvas` (crop overlay), `PhotoCapture` (takes a `mode` prop, `vocab` or `cloze`, chosen by the Bulk tile; no internal toggle; Back at the bottom), `ClozeTranscribeStep` (vision transcription of exercise images), `ClozeReviewStep` (review/edit cloze items, add to Anki)
+- `pdf/` -- PDF-to-flashcards flow: `PdfPage` (step container; Back at the bottom), `PdfUploadStep` (pdfjs parse), `PdfChapterStep` (chapter picker from outline), `PdfScoutStep` (scouted TOC checkboxes; one scout call per deck+section-ids key via attempt-key ref, aborts on unmount, explicit Retry only), `PdfExtractStep` (stream CardPreviews with tags)
 
 ## Hooks (`src/hooks/`)
 
@@ -89,7 +92,7 @@
 - `bulkAdd.ts` -- `confirmBulkAdd` / `estimateBulkAdd` / `isBreakerTrip`: guard for bulk createNote loops (MessageList Add All, PhotoCapture, ClozeReviewStep). Above `CONFIRM_ABOVE_CALLS` notes with server TTS it estimates clips (vocab 2, cloze 1, mcCloze 2 + 1 AI call) and `window.confirm`s; loops `break` on a breaker 429 instead of continuing or queueing.
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages, and `translatableSentences` / `alignTranslations` (translation requests skip blank-line sentences; translations map back by index).
-- `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.
+- `leaveGuard.ts` -- `useLeaveWarning(message | null)` / `confirmLeave()`: Bulk photo and PDF register a warning while a job runs or results are unsaved; navigation does a plain `window.confirm`. Navigation only, never starts a call. `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.
 - `pdf.ts` -- pdfjs wrapper: `loadPdf`, `extractOutline` (font-based heading heuristics + bookmarks fallback, header/footer + soft-hyphen normalization), `getSectionText`. Structural only; classification lives in the server scout prompt.
 
 ## Adding a New API Endpoint (Client Side)

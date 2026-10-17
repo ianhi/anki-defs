@@ -56,6 +56,33 @@ export function HelpPage({ onClose }: HelpPageProps) {
             </div>
           </section>
 
+          {/* Modes */}
+          <section>
+            <h2 className="text-base font-medium mb-2">Modes</h2>
+            <p className="text-muted-foreground mb-3">
+              The switch at the top has three modes. Tap the active mode again to return to Chat.
+            </p>
+            <div className="space-y-3 text-muted-foreground">
+              <div>
+                <p className="font-medium text-foreground">Chat</p>
+                <p>Look up a word or sentence. You review each card before adding it.</p>
+              </div>
+              <div>
+                <p className="font-medium text-foreground">Reader</p>
+                <p>Read a text and tap the words you do not know. It makes one card per tap.</p>
+              </div>
+              <div>
+                <p className="font-medium text-foreground">Bulk</p>
+                <p>
+                  Make many cards at once, from one of three sources: &quot;Word list photo&quot; (a
+                  vocabulary list), &quot;Exercise photo&quot; (textbook fill-in-the-blank
+                  exercises) or &quot;PDF&quot; (chapters of a book). Back goes up one level. If you
+                  leave with results that are not yet added to Anki, it asks first.
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* How to highlight words */}
           <section>
             <h2 className="text-base font-medium mb-2">Highlighting words</h2>

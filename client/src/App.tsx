@@ -6,6 +6,9 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { HelpPage } from './components/HelpPage';
 import { PhotoCapture } from './components/photo/PhotoCapture';
 import { PdfPage } from './components/pdf/PdfPage';
+import { BulkHome, type BulkSource } from './components/BulkHome';
+import { ModeSwitch, type Mode } from './components/ModeSwitch';
+import { confirmLeave } from './lib/leaveGuard';
 import { Reader } from './components/Reader';
 import { HeaderDeckSelector } from './components/HeaderDeckSelector';
 import { HistoryPanel } from './components/HistoryPanel';
@@ -14,17 +17,7 @@ import { TokenDisplay } from './components/TokenDisplay';
 import { CircuitBreakerBanner } from './components/CircuitBreakerBanner';
 import { UnauthorizedBanner } from './components/UnauthorizedBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import {
-  SettingsIcon,
-  X,
-  RefreshCw,
-  History,
-  AlertTriangle,
-  HelpCircle,
-  Camera,
-  FileText,
-  BookOpen,
-} from 'lucide-react';
+import { SettingsIcon, X, RefreshCw, History, AlertTriangle, HelpCircle } from 'lucide-react';
 import { Button } from './components/ui/Button';
 import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
@@ -59,12 +52,20 @@ function needsOnboarding(settings: {
   return !settings.openRouterApiKey;
 }
 
-type MainView = 'chat' | 'reader' | 'photo' | 'pdf';
+type MainView = Mode | BulkSource;
 
+/** The mode a screen belongs to; Bulk's sources are screens inside Bulk. */
+function modeOf(view: MainView): Mode {
+  return view === 'chat' || view === 'reader' ? view : 'bulk';
+}
+
+/** Only the mode is remembered. Unknown or legacy values ('photo', 'pdf') land on Chat or Bulk home. */
 function readMainView(): MainView {
   try {
     const v = localStorage.getItem(MAIN_VIEW_STORAGE_KEY);
-    return v === 'reader' || v === 'photo' || v === 'pdf' ? v : 'chat';
+    return v === 'reader' || v === 'bulk' || v === 'photo' || v === 'pdf'
+      ? modeOf(v as MainView)
+      : 'chat';
   } catch {
     return 'chat';
   }
@@ -77,17 +78,18 @@ function MainApp() {
   const [showHistory, setShowHistory] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  // One main screen at a time; the header buttons switch between them (tap again for chat).
+  // One main screen at a time. The header's mode switch and each Back go through
+  // `setMainView`, which first asks before dropping unsaved Bulk work.
   const [mainView, setMainViewState] = useState<MainView>(readMainView);
   const setMainView = (next: MainView) => {
+    if (next === mainView || !confirmLeave()) return;
     setMainViewState(next);
     try {
-      localStorage.setItem(MAIN_VIEW_STORAGE_KEY, next);
+      localStorage.setItem(MAIN_VIEW_STORAGE_KEY, modeOf(next));
     } catch {
       // storage unavailable (private mode): the choice just isn't remembered
     }
   };
-  const toggleView = (v: MainView) => setMainView(mainView === v ? 'chat' : v);
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
   const openRouterApiKey = useSettingsStore((s) => s.settings.openRouterApiKey);
@@ -121,7 +123,8 @@ function MainApp() {
             <span className="text-xs text-muted-foreground hidden sm:inline">Deck</span>
             <HeaderDeckSelector />
           </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
+          <ModeSwitch mode={modeOf(mainView)} onChange={setMainView} />
+          <div className="flex items-center sm:gap-1 flex-shrink-0 [&>button]:h-8 [&>button]:w-8 sm:[&>button]:h-9 sm:[&>button]:w-9">
             {lifetime.requestCount > 0 && (
               <TokenDisplay today={today} lifetime={lifetime} onReset={resetUsage} />
             )}
@@ -156,30 +159,6 @@ function MainApp() {
             >
               <History className="h-4 w-4" />
             </Button>
-            <Button
-              variant={mainView === 'photo' ? 'secondary' : 'ghost'}
-              size="icon"
-              onClick={() => toggleView('photo')}
-              title="Photo to flashcards"
-            >
-              <Camera className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={mainView === 'pdf' ? 'secondary' : 'ghost'}
-              size="icon"
-              onClick={() => toggleView('pdf')}
-              title="PDF to flashcards"
-            >
-              <FileText className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={mainView === 'reader' ? 'secondary' : 'ghost'}
-              size="icon"
-              onClick={() => toggleView('reader')}
-              title="Reader mode"
-            >
-              <BookOpen className="h-4 w-4" />
-            </Button>
             <Button variant="ghost" size="icon" onClick={() => setShowHelp(true)} title="Help">
               <HelpCircle className="h-4 w-4" />
             </Button>
@@ -193,9 +172,14 @@ function MainApp() {
           {mainView === 'reader' ? (
             <Reader onBack={() => setMainView('chat')} />
           ) : mainView === 'pdf' ? (
-            <PdfPage onBack={() => setMainView('chat')} />
-          ) : mainView === 'photo' ? (
-            <PhotoCapture onBack={() => setMainView('chat')} />
+            <PdfPage onBack={() => setMainView('bulk')} />
+          ) : mainView === 'words' || mainView === 'exercises' ? (
+            <PhotoCapture
+              mode={mainView === 'exercises' ? 'cloze' : 'vocab'}
+              onBack={() => setMainView('bulk')}
+            />
+          ) : mainView === 'bulk' ? (
+            <BulkHome onSelect={setMainView} onBack={() => setMainView('chat')} />
           ) : (
             <Chat />
           )}

@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import type { CardPreview as CardPreviewType, ClozeItem, VocabPair, TokenUsage } from 'shared';
 import { CONFIRM_ABOVE_CALLS, DEFAULT_VISION_MODEL, assertNever } from 'shared';
 import { Button } from '../ui/Button';
-import { ArrowLeft } from 'lucide-react';
+import { useLeaveWarning } from '@/lib/leaveGuard';
 import { photoApi } from '@/lib/api/photo';
 import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { parseTags } from '@/lib/utils';
@@ -15,17 +15,18 @@ import { GenerateStep } from './GenerateStep';
 import { ClozeTranscribeStep } from './ClozeTranscribeStep';
 import { ClozeReviewStep } from './ClozeReviewStep';
 
-type Mode = 'vocab' | 'cloze';
+/** `vocab`: a word list. `cloze`: textbook exercises. The Bulk home's tile picks it. */
+export type PhotoMode = 'vocab' | 'cloze';
 type Step = 'upload' | 'extract' | 'generate' | 'cloze-transcribe' | 'cloze-review';
 
-export function PhotoCapture({ onBack }: { onBack: () => void }) {
-  const [mode, setMode] = useState<Mode>('vocab');
+export function PhotoCapture({ mode, onBack }: { mode: PhotoMode; onBack: () => void }) {
   const [step, setStep] = useState<Step>('upload');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   const [cardPreviews, setCardPreviews] = useState<CardPreviewType[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [hasExtracted, setHasExtracted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extraTag, setExtraTag] = useState('');
   const [extractUsage, setExtractUsage] = useState<TokenUsage | null>(null);
@@ -41,6 +42,22 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
   // Cloze-specific state
   const [clozeItems, setClozeItems] = useState<ClozeItem[]>([]);
   const [clozeUnsupported, setClozeUnsupported] = useState<string[]>([]);
+
+  // Paid work that leaving would drop: a running call, extracted pairs, previews not yet
+  // added, or the exercise flow (its results live in child steps).
+  const unsavedPreviews = step === 'generate' && cardPreviews.length > 0 && !addAllResult;
+  const hasUnsavedWork =
+    isExtracting ||
+    isGenerating ||
+    unsavedPreviews ||
+    (step === 'extract' && hasExtracted) ||
+    step === 'cloze-transcribe' ||
+    step === 'cloze-review';
+  useLeaveWarning(
+    hasUnsavedWork
+      ? 'Leaving now discards this photo and any extracted or generated cards that are not yet added to Anki. Leave anyway?'
+      : null
+  );
 
   const [examples, setExamples] = useState<string[]>([]);
   const isDev = import.meta.env.DEV;
@@ -97,6 +114,7 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
               : result.usage!
           );
         }
+        if (result.pairs.length > 0) setHasExtracted(true);
         return result.pairs;
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to extract vocab from image');
@@ -231,6 +249,8 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
     setError(null);
     setExtractUsage(null);
     setExtraTag('');
+    setHasExtracted(false);
+    setAddAllResult(null);
     setClozeItems([]);
     setClozeUnsupported([]);
   }, [imageUrl]);
@@ -239,31 +259,9 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border flex-shrink-0">
-        <Button variant="ghost" size="icon" onClick={onBack} title="Back to chat">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <h2 className="font-medium text-sm">Photo to Flashcards</h2>
-
-        {step === 'upload' && (
-          <div className="ml-auto flex rounded-md border border-border overflow-hidden text-xs">
-            <button
-              onClick={() => setMode('vocab')}
-              className={`px-2.5 py-1 transition-colors ${
-                mode === 'vocab' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
-              }`}
-            >
-              Vocab list
-            </button>
-            <button
-              onClick={() => setMode('cloze')}
-              className={`px-2.5 py-1 transition-colors ${
-                mode === 'cloze' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
-              }`}
-            >
-              Fill-in-blank
-            </button>
-          </div>
-        )}
+        <h2 className="font-medium text-sm">
+          {mode === 'cloze' ? 'Exercise photo' : 'Word list photo'}
+        </h2>
 
         {step !== 'upload' && (
           <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">
@@ -340,6 +338,12 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
             onGoBack={() => setStep('cloze-transcribe')}
           />
         )}
+      </div>
+
+      <div className="border-t border-border px-3 py-2 flex-shrink-0">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          Back
+        </Button>
       </div>
     </div>
   );
