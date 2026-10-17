@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { StrictMode } from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, cleanup, waitFor } from '@testing-library/react';
+
+// The persisted store hydrates when Reader is imported, so seed storage first.
+vi.hoisted(() => {
+  const state = {
+    passage: 'One two. Three four.',
+    isReading: true,
+    translationMode: 'inline',
+    translationCache: null,
+    showComprehensibility: false,
+    comprehensibilityCache: null,
+  };
+  localStorage.setItem('anki-defs-reader', JSON.stringify({ state, version: 0 }));
+});
+
+const passageApi = vi.fn();
+vi.mock('@/lib/api', () => ({
+  translateApi: { passage: (...a: unknown[]) => passageApi(...a) },
+  ankiApi: {},
+  chatApi: {},
+}));
+vi.mock('@/hooks/useSettings', () => ({
+  useSettingsStore: (sel: (s: unknown) => unknown) =>
+    sel({ settings: { defaultDeck: 'D', leftHanded: false }, resolveActiveLanguage: () => 'en' }),
+}));
+vi.mock('@/hooks/useSessionCards', () => ({
+  useSessionCards: () => ({ cards: [], pendingQueue: [], getWordsByLemma: () => new Map() }),
+}));
+vi.mock('@/hooks/useAnki', () => ({ useLanguages: () => ({ data: [] }) }));
+vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }));
+vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
+
+import { Reader } from './Reader';
+
+afterEach(() => {
+  cleanup();
+  passageApi.mockReset();
+  localStorage.clear();
+});
+
+describe('Reader translation effect', () => {
+  it('sends one request under StrictMode and does not retry after a failure', async () => {
+    passageApi.mockRejectedValue(new Error('boom'));
+    const ui = (
+      <StrictMode>
+        <Reader onBack={() => {}} />
+      </StrictMode>
+    );
+    const { rerender } = render(ui);
+    await waitFor(() => expect(passageApi).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    rerender(ui);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(passageApi).toHaveBeenCalledTimes(1);
+  });
+});

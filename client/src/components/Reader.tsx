@@ -162,6 +162,8 @@ export function Reader({ onBack }: ReaderProps) {
   const { run: runComprehensibility } = comprehensibilityStream;
   const isCheckingComprehensibility = comprehensibilityStream.isRunning;
   const refreshCircuit = useRefreshCircuit();
+  // Same one-attempt brake for the translation effect (see there).
+  const translationAttemptRef = useRef<string | null>(null);
   // Guards the auto-check effect to exactly one attempt per (passage, deck).
   // Without this, an errored or aborted run leaves the result cache empty,
   // so the effect's success guard never engages and it retries forever.
@@ -219,7 +221,11 @@ export function Reader({ onBack }: ReaderProps) {
   }, [translationCache, passage, language, tokenized.sentences.length]);
 
   useEffect(() => {
-    if (translationMode === 'off') return;
+    if (translationMode === 'off') {
+      // Re-enabling after a disable is a fresh, user-initiated attempt.
+      translationAttemptRef.current = null;
+      return;
+    }
     if (translations !== null) return;
     if (!isReading) return;
     if (tokenized.sentences.length === 0) return;
@@ -239,34 +245,43 @@ export function Reader({ onBack }: ReaderProps) {
       return;
     }
 
-    translateControllerRef.current?.abort();
-    const controller = new AbortController();
-    translateControllerRef.current = controller;
-    setIsTranslating(true);
-    setTranslationError(null);
-    translateApi
-      .passage({ sentences: sentenceTexts, passage, language }, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setTranslationCache({
-          passage,
-          language,
-          sentenceTexts,
-          translations: result.translations,
+    // One attempt per passage+language. A failed (or never-cached) run does NOT auto-retry;
+    // the user re-triggers by toggling translation off/on. The start is deferred by a timer
+    // so StrictMode's synchronous mount -> unmount -> mount sends one request.
+    const attemptKey = `${language}\u0000${passage}`;
+    if (translationAttemptRef.current === attemptKey) return;
+    const timer = setTimeout(() => {
+      translationAttemptRef.current = attemptKey;
+      translateControllerRef.current?.abort();
+      const controller = new AbortController();
+      translateControllerRef.current = controller;
+      setIsTranslating(true);
+      setTranslationError(null);
+      translateApi
+        .passage({ sentences: sentenceTexts, passage, language }, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setTranslationCache({
+            passage,
+            language,
+            sentenceTexts,
+            translations: result.translations,
+          });
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          if (err instanceof Error && err.name === 'AbortError') return;
+          log.error('Translate failed', err);
+          setTranslationError(err instanceof Error ? err.message : 'Translation failed');
+        })
+        .finally(() => {
+          if (translateControllerRef.current === controller) {
+            translateControllerRef.current = null;
+          }
+          if (!controller.signal.aborted) setIsTranslating(false);
         });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        if (err instanceof Error && err.name === 'AbortError') return;
-        log.error('Translate failed', err);
-        setTranslationError(err instanceof Error ? err.message : 'Translation failed');
-      })
-      .finally(() => {
-        if (translateControllerRef.current === controller) {
-          translateControllerRef.current = null;
-        }
-        if (!controller.signal.aborted) setIsTranslating(false);
-      });
+    }, 0);
+    return () => clearTimeout(timer);
   }, [
     translationMode,
     translations,
