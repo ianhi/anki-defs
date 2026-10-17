@@ -71,10 +71,11 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
     return new Set(comprehensibility.unknownSurfaces.map((s) => s.toLowerCase()));
   }, [comprehensibility]);
 
-  // Runs one comprehensibility check. `confirmIndexBuild` is true only when the
-  // user tapped the 'build deck index' button; the auto-run effect never sets it.
+  // Runs one comprehensibility check. `confirmIndexBuild` is true only when the user tapped
+  // the 'build deck index' button; `retryIndexBuild` only for the Retry click. The auto-run
+  // effect sets neither.
   const startCheck = useCallback(
-    (confirmIndexBuild: boolean) => {
+    (confirmIndexBuild: boolean, retryIndexBuild = false) => {
       if (!defaultDeck) return;
       // Dedupe surface forms (case-insensitive) and attach the sentence each
       // form first appeared in for AI disambiguation.
@@ -94,7 +95,12 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
       runComprehensibility(
         (signal) =>
           ankiApi.comprehensibility(
-            { forms, deck: defaultDeck, ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}) },
+            {
+              forms,
+              deck: defaultDeck,
+              ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}),
+              ...(retryIndexBuild ? { retryIndexBuild: true } : {}),
+            },
             signal
           ),
         {
@@ -201,8 +207,8 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
     setComprehensibilityError(null);
   };
 
-  // The Retry button is a user click, so it confirms the deck-index build: a failed small
-  // build (no confirm prompt) otherwise stays backed off server-side. It starts the check
+  // The Retry button is a user click, so it lifts the server's failure backoff for a small
+  // index build (`retryIndexBuild`); it never confirms a large build. It starts the check
   // itself, with the same attempt ref and persisted marker as the auto-run, so the effect
   // does not fire a second request; the automatic path never passes the confirmation.
   const retry = () => {
@@ -211,7 +217,7 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
     setComprehensibilityCache(null);
     comprehensibilityAttemptRef.current = attemptKey;
     markAttemptStarted(attemptKey);
-    startCheck(true);
+    startCheck(false, true);
   };
 
   return {

@@ -54,9 +54,10 @@ describe('Reader comprehensibility index-build confirmation', () => {
     await mountReader(false);
     await waitFor(() => expect(comprehensibilityApi).toHaveBeenCalledTimes(1));
     expect(comprehensibilityApi.mock.calls[0]![0]).not.toHaveProperty('confirmIndexBuild');
+    expect(comprehensibilityApi.mock.calls[0]![0]).not.toHaveProperty('retryIndexBuild');
   });
 
-  it('the Retry click confirms the build, once, so a backed-off small build can run', async () => {
+  it('the Retry click lifts the backoff (retryIndexBuild) without confirming a build, once', async () => {
     await mountReader(true);
     await screen.findByText(/did not finish last time/);
     await new Promise((r) => setTimeout(r, 30));
@@ -64,7 +65,8 @@ describe('Reader comprehensibility index-build confirmation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(comprehensibilityApi).toHaveBeenCalledTimes(1));
-    expect(comprehensibilityApi.mock.calls[0]![0]).toMatchObject({ confirmIndexBuild: true });
+    expect(comprehensibilityApi.mock.calls[0]![0]).toMatchObject({ retryIndexBuild: true });
+    expect(comprehensibilityApi.mock.calls[0]![0]).not.toHaveProperty('confirmIndexBuild');
     await new Promise((r) => setTimeout(r, 30));
     expect(comprehensibilityApi).toHaveBeenCalledTimes(1);
   });

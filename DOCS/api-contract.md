@@ -281,7 +281,8 @@ degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: tr
 (the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).
 The deck index build runs only from this route (never from `/status`). A failed or partial build
 is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the request carries
-`confirmIndexBuild: true`; the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
+`confirmIndexBuild: true` or `retryIndexBuild: true` (the Reader's explicit Retry click; it lifts
+only this backoff and never the >5-call size gate, which needs `confirmIndexBuild`); the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns

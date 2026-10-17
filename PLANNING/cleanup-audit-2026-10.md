@@ -169,8 +169,9 @@ their cache and were misaligned (blank-line segments), the bulk confirm counted 
 than paid calls, and breaker seeding could double-count under a race.
 
 Follow-up done: `GET /api/ai/circuit` now returns `ttsChars` (`{seconds, limit, used}`), shown in the
-breaker banner's limits line. Also done: the Reader's explicit comprehensibility Retry click sends `confirmIndexBuild`, so a failed
-small index build (≤5 calls) can be retried inside its backoff; the automatic run never sends it
+breaker banner's limits line. Also done: the Reader's explicit comprehensibility Retry click sends `retryIndexBuild`, which lifts
+only the failure backoff of a small index build (≤5 calls), never the size gate; the automatic run
+sends neither
 (`Reader.comprehensibility.test.tsx`).
 
 SSE streams now write a `: ping` heartbeat comment every 10 s while the worker is silent, so a

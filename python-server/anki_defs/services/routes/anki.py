@@ -299,6 +299,8 @@ def register(
         rq_deck: str | None = body.get("deck")
         # The user approved the AI-call count a deck index build reported earlier.
         confirm_index = body.get("confirmIndexBuild") is True
+        # The user's explicit Retry: skips only the failure backoff, never the size gate.
+        retry_index = body.get("retryIndexBuild") is True
 
         forms: list[dict[str, str]] = []
         for entry in forms_raw if isinstance(forms_raw, list) else []:
@@ -343,7 +345,11 @@ def register(
                 if cancel.is_set():
                     return
                 cache_backend.refresh_for(
-                    target_deck, force=confirm_index, cancel=cancel, confirm_index=confirm_index
+                    target_deck,
+                    force=confirm_index or retry_index,
+                    cancel=cancel,
+                    confirm_index=confirm_index,
+                    retry_index=retry_index,
                 )
                 cache = cache_backend.cached_words(target_deck)
                 degraded = cache_backend.is_index_degraded(target_deck)
