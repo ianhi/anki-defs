@@ -111,6 +111,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             distractors: list[dict[str, str]] | None = None
             if ct == "mcCloze":
                 try:
+                    # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
                     distractors = ai.generate_distractors(
                         word, example, definition, ai.get_language_for_deck(deck)
                     )
@@ -258,6 +259,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 f"Template A (user's current):\n```\n{current}\n```\n\n"
                 f"Template B (latest official):\n```\n{proposed}\n```"
             )
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             result = ai.get_text_completion(prompt, user_msg, purpose="template-merge")
             merged = result.get("text", "").strip()
             # Strip markdown code fences if the model wraps the output

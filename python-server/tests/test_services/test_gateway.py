@@ -118,6 +118,15 @@ def test_primary_plus_heal_records_each_call_once_and_sums(fake: FakeProviders) 
     assert total["cost"] == pytest.approx(sum(r["cost"] for r in rows))
 
 
+def test_heal_is_capped_at_one_retry(fake: FakeProviders) -> None:
+    from anki_defs.services._utils import parse_json_with_healing
+
+    fake.texts = ["{still broken", "{also broken"]
+    with pytest.raises(ValueError):  # JSONDecodeError
+        parse_json_with_healing("{not json")
+    assert len(fake.calls) == 1  # one heal call, never a second attempt
+
+
 def test_unknown_model_is_unpriced_not_zero(fake: FakeProviders) -> None:
     fake.usage = {"inputTokens": 5, "outputTokens": 5,
                                      "provider": "openrouter", "model": "mystery/model-x"}

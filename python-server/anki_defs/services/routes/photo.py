@@ -117,6 +117,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             deck or get_settings()["defaultDeck"]
         )
         try:
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             result = ai.get_vision_extraction(
                 image_base64, mime_type, instructions, language
             )
@@ -180,6 +181,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             _save_dev_image(image_base64, mime_type)
 
         try:
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             result = ai.get_cloze_transcription(image_base64, mime_type)
             usage = result.get("usage")
             return {
@@ -217,6 +219,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             system_prompt, user_message = ai.build_cloze_extract_prompt(
                 transcription, language, transliteration
             )
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             result = ai.get_json_completion(
                 system_prompt, user_message, purpose="cloze-extract"
             )

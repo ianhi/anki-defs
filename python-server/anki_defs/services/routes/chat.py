@@ -95,6 +95,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         try:
             target_deck = rq_deck or get_settings()["defaultDeck"]
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             distractors = ai.generate_distractors(
                 word, sentence, definition, ai.get_language_for_deck(target_deck)
             )
@@ -125,6 +126,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             settings = get_settings()
             target_deck = rq_deck or settings["defaultDeck"]
             language = ai.get_language_for_deck(target_deck)
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             lemmas, usage = ai.lemmatize_batch(forms, language)
             return {"lemmas": lemmas, "usage": usage}
         except httpx.HTTPError as e:
@@ -152,6 +154,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             target_deck = rq_deck or settings["defaultDeck"]
             language = ai.get_language_for_deck(target_deck)
             prompt = ai.get_relemmatize_prompt(word, sentence, language)
+            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             resp = ai.get_completion(prompt, word, purpose="relemmatize")
 
             try:

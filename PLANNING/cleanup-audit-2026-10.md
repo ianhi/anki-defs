@@ -24,15 +24,8 @@ rewrite also changes, so do them after it merges.
    - StrictMode double-fires it in dev.
    - Fix: add an attempt-key ref and pass a signal through `pdfApi.scout`. The server scout
      route should honour cancel. Size S.
-4. **Non-streaming AI routes pass no `cancel`:**
-   - `chat.py` (relemmatize, distractors)
-   - the distractor loop in `anki.py:114`, which also has no `work_plan`
-   - template-merge
-   - `translate.py`
-   - `photo.py` (×2)
-   - pdf scout
-
-   Size M.
+4. **Non-streaming AI routes pass no `cancel`** -- **done (2026-10-17)**; see
+   "Item 4 conclusions" below. Size M.
 
 ## Medium
 
@@ -80,3 +73,56 @@ rewrite also changes, so do them after it merges.
 2. **Cost safety:** 3, then 4.
 3. **Engine dedupe:** 1.
 4. **File splits:** 9, one at a time.
+
+## Item 4 conclusions: non-streaming AI routes (2026-10-17)
+
+**Finding: `cancel` is meaningless on a plain route, so none was added.** Checked with a
+threaded `wsgiref` + Bottle server like `main.py`'s: the client closed its socket mid-request
+and the handler still ran to completion, and `environ` carries no disconnect signal. The
+gateway also checks `cancel` only before a call starts. A single-call route therefore gains
+nothing from an event. What bounds these routes is a hard cap on calls per request:
+
+- `parse_json_with_healing` makes at most ONE extra call (no recursion); a second malformed
+  reply raises. Test: `test_heal_is_capped_at_one_retry`.
+- `ai.generate_distractors`, relemmatize, merge-templates, cloze-transcribe and photo-extract
+  do not heal at all (1 call).
+- Plain routes do NOT declare a `work_plan` on purpose: plan calls bypass the storm meter, and
+  a 2-call route is exactly what the storm meter protects. Plans are for SSE/bulk jobs.
+- Rationale comment lives once in `_helpers.sse_stream`'s docstring; one-line pointers sit at
+  each plain-route call site so nobody "fixes" it.
+
+| Route | Max calls | work_plan | cancel meaningful |
+|---|---|---|---|
+| `/api/chat/stream` | 1 (+1 heal) | no | yes (passed) |
+| `/api/chat/distractors` | 1 | no | no |
+| `/api/chat/lemmatize-batch` | 1 (+1 heal) | no | no |
+| `/api/chat/relemmatize` | 1 | no | no |
+| `/api/anki/notes` (mcCloze) | 1 | no | no |
+| `/api/anki/merge-templates` | 1 | no | no |
+| `/api/anki/comprehensibility` | 1 (+1 heal) per request; index build via lemma_index plan | index build yes | yes (passed) |
+| `/api/translate/passage` | 1 (+1 heal) | no | no |
+| `/api/photo/extract`, `/cloze-transcribe` | 1 | no | no |
+| `/api/photo/cloze-extract` | 1 (+1 heal) | no | no |
+| `/api/photo/generate` | `padded(chunks)` | yes | yes |
+| `/api/pdf/scout` | 1 (+1 heal) | no | no |
+| `/api/pdf/extract` | `padded(planned)` | yes | yes |
+
+**Real gap fixed:** `pdf._run_passage`'s batched glossary path called
+`parse_cards_with_healing` without `plan=ctx.plan`, so its heal retries were storm-metered
+and outside the declared plan. Test: `test_pdf_plan.py`.
+
+**Bulk mcCloze/distractors:** no bulk path exists. `ClozeReviewStep.handleAddAll` loops
+`createNote` but only for plain `cloze` (no AI). mcCloze is created one card at a time from
+`CardPreview` (button disabled while pending). `chatApi.generateDistractors` has no caller,
+so `/api/chat/distractors` is currently unused by the client. Each request is 1 call and
+passes the breaker. A future bulk mcCloze add must declare a plan and estimate first.
+
+**Exception handling:** `AICircuitTripped` and `AICancelled` subclass `Exception` (not
+`RuntimeError`/`ValueError`), and no route has a broad `except`; they reach
+`routes/common.py`'s 429 plugin (`test_circuit_trip.py` covers every AI route). The only
+`except Exception` is `tts.py:416`, which re-raises `AICircuitTripped` first. All routes reach
+the AI only via `services/ai.py` -> `gateway`.
+
+**Left alone:** `ModelCapabilityError` on non-vision plain routes (e.g. a model without JSON
+support) is uncaught and becomes a generic 500; only vision routes use `capability_400`. Not a
+cost issue; worth a follow-up. The client-side `PdfScoutStep` brake (item 3) is separate.
