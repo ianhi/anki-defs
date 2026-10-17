@@ -46,7 +46,6 @@ def register(app: Any) -> None:
                 passage=passage or "\n".join(sentences),
                 language=language,
             )
-            # No cancel: plain routes can't see disconnects (_helpers.sse_stream).
             result = ai.get_json_completion(
                 system_prompt, user_message, purpose="translate-passage"
             )
