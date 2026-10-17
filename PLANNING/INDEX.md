@@ -6,7 +6,7 @@
 
 - **Cost-safety audits 1 and 2: done (2026-10-17).** Client effect brakes, plain-route bounds,
   TTS length cap + character budget, breaker survives restarts, no paid work on the status poll,
-  input caps, tests cannot reach the network. See
+  input caps, tests cannot reach the network, server-enforced bulk confirm (G5). See
   [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
 
 - **Cleanup wave 2: done (2026-10-17).** Dead code and the old provider migration removed; the
@@ -70,7 +70,7 @@ Other open items are in [next-steps.md](next-steps.md).
 | Photo cloze                                         | Working    | Two-stage pipeline: vision transcribe → LLM cloze extract. Review/edit UI with per-item add-to-Anki.                                                                                 |
 | Shared prompts (`shared/prompts/`)                  | Working    | Parameterized templates + language files in `shared/languages/`. Tight definition rules enforced.                                                                                    |
 | Note-type templates (`shared/data/note-types.json`) | Working    | Audio fields with TTS fallback. `{{LOCALE}}` from `ttsLocale`. Bold markdown → HTML conversion.                                                                                      |
-| Tests                                               | 318/119/24 | python-server pytest (318) + vitest (119 client) + add-on pytest (24)                                                                                                                |
+| Tests                                               | 324/121/24 | python-server pytest (324) + vitest (121 client) + add-on pytest (24)                                                                                                                |
 | CI                                                  | Working    | `.github/workflows/ci.yml`                                                                                                                                                           |
 | Docs site (`docs/`)                                 | Updated    | Tailscale docs rewritten with addon support + Chrome HTTP flag                                                                                                                       |
 
