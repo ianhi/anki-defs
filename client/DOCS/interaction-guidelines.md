@@ -63,11 +63,6 @@ Track them here until fixed:
   Bulk home asks with a `window.confirm` while a job runs or results are unsaved, and cancelling
   stays put. The results still live only in component state; persisting them is phase 2 of
   `PLANNING/app-modes.md`.
-- **Shared text is lost outside Chat.** Share-to-app text reaches Chat only. If another mode is
-  open, the share is lost.
-- **A share starts a paid call without a tap.** In Chat, shared text is sent as a lookup the
-  moment it arrives. Pending Ian's decision: send, or only fill the input. See
-  `PLANNING/app-modes.md`.
 - **PDF scout and extract start on open.** `PdfScoutStep` and `PdfExtractStep` start paid calls
   when the step mounts, not from a button. Safe only while the previous step's tap is the sole
   way to open them; must change before Bulk's place is persisted or kept mounted.

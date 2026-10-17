@@ -81,3 +81,9 @@ code MUST also update the relevant PLANNING/ or DOCS/ file in your scope. Run
 - Multiple agents touching the same files (e.g., eslint.config.js, package.json) leads
   to conflicts -- scope agents tightly and handle shared files from the coordinator.
 - Long-running agents may fall behind main -- check if rebase is needed before merging.
+- **Dead code read as live (2026-10-17).** The app-modes plan listed "shared text is lost outside
+  Chat" as a trap and asked Ian how shares should behave. The `sharedText` listener in
+  `Chat.tsx` had no sender anywhere (left over from the old Android app), so the trap, the
+  "known violation" and the question were all imaginary. The coordinator wrote them from reading
+  the listener alone. Rule (root CLAUDE.md, "Prove code is live"): find the producer or caller
+  before writing about a code path, and delete dead code instead of planning around it.

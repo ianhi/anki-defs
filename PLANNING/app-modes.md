@@ -25,7 +25,7 @@ separate from the reader mode and the chat mode". The app has three peer modes:
 
 | Mode       | What it is for                               | Cards made                          | Inputs                                                       |
 | ---------- | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| **Chat**   | Look up a word or sentence you met somewhere | One at a time, you review each      | Typed or shared text                                         |
+| **Chat**   | Look up a word or sentence you met somewhere | One at a time, you review each      | Typed text                                                   |
 | **Reader** | Read a text and tap the words you don't know | One per tapped word                 | Paste text, photo of a page, generated story (+ library)     |
 | **Bulk**   | Turn a whole source into many cards at once  | Many, picked from an extracted list | Photo (word list or textbook exercises), PDF (book chapters) |
 
@@ -78,9 +78,9 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
    use the names from the interaction guidelines' wording rule ("Reader", not "Read").
 2. ~~Bulk tiles~~: **answered: three tiles**, Word list photo / Exercise photo / PDF.
 3. ~~Back at a mode's home~~: **answered: Chat is home.** Back at a mode's home goes to Chat.
-4. **Shared text:** when a share arrives outside Chat, switch to Chat? And should a share then
-   send right away (a paid call with no in-app tap, as today) or only fill the input? See the
-   Traps section.
+4. ~~Shared text~~: **withdrawn, not a real question.** The `sharedText` listener in `Chat.tsx`
+   had no sender (a leftover from the old Android app), so no share could arrive. It was
+   deleted on 2026-10-17. Lesson recorded in `PLANNING/team-workflow.md`.
 5. **Later idea, not now:** should a PDF chapter also be a Reader source ("read this chapter")?
 
 ## Phases
@@ -139,14 +139,6 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
   its cost) when opened, and start paid work only from a button. Both already abort on unmount
   (`PdfScoutStep.tsx` cleanup effect, `PdfExtractStep.tsx` effect cleanup), so leaving doesn't
   keep spending; it only drops results.
-- **Shared text only reaches Chat, and sends at once.** The `sharedText` window event
-  (share-to-app) is heard only by `Chat.tsx`. If another mode is open, the share is lost. In
-  Chat, the share is sent as a paid lookup as soon as it arrives (`Chat.tsx`, the
-  `sharedText` effect), with no in-app tap. Switching to Chat on a share would combine a mode
-  switch and a paid call in one step. Ask Ian (Question 4) whether a share should send or only
-  fill the input.
-- **Leftover storage keys.** `localStorage` keys `showPhoto` and `showReader` are leftovers from
-  before `mainView`. Nothing reads them now, so remove the leftover values or ignore them.
 - **Two OCR prompts, on purpose.** Don't merge `photo-cloze-transcribe` and `reader-transcribe`;
   see Proposal item 5.
 

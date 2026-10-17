@@ -226,6 +226,13 @@ work on a dirty tree — uncommitted changes cause confusion and merge conflicts
 **Read first**: Before starting work, read `PLANNING/INDEX.md` for current status and
 priorities. Read the relevant plan doc for your task.
 
+**Prove code is live before reasoning about it**: Before you describe a code path as a
+behaviour, a bug, a trap, a "known violation" or a question for Ian, find what drives it: the
+`dispatchEvent` for a listener, the caller of a function, the route a client calls, the reader
+of a storage key or setting. Grep the whole repo, not one directory. If nothing drives it, it
+is dead code: delete it (no shims, see Cross-Cutting Rules) instead of planning around it. The
+same goes for an "all clear" verdict: say which commit you checked.
+
 ## Documentation Workflow
 
 **Hard rule**: Every commit that changes code MUST also update the relevant PLANNING/ or

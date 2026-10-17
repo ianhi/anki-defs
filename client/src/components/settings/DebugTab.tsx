@@ -28,9 +28,7 @@ export function DebugTab() {
     ) {
       return;
     }
-    const keys = Object.keys(localStorage).filter(
-      (k) => k.startsWith('anki-defs-') || k === CHAT_STORAGE_KEY
-    );
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith('anki-defs-'));
     for (const k of keys) localStorage.removeItem(k);
     window.location.reload();
   };
