@@ -35,6 +35,7 @@ vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
+import { QueryWrapper } from './reader/testUtils';
 
 afterEach(() => {
   cleanup();
@@ -50,7 +51,7 @@ describe('Reader translation effect', () => {
         <Reader onBack={() => {}} />
       </StrictMode>
     );
-    const { rerender } = render(ui);
+    const { rerender } = render(ui, { wrapper: QueryWrapper });
     await waitFor(() => expect(passageApi).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 20));
     rerender(ui);

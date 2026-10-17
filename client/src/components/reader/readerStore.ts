@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Story } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
 export type TranslationMode = 'off' | 'inline' | 'parallel';
@@ -32,10 +33,14 @@ interface ReaderPersistedState {
    * silently re-fire them: a marked key waits for an explicit Retry click.
    */
   failedAttempts: string[];
+  /** The generated story being read (null for a pasted passage). Cleared by any manual edit. */
+  currentStory: Story | null;
 }
 
 interface ReaderStore extends ReaderPersistedState {
   setPassage: (p: string) => void;
+  /** Put a generated story in the reader: passage, reading view and highlight-unknown on. */
+  loadStory: (story: Story) => void;
   setIsReading: (r: boolean) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
@@ -72,8 +77,25 @@ export const useReaderStore = create<ReaderStore>()(
       showComprehensibility: false,
       comprehensibilityCache: null,
       failedAttempts: [],
+      currentStory: null,
       setPassage: (passage) =>
-        set({ passage, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
+        set({
+          passage,
+          currentStory: null,
+          translationCache: null,
+          comprehensibilityCache: null,
+          failedAttempts: [],
+        }),
+      loadStory: (story) =>
+        set({
+          passage: story.paragraphs.join('\n\n'),
+          currentStory: story,
+          isReading: true,
+          showComprehensibility: true,
+          translationCache: null,
+          comprehensibilityCache: null,
+          failedAttempts: [],
+        }),
       setIsReading: (isReading) => set({ isReading }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
@@ -100,6 +122,7 @@ export const useReaderStore = create<ReaderStore>()(
           showComprehensibility: false,
           comprehensibilityCache: null,
           failedAttempts: [],
+          currentStory: null,
         }),
     }),
     {
@@ -112,6 +135,7 @@ export const useReaderStore = create<ReaderStore>()(
         showComprehensibility: state.showComprehensibility,
         comprehensibilityCache: state.comprehensibilityCache,
         failedAttempts: state.failedAttempts,
+        currentStory: state.currentStory,
       }),
     }
   )

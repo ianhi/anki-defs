@@ -35,6 +35,7 @@ vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
+import { QueryWrapper } from './reader/testUtils';
 
 afterEach(() => {
   cleanup();
@@ -45,7 +46,7 @@ afterEach(() => {
 describe('Reader reload with a persisted failed attempt', () => {
   it('does not call the paid API on mount; only the Retry click does', async () => {
     passageApi.mockResolvedValue({ translations: ['a', 'b'] });
-    render(<Reader onBack={() => {}} />);
+    render(<Reader onBack={() => {}} />, { wrapper: QueryWrapper });
     await screen.findByText(/did not finish last time/);
     await new Promise((r) => setTimeout(r, 30));
     expect(passageApi).not.toHaveBeenCalled();

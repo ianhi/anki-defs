@@ -14,6 +14,8 @@ interface SpeakButtonProps {
   className?: string;
   /** Settings voice preview: speak with exactly this voice (server only). */
   voice?: string;
+  /** Externally blocked (e.g. a Play-all sequence is running). */
+  disabled?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export function SpeakButton({
   title,
   className,
   voice,
+  disabled = false,
 }: SpeakButtonProps) {
   const ttsEnabled = useSettingsStore((s) => s.settings.ttsEnabled);
   const _ttsEffective = useSettingsStore((s) => s.settings._ttsEffective);
@@ -62,7 +65,7 @@ export function SpeakButton({
       size="icon"
       className={className ?? 'h-7 w-7'}
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
       title={error ?? title}
     >
       {loading ? (

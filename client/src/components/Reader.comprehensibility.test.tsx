@@ -46,7 +46,8 @@ async function mountReader(failed: boolean) {
     yield* [];
   });
   const { Reader } = await import('./Reader');
-  render(<Reader onBack={() => {}} />);
+  const { QueryWrapper } = await import('./reader/testUtils');
+  render(<Reader onBack={() => {}} />, { wrapper: QueryWrapper });
 }
 
 describe('Reader comprehensibility index-build confirmation', () => {
