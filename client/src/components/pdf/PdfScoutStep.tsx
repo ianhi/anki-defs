@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PdfContentType, PdfSection, ScoutedSection } from 'shared';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -28,26 +28,46 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
   const [sections, setSections] = useState<ScoutedSection[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    let cancelled = false;
+  const scoutKey = `${defaultDeck}\u0000${sectionsToScout.map((s) => s.id).join(',')}`;
+  const inputRef = useRef({ sections: sectionsToScout, deck: defaultDeck });
+  inputRef.current = { sections: sectionsToScout, deck: defaultDeck };
+  const abortRef = useRef<AbortController | null>(null);
+  const firedKeyRef = useRef<string | null>(null);
+
+  // One paid scout call. Only the effect (once per key) and the Retry button call this.
+  const runScout = useCallback((key: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    firedKeyRef.current = key;
     setLoading(true);
+    setError(null);
     pdfApi
-      .scout({ sections: sectionsToScout, deck: defaultDeck })
+      .scout(inputRef.current, controller.signal)
       .then((r) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setSections(r.sections);
         setPicked(new Set(r.sections.filter((s) => s.worthExtracting).map((s) => s.id)));
+        setLoading(false);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Scout failed');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (controller.signal.aborted) return; // aborted: silent
+        setError(e instanceof Error ? e.message : 'Scout failed');
+        setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [sectionsToScout, defaultDeck]);
+  }, []);
+
+  // Brake: firedKeyRef records the key once a request has started and is never cleared on
+  // error, so only the Retry button can re-run it. The start is deferred by a timer so
+  // StrictMode's synchronous mount -> unmount -> mount sends one request; a real unmount
+  // aborts the in-flight one.
+  useEffect(() => {
+    if (firedKeyRef.current === scoutKey) return;
+    const timer = setTimeout(() => runScout(scoutKey), 0);
+    return () => clearTimeout(timer);
+  }, [scoutKey, runScout]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const [elapsed, setElapsed] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval>>(null);
@@ -88,6 +108,9 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
     return (
       <div className="p-6 max-w-lg mx-auto">
         <p className="text-sm text-destructive">{error}</p>
+        <Button className="mt-3" variant="outline" onClick={() => runScout(scoutKey)}>
+          Retry
+        </Button>
       </div>
     );
 
