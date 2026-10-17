@@ -11,6 +11,7 @@ def test_addon_app_builds_with_expected_routes():
         "/api/ai/circuit",
         "/api/auth/token",
         "/api/anki/comprehensibility",
+        "/api/reader/story",
     } <= paths
     assert any(p.startswith("/api/pdf/") for p in paths)
     assert any(p.startswith("/api/translate") for p in paths)

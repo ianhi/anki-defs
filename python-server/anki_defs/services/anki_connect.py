@@ -15,10 +15,11 @@ import httpx
 
 from . import note_type_sync
 from .ai_circuit import AICircuitTripped
+from .headwords import deck_scope, get_root_deck, known_query, ordered_unique_headwords
 from .note_type_sync import ModelSnapshot, TemplateTexts
 from .note_types import CardType
 from .settings import get_settings
-from .word_cache import WordCache, get_root_deck
+from .word_cache import WordCache
 
 log = logging.getLogger(__name__)
 
@@ -59,15 +60,29 @@ def _invoke(action: str, **params: Any) -> Any:
 
 def _fetch_deck_notes(root_deck: str) -> list[dict[str, Any]]:
     """notesInfo for ``root_deck`` and all its descendants (the ``WordCache`` fetcher)."""
-    escaped_deck = root_deck.replace("\\", "\\\\").replace('"', '\\"')
-    # Anki's `deck:NAME` matches only the named deck, not its descendants;
-    # `deck:NAME::*` matches all descendants. Union both so a parent-deck
-    # cache covers everything under it.
-    query = f'("deck:{escaped_deck}" OR "deck:{escaped_deck}::*")'
+    query = deck_scope(root_deck)
     note_ids = _invoke("findNotes", query=query)
     if not note_ids:
         return []
     return _invoke("notesInfo", notes=note_ids)
+
+
+def known_words(deck: str, recent_first: bool = True) -> list[str]:
+    """Headwords of ``deck`` (and subdecks) whose cards have left the new queue.
+
+    Recently reviewed (``rated:7``) first when ``recent_first``; deduplicated. Two
+    ``findNotes`` plus one ``notesInfo``, no per-note round trips. Free (no AI).
+    """
+    ids: list[int] = []
+    if recent_first:
+        ids = _invoke("findNotes", query=known_query(deck, recent_only=True)) or []
+    all_ids = _invoke("findNotes", query=known_query(deck)) or []
+    seen = set(ids)
+    ids = ids + [i for i in all_ids if i not in seen]
+    if not ids:
+        return []
+    notes = _invoke("notesInfo", notes=ids) or []
+    return ordered_unique_headwords(notes, get_root_deck(deck))
 
 
 # The one word cache for this engine; main.py hands it to the routes that need it.

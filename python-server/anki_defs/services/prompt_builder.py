@@ -58,6 +58,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "photoClozeExtract": _load_json("photo-cloze-extract.json"),
         "translatePassage": _load_json("translate-passage.json"),
         "lemmatizeBatch": _load_json("lemmatize-batch.json"),
+        "gradedStory": _load_json("graded-story.json"),
     }
 
 
@@ -298,6 +299,30 @@ def get_lemmatize_batch_prompt(
         template["user_template"]
         .replace("{{sentences}}", "\n".join(sentence_lines) if sentence_lines else "(none)")
         .replace("{{formsList}}", "\n".join(form_lines))
+    )
+    return system_prompt, user_message
+
+
+def get_graded_story_prompt(
+    known_words: list[str],
+    length_words: int,
+    target_known_pct: int,
+    topic: str = "",
+    target_words: list[str] | None = None,
+    language: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Build the graded-story prompt. Returns ``(system_prompt, user_message)``."""
+    lang = language or get_default_language()
+    template = _prompt_templates["gradedStory"]
+    system_prompt = _render_prompt(template["system"], False, lang)
+    user_message = (
+        template["user_template"]
+        .replace("{{lengthWords}}", str(length_words))
+        .replace("{{targetKnownPct}}", str(target_known_pct))
+        .replace("{{topic}}", topic or "(your choice)")
+        .replace("{{targetWords}}", ", ".join(target_words) if target_words else "(none)")
+        .replace("{{knownCount}}", str(len(known_words)))
+        .replace("{{knownWords}}", ", ".join(known_words))
     )
     return system_prompt, user_message
 

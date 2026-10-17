@@ -10,9 +10,11 @@ from anki_defs._services.routes import (
     prompts,
     session,
     settings,
+    story,
     translate,
     usage,
 )
+from anki_defs._services.word_cache import WordCache
 from anki_defs.server.app import app, register_spa
 from anki_defs.services import anki_service
 
@@ -26,7 +28,7 @@ def register_routes():
     _registered = True
 
     common.register(app, "anki-addon")
-    anki.register(app, anki_service)
+    anki.register(app, anki_service, WordCache(anki_service.fetch_deck_notes))
     auth.register(app)
     chat.register(app, anki_service)
     pdf.register(app, anki_service)
@@ -34,6 +36,7 @@ def register_routes():
     prompts.register(app)
     session.register(app)
     settings.register(app)
+    story.register(app, anki_service)
     translate.register(app)
     usage.register(app)  # circuit status/reset: the breaker banner needs these
     register_spa()  # last: its catch-all must not shadow dynamic API routes

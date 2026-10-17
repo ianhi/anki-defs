@@ -47,6 +47,11 @@ SERVER_OWNED_FIELDS = (
     "_settingsSchema",
 )
 
+# Graded reader: share of a story's running words the user should already know.
+STORY_PCT_MIN = 70
+STORY_PCT_MAX = 98
+STORY_PCT_DEFAULT = 90
+
 MASK_CHAR = "\u2022"
 _MASK_PREFIX = MASK_CHAR * 8
 
@@ -281,6 +286,21 @@ def get_masked(settings: dict[str, Any]) -> dict[str, Any]:
 def strip_server_owned(updates: dict[str, Any]) -> dict[str, Any]:
     """Remove server-owned fields from a client-supplied settings update."""
     return {k: v for k, v in updates.items() if k not in SERVER_OWNED_FIELDS}
+
+
+def clamp_story_pct(value: Any) -> int:
+    """A ``storyTargetKnownPct`` value forced into range (default for anything non-numeric)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return STORY_PCT_DEFAULT
+    return max(STORY_PCT_MIN, min(STORY_PCT_MAX, int(value)))
+
+
+def normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
+    """Validate/clamp client-supplied settings before they are saved (both backends)."""
+    result = dict(updates)
+    if "storyTargetKnownPct" in result:
+        result["storyTargetKnownPct"] = clamp_story_pct(result["storyTargetKnownPct"])
+    return result
 
 
 def has_new_secrets(updates: dict[str, Any]) -> bool:

@@ -6,6 +6,12 @@ from any thread (Bottle's request threads, daemon threads, etc.).
 
 from anki.errors import NotFoundError
 from anki_defs._services import note_type_sync as _note_type_sync
+from anki_defs._services.headwords import (
+    deck_scope,
+    get_root_deck,
+    known_query,
+    ordered_unique_headwords,
+)
 from anki_defs.server.bridge import main_thread
 from aqt import mw
 
@@ -319,8 +325,58 @@ def delete_note(note_id):
     col.remove_notes([note_id])
 
 
-# No word cache in the add-on: register(app, anki) is called without one, so the
-# comprehensibility route answers 501 here and makes no AI calls.
+def _notes_by_ids(col, note_ids):
+    """Notes-info dicts (``{"noteId", "fields"}``) for ``note_ids``, in that order.
+
+    One SQL read for all notes (``get_note`` per note is a backend round trip each), with
+    field names looked up once per note type.
+    """
+    ids = [int(i) for i in note_ids]
+    if not ids:
+        return []
+    rows = []
+    for start in range(0, len(ids), 5000):  # keep each statement far under SQLite's size limit
+        chunk = ids[start : start + 5000]
+        rows += col.db.all(
+            "select id, mid, flds from notes where id in ({})".format(",".join(map(str, chunk)))
+        )
+    field_names = {}
+    by_id = {}
+    for nid, mid, flds in rows:
+        if mid not in field_names:
+            model = col.models.get(mid)
+            field_names[mid] = [f["name"] for f in model["flds"]] if model else []
+        values = flds.split("\x1f")
+        by_id[nid] = {
+            "noteId": nid,
+            "fields": {
+                name: {"value": values[i], "order": i}
+                for i, name in enumerate(field_names[mid])
+                if i < len(values)
+            },
+        }
+    return [by_id[i] for i in ids if i in by_id]
+
+
+@main_thread
+def fetch_deck_notes(root_deck):
+    """Notes-info for ``root_deck`` and all descendants (the add-on's ``WordCache`` fetcher)."""
+    col = _col()
+    return _notes_by_ids(col, col.find_notes(deck_scope(root_deck)))
+
+
+@main_thread
+def known_words(deck, recent_first=True):
+    """Headwords of ``deck`` (and subdecks) whose cards have left the new queue.
+
+    Recently reviewed (``rated:7``) first when ``recent_first``; deduplicated. Two searches
+    and one SQL read on the main thread; free (no AI).
+    """
+    col = _col()
+    ids = list(col.find_notes(known_query(deck, recent_only=True))) if recent_first else []
+    seen = set(ids)
+    ids += [i for i in col.find_notes(known_query(deck)) if i not in seen]
+    return ordered_unique_headwords(_notes_by_ids(col, ids), get_root_deck(deck))
 
 
 @main_thread

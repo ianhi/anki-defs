@@ -5,6 +5,7 @@ Matches Express session.ts schema and API exactly. Uses stdlib sqlite3.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import time
@@ -83,6 +84,21 @@ def _init_tables(db: sqlite3.Connection) -> None:
             cost REAL NOT NULL DEFAULT 0,
             createdAt INTEGER NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS stories (
+            id TEXT PRIMARY KEY,
+            deck TEXT NOT NULL,
+            title TEXT NOT NULL,
+            titleTranslation TEXT NOT NULL DEFAULT '',
+            paragraphs TEXT NOT NULL,
+            newWords TEXT NOT NULL,
+            lengthWords INTEGER NOT NULL,
+            targetKnownPct INTEGER NOT NULL,
+            topic TEXT NOT NULL DEFAULT '',
+            createdAt INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_stories_created ON stories(createdAt);
 
         CREATE TABLE IF NOT EXISTS app_meta (
             key TEXT PRIMARY KEY,
@@ -390,6 +406,72 @@ def search_history(
         ).fetchall()
 
     return {"items": _rows_to_list(items), "total": total}
+
+
+# --- Story library (graded reader) ---
+
+def add_story(story: dict[str, Any]) -> None:
+    """Save a generated story (``paragraphs`` / ``newWords`` are stored as JSON)."""
+    db = _get_db()
+    db.execute(
+        """INSERT OR REPLACE INTO stories
+        (id, deck, title, titleTranslation, paragraphs, newWords, lengthWords,
+         targetKnownPct, topic, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            story["id"],
+            story["deck"],
+            story["title"],
+            story["titleTranslation"],
+            json.dumps(story["paragraphs"], ensure_ascii=False),
+            json.dumps(story["newWords"], ensure_ascii=False),
+            story["lengthWords"],
+            story["targetKnownPct"],
+            story.get("topic") or "",
+            story["createdAt"],
+        ),
+    )
+    db.commit()
+
+
+def _story_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    story: dict[str, Any] = {
+        "id": row["id"],
+        "deck": row["deck"],
+        "title": row["title"],
+        "titleTranslation": row["titleTranslation"],
+        "paragraphs": json.loads(row["paragraphs"]),
+        "newWords": json.loads(row["newWords"]),
+        "lengthWords": row["lengthWords"],
+        "targetKnownPct": row["targetKnownPct"],
+        "createdAt": row["createdAt"],
+    }
+    if row["topic"]:
+        story["topic"] = row["topic"]
+    return story
+
+
+def list_stories() -> list[dict[str, Any]]:
+    """Library summaries, newest first."""
+    db = _get_db()
+    rows = db.execute(
+        "SELECT id, deck, title, lengthWords, createdAt FROM stories "
+        "ORDER BY createdAt DESC, rowid DESC"
+    ).fetchall()
+    return _rows_to_list(rows)
+
+
+def get_story(story_id: str) -> dict[str, Any] | None:
+    db = _get_db()
+    row = db.execute("SELECT * FROM stories WHERE id = ?", (story_id,)).fetchone()
+    return _story_from_row(row) if row else None
+
+
+def delete_story(story_id: str) -> bool:
+    db = _get_db()
+    cursor = db.execute("DELETE FROM stories WHERE id = ?", (story_id,))
+    db.commit()
+    return cursor.rowcount > 0
 
 
 # --- Word cache persistence ---

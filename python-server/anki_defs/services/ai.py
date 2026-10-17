@@ -17,6 +17,9 @@ from ._utils import UsageAccumulator, parse_json_response, parse_json_with_heali
 
 log = logging.getLogger(__name__)
 
+# A 300-word story in a script-heavy language (Bangla, Tamil) is thousands of tokens.
+STORY_MAX_OUTPUT_TOKENS = 8192
+
 
 # --- Provider dispatch (all paid calls go through services/gateway.py) ---
 
@@ -96,6 +99,40 @@ def lemmatize_batch(
             continue
         lemmas[surface] = ai_lemmas.get(surface) or surface
     return lemmas, acc.total()
+
+
+def generate_graded_story(
+    known_words: list[str],
+    length_words: int,
+    target_known_pct: int,
+    topic: str,
+    target_words: list[str],
+    language: dict[str, Any] | None,
+    cancel: threading.Event | None = None,
+) -> tuple[Any, dict[str, Any] | None]:
+    """One metered call (plus at most one JSON heal) -> ``(parsed JSON or None, usage)``.
+
+    ``parsed`` is ``None`` when the reply was not JSON even after healing; ``usage`` sums
+    the calls made (recording is done by the gateway). The caller validates the shape.
+    """
+    system_prompt, user_message = prompt_builder.get_graded_story_prompt(
+        known_words, length_words, target_known_pct, topic, target_words, language
+    )
+    result = get_json_completion(
+        system_prompt,
+        user_message,
+        max_output_tokens=STORY_MAX_OUTPUT_TOKENS,
+        purpose="graded-story",
+        cancel=cancel,
+    )
+    acc = UsageAccumulator()
+    acc.add(result.get("usage"))
+    try:
+        parsed = parse_json_with_healing(result.get("text", ""), acc.add, cancel=cancel)
+    except (json.JSONDecodeError, ValueError):
+        log.error("graded story: JSON parse failed even after healing")
+        parsed = None
+    return parsed, acc.total()
 
 
 DISTRACTOR_COUNT = 3

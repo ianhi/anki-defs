@@ -1,5 +1,5 @@
 {
-  "description": "Canonical list of API routes shared by all backends. Generated from the Bottle app by scripts/export-api-contract.py (do not hand-edit routes; descriptions are preserved). The python-server registers every route; the Anki add-on registers every route module (but /api/anki/comprehensibility answers 501 there). Grouped by feature for readability.",
+  "description": "Canonical list of API routes shared by all backends. Generated from the Bottle app by scripts/export-api-contract.py (do not hand-edit routes; descriptions are preserved). The python-server registers every route; the Anki add-on registers every route module (including /api/anki/comprehensibility and /api/reader/*). Grouped by feature for readability.",
   "groups": {
     "anki": [
       {
@@ -164,6 +164,28 @@
         "method": "POST",
         "path": "/api/prompts/preview",
         "description": "Render a prompt template with supplied variables (no AI call)."
+      }
+    ],
+    "reader": [
+      {
+        "method": "GET",
+        "path": "/api/reader/stories",
+        "description": "Saved stories as summaries, newest first."
+      },
+      {
+        "method": "GET",
+        "path": "/api/reader/stories/:story_id",
+        "description": "One saved story (404 when missing)."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/reader/stories/:story_id",
+        "description": "Delete a saved story (404 when missing)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "description": "Generate and save a story from the deck's known words (SSE)."
       }
     ],
     "session": [

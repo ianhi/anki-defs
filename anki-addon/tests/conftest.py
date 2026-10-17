@@ -137,3 +137,15 @@ assert _spec and _spec.loader
 _no_network = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_no_network)
 _no_real_network = _no_network._no_real_network
+
+
+@pytest.fixture(autouse=True)
+def _isolated_session_db(tmp_path, monkeypatch):
+    """Keep the session DB (word cache, story library) out of the real user_files dir."""
+    from anki_defs._services import session
+
+    monkeypatch.setattr(session, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(session, "DB_FILE", tmp_path / "session.db")
+    session._db = None
+    yield
+    session.close()
