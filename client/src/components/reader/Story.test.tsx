@@ -43,6 +43,7 @@ const makeStory = (n: number): Story => ({
   newWords: [{ word: 'haat', gloss: 'market' }],
   lengthWords: 300,
   targetKnownPct: 95,
+  level: 'A2',
   createdAt: 1,
 });
 
