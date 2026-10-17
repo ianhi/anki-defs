@@ -85,6 +85,23 @@ obeys the known-percentage target per language (no server-side coverage check; t
 comprehensibility readout is the check). Known gap: cards created through the add-on do not update its
 word cache until the next refresh (python-server's `create_card` calls `word_cache.add_word`).
 
+## First real use (2026-10-17)
+
+- **Deck scope fixed:** the panel had a deck picker, so a story could draw only on the immersion
+  subdeck. Known words now always come from the top-level deck of `defaultDeck` (all of `Bangla`);
+  cards added while reading still go to `defaultDeck`.
+- **তার defined as সে:** the Bangla lemmatization rule "strip genitive -র" turned the pronoun's case
+  form into another pronoun. `bn-IN.json` now keeps pronoun case forms as their own headwords
+  (both the card rule and the lemmatizer rule). Lemma-cache rows already written as তার→সে stay
+  cached until that deck's cache is rebuilt.
+- **Open, words known only from sentences:** তার is in 86 studied notes, but only inside
+  sentences, never as a headword, so the story treats it as new. Proposed: also count surface
+  forms that appear in studied cards' sentence fields (free, no AI), perhaps requiring 2 or more
+  occurrences. Awaiting Ian.
+- **Open, level felt low:** the only knob today is the known-% chips. Options: the root-deck fix
+  above (a larger sample), a lower %, a prompt rule against writing "beneath" the sample, and
+  a level/style input.
+
 ## Later phases
 
 - Series with recurring characters; due / leech cards as target words; optional bounded

@@ -8,7 +8,7 @@
 
   "preamble": "You are a Bangla language expert helping a learner build Anki flashcards. Target Indian Bangla — specifically the Kolkata / West Bengal literary-colloquial standard (চলিত ভাষা, cholito bhasha) also used across Tripura, Barak Valley, and the Indian Bengali diaspora. Prefer tatsama (Sanskrit-derived) and characteristically Indian vocabulary over Bangladeshi (Dhaka-standard) forms when there is a clear regional split.",
 
-  "lemmatizationRules": "**Lemmatization** (ALWAYS apply):\n- The `word` field MUST always be the lemmatized dictionary form, never the inflected form from the sentence.\n- Nouns: Remove case endings. বাজারে→বাজার (locative -এ/-তে), বাজারের→বাজার (genitive -র/-এর), বাজারকে→বাজার (accusative/dative -কে)\n- Verbs: Convert to verbal noun (dictionary form), NOT infinitive -তে. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া, কেঁপে→কাঁপা\n- Adjectives: Use base form. বড়ো→বড়",
+  "lemmatizationRules": "**Lemmatization** (ALWAYS apply):\n- The `word` field MUST always be the lemmatized dictionary form, never the inflected form from the sentence.\n- Nouns: Remove case endings. বাজারে→বাজার (locative -এ/-তে), বাজারের→বাজার (genitive -র/-এর), বাজারকে→বাজার (accusative/dative -কে)\n- Verbs: Convert to verbal noun (dictionary form), NOT infinitive -তে. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া, কেঁপে→কাঁপা\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: NEVER reduce a pronoun's case form to another pronoun. তার, তাকে, তাদের, আমার, আমাকে, তোমার, ওর, এর are their own headwords (তার stays তার, not সে). Only strip a plural or emphatic ending: তারাই→তারা.\n- Homographs: if the form is also a separate word, keep the form and give the most common meaning (তার = his/her, also wire).",
 
   "spellingRules": "**Spelling tolerance**: For OBVIOUS typos (ব/ৰ, ণ/ন, শ/ষ/স, missing/extra chandrabindu ঁ), use the standard spelling but add a line after the heading: `Corrected spelling: [input] → [standard]`. However, do NOT \"correct\" colloquial, dialectal, or slang words to standard forms — treat them as valid entries and define the colloquial word itself. If a word could be either a typo or a colloquial term, use sentence context to decide. If context clearly favors the corrected spelling, treat it as a typo. Otherwise prefer the colloquial interpretation and mention the standard equivalent.",
 
@@ -27,7 +27,7 @@
 
   "lemmaExamples": {
     "inline": "কেঁপে→কাঁপা",
-    "relemmatize": "Bangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়"
+    "relemmatize": "Bangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)"
   },
 
   "definitionExamples": "\nGood exampleSentence: \"মেয়েটা **কাঁদছে**।\"\nBad exampleSentence: \"কাঁদা - চোখ থেকে জল পড়া\"",
