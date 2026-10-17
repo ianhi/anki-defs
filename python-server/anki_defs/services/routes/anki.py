@@ -12,7 +12,8 @@ from urllib.parse import unquote
 import httpx
 from bottle import request, response
 
-from .. import ai, language_resolver
+from .. import ai, known_check, language_resolver, lemma_index
+from ..headwords import normalize_word
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
@@ -314,6 +315,18 @@ def register(
                 sentence = ""
             forms.append({"surface": surface, "sentence": sentence})
 
+        # Optional ``[{word, gloss}]`` (a story's glosses): attached to the new words in the reply.
+        glosses: list[dict[str, str]] = []
+        glosses_raw = body.get("glosses")
+        for entry in glosses_raw if isinstance(glosses_raw, list) else []:
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("word"), str)
+                and isinstance(entry.get("gloss"), str)
+            ):
+                glosses.append({"word": entry["word"], "gloss": entry["gloss"]})
+        glosses = glosses[:MAX_COMPREHENSIBILITY_FORMS]
+
         if not forms:
             response.status = 400
             msg = "forms (non-empty list) is required"
@@ -351,29 +364,39 @@ def register(
                     confirm_index=confirm_index,
                     retry_index=retry_index,
                 )
-                cache = cache_backend.cached_words(target_deck)
                 degraded = cache_backend.is_index_degraded(target_deck)
                 index_calls = cache_backend.pending_index_calls(target_deck)
 
-                lemmas: dict[str, str] = {}
-                forms_needing_ai: list[dict[str, str]] = []
-                for entry in forms:
-                    surface = entry["surface"]
-                    if surface.lower() in cache:
-                        lemmas[surface] = surface
-                    else:
-                        forms_needing_ai.append(entry)
+                # Known = studied (plus suffix rules and the lemma cache), decided by code.
+                language = language_resolver.get_language_for_deck(target_deck)
+                code = lemma_index.language_code(language)
+                matcher = known_check.matcher_for(
+                    cache_backend.studied_words(target_deck, force=confirm_index or retry_index),
+                    language,
+                )
+                # A surface that is a deck word but not studied is new as it stands: it
+                # needs no lemmatize call (the whole deck was free to read before too).
+                deck_words = {normalize_word(w) for w in cache_backend.cached_words(target_deck)}
+
+                def lemma_for(surface: str) -> str | None:
+                    cached = lemma_index.cached_lemma(code, surface)
+                    if cached is None and normalize_word(surface) in deck_words:
+                        return surface
+                    return cached
+
+                by_surface = {entry["surface"]: entry for entry in forms}
+                result = known_check.classify(by_surface, matcher, lemma_for)
+                forms_needing_ai = [by_surface[s] for s in result.pending]
 
                 if cancel.is_set():
                     return
 
                 total = len(forms)
-                cache_known = total - len(forms_needing_ai)
                 q.put(sse_event({
                     "type": "cache_check",
                     "data": {
                         "total": total,
-                        "cacheKnown": cache_known,
+                        "cacheKnown": total - len(forms_needing_ai),
                         "needingAi": len(forms_needing_ai),
                         "lemmaIndexDegraded": degraded,
                         # Set only when a deck index build is waiting for the
@@ -382,29 +405,27 @@ def register(
                     },
                 }))
 
-                unknown_surfaces: list[str] = []
+                known, unknown = dict(result.known), dict(result.unknown)
                 usage: dict[str, Any] | None = None
                 if forms_needing_ai and not cancel.is_set():
-                    language = language_resolver.get_language_for_deck(target_deck)
-                    ai_lemmas, usage = ai.lemmatize_batch(
-                        forms_needing_ai, language, cancel
-                    )
+                    # Reads the language's lemma cache first (already done above, so these
+                    # all miss) and persists what the one paid call returns.
+                    ai_lemmas, usage = lemma_index.lemmatize(forms_needing_ai, language, cancel)
                     if cancel.is_set():
                         return
-                    lemmas.update(ai_lemmas)
-                    for entry in forms_needing_ai:
-                        surface = entry["surface"]
-                        lemma = ai_lemmas.get(surface, surface)
-                        if lemma.lower() not in cache:
-                            unknown_surfaces.append(surface)
+                    resolved = known_check.classify(result.pending, matcher, ai_lemmas.get)
+                    known.update(resolved.known)
+                    unknown.update(resolved.unknown)
 
-                known_count = total - len(unknown_surfaces)
+                unknown_surfaces = [s for s in by_surface if s in unknown]
+                lemmas = {**known, **unknown}
                 q.put(sse_event({
                     "type": "done",
                     "data": {
                         "total": total,
-                        "knownCount": known_count,
+                        "knownCount": total - len(unknown_surfaces),
                         "unknownSurfaces": unknown_surfaces,
+                        "newWords": known_check.new_words(unknown_surfaces, lemmas, glosses),
                         "lemmas": lemmas,
                         "usage": usage,
                     },

@@ -59,7 +59,8 @@ exhaustive `switch`es.
 
 - `StoryLevel` / `STORY_LEVELS` -- CEFR `A1`..`C2`; grammar and register, independent of `targetKnownPct`
 - `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, level?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call); `deck` is the card deck, known words come from its top-level deck
-- `Story` -- `{ id, deck (top-level source deck), title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, level, topic?, targetWords?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
+- `Story` -- `{ id, deck (top-level source deck), title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }; decided by code at generation, the model only supplies glosses, `gloss`is`''` when it gave none), lengthWords, targetKnownPct, level, topic?, targetWords?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
+- `ComprehensibilityRequest` gained `glosses?: StoryNewWord[]` (a story's glosses); `ComprehensibilityResponse` gained `newWords: StoryNewWord[]` (the code-decided new words, one per dictionary form; the story header count and chips read it) and `unknownSurfaces` now means "surfaces not studied" (highlights). Language files (`shared/languages/*.json`) gained `knownSuffixes: string[]` (inflectional, forward only) and `derivedSuffixes: string[]` (both directions); see `DOCS/api-contract.md`; both `[]` for es-MX, ta-IN, kmr.
 - `StorySummary` -- `{ id, deck, title, lengthWords, level, createdAt }`, the library list item (`GET /api/reader/stories` -> `{ stories }`; `GET /api/reader/stories/<id>` -> `{ story }`)
 
 ## Request Types

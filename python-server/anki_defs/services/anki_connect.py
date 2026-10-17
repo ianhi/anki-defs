@@ -87,7 +87,7 @@ def known_words(deck: str, recent_first: bool = True) -> KnownWords:
 
 
 # The one word cache for this engine; main.py hands it to the routes that need it.
-word_cache = WordCache(_fetch_deck_notes)
+word_cache = WordCache(_fetch_deck_notes, lambda deck: known_words(deck, recent_first=False))
 
 
 # --- Public API ---

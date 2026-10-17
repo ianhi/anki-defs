@@ -313,14 +313,19 @@ def get_graded_story_prompt(
     target_words: list[str] | None = None,
     language: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
-    """Build the graded-story prompt. Returns ``(system_prompt, user_message)``."""
+    """Build the graded-story prompt. Returns ``(system_prompt, user_message)``.
+
+    Built for the provider's implicit prefix cache: the system prompt depends only on the
+    language, and the user message starts with the known-word list (``known_words`` must
+    arrive sorted, see ``graded_story.prompt_words``), so "Try again" with the same deck
+    shares one long prefix. Everything that varies per request comes after the list.
+    """
     lang = language or get_default_language()
     template = _prompt_templates["gradedStory"]
-    system_prompt = _render_prompt(template["system"], False, lang).replace(
-        "{{levelDescriptor}}", template["levels"][level]
-    )
+    system_prompt = _render_prompt(template["system"], False, lang)
     user_message = (
         template["user_template"]
+        .replace("{{levelDescriptor}}", template["levels"][level])
         .replace("{{lengthWords}}", str(length_words))
         .replace("{{targetKnownPct}}", str(target_known_pct))
         .replace("{{level}}", level)

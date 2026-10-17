@@ -98,7 +98,7 @@ word cache until the next refresh (python-server's `create_card` calls `word_cac
   `headwords.sentence_forms` now counts surface forms found in 2 or more distinct studied notes (all fields,
   HTML/sound/cloze stripped, Unicode-category tokenizer so Bangla vowel signs and virama stay in the word;
   all-ASCII tokens skipped for non-Latin decks). `WordCache` unions them in (so the comprehensibility check
-  skips the paid lemmatize call for them) and the story sample appends the top 150 after the headwords.
+  skips the paid lemmatize call for them) and the story prompt lists them (superseded 2026-10-17: the prompt now carries every studied form, see "Known/new is decided by code").
   Both engines use `headwords.known_vocabulary`. Not verified against a real collection.
 - **Done (level), was: level felt low:** `StoryRequest.level` / `storyLevel` setting (A1-C2, default A2) with a
   per-level grammar descriptor in `graded-story.json`; the prompt says the level governs grammar and
@@ -148,9 +148,11 @@ surface is mapped once, then cached for good.
    result. Model `newWords` only supplies glosses for words code already marked new; a code-new
    word with no gloss is still listed.
 
-4. **A simple suffix counts as known**, in both directions: a passage word that is a studied
-   word plus a suffix (বাদামগুলো, ডালে), or a studied word that is the passage word plus a
-   suffix (সতর্কতা → সতর্ক). The suffix list is fixed per language and lives in the language
+4. **A simple suffix counts as known.** (Refined 2026-10-17 after auditing Ian's deck: inflectional
+   suffixes go forward only, `knownSuffixes`: studied word + suffix, বাদামগুলো, ডালে. The
+   reverse, a studied word that is the passage word plus a suffix, is limited to the derivational
+   `derivedSuffixes`, Bangla `তা` only: সতর্কতা → সতর্ক. Reversing `র` or `ে` made stems like অজগ from
+   অজগর, and a cut may never leave a stem ending in a virama or containing a space.) The suffix list is fixed per language and lives in the language
    file (`shared/languages/*.json`, a new field). It is free and deterministic, and matches only
    against the studied set. Anything further away (other derivations, compounds) stays
    unknown, and tapping it may show "related: X is in your deck" when a studied word shares the
@@ -165,6 +167,29 @@ surface is mapped once, then cached for good.
    list may lower story quality. **Measure, don't assume:** run 3 stories with the old sample and
    3 with the full list (same settings), compare the code-computed % known, and let Ian read
    them. Estimated cost ~$0.03–0.05; record the actual spend.
+
+### Implementation status (2026-10-17, branch `worktree-agent-a55e8c4e703a6b4d2`)
+
+Built and tested with fakes; **no paid call was made**. Checked free against Ian's real `Bangla` deck and the
+saved "A Day at the Zoo" story (see the table below). Not measured: story quality with the full list.
+
+| #   | Decision                | Status | Notes                                                                                                                                                                                                                                                                                                                                                                                   |
+| --- | ----------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Known = studied         | Done   | `WordCache.studied_words` (new, separate from `cached_words`, which keeps the whole deck for duplicate detection). Fed by each engine's `known_words` (`-is:new`).                                                                                                                                                                                                                      |
+| 2   | No definition fields    | Done   | `headwords.is_definition_field` (field-name substrings: def, eng, trans, explan, disambig, note, analysis, distractor, meaning, gloss, back). Applies to every `sentence_forms` use, so the whole-deck duplicate set also stops counting words that only occur in definitions.                                                                                                          |
+| 3   | One source of truth     | Done   | `known_check` is the only place that decides. Comprehensibility returns `unknownSurfaces` (highlights) and `newWords` (count + chips); the story route stores a free code-decided `newWords` at generation. The model's list is gloss-only. `StoryReading` reads `result.newWords`, falling back to the saved list until the check lands.                                               |
+| 4   | Suffix match            | Done   | `knownSuffixes` (15 inflectional, forward only) and `derivedSuffixes` (`তা`, both directions) in `bn-IN.json`; `[]` for es-MX, ta-IN, kmr. Stem >= 2 grapheme clusters, no space, not ending in a virama; studied set only; NFC. Audit on Ian's deck: 7 stem-direction entries. **Partial:** the tap-time "related: X is in your deck" hint was optional ("may show") and is not built. |
+| 5   | Lemma cache by language | Done   | New table `language_lemmas(language, surface, lemma)`; replaces the per-deck `lemma_cache` table and the in-memory per-deck index (one cache, not two). The deck-index build (opt-in) now fills the same table. `lemma_index.lemmatize` is the only paid path for passages and `/api/chat/lemmatize-batch`. The old table is converted once and dropped.                                |
+| 6   | Full list, sorted       | Done   | `graded_story.prompt_words` (all headwords + forms, NFC, sorted, cap `MAX_PROMPT_WORDS` = 4000). The system prompt no longer varies with the level; the level descriptor moved after the list. `sample_known_words` deleted. **The 3-vs-3 comparison is still to do (Ian).**                                                                                                            |
+
+Behaviour to know about:
+
+- A story token with no cached dictionary form counts as new in the story's saved list (a lemmatize would be paid).
+  The Reader's comprehensibility check, which Ian already triggers, resolves it with the existing single call.
+- A form that is a deck word but was never studied is new **without** an AI call, so a passage that made zero
+  AI calls before still makes zero.
+- Suffix matching can over-match short stems (for example `লাগতে` from the studied `লাগত`). The 2-grapheme
+  stem rule and studied-only matching keep it rare; the check on Ian's deck lists every such match.
 
 ## Photo to Reader text (2026-10-17)
 

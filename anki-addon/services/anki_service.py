@@ -404,4 +404,4 @@ def _note_to_dict(col, note):
 
 # The add-on's word cache (comprehensibility, graded reader). Owned here, like
 # anki_connect.word_cache, so create_card can add new words without waiting for the TTL.
-word_cache = WordCache(fetch_deck_notes)
+word_cache = WordCache(fetch_deck_notes, lambda deck: known_words(deck, recent_first=False))

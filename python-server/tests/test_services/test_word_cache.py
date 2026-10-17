@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import patch
 
 from anki_defs.services import anki_connect, word_cache
+from anki_defs.services.headwords import KnownWords
 
 BN_LANG = {"code": "bn-IN", "name": "Bangla (India)", "ttsLocale": "bn-IN"}
 
@@ -34,13 +35,15 @@ class TestDeckLemmatizationGating:
             called["count"] += 1
             return {}
 
-        cache = word_cache.WordCache(lambda deck: list(notes.values()))
+        cache = word_cache.WordCache(
+            lambda deck: list(notes.values()), lambda deck: KnownWords([], [])
+        )
         monkeypatch.setattr(word_cache, "get_settings", lambda: {"aiDeckLemmatization": enabled})
         monkeypatch.setattr(
             word_cache.language_resolver, "get_language_for_deck", lambda deck: BN_LANG
         )
         monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
-        monkeypatch.setattr(word_cache.lemma_index, "lemma_values", lambda deck: set())
+        monkeypatch.setattr(word_cache.lemma_index, "lemmas_of", lambda code, words: set())
         monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
         cache._do_refresh_locked("Bangla", index_build=True)
         return called["count"]
@@ -90,7 +93,7 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
         lambda: {"defaultDeck": "Bangla", "aiDeckLemmatization": True},
     )
     monkeypatch.setattr(word_cache, "get_root_deck", lambda d: d)
-    monkeypatch.setattr(word_cache.language_resolver, "get_language_for_deck", lambda d: {})
+    monkeypatch.setattr(word_cache.language_resolver, "get_language_for_deck", lambda d: BN_LANG)
     ai_calls: list[int] = []
 
     def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
@@ -133,13 +136,15 @@ def test_sentence_forms_are_known_but_never_sent_to_the_paid_index(monkeypatch):
         sent.append(set(surfaces))
         return {}
 
-    cache = word_cache.WordCache(lambda deck: notes)
+    cache = word_cache.WordCache(lambda deck: notes, lambda deck: KnownWords([], []))
     monkeypatch.setattr(word_cache, "get_settings", lambda: {"aiDeckLemmatization": True})
     monkeypatch.setattr(
-        word_cache.language_resolver, "get_language_for_deck", lambda d: {"script": "bengali"}
+        word_cache.language_resolver,
+        "get_language_for_deck",
+        lambda d: {"script": "bengali", "code": "bn-IN"},
     )
     monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
-    monkeypatch.setattr(word_cache.lemma_index, "lemma_values", lambda deck: set())
+    monkeypatch.setattr(word_cache.lemma_index, "lemmas_of", lambda code, words: set())
     monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
 
     cache._do_refresh_locked("Bangla", index_build=True)

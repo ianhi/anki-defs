@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComprehensibilityEvent } from 'shared';
+import type { ComprehensibilityEvent, StoryNewWord } from 'shared';
 import { assertNever } from 'shared';
 import { ankiApi } from '@/lib/api/anki';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
@@ -20,6 +20,8 @@ interface Options {
   defaultDeck: string;
   isReading: boolean;
   tokenized: TokenizeResult;
+  /** A story's glosses, sent so the reply's new words carry them (none for a pasted passage). */
+  glosses?: StoryNewWord[];
 }
 
 export interface ComprehensibilityProgress {
@@ -36,7 +38,13 @@ export interface ComprehensibilityProgress {
  * index build is never auto-confirmed. Effect deps are stable values only; `useStreamingFetch`
  * returns a memoized object, and only its stable `run` is a dependency.
  */
-export function useComprehensibility({ passage, defaultDeck, isReading, tokenized }: Options) {
+export function useComprehensibility({
+  passage,
+  defaultDeck,
+  isReading,
+  tokenized,
+  glosses,
+}: Options) {
   const showComprehensibility = useReaderStore((s) => s.showComprehensibility);
   const setShowComprehensibility = useReaderStore((s) => s.setShowComprehensibility);
   const comprehensibilityCache = useReaderStore((s) => s.comprehensibilityCache);
@@ -44,6 +52,11 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
   const failedAttempts = useReaderStore((s) => s.failedAttempts);
   const markAttemptStarted = useReaderStore((s) => s.markAttemptStarted);
   const clearAttempt = useReaderStore((s) => s.clearAttempt);
+
+  // Read at request time, not a dependency: a new story object must not re-create
+  // `startCheck` (the auto-run effect depends on it; the attempt ref is the brake, not this).
+  const glossesRef = useRef(glosses);
+  glossesRef.current = glosses;
 
   const comprehensibilityStream = useStreamingFetch<ComprehensibilityEvent>();
   const { run: runComprehensibility } = comprehensibilityStream;
@@ -97,6 +110,7 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
           ankiApi.comprehensibility(
             {
               forms,
+              ...(glossesRef.current?.length ? { glosses: glossesRef.current } : {}),
               deck: defaultDeck,
               ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}),
               ...(retryIndexBuild ? { retryIndexBuild: true } : {}),
@@ -118,6 +132,7 @@ export function useComprehensibility({ passage, defaultDeck, isReading, tokenize
                   total: event.data.total,
                   knownCount: event.data.knownCount,
                   unknownSurfaces: event.data.unknownSurfaces,
+                  newWords: event.data.newWords,
                 });
                 break;
               case 'circuit_open':

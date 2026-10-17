@@ -1,16 +1,17 @@
-"""Persistent surface→lemma index per deck.
+"""Persistent surface→lemma cache, one per language, and the paid lemmatize paths that feed it.
 
-The Anki word cache stores whatever surface form a card's headword field
-holds (often inflected: ``বাজারে`` instead of the lemma ``বাজার``). When
-the comprehensibility check encounters a surface in a passage, the
-matching cache entry might exist under a different inflection, so a
-strict surface-equality check would underreport "known" words.
+What a surface lemmatizes to does not depend on the deck, so the cache is keyed by
+``(language code, surface)`` in SQLite (``session.language_lemmas``) and survives restarts.
+Every paid lemmatize call writes here and every lemmatize path reads here first, so a
+surface is paid for at most once per language:
 
-This module lemmatizes Anki surfaces via the existing batch AI prompt and
-persists the mapping. The lemma values are union'd into the in-memory
-word cache so a lookup by either the surface OR its lemma hits. Only
-*new* surfaces (not yet in the persisted index) are sent to the AI on
-each refresh — the cost is paid once per deck.
+- :func:`lemmatize` -- the passage paths (the comprehensibility route and
+  ``/api/chat/lemmatize-batch``): cached surfaces cost nothing, only misses go to the AI.
+- :func:`lemmatize_new_surfaces` -- the opt-in deck-side build: lemmatizes a deck's headwords
+  so a deck that stores *inflected* headwords still matches a passage lemma. The lemmas it
+  finds are unioned into the whole-deck word cache (:func:`lemmas_of`).
+
+Surfaces are keyed by ``headwords.normalize_word`` (NFC, case-folded).
 """
 
 from __future__ import annotations
@@ -19,15 +20,21 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
 
-from . import ai, ai_circuit
+from . import ai, ai_circuit, language_resolver
 from .gateway import AICancelled
-from .session import add_lemmas_to_db_cache, load_lemma_cache
+from .headwords import normalize_word
+from .session import (
+    add_lemmas_to_db_cache,
+    drop_legacy_deck_lemmas,
+    load_lemma_cache,
+    take_legacy_deck_lemmas,
+)
 
 log = logging.getLogger(__name__)
 
@@ -35,8 +42,11 @@ log = logging.getLogger(__name__)
 # shared/types.ts.
 _LEMMATIZE_CHUNK = 150
 
-# Persisted surface→lemma per deck, loaded once at import.
-_index: dict[str, dict[str, str]] = load_lemma_cache()
+# Persisted surface→lemma per language code, loaded on first use (not at import: a
+# destructive one-shot migration must not run while a test or a tool merely imports us).
+_index: dict[str, dict[str, str]] = {}
+_loaded = False
+_load_lock = threading.Lock()
 
 # Decks whose last lemma-indexing attempt was incomplete.
 _degraded: set[str] = set()
@@ -53,9 +63,88 @@ FAILURE_BACKOFF_S = 30 * 60.0
 _failed_at: dict[str, float] = {}  # deck -> time.monotonic() of the last failed build
 
 
-def _in_backoff(deck: str) -> bool:
-    failed = _failed_at.get(deck)
-    return failed is not None and time.monotonic() - failed < FAILURE_BACKOFF_S
+def _ensure_loaded() -> None:
+    """Load the persisted cache once; convert the old per-deck table if it is still there."""
+    global _loaded
+    with _load_lock:
+        if _loaded:
+            return
+        for code, mapping in load_lemma_cache().items():
+            _index.setdefault(code, {}).update(mapping)
+        # One-shot: lemmas from before the cache was keyed by language, keyed by deck.
+        legacy = take_legacy_deck_lemmas()
+        converted: dict[str, dict[str, str]] = {}
+        for deck, surface, lemma in legacy:
+            code = language_resolver.get_language_for_deck(deck)["code"]
+            converted.setdefault(code, {})[normalize_word(surface)] = lemma
+        for code, mapping in converted.items():
+            add_lemmas_to_db_cache(code, mapping)
+            _index.setdefault(code, {}).update(mapping)
+        drop_legacy_deck_lemmas()
+        _loaded = True
+
+
+def language_code(language: dict[str, Any] | None) -> str:
+    """The cache key for ``language`` (the primary language when ``None``)."""
+    return (language or language_resolver.get_default_language())["code"]
+
+
+def _store(code: str, mapping: dict[str, str]) -> None:
+    """Persist ``mapping`` (surface -> lemma) and update the in-memory cache."""
+    normalized = {normalize_word(s): lemma for s, lemma in mapping.items() if s and lemma}
+    if not normalized:
+        return
+    # Persist before mutating in-memory: a process death between the
+    # two should leave the on-disk state authoritative.
+    add_lemmas_to_db_cache(code, normalized)
+    _index.setdefault(code, {}).update(normalized)
+
+
+def cached_lemma(code: str, surface: str) -> str | None:
+    """The cached dictionary form of ``surface``, or ``None`` when it was never lemmatized."""
+    _ensure_loaded()
+    return _index.get(code, {}).get(normalize_word(surface))
+
+
+def lemmas_of(code: str, surfaces: Iterable[str]) -> set[str]:
+    """Normalized lemmas of those ``surfaces`` that are cached (the rest are skipped)."""
+    _ensure_loaded()
+    cache = _index.get(code, {})
+    return {normalize_word(cache[k]) for k in (normalize_word(s) for s in surfaces) if k in cache}
+
+
+def lemmatize(
+    forms: list[dict[str, str]],
+    language: dict[str, Any] | None,
+    cancel: threading.Event | None = None,
+) -> tuple[dict[str, str], dict[str, Any] | None]:
+    """Lemmatize passage forms, paying only for surfaces never lemmatized in this language.
+
+    ``forms`` are ``{"surface", "sentence"}`` entries. Returns ``(lemmas, usage)`` mapping
+    every input surface to its dictionary form; ``usage`` is ``None`` when the cache covered
+    everything (no AI call). Misses go to ``ai.lemmatize_batch`` (one call, through the
+    gateway, ``cancel`` passed on) and the result is persisted before returning.
+    """
+    code = language_code(language)
+    _ensure_loaded()
+    cache = _index.get(code, {})
+    misses: dict[str, dict[str, str]] = {}
+    for entry in forms:
+        surface = entry.get("surface", "")
+        key = normalize_word(surface)
+        if surface and key not in cache and key not in misses:
+            misses[key] = entry
+    usage: dict[str, Any] | None = None
+    if misses:
+        fresh, usage = ai.lemmatize_batch(list(misses.values()), language, cancel)
+        _store(code, fresh)
+    cache = _index.get(code, {})
+    lemmas = {
+        entry["surface"]: cache[normalize_word(entry["surface"])]
+        for entry in forms
+        if entry.get("surface") and normalize_word(entry["surface"]) in cache
+    }
+    return lemmas, usage
 
 
 def pending_calls(deck: str) -> int:
@@ -65,19 +154,16 @@ def pending_calls(deck: str) -> int:
 
 def planned_calls(deck: str, surfaces: set[str]) -> int:
     """AI calls indexing ``surfaces`` would take now. Pure: no AI, no I/O."""
-    existing = _index.get(deck, {})
-    new = sum(1 for s in surfaces if s not in existing)
-    return math.ceil(new / _LEMMATIZE_CHUNK)
+    return math.ceil(len(_uncached(deck, surfaces)) / _LEMMATIZE_CHUNK)
 
 
-def lemma_values(deck: str) -> set[str]:
-    """Lower-cased set of all lemma values currently indexed for the deck.
-
-    Caller is expected to union this into their word-cache set so
-    comprehensibility hits regardless of whether the lookup is for a
-    surface or a lemma form.
-    """
-    return {lemma.lower() for lemma in _index.get(deck, {}).values()}
+def _uncached(
+    deck: str, surfaces: Iterable[str], language: dict[str, Any] | None = None
+) -> list[str]:
+    _ensure_loaded()
+    code = language_code(language or language_resolver.get_language_for_deck(deck))
+    cache = _index.get(code, {})
+    return sorted({s for s in surfaces if normalize_word(s) not in cache})
 
 
 def is_degraded(deck: str) -> bool:
@@ -93,7 +179,7 @@ def lemmatize_new_surfaces(
     confirmed: bool = False,
     retry: bool = False,
 ) -> dict[str, str]:
-    """Lemmatize surfaces not already in the persisted index.
+    """Lemmatize deck headword surfaces not already in the language's cache.
 
     A build of more than ``ai_circuit.CONFIRM_ABOVE_CALLS`` calls is NOT started unless
     ``confirmed``: the deck is marked degraded and the call count is left in
@@ -101,13 +187,13 @@ def lemmatize_new_surfaces(
     bypasses only the failure backoff, never that size gate. Otherwise the build runs
     under a declared work plan, refused up front if it does not fit.
 
-    Persists new (surface, lemma) pairs and updates the in-memory index.
+    Persists new (surface, lemma) pairs and updates the in-memory cache.
     Returns the newly-added mapping. If indexing fails (partially or
     fully) the deck is marked degraded so callers can surface that fact
     to the user.
     """
-    existing = _index.setdefault(deck, {})
-    new = sorted(s for s in surfaces if s not in existing)
+    code = language_code(language or language_resolver.get_language_for_deck(deck))
+    new = _uncached(deck, surfaces, language)
     if not new:
         _degraded.discard(deck)
         _pending.pop(deck, None)
@@ -136,11 +222,7 @@ def lemmatize_new_surfaces(
         _degraded.add(deck)
         return {}
 
-    if new_lemmas:
-        # Persist before mutating in-memory: a process death between the
-        # two should leave the on-disk state authoritative.
-        add_lemmas_to_db_cache(deck, new_lemmas)
-        existing.update(new_lemmas)
+    _store(code, new_lemmas)
 
     if partial:
         _failed_at[deck] = time.monotonic()
@@ -149,6 +231,11 @@ def lemmatize_new_surfaces(
         _failed_at.pop(deck, None)
         _degraded.discard(deck)
     return new_lemmas
+
+
+def _in_backoff(deck: str) -> bool:
+    failed = _failed_at.get(deck)
+    return failed is not None and time.monotonic() - failed < FAILURE_BACKOFF_S
 
 
 def _lemmatize_in_chunks(

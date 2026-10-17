@@ -51,7 +51,7 @@ def test_cloze_keeps_the_answer_and_drops_the_hint() -> None:
 
 
 def test_skip_ascii_drops_english_glosses_for_non_latin_decks() -> None:
-    notes = [_note(Word="বই", Definition="the book"), _note(Word="বই", Definition="the book")]
+    notes = [_note(Word="বই", Ex="the book"), _note(Word="বই", Ex="the book")]
 
     assert "the" in headwords.sentence_forms(notes)
     assert headwords.sentence_forms(notes, skip_ascii=True) == ["বই"]

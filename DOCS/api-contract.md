@@ -103,13 +103,37 @@ language file's, else the code).
 Note creation uses `allowDuplicate: true` so users can add multiple cards for
 the same word with different definitions.
 
+**Known/new is decided by code** (`POST /api/anki/comprehensibility`, SSE; `known_check.py`). Request
+`ComprehensibilityRequest`: `forms: [{surface, sentence?}]`, `deck?`, `confirmIndexBuild?`, `retryIndexBuild?`,
+`glosses?: [{word, gloss}]` (a story's glosses; they only fill the `gloss` of the reply's `newWords`). A form is
+**known** when, in order: (1) it is in the _studied_ set -- headwords of notes with a card out of the new queue
+(`-is:new`) plus sentence forms found in 2+ of those notes, **definition and translation fields excluded**
+(`headwords.is_definition_field`), plus the cached dictionary forms of the studied headwords; (2) it is a studied
+word plus an inflectional suffix (`knownSuffixes`, forward only), or a studied word plus a derivational suffix in
+either direction (`derivedSuffixes`, Bangla `তা`: সতর্ক / সতর্কতা). The stem must have at least 2 grapheme
+clusters, no space, and not end in a virama (a derived-suffix stem must also end in a letter); matched against the
+studied set only; (3) its dictionary form is cached in the
+language lemma cache and passes 1 or 2. A form that is in the whole-deck set (duplicate detection) but not studied
+is new, with no AI call. Everything else is lemmatized in one call and written to the cache. All comparisons are
+Unicode NFC. Events: `cache_check` (`cacheKnown` = forms resolved without AI, `needingAi`), then `done` with
+`{ total, knownCount, unknownSurfaces[] (highlights), newWords: [{word, gloss}] (one per dictionary form, passage
+order; the header count and chips), lemmas, usage? }`. A passage whose forms are all cached or studied makes zero
+AI calls.
+
 ### Chat Routes (`/api/chat`)
 
-| Method | Endpoint       | Description                            |
-| ------ | -------------- | -------------------------------------- |
-| POST   | `/stream`      | SSE endpoint for AI card generation    |
-| POST   | `/distractors` | MC cloze distractors (optional `deck`) |
-| POST   | `/relemmatize` | Re-check the dictionary form of a word |
+| Method | Endpoint           | Description                                                                                    |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------- |
+| POST   | `/stream`          | SSE endpoint for AI card generation                                                            |
+| POST   | `/distractors`     | MC cloze distractors (optional `deck`)                                                         |
+| POST   | `/relemmatize`     | Re-check the dictionary form of a word                                                         |
+| POST   | `/lemmatize-batch` | Dictionary forms of up to 150 surfaces; the language lemma cache first, one AI call for misses |
+
+**Language lemma cache** (`lemma_index.py`, SQLite table `language_lemmas(language, surface, lemma)` in
+`session.db`, keyed by `(language code, NFC surface)`, not by deck). Every paid lemmatize call
+(`lemma_index.lemmatize` for the comprehensibility route and `/lemmatize-batch`; the opt-in deck index build) writes
+it and every path reads it first, so a surface is paid for once per language. The old per-deck `lemma_cache` table
+is converted to it once on first use and dropped.
 
 ### Settings Routes (`/api/settings`)
 
@@ -375,14 +399,22 @@ its top-level deck (`Bangla`), and the saved `Story.deck` is that top-level deck
    10 strings of at most 60 chars each; an unknown `level` is a 400.
 2. `anki.known_words(deck)` (free) returns `KnownWords(headwords, forms)`. `headwords`: notes with a card out
    of the new queue (search `deck:"X" -is:new`, subdecks included), recently reviewed (`rated:7`) first,
-   deduplicated. `forms`: up to 150 surface forms found in the text of at least 2 distinct studied notes (all
-   fields; HTML, `[sound:]` and cloze markup stripped; `headwords.sentence_forms`), most frequent first, minus
-   headwords; all-ASCII tokens are skipped for non-Latin-script decks. Headwords + forms fewer than 30
+   deduplicated. `forms`: every surface form found in the text of at least 2 distinct studied notes (all
+   fields except definition/translation fields; HTML, `[sound:]` and cloze markup stripped;
+   `headwords.sentence_forms`), most frequent first, minus headwords; all-ASCII tokens are skipped for
+   non-Latin-script decks. Headwords + forms fewer than 30
    -> HTTP **400** with an `error` event ("... needs at least 30. Study more cards first."), no AI call.
    An Anki/AnkiConnect failure is 500 (502 for an HTTP error) with an `error` event.
-3. Sample 450 headwords (up to 150 most recent, then random) followed by the `forms`, one `ai.get_json_completion`
-   (`purpose="graded-story"`), validate the JSON, split any paragraph over `tts.MAX_SPEAK_CHARS` (500) at
-   sentence boundaries, save to the library.
+3. The prompt carries the **complete** studied list (headwords + forms, deduplicated, NFC, sorted;
+   `graded_story.prompt_words`, hard cap `MAX_PROMPT_WORDS` = 4000, most recent kept) at the start of the user
+   message, before the variable request fields, and the system prompt does not vary with the request. That keeps
+   the prompt identical for the same deck state so the provider's implicit prefix cache can hit on "Try again".
+   One `ai.get_json_completion` (`purpose="graded-story"`), validate the JSON, split any paragraph over
+   `tts.MAX_SPEAK_CHARS` (500) at sentence boundaries.
+4. Replace the model's `newWords` by the code-decided list (`graded_story.code_new_words`, free: studied set,
+   suffix rules, lemma cache; a token with no cached dictionary form counts as new until the comprehensibility
+   check resolves it). The model's list only supplies glosses; a code-new word it did not gloss is listed with
+   an empty `gloss`. Save to the library.
 
 Saved stories carry `level` and, when the request had them, `targetWords`. Events on success, in order: `story` (the saved `Story`), `usage` (calls summed, heal included), `done`
 (`data: null`). An unusable model reply (no paragraphs, not JSON after healing): `usage` then `error`

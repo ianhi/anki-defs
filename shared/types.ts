@@ -126,6 +126,7 @@ export interface StoryRequest {
   targetWords?: string[];
 }
 
+/** A word the learner has not studied. `gloss` is empty when the model gave none. */
 export interface StoryNewWord {
   word: string;
   gloss: string;
@@ -140,6 +141,8 @@ export interface Story {
   titleTranslation: string;
   /** Each paragraph fits one TTS clip (≤ the server's per-clip cap). */
   paragraphs: string[];
+  /** Decided by code at generation (studied set, suffix rules, lemma cache); the model only
+   *  supplies glosses. The comprehensibility result supersedes it once that check lands. */
   newWords: StoryNewWord[];
   lengthWords: StoryLength;
   targetKnownPct: number;
@@ -171,13 +174,20 @@ export interface ComprehensibilityRequest {
    *  small index build. Never bypasses the CONFIRM_ABOVE_CALLS size gate (that needs
    *  `confirmIndexBuild`). */
   retryIndexBuild?: boolean;
+  /** A story's `newWords`: only supplies the glosses of the reply's `newWords`. */
+  glosses?: StoryNewWord[];
 }
 
 export interface ComprehensibilityResponse {
   total: number;
+  /** `total` minus the new surfaces. */
   knownCount: number;
-  /** Surface forms whose lemma is not in the deck cache. */
+  /** Surface forms the learner has not studied (and no suffix rule or cached dictionary form
+   *  makes known). The Reader highlights these. */
   unknownSurfaces: string[];
+  /** The same new words by dictionary form (one per word, passage order), glossed from the
+   *  request's `glosses` (empty gloss when none). The header count and chips read this. */
+  newWords: StoryNewWord[];
   /** Surface → lemma map for client-side cache priming. */
   lemmas: Record<string, string>;
   usage?: TokenUsage;

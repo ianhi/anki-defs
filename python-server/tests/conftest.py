@@ -33,6 +33,12 @@ def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Reset session DB singleton so each test gets a fresh DB
     session_mod._db = None
 
+    # The language lemma cache is loaded from that DB on first use; start each test empty.
+    import anki_defs.services.lemma_index as lemma_index_mod
+
+    lemma_index_mod._index.clear()
+    lemma_index_mod._loaded = False
+
     # Reset settings caches so tests don't bleed
     settings_mod._defaults = None
     settings_mod._cached_file_settings = None

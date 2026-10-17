@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, graded_story, language_resolver
+from .. import ai, graded_story, known_check, language_resolver, lemma_index
 from .. import session as session_service
 from ..headwords import get_root_deck
 from ..settings import get_settings
@@ -154,15 +154,16 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",
             )
 
-        sample = graded_story.sample_known_words(known)
+        words = graded_story.prompt_words(known)
         language = language_resolver.get_language_for_deck(source_deck)
+        matcher = known_check.matcher_for(known_check.studied_set(known, language), language)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
                 if cancel.is_set():
                     return
                 data, usage = ai.generate_graded_story(
-                    sample,
+                    words,
                     rq.length_words,
                     rq.target_known_pct,
                     rq.level,
@@ -179,6 +180,13 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         q.put(sse_event({"type": "usage", "data": usage}))
                     q.put(sse_event({"type": "error", "data": str(e)}))
                     return
+                # The model's newWords only supplies glosses; code decides which words are new.
+                content["newWords"] = graded_story.code_new_words(
+                    content["paragraphs"],
+                    matcher,
+                    lemma_index.language_code(language),
+                    content["newWords"],
+                )
                 story: dict[str, Any] = {
                     "id": uuid.uuid4().hex,
                     "deck": source_deck,

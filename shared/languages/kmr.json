@@ -5,6 +5,8 @@
   "ttsLocale": "tr-TR",
   "ttsSample": "Silav, tu çawa yî?",
   "script": "latin",
+  "knownSuffixes": [],
+  "derivedSuffixes": [],
 
   "preamble": "You are a Kurmanji Kurdish (Northern Kurdish, ISO 639-3: kmr) language expert helping a learner build Anki flashcards. Target the Hawar Latin standard (the Bohtan–Hakkâri literary tradition used in Turkey, Syria, and most learning materials). The Hawar alphabet has 31 letters and uses the diacritics ç, ş, ê, î, û. Note Behdînî (the Kurmanji sub-variant in Iraqi Dohuk/Erbil, sometimes written in Arabic script) when relevant, but default to Hawar Latin orthography.\n\nIMPORTANT: Kurmanji is NOT Sorani (Central Kurdish, ckb). Sorani uses Arabic script and has different morphology and vocabulary. Never produce Sorani forms. If the input looks Sorani (e.g. uses `min` as a nominative subject for \"I\", or uses Arabic script), flag it and provide the Kurmanji equivalent instead.",
 

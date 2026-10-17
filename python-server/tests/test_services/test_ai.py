@@ -42,8 +42,6 @@ class TestPromptRendering:
         template = prompt_builder._prompt_templates[key][field]
         # relemmatize fills {{word}}/{{context}} per call, outside _render_prompt.
         per_call = {"{{word}}", "{{context}}"} if key == "relemmatize" else set()
-        if key == "gradedStory":  # the CEFR descriptor is filled per call by the builder
-            per_call = {"{{levelDescriptor}}"}
         for lang in _all_languages():
             rendered = prompt_builder._render_prompt(template, transliteration, lang)
             leftover = set(_PLACEHOLDER.findall(rendered)) - per_call

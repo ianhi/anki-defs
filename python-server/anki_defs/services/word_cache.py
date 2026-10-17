@@ -24,7 +24,14 @@ import httpx
 
 from . import language_resolver, lemma_index
 from .gateway import AICancelled
-from .headwords import deck_skips_ascii, get_root_deck, headword, sentence_forms
+from .headwords import (
+    KnownWords,
+    deck_skips_ascii,
+    get_root_deck,
+    headword,
+    sentence_forms,
+)
+from .known_check import studied_set
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
 
@@ -37,18 +44,31 @@ class WordCache:
     """The word cache for one Anki engine.
 
     ``fetch_notes(root_deck)`` returns the notes-info dicts for the deck and all its
-    descendants (empty list if none).
+    descendants (empty list if none). ``fetch_known(root_deck)`` returns the studied
+    vocabulary (notes with a card out of the new queue, ``AnkiBackend.known_words``).
+
+    Two separate sets, on purpose: ``cached_words`` is every note in the deck (duplicate
+    detection: "is this card already made?"); ``studied_words`` is what the learner has
+    actually studied (the Reader's known/new decision).
     """
 
-    def __init__(self, fetch_notes: Callable[[str], list[dict[str, Any]]]) -> None:
+    def __init__(
+        self,
+        fetch_notes: Callable[[str], list[dict[str, Any]]],
+        fetch_known: Callable[[str], KnownWords],
+    ) -> None:
         self._fetch_notes = fetch_notes
+        self._fetch_known = fetch_known
         self._words: dict[str, set[str]] = load_word_cache()
         for deck, words in self._words.items():
             # Merge lemma forms in at startup so a process restart doesn't
             # temporarily lose coverage while waiting for a TTL refresh.
-            words |= lemma_index.lemma_values(deck)
+            code = language_resolver.get_language_for_deck(deck)["code"]
+            words |= lemma_index.lemmas_of(code, words)
             log.info('Loaded %d cached words for "%s" from disk', len(words), deck)
 
+        self._studied: dict[str, tuple[int, frozenset[str]]] = {}  # root deck -> (stamp ms, set)
+        self._studied_lock = threading.Lock()
         self._last_refresh_per_deck: dict[str, int] = {}
         # Root decks whose lemma-index build was already considered this process (see refresh).
         self._index_attempted: set[str] = set()
@@ -168,7 +188,8 @@ class WordCache:
         else:
             new_lemmas = {}
 
-        final_cache = words | forms | lemma_index.lemma_values(root_deck)
+        code = language_resolver.get_language_for_deck(root_deck)["code"]
+        final_cache = words | forms | lemma_index.lemmas_of(code, words)
         self._words[root_deck] = final_cache
 
         if len(words) < max(1, len(notes_info) // 4):
@@ -198,6 +219,24 @@ class WordCache:
         Returns an empty set if the deck has no cache yet.
         """
         return self._words.get(get_root_deck(deck_name), set())
+
+    def studied_words(self, deck_name: str, force: bool = False) -> frozenset[str]:
+        """Normalized words the learner has studied in ``deck_name``'s root deck. Free (no AI).
+
+        Headwords of notes with a card out of the new queue, sentence forms from those notes
+        (definition fields excluded), and the dictionary forms already cached for those
+        headwords. Cached for the TTL, like the whole-deck set.
+        """
+        root_deck = get_root_deck(deck_name)
+        with self._studied_lock:
+            now = int(time.time() * 1000)
+            entry = self._studied.get(root_deck)
+            if entry is not None and not force and now - entry[0] < _CACHE_TTL_MS:
+                return entry[1]
+            known = self._fetch_known(root_deck)
+            words = studied_set(known, language_resolver.get_language_for_deck(root_deck))
+            self._studied[root_deck] = (now, words)
+            return words
 
     def is_index_degraded(self, deck_name: str) -> bool:
         """Whether the last lemma-indexing pass for ``deck_name`` was incomplete."""

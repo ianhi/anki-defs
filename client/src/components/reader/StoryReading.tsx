@@ -59,6 +59,9 @@ export function StoryReading({
   const audio = useStoryAudio({ paragraphs: story.paragraphs, language });
   const canPlayAll = hasServerTts({ ttsEnabled, _ttsEffective }, language);
   const { generate, isGenerating, error, lastRequest } = generator;
+  // One list for the chips and the count: the check's result once it lands; until then the
+  // code-decided list saved with the story (same rules, minus words that need a lemmatize).
+  const newWords = result?.newWords ?? story.newWords;
 
   return (
     <section className="space-y-3 rounded-md border border-border bg-card p-3" aria-label="Story">
@@ -74,7 +77,7 @@ export function StoryReading({
       <p className="flex min-h-5 items-center gap-2 text-sm">
         {result && knownShare ? (
           <span>
-            {knownShare.pct}% of words known · {result.unknownSurfaces.length} new words{' '}
+            {knownShare.pct}% of words known · {newWords.length} new words{' '}
             <span className="text-muted-foreground">(target {story.targetKnownPct}%)</span>
           </span>
         ) : (
@@ -85,9 +88,9 @@ export function StoryReading({
         )}
       </p>
 
-      {story.newWords.length > 0 && (
+      {newWords.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="New words">
-          {story.newWords.map((w) => (
+          {newWords.map((w) => (
             <li
               key={w.word}
               className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs"

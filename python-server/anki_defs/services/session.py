@@ -68,11 +68,11 @@ def _init_tables(db: sqlite3.Connection) -> None:
             PRIMARY KEY (word, deck)
         );
 
-        CREATE TABLE IF NOT EXISTS lemma_cache (
+        CREATE TABLE IF NOT EXISTS language_lemmas (
+            language TEXT NOT NULL,
             surface TEXT NOT NULL,
             lemma TEXT NOT NULL,
-            deck TEXT NOT NULL,
-            PRIMARY KEY (surface, deck)
+            PRIMARY KEY (language, surface)
         );
 
         CREATE TABLE IF NOT EXISTS usage_log (
@@ -525,32 +525,51 @@ def replace_deck_cache(deck: str, words: set[str]) -> None:
 
 
 # --- Lemma cache persistence ---
-# Maps surface forms (as seen in Anki) to their dictionary lemma.
-# Lets comprehensibility hit known words even when the cached entry is
-# an inflected form and the lookup is by lemma (or vice versa).
+# Maps a surface form to its dictionary lemma, per language (not per deck): what a surface
+# lemmatizes to does not depend on the deck it is read in. Every paid lemmatize call writes
+# here and every lemmatize path reads here first (see lemma_index).
 
 def load_lemma_cache() -> dict[str, dict[str, str]]:
-    """Load the persisted surface→lemma map, grouped by deck."""
+    """Load the persisted surface→lemma map, grouped by language code."""
     db = _get_db()
-    rows = db.execute("SELECT surface, lemma, deck FROM lemma_cache").fetchall()
+    rows = db.execute("SELECT language, surface, lemma FROM language_lemmas").fetchall()
     cache: dict[str, dict[str, str]] = {}
     for row in rows:
-        deck = row["deck"]
-        if deck not in cache:
-            cache[deck] = {}
-        cache[deck][row["surface"]] = row["lemma"]
+        cache.setdefault(row["language"], {})[row["surface"]] = row["lemma"]
     return cache
 
 
-def add_lemmas_to_db_cache(deck: str, mapping: dict[str, str]) -> None:
-    """Insert or replace surface→lemma pairs for a deck."""
+def add_lemmas_to_db_cache(language: str, mapping: dict[str, str]) -> None:
+    """Insert or replace surface→lemma pairs for a language."""
     if not mapping:
         return
     db = _get_db()
     db.executemany(
-        "INSERT OR REPLACE INTO lemma_cache (surface, lemma, deck) VALUES (?, ?, ?)",
-        [(s, lem, deck) for s, lem in mapping.items()],
+        "INSERT OR REPLACE INTO language_lemmas (language, surface, lemma) VALUES (?, ?, ?)",
+        [(language, s, lem) for s, lem in mapping.items()],
     )
+    db.commit()
+
+
+def take_legacy_deck_lemmas() -> list[tuple[str, str, str]]:
+    """``(deck, surface, lemma)`` rows of the old per-deck ``lemma_cache`` table, if it exists.
+
+    One-shot: ``lemma_index`` converts them to per-language rows, then calls
+    :func:`drop_legacy_deck_lemmas`.
+    """
+    db = _get_db()
+    exists = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lemma_cache'"
+    ).fetchone()
+    if not exists:
+        return []
+    rows = db.execute("SELECT deck, surface, lemma FROM lemma_cache").fetchall()
+    return [(r["deck"], r["surface"], r["lemma"]) for r in rows]
+
+
+def drop_legacy_deck_lemmas() -> None:
+    db = _get_db()
+    db.execute("DROP TABLE IF EXISTS lemma_cache")
     db.commit()
 
 

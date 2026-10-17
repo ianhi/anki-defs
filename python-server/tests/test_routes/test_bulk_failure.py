@@ -51,5 +51,5 @@ def test_unparseable_lemmatization_persists_no_identity_map(
     )
     new = lemma_index.lemmatize_new_surfaces("D", {"a", "b"}, None)
     assert new == {} and persisted == []
-    assert lemma_index.lemma_values("D") == set()
+    assert lemma_index.lemmas_of("bn-IN", ["a", "b"]) == set()
     assert lemma_index.is_degraded("D")

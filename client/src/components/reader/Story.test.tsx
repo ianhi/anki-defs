@@ -166,6 +166,47 @@ describe('story generation', () => {
   });
 });
 
+describe('story new words', () => {
+  function Reading({ withResult }: { withResult: boolean }) {
+    const generator = useStoryGenerator();
+    return (
+      <StoryReading
+        story={makeStory(1)}
+        language="bn-IN"
+        generator={generator}
+        result={
+          withResult
+            ? {
+                passage: 'p',
+                deck: 'D',
+                total: 10,
+                knownCount: 9,
+                unknownSurfaces: ['bazaare'],
+                newWords: [{ word: 'bazaar', gloss: 'bazaar (shop)' }],
+              }
+            : null
+        }
+        knownShare={withResult ? { pct: 90, knownTokens: 9, totalTokens: 10 } : null}
+        isChecking={false}
+      />
+    );
+  }
+
+  it('the count and the chips both come from the check result, not the model list', () => {
+    render(<Reading withResult />, { wrapper: QueryWrapper });
+
+    expect(screen.getByText(/90% of words known · 1 new words/)).toBeTruthy();
+    expect(screen.getByText('bazaar')).toBeTruthy();
+    expect(screen.queryByText('haat')).toBeNull(); // the story's saved list is superseded
+  });
+
+  it('shows the code-decided list saved with the story until the check lands', () => {
+    render(<Reading withResult={false} />, { wrapper: QueryWrapper });
+
+    expect(screen.getByText('haat')).toBeTruthy();
+  });
+});
+
 describe('story audio', () => {
   const seed = (n: number) => {
     useReaderStore.getState().loadStory(makeStory(n));

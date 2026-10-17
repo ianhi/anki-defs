@@ -18,13 +18,44 @@ KNOWN_QUERY_SUFFIX = "-is:new"  # a card has left the new queue (learning, revie
 RECENT_QUERY_SUFFIX = "rated:7"  # reviewed in the last 7 days
 
 SENTENCE_FORM_MIN_NOTES = 2  # a form must appear in this many distinct notes to count as known
-SENTENCE_FORM_SAMPLE_CAP = 150  # most frequent sentence forms shown to the story model
+
+# A field whose name contains one of these holds a gloss, definition, translation or other
+# meta text, not target-language text the learner studied. Words that only appear there (a
+# Bangla definition of another word) are not known. Matched case-insensitively on the name.
+_DEFINITION_FIELD_MARKERS = (
+    "def",  # Definition, NativeDefinition, bangla-def, AnswerDef
+    "eng",  # english, Eng_trans, English Example
+    "trans",  # Translation, ExampleTranslation, Transliteration
+    "explan",
+    "disambig",
+    "note",
+    "analysis",
+    "distractor",
+    "meaning",
+    "gloss",
+    "back",
+)
 
 _CLOZE = re.compile(r"\{\{c\d+::(.*?)(?:::.*?)?\}\}", re.DOTALL)
 _SOUND = re.compile(r"\[sound:[^\]]*\]")
 _TAG = re.compile(r"<[^>]*>")
 # Joiners keep Bangla/Persian words whole; they are format characters, not letters.
 _JOINERS = "\u200c\u200d"
+
+
+def normalize_word(text: str) -> str:
+    """The comparison form of a word: Unicode NFC, case-folded, trimmed.
+
+    Bangla ড় can be stored as U+09DC or as U+09A1 U+09BC (likewise য় and ঢ়); NFC maps both
+    to one spelling. Every known/new comparison and every lemma-cache key goes through this.
+    """
+    return unicodedata.normalize("NFC", text).strip().casefold()
+
+
+def is_definition_field(name: str) -> bool:
+    """True when the field named ``name`` holds definitions or translations, not studied text."""
+    lowered = name.casefold()
+    return any(marker in lowered for marker in _DEFINITION_FIELD_MARKERS)
 
 
 def get_root_deck(deck_name: str) -> str:
@@ -95,7 +126,7 @@ class KnownWords(NamedTuple):
     """What the deck's studied notes teach: headwords, plus words seen only in sentences."""
 
     headwords: list[str]  # recently reviewed first, deduplicated
-    forms: list[str]  # sentence forms not already headwords, most frequent first
+    forms: list[str]  # studied sentence forms not already headwords, most frequent first
 
 
 def _field_text(value: str) -> str:
@@ -106,7 +137,7 @@ def _field_text(value: str) -> str:
 
 
 def tokenize(text: str) -> list[str]:
-    """Lowercased word tokens of ``text``.
+    """Normalized (NFC, lowercased) word tokens of ``text``.
 
     A token is a run of letters and combining marks (plus ZWJ/ZWNJ inside a word).
     Python's ``\\w`` does not match combining marks, so it would cut Bangla words at every
@@ -115,7 +146,7 @@ def tokenize(text: str) -> list[str]:
     """
     tokens: list[str] = []
     current: list[str] = []
-    for ch in text.lower():
+    for ch in unicodedata.normalize("NFC", text).lower():
         if unicodedata.category(ch)[0] in ("L", "M") or (current and ch in _JOINERS):
             current.append(ch)
         elif current:
@@ -133,8 +164,10 @@ def sentence_forms(
 ) -> list[str]:
     """Surface forms in the text of at least ``min_notes`` distinct notes, most frequent first.
 
-    Reads every field (the headword field too, so the headword "চারখানা বই" yields বই),
-    which finds words the learner has studied only inside phrases and sentences. Free; no AI.
+    Reads every field except definition and translation fields (``is_definition_field``);
+    the headword field counts, so the headword "চারখানা বই" yields বই. This finds words the
+    learner has studied only inside phrases and sentences, and not words that merely appear
+    in another word's definition. Pass studied notes only. Free; no AI.
     ``skip_ascii`` drops all-ASCII tokens: for a non-Latin-script deck they are English
     glosses, not target-language words. Ties sort alphabetically so the order is stable.
     """
@@ -143,7 +176,9 @@ def sentence_forms(
         if not note:
             continue
         seen: set[str] = set()
-        for field in note.get("fields", {}).values():
+        for name, field in note.get("fields", {}).items():
+            if is_definition_field(name):
+                continue
             value = field.get("value") if isinstance(field, dict) else None
             if value:
                 seen.update(tokenize(_field_text(value)))
@@ -162,9 +197,14 @@ def deck_skips_ascii(deck: str) -> bool:
 
 
 def known_vocabulary(notes: list[dict[str, Any] | None], deck: str) -> KnownWords:
-    """Headwords of ``notes`` plus their top sentence forms (capped), for the story prompt."""
+    """Headwords of the studied ``notes`` plus every sentence form not already a headword."""
     heads = ordered_unique_headwords(notes, get_root_deck(deck))
-    have = {h.casefold() for h in heads}
+    have = {normalize_word(h) for h in heads}
     forms = [f for f in sentence_forms(notes, skip_ascii=deck_skips_ascii(deck)) if f not in have]
-    forms = forms[:SENTENCE_FORM_SAMPLE_CAP]
     return KnownWords(heads, forms)
+
+
+def studied_words(known: KnownWords) -> frozenset[str]:
+    """Every studied word in comparison form: the headwords (as written) and the sentence forms."""
+    words = (normalize_word(_field_text(w)) for w in (*known.headwords, *known.forms))
+    return frozenset(w for w in words if w)

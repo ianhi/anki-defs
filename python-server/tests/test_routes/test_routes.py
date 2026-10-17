@@ -180,7 +180,9 @@ class TestComprehensibility:
 
         monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
         monkeypatch.setattr(
-            anki_connect.word_cache, "cached_words", lambda deck: {"বাজার", "যাওয়া"}
+            anki_connect.word_cache,
+            "studied_words",
+            lambda deck, force=False: frozenset({"বাজার", "যাওয়া"}),
         )
         called = {"ai": False}
 
@@ -209,7 +211,10 @@ class TestComprehensibility:
         from anki_defs.services import ai, anki_connect
 
         monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
-        monkeypatch.setattr(anki_connect.word_cache, "cached_words", lambda deck: {"বাজার"})
+        monkeypatch.setattr(anki_connect.word_cache, "cached_words", lambda deck: set())
+        monkeypatch.setattr(
+            anki_connect.word_cache, "studied_words", lambda deck, force=False: frozenset({"বাজার"})
+        )
 
         def fake_json(system, user, **_kw):
             return {
@@ -231,8 +236,9 @@ class TestComprehensibility:
         assert resp.status_code == 200
         events = _parse_sse_events(resp.body)
         cache = next(e for e in events if e["type"] == "cache_check")
-        assert cache["data"]["cacheKnown"] == 0
-        assert cache["data"]["needingAi"] == 2
+        # বাজারে = studied বাজার + the suffix ে: known by code, so only যাচ্ছি goes to the AI.
+        assert cache["data"]["cacheKnown"] == 1
+        assert cache["data"]["needingAi"] == 1
         done = next(e for e in events if e["type"] == "done")
         assert done["data"]["total"] == 2
         assert done["data"]["knownCount"] == 1
@@ -273,7 +279,7 @@ class TestLemmaIndex:
         new = lemma_index.lemmatize_new_surfaces("Bangla", {"a", "b"}, None)
         assert new == {"a": "a_l", "b": "b_l"}
         assert captured_persisted == [{"a": "a_l", "b": "b_l"}]
-        assert lemma_index.lemma_values("Bangla") == {"a_l", "b_l"}
+        assert lemma_index.lemmas_of("bn-IN", ["a", "b"]) == {"a_l", "b_l"}
         assert not lemma_index.is_degraded("Bangla")
 
         # Second pass: only 'c' is new; 'a' is skipped.

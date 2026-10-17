@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Story } from 'shared';
+import type { Story, StoryNewWord } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
 /** Which Reader screen is showing while not reading: the home (three options) or one option. */
@@ -21,6 +21,8 @@ export interface ComprehensibilityCache {
   total: number;
   knownCount: number;
   unknownSurfaces: string[];
+  /** The new words by dictionary form, glossed; the header count and chips read this. */
+  newWords: StoryNewWord[];
 }
 
 interface ReaderPersistedState {
@@ -146,6 +148,19 @@ export const useReaderStore = create<ReaderStore>()(
     }),
     {
       name: READER_STORAGE_KEY,
+      // v1: the cached check gained `newWords`. A v0 cache gets them from its surfaces, free.
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as ReaderPersistedState;
+        if (version < 1 && state.comprehensibilityCache) {
+          const { unknownSurfaces } = state.comprehensibilityCache;
+          state.comprehensibilityCache.newWords = unknownSurfaces.map((word) => ({
+            word,
+            gloss: '',
+          }));
+        }
+        return state;
+      },
       partialize: (state): ReaderPersistedState => ({
         passage: state.passage,
         isReading: state.isReading,

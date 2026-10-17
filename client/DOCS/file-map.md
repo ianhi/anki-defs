@@ -17,7 +17,7 @@
 - `reader/` -- Reader pieces (same folder style as `settings/`, `pdf/`):
   - `readerStore.ts` -- persisted `useReaderStore` (passage, `view` (`home|paste|photo|story`, the not-reading sub-view; Back from a sub-view or the reading view returns to `home`, only home Back calls `onBack`), `loadTranscription`, mode, caches, `failedAttempts`, `currentStory` + `loadStory`; any manual `setPassage` clears `currentStory`), attempt-key builders, failed-run messages.
   - `useReaderTranslation.ts` -- paid auto-run translation effect with its brakes (`translationAttemptRef`, persisted marker, deferred `setTimeout(0)` start); returns mode, aligned translations, notice, retry.
-  - `useComprehensibility.ts` -- paid auto-run deck-knowledge check (`comprehensibilityAttemptRef`, persisted marker, `useStreamingFetch`); never auto-confirms an index build.
+  - `useComprehensibility.ts` -- paid auto-run deck-knowledge check (`comprehensibilityAttemptRef`, persisted marker, `useStreamingFetch`); never auto-confirms an index build. Sends the story's `glosses` (read through a ref, not a dependency) and caches the reply's `newWords`. The result is the server's code-decided known/new (studied cards only, suffix rules, lemma cache). `readerStore` persists at version 1 (v0 caches get `newWords` from their surfaces).
   - `useReaderLookup.ts` -- tap-to-define streaming, per-passage result cache, history, abort on new tap/close/unmount.
   - `ReaderPanel.tsx` -- definition side panel / bottom sheet (always mounted, no layout shift).
   - `SentenceView.tsx` -- tokens, sentence prose, inline/parallel translation view.
@@ -27,7 +27,7 @@
   - `PhotoPassage.tsx` -- "Photo of a page" sub-view: pick/take photo (`compressImage`), fixed-height preview, `Read this page` is the only trigger of `readerApi.transcribe` (1 AI call, no retry).
   - `StoryPanel.tsx` -- graded-reader "Write me a story" form (length 80/150/300, CEFR level chips A1-C2 with a reserved descriptor line (default `settings.storyLevel`), known-% chips, topic, must-use words); fixed layout, one button, "1 AI call".
   - `useStoryGenerator.ts` -- one `POST /api/reader/story` per `generate()` call (button-only, re-entry guard, no retry, aborts on unmount); `story` event -> `readerStore.loadStory`. Shared by the panel and Try again.
-  - `StoryReading.tsx` -- reading-view header for a generated story: title, "N% known, M new words" (from the comprehensibility result), glossed new words, per-paragraph `SpeakButton`s, Play all / Stop, Try again.
+  - `StoryReading.tsx` -- reading-view header for a generated story: title, "N% known, M new words" and the glossed new-word chips (both from the comprehensibility result's `newWords`; until it lands, the code-decided list saved with the story), per-paragraph `SpeakButton`s, Play all / Stop, Try again.
   - `useStoryAudio.ts` -- Play all: one `/api/tts/speak` per paragraph in sequence (`speakClip`), `window.confirm` above `CONFIRM_ABOVE_CALLS` paragraphs, stops on first error / breaker trip / Stop / unmount.
   - `StoryLibrary.tsx` -- saved stories (React Query GET, no polling; fixed-height list; open / delete with confirm).
   - `testUtils.tsx` -- `QueryWrapper` for Reader tests (the library uses React Query).

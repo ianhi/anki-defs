@@ -55,6 +55,7 @@ def tripped_client(monkeypatch: pytest.MonkeyPatch) -> TestApp:
     # Comprehensibility reads the Anki word cache over HTTP; keep it offline.
     monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
     monkeypatch.setattr(anki_connect.word_cache, "cached_words", lambda *a, **k: set())
+    monkeypatch.setattr(anki_connect.word_cache, "studied_words", lambda *a, **k: frozenset())
     monkeypatch.setattr(anki_connect.word_cache, "is_index_degraded", lambda *a, **k: False)
     monkeypatch.setattr(anki_connect, "check_migrations_for_deck", lambda *a, **k: [])
 

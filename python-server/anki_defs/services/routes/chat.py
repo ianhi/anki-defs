@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction, language_resolver, prompt_builder
+from .. import ai, card_extraction, language_resolver, lemma_index, prompt_builder
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -130,7 +130,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             settings = get_settings()
             target_deck = rq_deck or settings["defaultDeck"]
             language = language_resolver.get_language_for_deck(target_deck)
-            lemmas, usage = ai.lemmatize_batch(forms, language)
+            lemmas, usage = lemma_index.lemmatize(forms, language)
             return {"lemmas": lemmas, "usage": usage}
         except httpx.HTTPError as e:
             log.error("lemmatize_batch HTTP error: %s", e)

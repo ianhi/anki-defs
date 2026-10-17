@@ -9,7 +9,7 @@ import pytest
 from bottle import Bottle
 from webtest import TestApp
 
-from anki_defs.services import ai, ai_circuit, gateway, tts
+from anki_defs.services import ai, ai_circuit, gateway, graded_story, tts
 from anki_defs.services.headwords import KnownWords
 from anki_defs.services.routes import common, settings, story
 
@@ -217,10 +217,40 @@ def test_unknown_story_level_setting_falls_back_to_a2() -> None:
     assert client.put_json("/api/settings", {"storyLevel": "Z9"}).json["storyLevel"] == "A2"
 
 
+def test_code_decides_the_new_words_and_the_model_only_glosses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reply = {
+        "title": "t",
+        "titleTranslation": "t",
+        "paragraphs": ["Era una tarde muy tranquila en el pueblo."],
+        # The model claims a studied word is new, and forgets one that is.
+        "newWords": [{"word": "tranquila", "gloss": "calm"}, {"word": "era", "gloss": "was"}],
+    }
+    monkeypatch.setattr(ai, "get_json_completion", _Calls(json.dumps(reply)))
+    studied = KNOWN + ["era", "una", "tarde", "muy", "en", "el"]
+
+    saved = _events(_client(studied).post_json("/api/reader/story", VALID))[0]["data"]
+
+    assert saved["newWords"] == [
+        {"word": "tranquila", "gloss": "calm"},
+        {"word": "pueblo", "gloss": ""},
+    ]
+
+
+def test_prompt_lists_every_studied_word_sorted_before_the_request() -> None:
+    known = KnownWords(["zeta", "alfa", "Beta"], ["alfa", "gamma"])
+    words = graded_story.prompt_words(known)
+    _, user = ai.prompt_builder.get_graded_story_prompt(words, 150, 90, "A2", topic="mercado")
+
+    assert words == ["alfa", "Beta", "gamma", "zeta"]  # all of them, deduplicated, sorted
+    assert user.index("alfa, Beta, gamma, zeta") < user.index("mercado")
+
+
 def test_level_descriptor_reaches_the_prompt() -> None:
     system, user = ai.prompt_builder.get_graded_story_prompt(["a"], 150, 90, "C1")
 
-    assert "C1 (advanced)" in system and "CEFR level: C1" in user
+    assert "C1 (advanced)" in user and "CEFR level: C1" in user
     assert "{{" not in system
 
 

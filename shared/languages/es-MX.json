@@ -5,6 +5,8 @@
   "ttsLocale": "es-US",
   "ttsSample": "Hola, ¿cómo estás hoy?",
   "script": "latin",
+  "knownSuffixes": [],
+  "derivedSuffixes": [],
 
   "preamble": "You are a Mexican Spanish language expert helping a learner build Anki flashcards. Target the standard educated Mexico City (chilango) register unless the input clearly signals otherwise. Always prefer Latin American / Mexican forms over Castilian (Peninsular) forms.",
 

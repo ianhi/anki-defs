@@ -188,12 +188,21 @@ WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_servic
   builders, plus `tokenize`/`sentence_forms`/`known_vocabulary` (words known from studied
   sentences: in 2+ notes, free). Never re-copy it into an engine. Sentence forms are known but
   never fed to the paid deck lemma index (headwords only).
-- `services/graded_story.py` + `routes/story.py` — graded reader: sampling, output validation,
+- `services/known_check.py` — the one definition of "known": studied set + language
+  `knownSuffixes`/`derivedSuffixes` + the lemma cache (`Matcher`, `classify`, `new_words`). The story route and the
+  comprehensibility route both use it; never re-implement known/new elsewhere.
+- `services/lemma_index.py` — the persisted surface→lemma cache **per language**
+  (`language_lemmas`). Every paid lemmatize goes through `lemma_index.lemmatize` (cache first);
+  never call `ai.lemmatize_batch` directly from a route.
+- `services/graded_story.py` + `routes/story.py` — graded reader: the full sorted studied list for the
+  prompt (`prompt_words`), code-decided new words, output validation,
   paragraph splitting (each fits one TTS clip), story library, CEFR level; known words come from
   the top-level deck. 1 paid call (+ ≤1 heal) per tap. `POST /api/reader/transcribe`: page
   photo → Reader text, 1 vision call per tap.
-- `services/word_cache.py` — per-deck known-word cache (`WordCache`, one instance per engine). Only `refresh_for` (the comprehensibility route) may start the paid
-  lemma-index build; the status poll's `refresh()` is free.
+- `services/word_cache.py` — per-deck word cache (`WordCache`, one instance per engine): the
+  whole-deck set for duplicate detection (`cached_words`) and, separately, the studied set
+  (`studied_words`, what the Reader treats as known). Only `refresh_for` (the comprehensibility
+  route) may start the paid deck lemma-index build; the status poll's `refresh()` is free.
 - `services/providers/openrouter.py` — the only AI transport (text, JSON, vision):
   `build_payload()`, `parse_response()`.
 - `services/models.py` — loads the model registry `shared/data/models.json` (capabilities,

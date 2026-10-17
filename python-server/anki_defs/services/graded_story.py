@@ -1,4 +1,4 @@
-"""Graded-reader helpers: sample known words, validate the model's story, fit TTS clips.
+"""Graded-reader helpers: the model's word list, the code-decided new words, TTS clips.
 
 Pure functions (no network, no paid calls); ``routes/story.py`` orchestrates them around
 the single ``ai.generate_graded_story`` call.
@@ -6,41 +6,70 @@ the single ``ai.generate_graded_story`` call.
 
 from __future__ import annotations
 
-import random
 import re
+import unicodedata
 from typing import Any
 
-from .headwords import KnownWords
+from . import lemma_index
+from .headwords import KnownWords, normalize_word, tokenize
+from .known_check import Matcher, classify, new_words
 from .tts import MAX_SPEAK_CHARS
 
 STORY_LENGTHS = (80, 150, 300)
 MIN_KNOWN_WORDS = 30  # a deck with fewer known words cannot support a graded story
-SAMPLE_SIZE = 450  # known headwords sent to the model (300-600 is the working range)
-RECENT_SHARE = 150  # of those, up to this many come from the head (recently reviewed first)
+# Hard cap on the studied words in one prompt. Ian's deck is ~2,650 headwords plus forms
+# (about 10-12k input tokens); 4,000 words is ~1.5x that, about 16k tokens, so one call stays
+# at roughly half a cent of input even for a much larger deck.
+MAX_PROMPT_WORDS = 4000
 MAX_PARAGRAPHS = 40
-MAX_NEW_WORDS = 60
+MAX_NEW_WORDS = 200  # a safety bound on the code-computed list, not a target
 
 # Sentence ends in Latin, Bangla/Devanagari danda, ellipsis; closing quotes stay attached.
 _SENTENCE_END = re.compile(r"(?<=[.!?…।॥؟])[\"'”’)\]]*\s+")
 
 
-def sample_known_words(known: KnownWords, rng: random.Random | None = None) -> list[str]:
-    """Pick the words shown to the model: the recent head first, then a random fill of
-    headwords, then the sentence forms (pronouns, particles), all of them.
+def prompt_words(known: KnownWords) -> list[str]:
+    """The studied words shown to the model: all of them, deduplicated and sorted.
 
-    Headwords arrive recently-reviewed first (``AnkiBackend.known_words``). At most
-    ``SAMPLE_SIZE`` headwords are returned (a smaller list whole), then the capped
-    ``forms`` (most frequent first).
+    The sort makes the prompt identical for the same deck state, so the provider's implicit
+    prefix cache can hit when the user taps "Try again". At most ``MAX_PROMPT_WORDS``: when
+    the deck is larger, the most recently studied headwords are kept (``known`` arrives
+    recent-first, headwords before sentence forms), then the result is sorted.
     """
-    words = known.headwords
-    if len(words) <= SAMPLE_SIZE:
-        sample = list(words)
-    else:
-        rng = rng or random.Random()
-        head = words[:RECENT_SHARE]
-        rest = words[RECENT_SHARE:]
-        sample = head + rng.sample(rest, SAMPLE_SIZE - len(head))
-    return sample + known.forms
+    seen: set[str] = set()
+    kept: list[str] = []
+    for word in (*known.headwords, *known.forms):
+        text = unicodedata.normalize("NFC", word.strip())
+        key = normalize_word(text)
+        if key and key not in seen:
+            seen.add(key)
+            kept.append(text)
+        if len(kept) >= MAX_PROMPT_WORDS:
+            break
+    return sorted(kept, key=normalize_word)
+
+
+def code_new_words(
+    paragraphs: list[str],
+    matcher: Matcher,
+    language_code: str,
+    glosses: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """The story's new words as decided by code, glossed from the model's list. Free.
+
+    Each unique token is checked against the studied set, the language's suffix rules and
+    the lemma cache. A token with no cached dictionary form cannot be resolved without a
+    paid lemmatize, so it counts as new here; the Reader's comprehensibility check resolves
+    it. ``glosses`` is the model's ``[{word, gloss}]`` and supplies glosses only.
+    """
+    seen: dict[str, str] = {}
+    for paragraph in paragraphs:
+        for token in tokenize(paragraph):
+            seen.setdefault(token, token)
+    result = classify(seen, matcher, lambda s: lemma_index.cached_lemma(language_code, s))
+    new_surfaces = [t for t in seen if t in result.unknown or t in result.pending]
+    lemmas = {t: result.unknown.get(t, t) for t in new_surfaces}
+    return new_words(new_surfaces, lemmas, glosses)[:MAX_NEW_WORDS]
 
 
 def split_paragraph(text: str, cap: int = MAX_SPEAK_CHARS) -> list[str]:

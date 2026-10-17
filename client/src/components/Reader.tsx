@@ -69,6 +69,7 @@ export function Reader({ onBack }: ReaderProps) {
     defaultDeck: activeDeck,
     isReading,
     tokenized,
+    glosses: currentStory?.newWords,
   });
   const lookup = useReaderLookup({ tokenized, passage, language, defaultDeck: activeDeck });
 
