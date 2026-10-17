@@ -10,7 +10,7 @@ import pytest
 from bottle import Bottle
 from webtest import TestApp
 
-from anki_defs.services import ai, tts, tts_providers
+from anki_defs.services import language_resolver, tts, tts_providers
 from anki_defs.services.routes import common
 from anki_defs.services.routes import settings as settings_routes
 from anki_defs.services.tts_providers import TtsProvider, TtsProviderId
@@ -58,7 +58,7 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeProvider:
     provider = FakeProvider()
     monkeypatch.setattr(tts_providers, "PROVIDERS_BY_ID", {"fake": provider})
     monkeypatch.setattr(settings_routes, "get_settings", lambda: SETTINGS)
-    monkeypatch.setattr(ai, "get_language_by_code", lambda code: {"code": "kmr"})
+    monkeypatch.setattr(language_resolver, "get_language_by_code", lambda code: {"code": "kmr"})
     monkeypatch.setattr(tts, "CONFIG_DIR", tmp_path / "cfg")
     return provider
 

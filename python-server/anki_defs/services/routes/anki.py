@@ -12,7 +12,7 @@ from urllib.parse import unquote
 import httpx
 from bottle import request, response
 
-from .. import ai
+from .. import ai, language_resolver
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
@@ -113,7 +113,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             if ct == "mcCloze":
                 try:
                     distractors = ai.generate_distractors(
-                        word, example, definition, ai.get_language_for_deck(deck)
+                        word, example, definition, language_resolver.get_language_for_deck(deck)
                     )
                 except httpx.HTTPError as e:
                     log.error("Error generating distractors: %s", e)
@@ -191,7 +191,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
     @app.get("/api/anki/languages")
     def get_languages() -> dict:
-        return {"languages": ai.get_available_languages()}
+        return {"languages": language_resolver.get_available_languages()}
 
     @app.get("/api/anki/health-check")
     def health_check() -> dict:
@@ -376,7 +376,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 unknown_surfaces: list[str] = []
                 usage: dict[str, Any] | None = None
                 if forms_needing_ai and not cancel.is_set():
-                    language = ai.get_language_for_deck(target_deck)
+                    language = language_resolver.get_language_for_deck(target_deck)
                     ai_lemmas, usage = ai.lemmatize_batch(
                         forms_needing_ai, language, cancel
                     )

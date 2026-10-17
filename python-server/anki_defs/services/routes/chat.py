@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction
+from .. import ai, card_extraction, language_resolver, prompt_builder
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -54,15 +54,15 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if cancel.is_set():
                     return
                 if os.environ.get("ANKI_DEFS_DEV"):
-                    ai.reload_prompts()
+                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or settings["defaultDeck"]
-                language = ai.get_language_for_deck(target_deck)
-                prompts = ai.get_system_prompts(
+                language = language_resolver.get_language_for_deck(target_deck)
+                prompts = prompt_builder.get_system_prompts(
                     settings.get("showTransliteration", False), language
                 )
 
-                selection = ai.select_prompt(
+                selection = prompt_builder.select_prompt(
                     prompts,
                     new_message,
                     highlighted_words=highlighted_words,
@@ -101,7 +101,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         try:
             target_deck = rq_deck or get_settings()["defaultDeck"]
             distractors = ai.generate_distractors(
-                word, sentence, definition, ai.get_language_for_deck(target_deck)
+                word, sentence, definition, language_resolver.get_language_for_deck(target_deck)
             )
             return {"distractors": distractors}
         except httpx.HTTPError as e:
@@ -129,7 +129,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         try:
             settings = get_settings()
             target_deck = rq_deck or settings["defaultDeck"]
-            language = ai.get_language_for_deck(target_deck)
+            language = language_resolver.get_language_for_deck(target_deck)
             lemmas, usage = ai.lemmatize_batch(forms, language)
             return {"lemmas": lemmas, "usage": usage}
         except httpx.HTTPError as e:
@@ -155,8 +155,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
         try:
             settings = get_settings()
             target_deck = rq_deck or settings["defaultDeck"]
-            language = ai.get_language_for_deck(target_deck)
-            prompt = ai.get_relemmatize_prompt(word, sentence, language)
+            language = language_resolver.get_language_for_deck(target_deck)
+            prompt = prompt_builder.get_relemmatize_prompt(word, sentence, language)
             resp = ai.get_text_completion(prompt, word, purpose="relemmatize")["text"]
 
             try:

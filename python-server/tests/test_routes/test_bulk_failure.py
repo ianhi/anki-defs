@@ -8,7 +8,7 @@ import pytest
 from bottle import Bottle
 from webtest import TestApp
 
-from anki_defs.services import ai, ai_circuit, lemma_index
+from anki_defs.services import ai, ai_circuit, language_resolver, lemma_index, prompt_builder
 from anki_defs.services.routes import common, photo
 
 
@@ -27,8 +27,8 @@ def test_photo_generate_stops_scheduling_chunks_after_a_worker_raises(
         raise RuntimeError("provider down")
 
     monkeypatch.setattr(ai, "get_json_completion", boom)
-    monkeypatch.setattr(ai, "get_language_for_deck", lambda d: {"code": "es"})
-    monkeypatch.setattr(ai, "build_photo_generate_prompt", lambda *a, **k: ("s", "u"))
+    monkeypatch.setattr(language_resolver, "get_language_for_deck", lambda d: {"code": "es"})
+    monkeypatch.setattr(prompt_builder, "build_photo_generate_prompt", lambda *a, **k: ("s", "u"))
     monkeypatch.setattr(photo, "get_settings", lambda: {"defaultDeck": "d"})
     app = Bottle()
     common.register(app, "web")

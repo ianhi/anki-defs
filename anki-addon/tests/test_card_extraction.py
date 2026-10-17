@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from anki_defs._services.ai import parse_json_response
+from anki_defs._services._utils import parse_json_response
 from anki_defs._services.card_extraction import (
     _note_to_card_content,
     apply_spelling_correction,

@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai
+from .. import ai, language_resolver, prompt_builder
 from .._utils import UsageAccumulator
 from ._helpers import format_http_error, parse_json_with_healing
 from ._limits import MAX_TRANSLATE_CHARS, too_large
@@ -44,10 +44,10 @@ def register(app: Any) -> None:
             response.status = 400
             return too_large("passage and sentences", total_chars, MAX_TRANSLATE_CHARS)
 
-        language = ai.get_language_by_code(language_code) if language_code else None
+        language = language_resolver.get_language_by_code(language_code) if language_code else None
 
         try:
-            system_prompt, user_message = ai.get_translate_passage_prompt(
+            system_prompt, user_message = prompt_builder.get_translate_passage_prompt(
                 sentences=sentences,
                 passage=passage or "\n".join(sentences),
                 language=language,

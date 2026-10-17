@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from anki_defs.services import ai, gateway, providers
+from anki_defs.services import ai, gateway, language_resolver, providers
 
 
 def _capture_vision_call(language: dict[str, Any] | None) -> tuple[str, str]:
@@ -32,7 +32,7 @@ def test_photo_extract_prompts_have_no_placeholders() -> None:
 
 
 def test_photo_extract_uses_supplied_language() -> None:
-    lang = ai.get_language_by_code("es-MX")
+    lang = language_resolver.get_language_by_code("es-MX")
     assert lang is not None
     system_prompt, _ = _capture_vision_call(lang)
     assert "{{" not in system_prompt

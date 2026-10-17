@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, tts, tts_providers
+from .. import ai, language_resolver, tts, tts_providers
 from .._utils import format_http_error
 from ..settings import (
     get_settings,
@@ -150,7 +150,7 @@ def register(app: Any) -> None:
         body = request.json or {}
         text = tts.spoken_text(str(body.get("text") or ""))
         seed = str(body.get("seedText") or "") or text
-        language = ai.get_language_by_code(str(body.get("language") or ""))
+        language = language_resolver.get_language_by_code(str(body.get("language") or ""))
         settings = get_settings()
         if not text or len(text) > tts.MAX_SPEAK_CHARS or language is None:
             response.status = 400
