@@ -148,3 +148,31 @@ class TestCreateCardCloze:
         assert note["modelName"] == "anki-defs-bn-IN-cloze"
         assert note["fields"]["Text"] == "আমি {{c1::বাজার}}ে যাচ্ছি"
         assert note["fields"]["English"] == "I am going to the market"
+
+
+class TestKnownWords:
+    def test_recent_first_deduped_headwords_from_studied_cards(self):
+        notes = {
+            1: {"fields": {"Word": {"value": "Perro"}}},
+            2: {"fields": {"Front": {"value": "gato"}}},
+            3: {"fields": {"Spanish": {"value": "casa"}}},  # field named after the root deck
+            4: {"fields": {"Word": {"value": "perro"}}},  # case-insensitive duplicate of 1
+            5: {"fields": {"Other": {"value": "ignored"}}},  # no headword field
+        }
+        queries: list[str] = []
+
+        def invoke(action: str, **params: Any) -> Any:
+            if action == "findNotes":
+                queries.append(params["query"])
+                return [3, 4] if "rated:7" in params["query"] else [1, 2, 3, 4, 5]
+            if action == "notesInfo":
+                return [notes[n] for n in params["notes"]]
+            raise AssertionError(action)
+
+        with patch.object(anki_connect, "_invoke", side_effect=invoke):
+            words = anki_connect.known_words("Spanish::Verbs")
+
+        assert words == ["casa", "perro", "gato"]
+        assert all("-is:new" in q for q in queries)
+        assert queries[0].endswith("rated:7")
+        assert '"deck:Spanish::Verbs::*"' in queries[0]

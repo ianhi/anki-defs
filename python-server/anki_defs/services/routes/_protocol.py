@@ -16,8 +16,8 @@ from ..note_types import CardType
 class WordCacheBackend(Protocol):
     """The per-deck word cache / lemma index behind the comprehensibility route.
 
-    Only python-server has one (``word_cache.WordCache``); the add-on passes ``None``
-    and that route answers 501.
+    Both engines own one (``word_cache.WordCache`` over their own notes fetcher). ``None``
+    (no cache) makes the comprehensibility route answer 501.
     """
 
     def refresh_for(
@@ -50,6 +50,13 @@ class AnkiBackend(Protocol):
     def search_word(
         self, word: str, deck_name: str
     ) -> dict[str, Any] | None: ...
+
+    def known_words(self, deck: str, recent_first: bool = True) -> list[str]:
+        """Headwords of notes in ``deck`` (and subdecks) with a card out of the new queue.
+
+        Deduplicated; recently reviewed first when ``recent_first``. Free (no AI).
+        """
+        ...
 
     def get_note(self, note_id: int) -> dict[str, Any] | None: ...
 
