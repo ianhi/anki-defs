@@ -59,6 +59,12 @@ interface ReaderPersistedState {
   translationCache: TranslationCache | null;
   showComprehensibility: boolean;
   comprehensibilityCache: ComprehensibilityCache | null;
+  /**
+   * Attempt keys of paid auto-runs that started and never produced a cached result
+   * (failed, aborted, or the page reloaded mid-request). Persisted so a reload cannot
+   * silently re-fire them: a marked key waits for an explicit Retry click.
+   */
+  failedAttempts: string[];
 }
 
 interface ReaderStore extends ReaderPersistedState {
@@ -68,8 +74,23 @@ interface ReaderStore extends ReaderPersistedState {
   setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
   setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
+  markAttemptStarted: (key: string) => void;
+  clearAttempt: (key: string) => void;
   reset: () => void;
 }
+
+const MAX_FAILED_ATTEMPTS = 8;
+
+// Same keys the per-mount brakes use: result + passage + deck/language.
+const translationAttemptKey = (language: string, passage: string) =>
+  `translate\u0000${language}\u0000${passage}`;
+const comprehensibilityAttemptKey = (deck: string, passage: string) =>
+  `comprehensibility\u0000${deck}\u0000${passage}`;
+
+const TRANSLATION_FAILED_MESSAGE =
+  'Translation did not finish last time. It will not run again until you retry.';
+const COMPREHENSIBILITY_FAILED_MESSAGE =
+  'The comprehension check did not finish last time. It will not run again until you retry.';
 
 const DEFAULT_TEST_PASSAGE =
   'চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ। চর্যার রচনার সঠিক সময়কাল নিয়ে ইতিহাস গবেষকদের মধ্যে মতবিরোধ আছে। বৌদ্ধ ধর্মের গূঢ় অর্থ সাংকেতিক রূপের আশ্রয়ে ব্যাখ্যার উদ্দেশ্যেই তাঁরা পদগুলি রচনা করেছিলেন। বাংলা সাধন সংগীতের শাখাটির সূত্রপাতও এই চর্যাপদ থেকেই হয়। এই বিবেচনায় এটি ধর্মগ্রন্থজাতীয় রচনা। একই সঙ্গে সমকালীন বাংলার সামাজিক ও প্রাকৃতিক চিত্রাবলি এই পদগুলিতে উজ্জ্বল। এর সাহিত্যগুণ আজও চিত্তাকর্ষক।';
@@ -83,13 +104,26 @@ const useReaderStore = create<ReaderStore>()(
       translationCache: null,
       showComprehensibility: false,
       comprehensibilityCache: null,
+      failedAttempts: [],
       setPassage: (passage) =>
-        set({ passage, translationCache: null, comprehensibilityCache: null }),
+        set({ passage, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
       setIsReading: (isReading) => set({ isReading }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
       setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
+      markAttemptStarted: (key) =>
+        set((s) => ({
+          failedAttempts: [...s.failedAttempts.filter((k) => k !== key), key].slice(
+            -MAX_FAILED_ATTEMPTS
+          ),
+        })),
+      clearAttempt: (key) =>
+        set((s) =>
+          s.failedAttempts.includes(key)
+            ? { failedAttempts: s.failedAttempts.filter((k) => k !== key) }
+            : s
+        ),
       reset: () =>
         set({
           passage: '',
@@ -98,6 +132,7 @@ const useReaderStore = create<ReaderStore>()(
           translationCache: null,
           showComprehensibility: false,
           comprehensibilityCache: null,
+          failedAttempts: [],
         }),
     }),
     {
@@ -109,6 +144,7 @@ const useReaderStore = create<ReaderStore>()(
         translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,
         comprehensibilityCache: state.comprehensibilityCache,
+        failedAttempts: state.failedAttempts,
       }),
     }
   )
@@ -145,6 +181,9 @@ export function Reader({ onBack }: ReaderProps) {
   const setShowComprehensibility = useReaderStore((s) => s.setShowComprehensibility);
   const comprehensibilityCache = useReaderStore((s) => s.comprehensibilityCache);
   const setComprehensibilityCache = useReaderStore((s) => s.setComprehensibilityCache);
+  const failedAttempts = useReaderStore((s) => s.failedAttempts);
+  const markAttemptStarted = useReaderStore((s) => s.markAttemptStarted);
+  const clearAttempt = useReaderStore((s) => s.clearAttempt);
 
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
@@ -224,6 +263,7 @@ export function Reader({ onBack }: ReaderProps) {
     if (translationMode === 'off') {
       // Re-enabling after a disable is a fresh, user-initiated attempt.
       translationAttemptRef.current = null;
+      clearAttempt(translationAttemptKey(language, passage));
       return;
     }
     if (translations !== null) return;
@@ -248,10 +288,13 @@ export function Reader({ onBack }: ReaderProps) {
     // One attempt per passage+language. A failed (or never-cached) run does NOT auto-retry;
     // the user re-triggers by toggling translation off/on. The start is deferred by a timer
     // so StrictMode's synchronous mount -> unmount -> mount sends one request.
-    const attemptKey = `${language}\u0000${passage}`;
+    // A key left in the store (failed, or the page reloaded mid-request) waits for a Retry click.
+    const attemptKey = translationAttemptKey(language, passage);
     if (translationAttemptRef.current === attemptKey) return;
+    if (failedAttempts.includes(attemptKey)) return;
     const timer = setTimeout(() => {
       translationAttemptRef.current = attemptKey;
+      markAttemptStarted(attemptKey);
       translateControllerRef.current?.abort();
       const controller = new AbortController();
       translateControllerRef.current = controller;
@@ -267,6 +310,7 @@ export function Reader({ onBack }: ReaderProps) {
             sentenceTexts,
             translations: result.translations,
           });
+          clearAttempt(attemptKey);
         })
         .catch((err) => {
           if (controller.signal.aborted) return;
@@ -290,6 +334,9 @@ export function Reader({ onBack }: ReaderProps) {
     passage,
     language,
     setTranslationCache,
+    failedAttempts,
+    markAttemptStarted,
+    clearAttempt,
   ]);
 
   const comprehensibility = useMemo(() => {
@@ -338,6 +385,7 @@ export function Reader({ onBack }: ReaderProps) {
                 setPendingIndexCalls(pendingIndexBuildCalls(event.data.indexBuildCalls));
                 break;
               case 'done':
+                clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
                 setComprehensibilityCache({
                   passage,
                   deck: defaultDeck,
@@ -375,6 +423,7 @@ export function Reader({ onBack }: ReaderProps) {
       setComprehensibilityCache,
       runComprehensibility,
       refreshCircuit,
+      clearAttempt,
     ]
   );
 
@@ -382,6 +431,7 @@ export function Reader({ onBack }: ReaderProps) {
     if (!showComprehensibility) {
       // Re-enabling after a disable is a fresh, user-initiated attempt.
       comprehensibilityAttemptRef.current = null;
+      clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
       return;
     }
     if (comprehensibility !== null) return;
@@ -395,9 +445,12 @@ export function Reader({ onBack }: ReaderProps) {
     // One attempt per passage+deck. An error does NOT auto-retry — the user
     // re-triggers by toggling off/on. This is the brake the original loop
     // lacked; the circuit breaker is the server-side backstop.
-    const attemptKey = `${defaultDeck} ${passage}`;
+    const attemptKey = comprehensibilityAttemptKey(defaultDeck, passage);
     if (comprehensibilityAttemptRef.current === attemptKey) return;
+    // Persisted marker: failed, or the page reloaded mid-request. Only Retry re-runs it.
+    if (failedAttempts.includes(attemptKey)) return;
     comprehensibilityAttemptRef.current = attemptKey;
+    markAttemptStarted(attemptKey);
 
     startCheck(false);
   }, [
@@ -409,7 +462,29 @@ export function Reader({ onBack }: ReaderProps) {
     passage,
     defaultDeck,
     startCheck,
+    failedAttempts,
+    markAttemptStarted,
+    clearAttempt,
   ]);
+
+  // A marker left by an earlier mount (failed or interrupted run) shows in the same error
+  // box as a live error, with the same Retry button, so nothing shifts when it appears.
+  const translationNotice =
+    translationError ??
+    (translationMode !== 'off' &&
+    translations === null &&
+    !isTranslating &&
+    failedAttempts.includes(translationAttemptKey(language, passage))
+      ? TRANSLATION_FAILED_MESSAGE
+      : null);
+  const comprehensibilityNotice =
+    comprehensibilityError ??
+    (showComprehensibility &&
+    comprehensibility === null &&
+    !isCheckingComprehensibility &&
+    failedAttempts.includes(comprehensibilityAttemptKey(defaultDeck, passage))
+      ? COMPREHENSIBILITY_FAILED_MESSAGE
+      : null);
 
   const handleRead = () => {
     if (!passage.trim()) return;
@@ -681,15 +756,17 @@ export function Reader({ onBack }: ReaderProps) {
             </Button>
           </div>
           {mismatchWarning && <MismatchBanner message={mismatchWarning.message} />}
-          {translationError && (
+          {translationNotice && (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">
-              <p className="text-destructive">{translationError}</p>
+              <p className="text-destructive">{translationNotice}</p>
               <Button
                 variant="ghost"
                 size="sm"
                 className="mt-1"
                 onClick={() => {
                   setTranslationError(null);
+                  translationAttemptRef.current = null;
+                  clearAttempt(translationAttemptKey(language, passage));
                   setTranslationCache(null);
                 }}
               >
@@ -697,15 +774,17 @@ export function Reader({ onBack }: ReaderProps) {
               </Button>
             </div>
           )}
-          {comprehensibilityError && (
+          {comprehensibilityNotice && (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">
-              <p className="text-destructive">{comprehensibilityError}</p>
+              <p className="text-destructive">{comprehensibilityNotice}</p>
               <Button
                 variant="ghost"
                 size="sm"
                 className="mt-1"
                 onClick={() => {
                   setComprehensibilityError(null);
+                  comprehensibilityAttemptRef.current = null;
+                  clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
                   setComprehensibilityCache(null);
                 }}
               >
