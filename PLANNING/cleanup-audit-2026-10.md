@@ -6,15 +6,20 @@ rewrite also changes, so do them after it merges.
 
 ## High
 
-1. **Deduplicate the Anki engines\*.** These are near line-for-line copies between
-   `anki_connect.py` and `anki_service.py`:
-   - `check_template_versions`
-   - `ensure_language_models`
-   - `check_pending_migrations` / `check_migrations_for_deck`
-   - the `create_card` preamble
-   - (probably) `update_model_templates`
-
-   Fix: a shared `services/note_type_sync.py` with a small I/O adapter per engine. Size M–L.
+1. **Deduplicate the Anki engines** -- **done (2026-10-17), pending a real-Anki smoke test.**
+   The shared logic moved to `services/note_type_sync.py`: `ensure_language_models`,
+   `check_pending_migrations`, `check_migrations_for_deck`, `check_template_versions`,
+   `update_model_templates` and the `create_card` preamble (`prepare_card`: language, note type,
+   fields, best-effort TTS). Each engine implements a six-method `NoteTypeStore` Protocol
+   (`model_names`, `field_names`, `read_model`, `create_model`, `add_fields`,
+   `write_templates_and_css`) plus its own `_ensured_models` cache, and keeps only I/O. The add-on
+   calls the shared functions only from inside its `@main_thread` functions.
+   - One behaviour change: `update_model_templates` on an unknown model now raises `ValueError`
+     (HTTP 400) in both engines; the AnkiConnect engine used to surface a `RuntimeError` (500).
+   - Left alone because they genuinely differ: `create_note`/`addNote` (collection vs
+     AnkiConnect, add-on-only `fields_check`), search/get/delete, sync/status, word cache.
+   - Still needed: smoke test in real Anki (create a card of each note type; trigger a
+     template migration and a missing-field migration).
 
 2. **Dead add-on SSE module** -- **done (2026-10-17)**: `sse.py` and its test deleted.
 3. **Client paid-call effects** -- **done (2026-10-17)**.
