@@ -28,6 +28,23 @@ from .tts_providers import TtsProvider
 log = logging.getLogger(__name__)
 
 
+# Longest text one clip may carry (code points, after ``spoken_text``). Enforced inside
+# ``synthesize_cached`` / ``synthesize`` so every caller (chat preview, card creation)
+# gets it; the hourly character budget lives in ``ai_circuit``.
+MAX_SPEAK_CHARS = 500
+
+
+class TtsTextTooLong(ValueError):
+    """The text exceeds ``MAX_SPEAK_CHARS``; nothing was sent to the provider."""
+
+
+def _check_length(text: str) -> None:
+    if len(text) > MAX_SPEAK_CHARS:
+        raise TtsTextTooLong(
+            f"text is {len(text)} characters; the audio limit is {MAX_SPEAK_CHARS}"
+        )
+
+
 def language_entry(settings: dict[str, Any], code: str | None) -> dict[str, Any] | None:
     """The ``languages[]`` entry for *code* (exact code, then its base code), or ``None``."""
     if not code:
@@ -219,11 +236,13 @@ def synthesize_cached(
     """Return ``(filename, audio)``, synthesizing (paid, via the gateway) only on a cache miss.
 
     The filename is the card-media name from ``audio_filename``, so a clip
-    previewed in chat is reused byte-for-byte when the card is added. Callers
+    previewed in chat is reused byte-for-byte when the card is added. Text over
+    ``MAX_SPEAK_CHARS`` raises :class:`TtsTextTooLong` before any provider call. Callers
     asking for the same clip at once share one synthesis: the second waits on
     a per-filename lock, then finds the file. Failures write nothing and are
     never retried here, so a failed clip costs one gateway call per request.
     """
+    _check_length(text)
     filename = tts_providers.audio_filename(text, locale, provider_id, voice, provider.OUTPUT_EXT)
     path = cache_dir() / filename
     with _cache_lock:
@@ -282,6 +301,7 @@ def synthesize(
             f"No TTS provider configured for language {language_code!r}"
         )
     provider = _resolve_provider_id(pid)
+    _check_length(text)
     voice = pick_voice(settings, language_code or "", text)
     return gateway.synthesize_speech(provider, text, locale, settings, voice)
 
@@ -413,6 +433,9 @@ def make_audio_generator(
             return f"[sound:{filename}]"
         except AICircuitTripped:
             raise  # a tripped TTS breaker must surface, not become "no audio"
+        except TtsTextTooLong as exc:
+            log.warning("Skipping audio for %r: %s", text[:50], exc)
+            return None
         except Exception:  # noqa: BLE001 - best-effort; provider raises vary
             log.warning("TTS failed for %r", text[:50], exc_info=True)
             return None

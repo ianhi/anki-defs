@@ -32,6 +32,12 @@ from ._helpers import (
     sse_event,
     sse_stream,
 )
+from ._limits import (
+    MAX_PDF_EXTRACT_CHARS,
+    MAX_PDF_SCOUT_JSON_CHARS,
+    MAX_PDF_SCOUT_SECTIONS,
+    too_large,
+)
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
@@ -61,6 +67,13 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not sections:
             response.status = 400
             return {"error": "sections is required"}
+        if len(sections) > MAX_PDF_SCOUT_SECTIONS:
+            response.status = 400
+            return too_large("sections", len(sections), MAX_PDF_SCOUT_SECTIONS, "sections")
+        outline_chars = len(json.dumps(sections, ensure_ascii=False))
+        if outline_chars > MAX_PDF_SCOUT_JSON_CHARS:
+            response.status = 400
+            return too_large("sections", outline_chars, MAX_PDF_SCOUT_JSON_CHARS)
 
         if os.environ.get("ANKI_DEFS_DEV"):
             ai.reload_prompts()
@@ -169,6 +182,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             ])
 
         glossary_text = _join_supporting_text(supporting, ("glossary", "vocab"))
+        for what, text in (("primary text", primary_text), ("supporting text", glossary_text)):
+            if len(text) > MAX_PDF_EXTRACT_CHARS:
+                response.status = 400
+                msg = too_large(what, len(text), MAX_PDF_EXTRACT_CHARS)["error"]
+                return iter([sse_event({"type": "error", "data": msg})])
         planned = _planned_calls(content_type, primary_text, glossary_text)
         if body.get("estimateOnly") is True:
             # Count only: lets the client ask the user to confirm before any AI call.

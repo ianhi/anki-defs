@@ -267,3 +267,19 @@ def test_large_index_build_waits_for_confirmation_then_runs_in_a_plan(
     assert len(fake.calls) == 7
     assert lemma_index.pending_calls("BigDeck") == 0
     assert ai_circuit.status()["plan"]["used"] == 7  # type: ignore[index]
+
+
+def test_gateway_seeds_breaker_from_usage_log_and_manual_reset_is_not_undone(
+    fake: FakeProviders,
+) -> None:
+    for _ in range(ai_circuit.WINDOWS[-1].limit):
+        session.record_usage({"provider": "openrouter", "model": "m"}, 0.001)
+    ai_circuit.reset()  # a new process: breaker memory empty, usage_log still full
+    with pytest.raises(AICircuitTripped):
+        ai.get_json_completion("s", "u")
+    assert fake.calls == []
+    # Manual reset persists a marker, so pre-reset usage is not reseeded after a restart.
+    session.mark_breaker_reset()
+    ai_circuit.reset()
+    ai.get_json_completion("s", "u")
+    assert len(fake.calls) == 1

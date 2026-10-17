@@ -12,6 +12,7 @@ from bottle import request, response
 from .. import ai
 from .._utils import UsageAccumulator
 from ._helpers import format_http_error, parse_json_with_healing
+from ._limits import MAX_TRANSLATE_CHARS, too_large
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,11 @@ def register(app: Any) -> None:
             return {
                 "error": f"too many sentences (got {len(sentences)}, max {MAX_BATCH})"
             }
+
+        total_chars = len(passage) + sum(len(s) for s in sentences)
+        if total_chars > MAX_TRANSLATE_CHARS:
+            response.status = 400
+            return too_large("passage and sentences", total_chars, MAX_TRANSLATE_CHARS)
 
         language = ai.get_language_by_code(language_code) if language_code else None
 

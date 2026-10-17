@@ -34,18 +34,18 @@ A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ### Anki Routes (`/api/anki`)
 
-| Method | Endpoint               | Description                  |
-| ------ | ---------------------- | ---------------------------- |
-| GET    | `/decks`               | List all deck names          |
-| GET    | `/models`              | List all note types          |
-| GET    | `/models/:name/fields` | Get fields for a note type   |
-| POST   | `/search`              | Search notes by query        |
-| POST   | `/notes`               | Create a new note/card       |
-| GET    | `/notes/:id`           | Get note details             |
-| DELETE | `/notes/:id`           | Delete a note                |
-| POST   | `/sync`                | Trigger Anki sync            |
-| GET    | `/status`              | Check AnkiConnect connection |
-| GET    | `/languages`           | List available languages     |
+| Method | Endpoint               | Description                                                                                                     |
+| ------ | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| GET    | `/decks`               | List all deck names                                                                                             |
+| GET    | `/models`              | List all note types                                                                                             |
+| GET    | `/models/:name/fields` | Get fields for a note type                                                                                      |
+| POST   | `/search`              | Search notes by query                                                                                           |
+| POST   | `/notes`               | Create a new note/card                                                                                          |
+| GET    | `/notes/:id`           | Get note details                                                                                                |
+| DELETE | `/notes/:id`           | Delete a note                                                                                                   |
+| POST   | `/sync`                | Trigger Anki sync                                                                                               |
+| GET    | `/status`              | Check AnkiConnect connection (polled every 10 s; refreshes the word cache for free, **never** makes an AI call) |
+| GET    | `/languages`           | List available languages                                                                                        |
 
 `POST /api/anki/notes` takes a **domain payload**, not a pre-built field map.
 The server resolves the deck's language, ensures the matching auto-created
@@ -155,6 +155,10 @@ the language / bad body (client falls back to browser speech); 429 = breaker tri
 filename card creation stores in Anki's media, and `make_audio_generator` reads that
 cache first, so adding the card does not pay again. The cache is capped at 200 MB
 (oldest-used files evicted); concurrent requests for one clip share a single provider call.
+The 500-char cap (`tts.MAX_SPEAK_CHARS`) is enforced inside `tts.synthesize_cached`, so card
+creation obeys it too: an over-cap fragment is skipped with a log warning (no audio for that
+field, the card is still created). The TTS meter also has an hourly **character budget** that
+latches (see the circuit breaker below).
 
 `/check` query params:
 
@@ -246,7 +250,14 @@ dict carries `costEstimated: true`.
 The circuit breaker (`services/ai_circuit.py`) is called only by the gateway.
 It trips on three sliding windows — short
 (25/10s), medium (120/5min), long (400/hr, **latches** until reset) — and is
-env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`.
+env-tunable via `ANKI_DEFS_AI_<WINDOW>_LIMIT/_SECONDS`. The TTS meter has the same three
+windows with higher call limits plus a **character budget** of 100,000 chars/hr (latches;
+`ANKI_DEFS_TTS_CHARS_LIMIT`): `$4.00` divided by the most expensive `pricePerChar` in
+`shared/data/tts-models.json` (4e-5), so a runaway costs at most about $4 per hour. Its trip is a
+`circuit_open` notice with `window: "tts_chars"`. At the first paid call after startup the
+hourly windows are seeded from the last hour of `usage_log` (so a restart or add-on hot reload
+does not clear a latch; TTS characters are estimated from cost at the max price). A manual
+`POST /api/ai/circuit/reset` persists a marker so earlier usage is not reseeded.
 
 **Budgets, not walls.** Deliberate bulk work declares a _work plan_ (its call count) before
 starting. The breaker admits the whole plan against a separate allowance (default 300 calls per
@@ -266,7 +277,10 @@ reserved}`), `refusal` (the last refused plan's notice for two minutes, else `nu
 asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). `POST
 /api/anki/comprehensibility` skips a deck lemma-index build of more than 5 calls (deck marked
 degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
-(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it). `/api/usage/series`
+(the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).
+The deck index build runs only from this route (never from `/status`). A failed or partial build
+is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the request carries
+`confirmIndexBuild: true`; the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
 cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns
@@ -340,6 +354,25 @@ Returns `PhotoClozeExtractResponse`:
   "usage": { ... }
 }
 ```
+
+### Input limits (single-call AI routes)
+
+Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
+AI call. All constants live in `services/routes/_limits.py`.
+
+| Route                                          | Limit                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/chat/stream`                        | `newMessage` at most 20,000 characters                                  |
+| `POST /api/translate/passage`                  | `passage` + all `sentences` at most 40,000 characters                   |
+| `POST /api/anki/merge-templates`               | `current` and `proposed` each at most 50,000 characters                 |
+| `POST /api/photo/extract`, `/cloze-transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
+| `POST /api/photo/cloze-extract`                | `transcription` at most 20,000 characters                               |
+| `POST /api/pdf/scout`                          | at most 500 sections and 400,000 characters of section JSON             |
+| `POST /api/pdf/extract`                        | primary text and joined supporting text each at most 100,000 characters |
+
+`POST /api/photo/generate` stops starting new chunks as soon as one chunk's worker raises.
+`ai.lemmatize_batch` raises `ValueError` when the model's reply is unusable even after healing
+(it never returns an identity map), so the deck lemma index persists nothing for that chunk.
 
 ### AI transport and model capabilities
 

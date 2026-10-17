@@ -112,3 +112,13 @@ def test_explicit_voice_must_be_in_the_models_list(fake: FakeProvider, client: T
     ok = client.post_json("/api/tts/speak", good)
     assert ok.body == b"MP3"
     assert fake.calls == [("silav", "v2")]
+
+
+def test_over_cap_card_text_makes_no_tts_call_but_other_clips_still_work(
+    fake: FakeProvider,
+) -> None:
+    stored: dict[str, bytes] = {}
+    generate = tts.make_audio_generator("tr-TR", "kmr", SETTINGS, stored.__setitem__)
+    assert generate("silav") is not None
+    assert generate("x" * (tts.MAX_SPEAK_CHARS + 1)) is None  # skipped, card still creatable
+    assert [c[0] for c in fake.calls] == ["silav"]

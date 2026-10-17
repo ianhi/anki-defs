@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -43,6 +44,18 @@ _degraded: set[str] = set()
 # Decks whose build is waiting for the user to confirm its AI-call count
 # (more than ai_circuit.CONFIRM_ABOVE_CALLS); deck -> calls it is waiting on.
 _pending: dict[str, int] = {}
+
+
+# After a failed (or partial) build, the deck is not retried automatically for this long;
+# only an explicit user confirmation (``confirmed=True``) overrides it. Without it a
+# persistent provider error would re-spend up to ~5 calls on every word-cache refresh.
+FAILURE_BACKOFF_S = 30 * 60.0
+_failed_at: dict[str, float] = {}  # deck -> time.monotonic() of the last failed build
+
+
+def _in_backoff(deck: str) -> bool:
+    failed = _failed_at.get(deck)
+    return failed is not None and time.monotonic() - failed < FAILURE_BACKOFF_S
 
 
 def pending_calls(deck: str) -> int:
@@ -105,6 +118,10 @@ def lemmatize_new_surfaces(
         _degraded.add(deck)
         return {}
     _pending.pop(deck, None)
+    if not confirmed and _in_backoff(deck):
+        log.info("Lemma index for %s failed recently; not retrying until the backoff ends", deck)
+        _degraded.add(deck)
+        return {}
 
     try:
         with ai_circuit.work_plan(ai_circuit.padded(calls), f"Indexing deck {deck}") as plan:
@@ -113,6 +130,7 @@ def lemmatize_new_surfaces(
         raise
     except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
         log.warning("Lemma indexing failed for %s: %s", deck, e)
+        _failed_at[deck] = time.monotonic()
         _degraded.add(deck)
         return {}
 
@@ -123,8 +141,10 @@ def lemmatize_new_surfaces(
         existing.update(new_lemmas)
 
     if partial:
+        _failed_at[deck] = time.monotonic()
         _degraded.add(deck)
     else:
+        _failed_at.pop(deck, None)
         _degraded.discard(deck)
     return new_lemmas
 

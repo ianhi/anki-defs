@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from .no_network import _no_real_network  # noqa: F401  (autouse fixture)
+
 
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -16,6 +16,7 @@ from .. import ai
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
+from ._limits import MAX_TEMPLATE_CHARS, too_large
 from ._protocol import AnkiBackend
 from .chat import MAX_LEMMA_BATCH
 
@@ -241,6 +242,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not current or not proposed:
             response.status = 400
             return {"error": "current and proposed are required"}
+        for name, value in (("current", current), ("proposed", proposed)):
+            if not isinstance(value, str) or len(value) > MAX_TEMPLATE_CHARS:
+                response.status = 400
+                size = len(value) if isinstance(value, str) else 0
+                return too_large(name, size, MAX_TEMPLATE_CHARS)
 
         try:
             prompt = (

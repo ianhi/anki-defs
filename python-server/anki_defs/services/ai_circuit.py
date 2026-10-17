@@ -35,6 +35,7 @@ plan calls too: it is the absolute ceiling over everything.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -43,6 +44,8 @@ from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+
+from ..config import DATA_DIR
 
 log = logging.getLogger(__name__)
 
@@ -61,16 +64,23 @@ class AICircuitTripped(Exception):  # noqa: N818 - name is part of the contract
     """
 
     def __init__(
-        self, window: str, count: int, limit: int, seconds: float, retry_after: float
+        self,
+        window: str,
+        count: int,
+        limit: int,
+        seconds: float,
+        retry_after: float,
+        unit: str = "calls",
     ) -> None:
         self.window = window
+        self.unit = unit
         self.count = count
         self.limit = limit
         self.seconds = seconds
         self.retry_after = retry_after  # seconds until auto-reset; inf = latched
         when = "manual reset required" if retry_after == LATCH else f"retry in ~{int(retry_after)}s"
         super().__init__(
-            f"AI request blocked by circuit breaker: {count} calls in "
+            f"AI request blocked by circuit breaker: {count} {unit} in "
             f"{int(seconds)}s exceeded the {window} limit of {limit}. "
             f"A runaway loop is the likely cause ({when})."
         )
@@ -83,7 +93,8 @@ class AICircuitTripped(Exception):  # noqa: N818 - name is part of the contract
         hourly cap (needs intervention) versus a short cooldown (transient).
         """
         latched = self.retry_after == LATCH
-        rate = f"{self.count} AI requests in {int(self.seconds)} seconds"
+        what = "characters of speech" if self.unit == "characters" else "AI requests"
+        rate = f"{self.count} {what} in {int(self.seconds)} seconds"
         advice = [
             "Reload this page (or close the Reader tab) to clear any request "
             "that is stuck retrying.",
@@ -240,12 +251,35 @@ TTS_WINDOWS: tuple[Window, ...] = (
     _window("tts_long", seconds=3600, limit=2000, cooldown=LATCH),
 )
 
+# Character budget for TTS, alongside the call-count windows above. Clips are capped
+# per request (``tts.MAX_SPEAK_CHARS``), so call counts alone let a loop of max-length
+# clips spend 500 chars x 2000 calls = 1M chars per hour. The budget is sized in
+# DOLLARS at the registry's most expensive ``pricePerChar`` (currently 4e-5, so
+# $4.00 / 4e-5 = 100,000 chars per hour; ~1,600 typical 60-char clips), then
+# converted to characters. It latches like the other long windows.
+# Env: ANKI_DEFS_TTS_CHARS_LIMIT overrides the character count.
+TTS_CHAR_BUDGET_USD = 4.0
+TTS_CHAR_WINDOW_S = 3600.0
+
+
+def _max_tts_price_per_char() -> float:
+    with open(DATA_DIR / "tts-models.json", encoding="utf-8") as f:
+        return max(float(m["pricePerChar"]) for m in json.load(f)["models"])
+
+
+MAX_TTS_PRICE_PER_CHAR = _max_tts_price_per_char()
+TTS_CHAR_LIMIT = int(
+    os.environ.get("ANKI_DEFS_TTS_CHARS_LIMIT", TTS_CHAR_BUDGET_USD / MAX_TTS_PRICE_PER_CHAR)
+)
+
 
 class _Breaker:
     """Sliding-window state for one meter."""
 
-    def __init__(self, windows: tuple[Window, ...]) -> None:
+    def __init__(self, windows: tuple[Window, ...], char_limit: int | None = None) -> None:
         self.windows = windows
+        self.char_limit = char_limit  # hourly character budget (TTS only)
+        self.chars: deque[tuple[float, int]] = deque()  # (monotonic ts, characters)
         self.horizon = max(w.seconds for w in windows)
         self.lock = threading.Lock()
         self.calls: deque[float] = deque()  # monotonic timestamps of accepted (storm-metered) calls
@@ -261,6 +295,7 @@ class _Breaker:
         with self.lock:
             self.calls.clear()
             self.plan_calls.clear()
+            self.chars.clear()
             self.plans.clear()
             self.last_refusal = None
             self.refusal_until = 0.0
@@ -270,8 +305,51 @@ class _Breaker:
 
 _breakers: dict[str, _Breaker] = {
     "ai": _Breaker(WINDOWS),
-    "tts": _Breaker(TTS_WINDOWS),
+    "tts": _Breaker(TTS_WINDOWS, char_limit=TTS_CHAR_LIMIT),
 }
+
+# Set once the long windows were seeded from the persisted usage_log (see ``seed``).
+# ``reset()`` clears it; a re-seed after a manual reset only looks at rows newer than
+# the persisted reset marker, so a reset is never undone.
+_seeded = False
+_seed_lock = threading.Lock()
+
+
+def needs_seed() -> bool:
+    return not _seeded
+
+
+def seed(rows: list[tuple[str, float, float]], now: float | None = None) -> None:
+    """Seed the hourly windows from persisted usage so a restart keeps the latch.
+
+    ``rows`` are ``(meter, age_seconds, cost_usd)`` for paid calls in the last hour
+    (``session.usage_since``). Each counts toward its meter's long (ceiling) window
+    only; the storm windows are never seeded. TTS rows also seed the character budget
+    at ``cost / MAX_TTS_PRICE_PER_CHAR`` characters, the same dollar scale the budget
+    is sized in. Does not itself trip: the next call over a limit does.
+    """
+    global _seeded
+    with _seed_lock:  # two first calls racing after a restart must not double-count
+        if _seeded:
+            return
+        _seed(rows, _clock(now))
+        _seeded = True
+
+
+def _seed(rows: list[tuple[str, float, float]], t: float) -> None:
+    for meter, age, cost in rows:
+        b = _breakers.get(meter)
+        if b is None:
+            continue
+        with b.lock:
+            ts = t - age
+            b.plan_calls.append(ts)
+            if b.char_limit is not None:
+                b.chars.append((ts, round(cost / MAX_TTS_PRICE_PER_CHAR)))
+    for b in _breakers.values():
+        with b.lock:
+            b.plan_calls = deque(sorted(b.plan_calls))
+            b.chars = deque(sorted(b.chars))
 
 
 def _clock(now: float | None) -> float:
@@ -288,7 +366,7 @@ def _count(calls: deque[float], cutoff: float) -> int:
 
 
 def record_and_check(
-    now: float | None = None, meter: str = "ai", plan: Plan | None = None
+    now: float | None = None, meter: str = "ai", plan: Plan | None = None, units: int = 0
 ) -> None:
     """Account for one outbound paid call and trip if a window is exceeded.
 
@@ -299,7 +377,9 @@ def record_and_check(
     window set (``"ai"`` or ``"tts"``). ``plan`` attributes the call to a
     declared work plan: while the plan still has calls left it is checked
     against the longest (ceiling) window only; otherwise it is treated as an
-    ordinary call. The ``now`` argument is for tests; production passes nothing.
+    ordinary call. ``units`` is the call's size in characters (TTS only): the meter's
+    character budget latches when the hour's total would exceed it. The ``now``
+    argument is for tests; production passes nothing.
     """
     b = _breakers[meter]
 
@@ -351,6 +431,25 @@ def record_and_check(
                 )
                 raise b.last_trip
 
+        if b.char_limit is not None and units:
+            cutoff = t - TTS_CHAR_WINDOW_S
+            total = sum(n for ts, n in b.chars if ts >= cutoff) + units
+            if total > b.char_limit:
+                b.open_until = LATCH
+                b.last_trip = AICircuitTripped(
+                    "tts_chars", total, b.char_limit, TTS_CHAR_WINDOW_S, LATCH, unit="characters"
+                )
+                b.trip_total += 1
+                log.error(
+                    "TTS circuit breaker TRIPPED: character budget saw %d chars in %ds "
+                    "(limit %d). Blocking further calls (latched).",
+                    total,
+                    int(TTS_CHAR_WINDOW_S),
+                    b.char_limit,
+                )
+                raise b.last_trip
+            b.chars.append((t, units))
+
         if covered:
             assert plan is not None
             plan.used += 1
@@ -363,6 +462,8 @@ def _evict(b: _Breaker, t: float) -> None:
     horizon = t - b.horizon
     while b.calls and b.calls[0] < horizon:
         b.calls.popleft()
+    while b.chars and b.chars[0][0] < t - TTS_CHAR_WINDOW_S:
+        b.chars.popleft()
     plan_horizon = t - max(b.horizon, PLAN_WINDOW.seconds)
     while b.plan_calls and b.plan_calls[0] < plan_horizon:
         b.plan_calls.popleft()
@@ -489,5 +590,8 @@ def status(now: float | None = None) -> dict[str, object]:
 
 def reset() -> None:
     """Clear all state on every meter and close the breakers (manual recovery / tests)."""
+    global _seeded
+    with _seed_lock:
+        _seeded = False
     for b in _breakers.values():
         b.reset()

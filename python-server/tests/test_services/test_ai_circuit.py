@@ -187,3 +187,25 @@ class TestWorkPlans:
             ai_circuit.record_and_check(now=later + 600)
         assert trip.value.window == "long"
         assert trip.value.retry_after == ai_circuit.LATCH
+
+
+class TestTtsCharBudget:
+    def test_char_budget_latches_even_with_few_calls(self):
+        limit = ai_circuit.TTS_CHAR_LIMIT
+        ai_circuit.record_and_check(now=1000.0, meter="tts", units=limit - 10)
+        with pytest.raises(AICircuitTripped) as exc:
+            ai_circuit.record_and_check(now=1100.0, meter="tts", units=11)
+        assert exc.value.window == "tts_chars" and exc.value.retry_after == ai_circuit.LATCH
+        assert exc.value.to_notice()["latched"] is True
+        with pytest.raises(AICircuitTripped):  # latched until a manual reset
+            ai_circuit.record_and_check(now=9000.0, meter="tts", units=1)
+
+
+class TestSeedFromUsageLog:
+    def test_latch_survives_restart_when_seeded_from_usage(self):
+        # An hour of calls at the ceiling was persisted; a fresh process seeds from it.
+        rows = [("ai", 60.0 + i, 0.001) for i in range(ai_circuit.WINDOWS[-1].limit)]
+        ai_circuit.seed(rows, now=5000.0)
+        with pytest.raises(AICircuitTripped) as exc:
+            ai_circuit.record_and_check(now=5001.0)
+        assert exc.value.window == "long"
