@@ -164,7 +164,8 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
   add-on does not ship it and fails to import (guarded by
-  `anki-addon/tests/test_app_builds.py`).
+  `anki-addon/tests/test_app_builds.py`). The anki routes also take an optional
+  `word_cache: WordCacheBackend` (python-server only; without it comprehensibility is a 501).
 - `services/_utils.py` — `UsageAccumulator` sums usage across several calls (never overwrite
   one call's usage with another's); `price_tokens()`.
 - `routes/common.py` — health/platform routes and the breaker-trip → 429 plugin; both
@@ -180,6 +181,9 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   `languages.py` stays settings-free).
 - `services/note_type_sync.py` — note-type create/migrate/template-check logic shared by both
   Anki engines through a small `NoteTypeStore` adapter.
+- `services/word_cache.py` — per-deck known-word cache (`WordCache`, one instance owned by
+  `anki_connect`). Only `refresh_for` (the comprehensibility route) may start the paid
+  lemma-index build; the status poll's `refresh()` is free.
 - `services/providers/openrouter.py` — the only AI transport (text, JSON, vision):
   `build_payload()`, `parse_response()`.
 - `services/models.py` — loads the model registry `shared/data/models.json` (capabilities,
