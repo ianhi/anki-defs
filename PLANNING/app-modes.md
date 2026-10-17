@@ -75,3 +75,61 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 2. Persist per-mode place (Reader already does this; Bulk if cheap).
 3. Shared image picker component for the Reader photo and the Bulk photo.
 4. Update the help page, `client/DOCS/file-map.md` and the docs site.
+
+## Handoff notes (for the implementing agent)
+
+**Start here**
+
+- Worktrees branch from a stale `origin/main` (main is unpushed). Before anything else run
+  `git reset --hard <current local main sha>` and confirm `client/src/components/reader/ReaderHome.tsx`
+  exists.
+- The sketch is `sketch/bulk-mode` (`aa4ef8a`, based on `4f6f164`). Read it with
+  `git show aa4ef8a`. Rebase or cherry-pick it once Ian has answered the questions; don't
+  rebuild it.
+- Ownership: `client/` only. No server or contract change is needed.
+
+**Where things live**
+
+- Modes: `client/src/App.tsx` holds one `mainView` state (`'chat' | 'reader' | 'photo' | 'pdf'` on main;
+  the sketch adds `'bulk'`). It is persisted under `MAIN_VIEW_STORAGE_KEY` in
+  `lib/storage-keys.ts`; `readMainView()` falls back to `'chat'`. The header buttons are in the
+  same file.
+- Reader:
+  - `components/Reader.tsx` (composer).
+  - `components/reader/ReaderHome.tsx`, `PassageEditor.tsx`, `PhotoPassage.tsx`, `StoryPanel.tsx`.
+  - The sub-view is `readerStore.view` (`'home' | 'paste' | 'photo' | 'story'`), persisted.
+- Bulk photo: `components/photo/PhotoCapture.tsx`.
+  - Internal `mode` is `'vocab' | 'cloze'`; `Step` is upload → extract → generate, or
+    cloze-transcribe → cloze-review.
+  - Its state is plain `useState`, not persisted.
+- Bulk PDF: `components/pdf/PdfPage.tsx` with the upload, chapter, scout and extract steps. Its
+  state is not persisted either.
+- Shared already: `lib/imageCompression.ts` (`compressImage`), and `postForm` in `lib/api/core.ts`
+  for multipart uploads.
+
+**Traps**
+
+- **Leaving Bulk mid-job loses paid work.** PhotoCapture and PdfPage keep their results in
+  component state, so switching modes unmounts them and drops results the user already paid for.
+  PhotoCapture aborts its stream through `abortRef`; check that PdfExtractStep aborts on unmount
+  too, so nothing keeps spending after the user leaves. Pick one fix: confirm before leaving
+  while a job is running or has unsaved results, keep the mode mounted (hidden), or persist the
+  results.
+- **Shared text only reaches Chat.** The `sharedText` window event (share-to-app) is heard only by
+  `Chat.tsx`. If another mode is open, the share is lost. Switching to Chat when a share arrives
+  is probably right; ask Ian.
+- **Leftover storage keys.** `localStorage` keys `showPhoto` and `showReader` are leftovers from
+  before `mainView`. Nothing reads them now, so remove the leftover values or ignore them.
+- **Two OCR prompts, on purpose.** Don't merge `photo-cloze-transcribe` and `reader-transcribe`;
+  see Proposal item 5.
+
+**Constraints**
+
+- Phone first, and no layout shift (Ian strongly dislikes it). Reserve space for status lines and
+  keep tile heights fixed.
+- No new paid paths. Every existing paid call stays behind its button and estimate.
+- Tests: few and useful. `components/Reader.navigation.test.tsx` is the pattern; add one
+  navigation test for Bulk (tile → source → Back → Bulk home; header switches modes).
+- Run `npm run check` and `cd client && npx vitest run`.
+- Docs in the same commit: `client/DOCS/file-map.md`, this plan's status, `PLANNING/INDEX.md`.
+  Also `components/HelpPage.tsx`, which doesn't describe the modes yet.
