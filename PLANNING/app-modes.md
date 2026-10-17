@@ -1,7 +1,9 @@
 # App modes: Chat, Reader, Bulk
 
-Status: **plan, awaiting Ian** (2026-10-17). A first sketch of the Bulk home is parked on the
-branch `sketch/bulk-mode` (not merged).
+Status: **plan, decided; ready for phase 1** (2026-10-17). Header and Bulk tiles answered
+(segmented control, three tiles); the shared-text question is still open. A first sketch of the
+Bulk home is parked on the branch `sketch/bulk-mode` (not merged); it has two tiles and needs
+reworking to three.
 
 ## Idea
 
@@ -42,11 +44,9 @@ vocabulary list or exercise sheet you want turned into cards.
 2. **Each mode has a home.** Reader home (built) and Bulk home (sketched). Chat's home is the chat.
    Inside a mode, Back goes up one level to that mode's home. Switching modes uses the header,
    not Back.
-3. **Bulk home tiles.** Either:
-   - (a) two tiles, Photo and PDF, with Photo keeping its internal "vocab / cloze" toggle (what
-     the sketch does); or
-   - (b) three tiles, "Word list photo", "Exercise photo" and "PDF", which removes the toggle so
-     each tile is one flow.
+3. **Bulk home tiles: three tiles** (decided), "Word list photo", "Exercise photo" and "PDF".
+   This removes PhotoCapture's internal "vocab / cloze" toggle, so each tile is one flow. The
+   sketch has two tiles (Photo + PDF) and needs this change.
 4. **Remember the place per mode.** Leaving the Reader mid-story and coming back returns to the
    story. Bulk does the same for a half-finished extraction, if its state can be persisted cheaply.
    Otherwise it returns to the Bulk home.
@@ -65,17 +65,21 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 
 ## Questions for Ian
 
-1. **Header:** a labelled segmented control (`Chat | Read | Bulk`, clearer but wider on a phone) or
-   three icons?
-2. **Bulk tiles:** (a) Photo + PDF, or (b) Word list photo / Exercise photo / PDF?
+1. ~~Header~~: **answered: a labelled segmented control**, `Chat | Reader | Bulk`. The labels
+   use the names from the interaction guidelines' wording rule ("Reader", not "Read").
+2. ~~Bulk tiles~~: **answered: three tiles**, Word list photo / Exercise photo / PDF.
 3. ~~Back at a mode's home~~: **answered: Chat is home.** Back at a mode's home goes to Chat.
-4. **Later idea, not now:** should a PDF chapter also be a Reader source ("read this chapter")?
+4. **Shared text:** when a share arrives outside Chat, switch to Chat? And should a share then
+   send right away (a paid call with no in-app tap, as today) or only fill the input? See the
+   Traps section.
+5. **Later idea, not now:** should a PDF chapter also be a Reader source ("read this chapter")?
 
 ## Phases
 
-1. Decide the questions above. Then merge or rework `sketch/bulk-mode` together with the header
-   change. This is client-only and small.
-2. Persist per-mode place (Reader already does this; Bulk if cheap).
+1. Rework `sketch/bulk-mode` to three tiles and land it together with the segmented-control
+   header. This is client-only and small.
+2. Persist per-mode place (Reader already does this; Bulk if cheap). First fix the
+   start-on-open trap below, or restoring a step will start paid calls again.
 3. Shared image picker component for the Reader photo and the Bulk photo.
 4. Update the help page, `client/DOCS/file-map.md` and the docs site.
 
@@ -118,9 +122,20 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
   too, so nothing keeps spending after the user leaves. Pick one fix: confirm before leaving
   while a job is running or has unsaved results, keep the mode mounted (hidden), or persist the
   results.
-- **Shared text only reaches Chat.** The `sharedText` window event (share-to-app) is heard only by
-  `Chat.tsx`. If another mode is open, the share is lost. Switching to Chat when a share arrives
-  is probably right; ask Ian.
+- **PDF steps start paid calls on open, not on a tap.** `PdfScoutStep` (scout) and
+  `PdfExtractStep` (estimate, then extract) fire from a mount `useEffect`. Today that is safe
+  because the previous step's button is the tap that opens them. It breaks as soon as a step can
+  be re-opened without that tap: persisting Bulk's place (phase 2) or keeping the mode mounted
+  and remounting it. Before either, make these steps show saved results (or a Start button with
+  its cost) when opened, and start paid work only from a button. Both already abort on unmount
+  (`PdfScoutStep.tsx` cleanup effect, `PdfExtractStep.tsx` effect cleanup), so leaving doesn't
+  keep spending; it only drops results.
+- **Shared text only reaches Chat, and sends at once.** The `sharedText` window event
+  (share-to-app) is heard only by `Chat.tsx`. If another mode is open, the share is lost. In
+  Chat, the share is sent as a paid lookup as soon as it arrives (`Chat.tsx`, the
+  `sharedText` effect), with no in-app tap. Switching to Chat on a share would combine a mode
+  switch and a paid call in one step. Ask Ian (Question 4) whether a share should send or only
+  fill the input.
 - **Leftover storage keys.** `localStorage` keys `showPhoto` and `showReader` are leftovers from
   before `mainView`. Nothing reads them now, so remove the leftover values or ignore them.
 - **Two OCR prompts, on purpose.** Don't merge `photo-cloze-transcribe` and `reader-transcribe`;
