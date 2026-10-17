@@ -42,7 +42,7 @@ exhaustive `switch`es.
 ## Settings & Models
 
 - `LanguageEntry` -- one "language I study": `{ code, name?, custom?, ttsLocale?, tts: { provider: TtsProviderId | null, voices: string[] } }`. `Settings.languages` is the ordered list (`languages[0]` is primary); custom entries carry `name` + `custom: true`. Effective locale = `ttsLocale ?? languageFile.ttsLocale ?? code`. Voices belong to the provider's configured model.
-- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `storyTargetKnownPct` (graded reader target, 70-98, default 90, clamped on save), `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
+- `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `storyTargetKnownPct` (graded reader target, 70-98, default 90, clamped on save), `storyLevel` (graded reader default CEFR level, default `A2`; an unknown value falls back to `A2` on save), `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
 - `DEFAULT_SETTINGS` -- Derived from `shared/defaults/settings.json` (the single source, also read by the Python backends); cast to `Settings` because the JSON's literal types are wider
 - `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
@@ -58,8 +58,9 @@ exhaustive `switch`es.
 
 ## Graded Reader
 
-- `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call); `deck` is the card deck, known words come from its top-level deck
-- `Story` -- `{ id, deck (top-level source deck), title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, topic?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
+- `StoryLevel` / `STORY_LEVELS` -- CEFR `A1`..`C2`; grammar and register, independent of `targetKnownPct`
+- `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, level?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call); `deck` is the card deck, known words come from its top-level deck
+- `Story` -- `{ id, deck (top-level source deck), title, titleTranslation, paragraphs[], newWords: StoryNewWord[] ({ word, gloss }), lengthWords, targetKnownPct, level, topic?, targetWords?, createdAt }`; every paragraph fits one TTS clip (at most 500 chars)
 - `StorySummary` -- `{ id, deck, title, lengthWords, createdAt }`, the library list item (`GET /api/reader/stories` -> `{ stories }`; `GET /api/reader/stories/<id>` -> `{ story }`)
 
 ## Request Types
@@ -83,6 +84,7 @@ exhaustive `switch`es.
 
 Two-stage pipeline for creating cloze cards from textbook exercise photos.
 
+- `ReaderTranscribeResponse` -- `{ text, usage? }` for `POST /api/reader/transcribe` (photo of a page -> Reader text)
 - `PhotoClozeTranscribeResponse` -- `{ transcription, usage? }`. Vision model output: structured plain text of the exercise.
 - `ClozeBlankCategory` -- `'verb' | 'noun' | 'preposition' | 'article' | 'pronoun' | 'conjunction' | 'other'`
 - `ClozeBlank` -- `{ answer, hint, category }`. One blank in a cloze sentence. `hint` renders as `{{cN::answer::hint}}` in Anki when non-null.

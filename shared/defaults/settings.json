@@ -11,6 +11,7 @@
   "autoDetectEnglish": true,
   "aiDeckLemmatization": false,
   "storyTargetKnownPct": 90,
+  "storyLevel": "A2",
   "deckLanguages": {},
   "languages": [],
   "defaultCardTypes": ["vocab"],

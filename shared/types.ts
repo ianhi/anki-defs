@@ -106,6 +106,11 @@ export interface LemmatizeBatchResponse {
 
 export type StoryLength = 80 | 150 | 300;
 
+/** CEFR level: grammar, sentence length and register. Independent of `targetKnownPct`,
+ *  which controls only how many unknown words appear. */
+export type StoryLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+export const STORY_LEVELS: readonly StoryLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
 /** POST /api/reader/story (SSE). Validated (400) before any AI call. One paid call. */
 export interface StoryRequest {
   /** The deck new cards go to (`defaultDeck`). Known words come from its top-level deck. */
@@ -114,6 +119,8 @@ export interface StoryRequest {
   /** Share of running words the user should already know (70–98). Defaults to the
    *  `storyTargetKnownPct` setting. */
   targetKnownPct?: number;
+  /** Defaults to the `storyLevel` setting. An unknown value is a 400. */
+  level?: StoryLevel;
   topic?: string;
   /** Words the story must use (at most 10). */
   targetWords?: string[];
@@ -136,7 +143,10 @@ export interface Story {
   newWords: StoryNewWord[];
   lengthWords: StoryLength;
   targetKnownPct: number;
+  level: StoryLevel;
   topic?: string;
+  /** The must-use words from the request, so "Try again" on a reopened story keeps them. */
+  targetWords?: string[];
   createdAt: number;
 }
 
@@ -383,6 +393,8 @@ export interface Settings {
   aiDeckLemmatization: boolean;
   // Graded reader: share of a generated story's words the user should already know (70–98).
   storyTargetKnownPct: number;
+  // Graded reader: default CEFR level of a generated story.
+  storyLevel: StoryLevel;
   // Per-deck language settings
   deckLanguages: Record<string, string>; // Deck name -> language code (a languages[].code)
   // "Languages I study": the root of per-language settings (locale, TTS provider, voices).
@@ -615,6 +627,14 @@ export interface PdfExtractRequest {
   /** The AI-call count the user agreed to. Required (>= the server's own estimate) when
    *  that estimate exceeds `CONFIRM_ABOVE_CALLS`; otherwise HTTP 409 `NeedsConfirmationResponse`. */
   confirmedCalls?: number;
+}
+
+/** POST /api/reader/transcribe (multipart: `image` file, `deck`). One paid vision call:
+ *  a photo of a page -> its text in the deck's language, for the Reader. */
+export interface ReaderTranscribeResponse {
+  /** Paragraphs separated by a blank line; no commentary. Empty when the photo has no text. */
+  text: string;
+  usage?: TokenUsage;
 }
 
 // Photo-to-cloze types. Two-stage pipeline:
