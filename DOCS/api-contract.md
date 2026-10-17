@@ -275,7 +275,7 @@ budget and characters spent in the last window).
 
 **Estimate before fanning out.** `POST /api/photo/generate` and `POST /api/pdf/extract` accept
 `"estimateOnly": true` and then return `{ "plannedCalls": n }` without any AI call; the client
-asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). `POST
+asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). The server enforces it too: above 5 estimated calls the real request must carry `"confirmedCalls": m` with `m` >= the server's own estimate for the same input (same function as `estimateOnly`), otherwise it answers HTTP 409 `{ error, estimatedCalls }` before any AI call (`require_confirmation` in `routes/_helpers.py`). The client sends the estimate the user agreed to; a 409 is shown as an error and never retried automatically. `/api/pdf/extract` is called once per section, so the client sends the agreed total with each. `POST
 /api/anki/comprehensibility` skips a deck lemma-index build of more than 5 calls (deck marked
 degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
 (the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).

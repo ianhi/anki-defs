@@ -165,7 +165,7 @@ reaches a provider without it, there is no retry transport, and no paid call run
 on settings save or from add-on hooks. The gaps are around it. Items marked ✓ were re-checked by
 the coordinator in code.
 
-**Status (2026-10-17): fixed and merged**, except G5 and G9 (accepted). Each fix has a test that
+**Status (2026-10-17): fixed and merged**, except G9 (accepted). Each fix has a test that
 fails without it. Chosen limits: TTS text 500 chars per clip everywhere
 (`tts.MAX_SPEAK_CHARS`); TTS budget 100,000 chars/hour, latched (= $4/h at the most expensive
 `pricePerChar`; `ANKI_DEFS_TTS_CHARS_LIMIT` overrides); per-route input caps in
@@ -189,7 +189,7 @@ client disconnect cancels the worker promptly instead of at its next event (`tes
 | G2✓  | Reader brakes are per-mount refs, but `translationMode` / `showComprehensibility` persist, so every reload re-fires a failed paid request with no click.                  | Persist failed-attempt keys; retry only on a click.                |
 | G3   | A failed lemma-index build is retried on every word-cache refresh (≤5 calls each).                                                                                        | Per-deck backoff after failure.                                    |
 | G4✓  | `GET /api/anki/status` (polled every 10 s) runs `word_cache.refresh()`, which can start a paid index build when `aiDeckLemmatization` is on.                              | No paid work on the status path.                                   |
-| G5   | `estimateOnly` / confirm is client-side only; the server bound is the work plan.                                                                                          | Optional.                                                          |
+| G5✓  | `estimateOnly` / confirm was client-side only; the server bound is the work plan.                                                                                         | Server 409 without `confirmedCalls` >= estimate (fixed).           |
 | G6   | Bulk Add All / Sync All with audio: up to 2 clips per card, no estimate or confirm.                                                                                       | Confirm above the estimate threshold.                              |
 | G7   | Single-call routes accept up to 20 MB input (`MEMFILE_MAX`).                                                                                                              | Per-route input caps → 400.                                        |
 | G8   | Breaker state is in memory: a restart or add-on hot reload clears the hourly latch.                                                                                       | Seed the long window from `usage_log` at import.                   |

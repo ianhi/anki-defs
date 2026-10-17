@@ -29,6 +29,7 @@ from ._helpers import (
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
+    require_confirmation,
     sse_event,
     sse_stream,
 )
@@ -154,7 +155,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": f"Scout failed: {e}"}
 
     @app.post("/api/pdf/extract")
-    def extract() -> Iterator[str] | dict[str, int]:
+    def extract() -> Iterator[str] | dict[str, Any]:
         body = request.json or {}
         primary = body.get("primary") or {}
         supporting = body.get("supporting") or []
@@ -191,6 +192,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if body.get("estimateOnly") is True:
             # Count only: lets the client ask the user to confirm before any AI call.
             return {"plannedCalls": planned}
+        refusal = require_confirmation(body, planned)
+        if refusal:
+            return refusal
 
         def worker(q: Any, cancel: threading.Event) -> None:
             try:

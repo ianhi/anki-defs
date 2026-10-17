@@ -117,7 +117,8 @@ def test_refused_plan_reaches_the_client_before_any_paid_call(
     estimate = client.post_json("/api/photo/generate", {"pairs": pairs, "estimateOnly": True})
     assert estimate.json == {"plannedCalls": ai_circuit.PLAN_WINDOW.limit}
 
-    resp = client.post_json("/api/photo/generate", {"pairs": pairs + pairs[:1]})
+    over: Any = {"pairs": pairs + pairs[:1], "confirmedCalls": ai_circuit.PLAN_WINDOW.limit + 1}
+    resp = client.post_json("/api/photo/generate", over)
     events = [
         json.loads(line[len("data: ") :])
         for line in resp.text.splitlines()

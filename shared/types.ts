@@ -75,6 +75,13 @@ export interface PlannedCallsResponse {
   plannedCalls: number;
 }
 
+/** HTTP 409 body when a bulk route is called above `CONFIRM_ABOVE_CALLS` without a
+ *  sufficient `confirmedCalls`. No AI call was made. */
+export interface NeedsConfirmationResponse {
+  error: string;
+  estimatedCalls: number;
+}
+
 // Batch lemmatization for Reader comprehensibility check.
 export const MAX_LEMMA_BATCH_FORMS = 150;
 
@@ -556,6 +563,9 @@ export interface PdfExtractRequest {
   deck?: string;
   /** Return `PlannedCallsResponse` instead of streaming; makes no AI call. */
   estimateOnly?: boolean;
+  /** The AI-call count the user agreed to. Required (>= the server's own estimate) when
+   *  that estimate exceeds `CONFIRM_ABOVE_CALLS`; otherwise HTTP 409 `NeedsConfirmationResponse`. */
+  confirmedCalls?: number;
 }
 
 // Photo-to-cloze types. Two-stage pipeline:

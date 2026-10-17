@@ -112,9 +112,12 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
     async (pairs: VocabPair[]) => {
       if (pairs.length === 0) return;
 
-      // Estimate-and-confirm: the server counts the AI calls without making any.
+      // Estimate-and-confirm: the server counts the AI calls without making any, and
+      // refuses the real request unless it carries that count back as `confirmedCalls`.
+      let confirmedCalls: number;
       try {
         const { plannedCalls } = await photoApi.estimateGenerate(pairs, defaultDeck);
+        confirmedCalls = plannedCalls;
         if (
           plannedCalls > CONFIRM_ABOVE_CALLS &&
           !window.confirm(
@@ -139,7 +142,12 @@ export function PhotoCapture({ onBack }: { onBack: () => void }) {
       setSelectedCount(pairs.length);
 
       try {
-        for await (const event of photoApi.generate(pairs, defaultDeck, controller.signal)) {
+        for await (const event of photoApi.generate(
+          pairs,
+          defaultDeck,
+          controller.signal,
+          confirmedCalls
+        )) {
           switch (event.type) {
             case 'card_preview':
               setCardPreviews((prev) => [...prev, event.data]);

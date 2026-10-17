@@ -36,7 +36,7 @@ exhaustive `switch`es.
 ## Cost guard
 
 - `CircuitNotice`, `CircuitStatus` (`windows`, `plan: CircuitPlanAllowance`, `refusal`, `ttsWindows`, `ttsChars: {seconds, limit, used}`) -- `GET /api/ai/circuit`
-- `CONFIRM_ABOVE_CALLS` (5), `PlannedCallsResponse` -- estimate-and-confirm for bulk routes (`estimateOnly` on `PdfExtractRequest` / photo generate; `confirmIndexBuild` / `retryIndexBuild` on `ComprehensibilityRequest`)
+- `CONFIRM_ABOVE_CALLS` (5), `PlannedCallsResponse`, `NeedsConfirmationResponse` (HTTP 409 body) -- estimate-and-confirm for bulk routes (`estimateOnly` / `confirmedCalls` on `PdfExtractRequest` / photo generate; `confirmIndexBuild` / `retryIndexBuild` on `ComprehensibilityRequest`)
 
 ## Settings & Models
 

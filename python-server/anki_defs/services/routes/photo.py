@@ -26,6 +26,7 @@ from ._helpers import (
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
+    require_confirmation,
     sse_event,
     sse_stream,
     strip_article,
@@ -261,7 +262,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": f"Failed to extract cloze items: {e}"}
 
     @app.post("/api/photo/generate")
-    def generate() -> Iterator[str] | dict[str, int]:
+    def generate() -> Iterator[str] | dict[str, Any]:
         body = request.json or {}
         pairs: list[dict[str, str]] = body.get("pairs", [])
         deck: str | None = body.get("deck")
@@ -278,6 +279,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if body.get("estimateOnly") is True:
             # Count only: lets the client ask the user to confirm before any AI call.
             return {"plannedCalls": n_chunks}
+        refusal = require_confirmation(body, n_chunks)
+        if refusal:
+            return refusal
 
         def _process_chunk(
             q: queue.Queue[str | None],
