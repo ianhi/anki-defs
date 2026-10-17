@@ -9,9 +9,19 @@
   input caps, tests cannot reach the network. See
   [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
 
-- **Cleanup wave 2** (outside settings): dead code, deduplicating the two Anki engines, file
-  splits. See
+- **Cleanup wave 2: done (2026-10-17).** Dead code and the old provider migration removed; the
+  two Anki engines share `note_type_sync.py`; `ai.py`, `anki_connect.py` (→ `word_cache.py`),
+  `Reader.tsx` (→ `components/reader/`), `CardPreview.tsx` (→ `components/card-preview/`) and
+  `lib/api.ts` (→ `lib/api/`) split; add-on card audio off Anki's main thread; per-message
+  streaming indicator; capability errors are 400 everywhere; SSE heartbeat. See
   [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md).
+
+- **Needs Ian (real Anki + phone):** run `scripts/install-dev.sh` as ian, then in Anki: add a
+  vocab, cloze and mcCloze card with audio on; delete a field from an anki-defs note type and
+  add a card (field comes back, templates untouched); run the template update (schema prompt
+  only then); with TTS slowed, Anki's UI stays responsive. On the phone: look for layout shift
+  in CardPreview states and the photo ExtractStep chips; two concurrent chat lookups each show
+  their own dots.
 
 - **Graded reader** (generated stories from known vocabulary): design done, waiting on
   Ian's answers to its open questions. See [graded-reader.md](graded-reader.md).
@@ -42,7 +52,7 @@ Other open items are in [next-steps.md](next-steps.md).
 2. **Unmarked sentence mode** — Auto-detect unknown words in a sentence, generate
    cards only for those. Different from sentence translation.
 3. ~~Per-message streaming indicator~~ — done: per-message `streamingIds` in the chat store.
-4. **TTS follow-ups** — OpenRouter TTS provider shipped (default ElevenLabs v4 Turbo); wire MMS-TTS for Kurmanji + DRY shared audio-generator
+4. **TTS follow-ups** — Kurmanji / MMS-TTS **deferred indefinitely** (Ian, 2026-10-17: focus on the languages already supported). The shared audio-generator DRY item is covered by `note_type_sync.prepare_card`. See [tts-followups.md](tts-followups.md).
    closure across both backends. See [tts-followups.md](tts-followups.md).
 
 ### Low priority / future
@@ -60,7 +70,7 @@ Other open items are in [next-steps.md](next-steps.md).
 | Photo cloze                                         | Working    | Two-stage pipeline: vision transcribe → LLM cloze extract. Review/edit UI with per-item add-to-Anki.                                                                                 |
 | Shared prompts (`shared/prompts/`)                  | Working    | Parameterized templates + language files in `shared/languages/`. Tight definition rules enforced.                                                                                    |
 | Note-type templates (`shared/data/note-types.json`) | Working    | Audio fields with TTS fallback. `{{LOCALE}}` from `ttsLocale`. Bold markdown → HTML conversion.                                                                                      |
-| Tests                                               | 314/115/23 | python-server pytest (314) + vitest (115 client) + add-on pytest (23)                                                                                                                |
+| Tests                                               | 318/119/24 | python-server pytest (318) + vitest (119 client) + add-on pytest (24)                                                                                                                |
 | CI                                                  | Working    | `.github/workflows/ci.yml`                                                                                                                                                           |
 | Docs site (`docs/`)                                 | Updated    | Tailscale docs rewritten with addon support + Chrome HTTP flag                                                                                                                       |
 
