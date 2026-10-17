@@ -1,6 +1,7 @@
 import { useRef, useLayoutEffect, useState, useCallback } from 'react';
 import type { Message, SpellingSuggestion } from 'shared';
 import { createLogger } from '@/lib/logger';
+import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { CardPreview } from './CardPreview';
 import { Button } from './ui/Button';
 import { cn, formatCost } from '@/lib/utils';
@@ -117,8 +118,20 @@ function CardPreviewList({
   const showAddAll = previews.length > 1 && unadded.length > 1;
 
   const handleAddAll = async () => {
-    setAddingAll(true);
+    if (addingAll) return;
     const targetDeck = defaultDeck;
+    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    if (
+      ankiConnected &&
+      !confirmBulkAdd(
+        unadded.map(() => ({ deck: targetDeck, cardType: 'vocab' as const })),
+        settings,
+        resolveActiveLanguage
+      )
+    ) {
+      return;
+    }
+    setAddingAll(true);
 
     for (const preview of unadded) {
       if (!ankiConnected) {
@@ -140,6 +153,8 @@ function CardPreviewList({
         sessionCards.addCard(preview, targetDeck, result.modelName, result.noteId);
       } catch (error) {
         log.error('Failed to create card, adding to queue:', error);
+        // Breaker tripped: stop spending; the remaining cards stay un-added.
+        if (isBreakerTrip(error)) break;
         sessionCards.addToPendingQueue(preview, targetDeck, '');
       }
     }

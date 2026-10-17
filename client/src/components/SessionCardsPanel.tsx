@@ -8,10 +8,13 @@ import { Badge } from './ui/Badge';
 import { Trash2, Check, Clock, RefreshCw, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from './ui/Button';
 import { sessionApi } from '@/lib/api';
+import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useCallback, useEffect, useState } from 'react';
 
 const log = createLogger('SessionCards');
+
+type SyncOutcome = 'ok' | 'failed' | 'tripped';
 
 interface SyncAllState {
   active: boolean;
@@ -152,7 +155,7 @@ export function SessionCardsPanel() {
     setSyncAllState({ active: false, total: 0, completed: 0, succeeded: 0, failed: 0 });
   }, []);
 
-  const syncSingleCard = async (card: PendingCard): Promise<boolean> => {
+  const syncSingleCard = async (card: PendingCard): Promise<SyncOutcome> => {
     setSyncingIds((prev) => new Set(prev).add(card.id));
     try {
       const result = await createNote.mutateAsync({
@@ -168,10 +171,10 @@ export function SessionCardsPanel() {
       });
       await sessionApi.promotePending(card.id, result.noteId);
       await useSessionCards.getState().fetchState();
-      return true;
+      return 'ok';
     } catch (error) {
       log.error('Failed to sync card:', error);
-      return false;
+      return isBreakerTrip(error) ? 'tripped' : 'failed';
     } finally {
       setSyncingIds((prev) => {
         const next = new Set(prev);
@@ -190,6 +193,16 @@ export function SessionCardsPanel() {
     if (!ankiConnected || syncAllState.active) return;
 
     const cardsToSync = [...pendingQueue];
+    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    if (
+      !confirmBulkAdd(
+        cardsToSync.map((c) => ({ deck: c.deckName, cardType: 'vocab' as const })),
+        settings,
+        resolveActiveLanguage
+      )
+    ) {
+      return;
+    }
     setSyncAllState({
       active: true,
       total: cardsToSync.length,
@@ -202,8 +215,13 @@ export function SessionCardsPanel() {
     let failed = 0;
 
     for (const card of cardsToSync) {
-      const ok = await syncSingleCard(card);
-      if (ok) succeeded++;
+      const outcome = await syncSingleCard(card);
+      // Breaker tripped: stop spending; the remaining cards stay pending.
+      if (outcome === 'tripped') {
+        failed++;
+        break;
+      }
+      if (outcome === 'ok') succeeded++;
       else failed++;
       setSyncAllState((prev) => ({
         ...prev,
