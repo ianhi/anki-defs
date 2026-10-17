@@ -73,8 +73,9 @@
 
 ### Per-message streaming indicator
 
-- With concurrent streaming, loading indicator only shows on last message
-- Should show on any assistant message still loading
+- DONE: the chat store tracks `streamingIds` (per assistant message) with one AbortController
+  per message; MessageList shows the indicator for every message in the set. Finishing or
+  aborting one stream no longer touches another's indicator.
 
 ## Lower Priority
 

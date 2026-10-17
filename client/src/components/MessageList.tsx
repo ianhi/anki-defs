@@ -39,6 +39,8 @@ function MarkedText({ text }: { text: string }) {
 interface MessageListProps {
   messages: Message[];
   isStreaming: boolean;
+  /** Ids of assistant messages still streaming (per-message indicator). */
+  streamingIds: string[];
   retryWithContext?: (assistantMsgId: string, context: string) => void;
   chooseSpelling?: (assistantMsgId: string, misspelled: string, replacement: string) => void;
 }
@@ -212,6 +214,7 @@ function CardPreviewList({
 export function MessageList({
   messages,
   isStreaming,
+  streamingIds,
   retryWithContext,
   chooseSpelling,
 }: MessageListProps) {
@@ -223,7 +226,7 @@ export function MessageList({
     if (container) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, isStreaming]);
+  }, [messages, streamingIds]);
 
   if (messages.length === 0) {
     return (
@@ -243,9 +246,9 @@ export function MessageList({
       role="log"
       aria-label="Chat messages"
     >
-      {messages.map((message, index) => {
-        const isLastMessage = index === messages.length - 1;
-        const showStreamingIndicator = isStreaming && isLastMessage && message.role === 'assistant';
+      {messages.map((message) => {
+        const showStreamingIndicator =
+          message.role === 'assistant' && streamingIds.includes(message.id);
 
         return (
           <div

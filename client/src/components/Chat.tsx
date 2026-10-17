@@ -8,6 +8,7 @@ export function Chat() {
   const {
     messages,
     isStreaming,
+    streamingIds,
     inputDraft,
     setInputDraft,
     sendMessage,
@@ -42,6 +43,7 @@ export function Chat() {
       <MessageList
         messages={messages}
         isStreaming={isStreaming}
+        streamingIds={streamingIds}
         retryWithContext={retryWithContext}
         chooseSpelling={chooseSpelling}
       />
