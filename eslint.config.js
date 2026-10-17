@@ -9,6 +9,7 @@ export default [
   eslint.configs.recommended,
   {
     ignores: [
+      '.claude/**',
       '**/dist/**',
       '**/node_modules/**',
       '**/.vite/**',

@@ -18,15 +18,14 @@ rewrite also changes, so do them after it merges.
 
 2. **Dead add-on SSE module.** `anki-addon/server/sse.py` is used only by its own test.
    Delete both. Size S.
-3. **`PdfScoutStep` cost-safety gap.** _Client side fixed:_ attempt-key brake, abort on
-   unmount, Retry button, signal through `pdfApi.scout`; a full effect audit also gave the
-   Reader translation effect the same brake (all other paid-call effects were already safe).
-   Server scout route honouring cancel is still open (see item 4).
-   - `client/src/components/pdf/PdfScoutStep.tsx:31-52` starts a paid scout call from an
-     effect with no attempt-key brake and no AbortController.
-   - StrictMode double-fires it in dev.
-   - Fix: add an attempt-key ref and pass a signal through `pdfApi.scout`. The server scout
-     route should honour cancel. Size S.
+3. **Client paid-call effects** -- **done (2026-10-17)**.
+   - `PdfScoutStep`: attempt-key brake, abort on unmount, explicit Retry button, signal
+     through `pdfApi.scout`.
+   - A full effect audit on `main` found a second gap: the Reader translation effect had no
+     brake and could loop when the cached sentence count disagreed with the passage. It now
+     gets one attempt per passage+language; toggling translation off/on retries.
+   - Both have a test that fails without the fix. The server scout route needs no `cancel`
+     (item 4).
 4. **Non-streaming AI routes pass no `cancel`** -- **done (2026-10-17)**; see
    "Item 4 conclusions" below. Size M.
 
@@ -94,21 +93,21 @@ nothing from an event. What bounds these routes is a hard cap on calls per reque
 - Rationale comment lives once in `_helpers.sse_stream`'s docstring; one-line pointers sit at
   each plain-route call site so nobody "fixes" it.
 
-| Route | Max calls | work_plan | cancel meaningful |
-|---|---|---|---|
-| `/api/chat/stream` | 1 (+1 heal) | no | yes (passed) |
-| `/api/chat/distractors` | 1 | no | no |
-| `/api/chat/lemmatize-batch` | 1 (+1 heal) | no | no |
-| `/api/chat/relemmatize` | 1 | no | no |
-| `/api/anki/notes` (mcCloze) | 1 | no | no |
-| `/api/anki/merge-templates` | 1 | no | no |
-| `/api/anki/comprehensibility` | 1 (+1 heal) per request; index build via lemma_index plan | index build yes | yes (passed) |
-| `/api/translate/passage` | 1 (+1 heal) | no | no |
-| `/api/photo/extract`, `/cloze-transcribe` | 1 | no | no |
-| `/api/photo/cloze-extract` | 1 (+1 heal) | no | no |
-| `/api/photo/generate` | `padded(chunks)` | yes | yes |
-| `/api/pdf/scout` | 1 (+1 heal) | no | no |
-| `/api/pdf/extract` | `padded(planned)` | yes | yes |
+| Route                                     | Max calls                                                 | work_plan       | cancel meaningful |
+| ----------------------------------------- | --------------------------------------------------------- | --------------- | ----------------- |
+| `/api/chat/stream`                        | 1 (+1 heal)                                               | no              | yes (passed)      |
+| `/api/chat/distractors`                   | 1                                                         | no              | no                |
+| `/api/chat/lemmatize-batch`               | 1 (+1 heal)                                               | no              | no                |
+| `/api/chat/relemmatize`                   | 1                                                         | no              | no                |
+| `/api/anki/notes` (mcCloze)               | 1                                                         | no              | no                |
+| `/api/anki/merge-templates`               | 1                                                         | no              | no                |
+| `/api/anki/comprehensibility`             | 1 (+1 heal) per request; index build via lemma_index plan | index build yes | yes (passed)      |
+| `/api/translate/passage`                  | 1 (+1 heal)                                               | no              | no                |
+| `/api/photo/extract`, `/cloze-transcribe` | 1                                                         | no              | no                |
+| `/api/photo/cloze-extract`                | 1 (+1 heal)                                               | no              | no                |
+| `/api/photo/generate`                     | `padded(chunks)`                                          | yes             | yes               |
+| `/api/pdf/scout`                          | 1 (+1 heal)                                               | no              | no                |
+| `/api/pdf/extract`                        | `padded(planned)`                                         | yes             | yes               |
 
 **Real gap fixed:** `pdf._run_passage`'s batched glossary path called
 `parse_cards_with_healing` without `plan=ctx.plan`, so its heal retries were storm-metered
