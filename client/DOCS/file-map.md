@@ -22,7 +22,8 @@
 - `SpeakButton.tsx` -- Pronounce button used by `CardPreview` (word + example) and, with `voice`, the per-voice preview in Settings. Fixed-size; spinner replaces the icon while loading and the button is disabled, so no layout shift and no parallel clicks.
 - `MessageList.tsx` -- Message rendering (no avatar icons, full-width on mobile); also renders `SpellingSuggestions` "did you mean" chips (tap -> `useChat().chooseSpelling` re-runs the lookup with the corrected word)
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)
-- `CardPreview.tsx` -- Flashcard preview with editing, TTS, card-type checkboxes (vocab/cloze/mcCloze) plus per-card vocab template overrides (recognition/production/listening), add/skip/queue. Sends the new domain `CreateNoteRequest` payload (deck, cardType, word, definition, etc.)
+- `CardPreview.tsx` -- Thin composer (~130 lines) for the flashcard preview (public props unchanged; used by Chat, Reader, Photo, PDF). Pieces live in `card-preview/` (below).
+- `card-preview/` -- CardPreview pieces: `CardTitleRow` (word/definition + inline editors, pronounce, edit, dismiss), `CardBody` (existing-card note, native definition, example sentence), `AddControls` (footer: add / queue / duplicate-confirm / migration-confirm / added states, card-type + vocab-template checkboxes), `RetryWithContext` ("Not right? Add context..."), and hooks `useCardEdits` (inline edits + click-only relemmatize), `useSessionStatus` (added/queued derived from the session store, note verification effect, undo), `useAddCard` (add-to-Anki state machine; click-only, buttons disabled while pending).
 - `AlertBanner.tsx` -- Shared full-width banner shell (tone, title, optional dismiss) used by `CircuitBreakerBanner` and `UnauthorizedBanner`.
 - `UnauthorizedBanner.tsx` -- Persistent banner shown when `/anki/status` answers 401 (`useAuthDenied` in `hooks/useAnki.ts`, `isUnauthorizedError` in `lib/api/core.ts`); the header deck selector shows "Not authorized" instead of "Anki not connected", and the status poll stops on 401.
 - `ApiTokenSection.tsx` -- Preferences-tab block to show/set/rotate the API token (`authApi`); fixed layout, disabled with a note when the server is not on this computer.
@@ -43,7 +44,7 @@
 - `HistoryPanel.tsx` -- Word history sidebar
 - `TokenDisplay.tsx` -- Header spend: button shows "Today $X" (AI + TTS, server-local day) at a fixed width (no layout shift), lifetime in the tooltip and popover with reset; unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
 - `PromptPreview.tsx` -- Debug prompt preview (dev server only, via ?demo=prompts; uses `promptApi`)
-- `ui/` -- Base UI primitives (Badge, Button, Card, Input, Label, Select)
+- `ui/` -- Base UI primitives (Badge, Button, Card, Checkbox (unstyled native checkbox, size via className), Input, Label, Select)
 - `photo/` -- Photo-to-flashcards flow: `UploadStep` (capture/upload, owns `useImageInput` hook internally), `ExtractStep` (vision vocab extraction), `GenerateStep` (AI card generation), `MaskCanvas` (crop overlay), `PhotoCapture` (camera), `ClozeTranscribeStep` (vision transcription of exercise images), `ClozeReviewStep` (review/edit cloze items, add to Anki)
 - `pdf/` -- PDF-to-flashcards flow: `PdfPage` (step container), `PdfUploadStep` (pdfjs parse), `PdfChapterStep` (chapter picker from outline), `PdfScoutStep` (scouted TOC checkboxes; one scout call per deck+section-ids key via attempt-key ref, aborts on unmount, explicit Retry only), `PdfExtractStep` (stream CardPreviews with tags)
 

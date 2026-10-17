@@ -45,7 +45,7 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
 
 ## Medium
 
-5. **Dead client code** -- **done (2026-10-17)**: `SessionCardsPanel` (+ test; it was rendered nowhere), `usePlatform`, `setLogLevel` and `ONBOARDED_STORAGE_KEY` deleted; the other listed exports were used only inside their own module and are no longer exported. `LanguageDropdown` re-check still open.
+5. **Dead client code** -- **done (2026-10-17)**: `SessionCardsPanel` (+ test; it was rendered nowhere), `usePlatform`, `setLogLevel` and `ONBOARDED_STORAGE_KEY` deleted; the other listed exports were used only inside their own module and are no longer exported. `LanguageDropdown` re-check done (2026-10-17): `LanguageDropdown`, `buildLanguageOptions` and `CUSTOM_LANGUAGE_SENTINEL` are all used (the latter two only inside `LanguageDropdown.tsx`), so no exports to remove.
    Original list:
    - Unused files: `SessionCardsPanel.tsx`, `hooks/usePlatform.ts` (or adopt it, as CLAUDE.md
      prescribes).
@@ -60,7 +60,13 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
    - `PromptPreview.tsx`: gate it behind `import.meta.env.DEV` with a dynamic import, and
      move its raw `fetch` into the API layer.
 8. **Raw HTML controls instead of `components/ui`:** CardPreview (13), ExtractStep (7),
-   ClozeReviewStep (4) and others. Watch for mobile layout shift.
+   ClozeReviewStep (4) and others. Watch for mobile layout shift. **Partly done (2026-10-17):** new
+   `ui/Checkbox`; CardPreview's 6 checkboxes, ExtractStep's checkbox and its 3 select-all chips now
+   use `ui/`. Left raw on purpose: text inputs whose look differs from `ui/Input` (CardPreview
+   edit/retry inputs, ClozeReviewStep inline blank/translation inputs), the ExtractStep textarea,
+   link-style and icon buttons (`clear crop`, `hide preview`, discard X, CardPreview text links),
+   and `<label>`s (`ui/Label` changes font-weight/line-height). Matching them needs new Input/Button
+   variants and would shift layout or focus styling.
 9. **Oversized files** (after Settings):
    - `Reader.tsx` (1376): **done (2026-10-17)** -- ~215-line composer; store, hooks
      (`useReaderTranslation`, `useComprehensibility`, `useReaderLookup`), panel and views in
@@ -72,7 +78,7 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
      `word_cache.py` (240, `WordCache` class, injected fetcher, no AnkiConnect import);
      `anki_connect.py` is now the 360-line HTTP engine and owns the one instance. Routes get it
      via `anki.register(app, anki, word_cache)` (`WordCacheBackend`; `None` = add-on = 501).
-   - `CardPreview.tsx` (724).
+   - `CardPreview.tsx` (724): **done (2026-10-17)** -- 127-line composer plus `components/card-preview/` (title row, body, add controls, retry-with-context, and `useCardEdits` / `useSessionStatus` / `useAddCard` hooks).
    - `lib/api.ts` (505): **done (2026-10-17)** -- `lib/api/core.ts` (transport, breaker listener) plus `anki`, `chat`, `tts`, `photo`, `pdf`, `session`, `cost`, `settings` domain files; no barrel, importers use the domain file.
 10. **Add-on inline TTS locale\*.** Being fixed in the settings rewrite.
 11. **Old Gemini/Claude migration code** -- **done (2026-10-17)**: the provider-removal step, its tests and the restore script are gone; `backup_user_data` and the v2 migration stay in `settings_migration.py`. `_providerMigrationDone` stays in `SERVER_OWNED_FIELDS` so a leftover marker is never sent to the browser. Original note: `settings_migration.py`,
