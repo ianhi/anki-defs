@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import type { StoryLength, StoryRequest } from 'shared';
+import { STORY_LEVELS } from 'shared';
+import type { StoryLength, StoryLevel, StoryRequest } from 'shared';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { rootDeck } from '@/lib/languages';
@@ -12,6 +13,15 @@ import type { StoryGenerator } from './useStoryGenerator';
 const LENGTHS: StoryLength[] = [80, 150, 300];
 const PCT_CHOICES = [85, 90, 95];
 const MAX_TARGET_WORDS = 10;
+
+export const LEVEL_DESCRIPTIONS: Record<StoryLevel, string> = {
+  A1: 'Very short sentences, present tense',
+  A2: 'Simple sentences, past and future',
+  B1: 'Everyday narrative, linked clauses',
+  B2: 'Natural prose, varied grammar',
+  C1: 'Idiomatic, complex sentences',
+  C2: 'Literary, any register',
+};
 
 function parseTargetWords(text: string): string[] {
   return text
@@ -78,8 +88,10 @@ export function StoryPanel({ generator }: StoryPanelProps) {
   const { generate, isGenerating, error, lastRequest } = generator;
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const settingPct = useSettingsStore((s) => s.settings.storyTargetKnownPct);
+  const settingLevel = useSettingsStore((s) => s.settings.storyLevel);
   const [length, setLength] = useState<StoryLength>(lastRequest?.lengthWords ?? 150);
   const [pct, setPct] = useState<number | null>(lastRequest?.targetKnownPct ?? null);
+  const [level, setLevel] = useState<StoryLevel | null>(lastRequest?.level ?? null);
   const [topic, setTopic] = useState(lastRequest?.topic ?? '');
   const [wordsText, setWordsText] = useState(lastRequest?.targetWords?.join(', ') ?? '');
 
@@ -87,6 +99,7 @@ export function StoryPanel({ generator }: StoryPanelProps) {
   // `defaultDeck` (the server takes the root itself).
   const sourceDeck = rootDeck(defaultDeck);
   const effectivePct = pct ?? settingPct;
+  const effectiveLevel = level ?? settingLevel ?? 'A2';
   const pctChoices = PCT_CHOICES.includes(effectivePct)
     ? PCT_CHOICES
     : [...PCT_CHOICES, effectivePct].sort((a, b) => a - b);
@@ -98,6 +111,7 @@ export function StoryPanel({ generator }: StoryPanelProps) {
       deck: defaultDeck,
       lengthWords: length,
       targetKnownPct: effectivePct,
+      level: effectiveLevel,
       ...(topic.trim() ? { topic: topic.trim() } : {}),
       ...(targetWords.length > 0 ? { targetWords } : {}),
     };
@@ -114,6 +128,32 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         Uses the words you&apos;ve studied in <span className="text-foreground">{sourceDeck}</span>.
         New cards go to <span className="text-foreground">{defaultDeck}</span>.
       </p>
+      <div className="space-y-1">
+        <Label>Level</Label>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Level">
+          {STORY_LEVELS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              disabled={isGenerating}
+              aria-pressed={l === effectiveLevel}
+              onClick={() => setLevel(l)}
+              className={cn(
+                'h-8 min-w-11 rounded-md border px-3 text-xs transition-colors disabled:opacity-50',
+                l === effectiveLevel
+                  ? 'bg-primary/15 border-border text-foreground'
+                  : 'bg-background border-border text-muted-foreground hover:bg-muted'
+              )}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        {/* Reserved line: the descriptor changes text, never height. */}
+        <p className="min-h-4 text-xs text-muted-foreground">
+          {LEVEL_DESCRIPTIONS[effectiveLevel]}
+        </p>
+      </div>
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <Chips
           label="Length (words)"

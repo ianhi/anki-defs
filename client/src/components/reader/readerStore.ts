@@ -3,6 +3,9 @@ import { persist } from 'zustand/middleware';
 import type { Story } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
+/** Which Reader screen is showing while not reading: the home (three options) or one option. */
+export type ReaderView = 'home' | 'paste' | 'photo' | 'story';
+
 export type TranslationMode = 'off' | 'inline' | 'parallel';
 
 export interface TranslationCache {
@@ -23,6 +26,7 @@ export interface ComprehensibilityCache {
 interface ReaderPersistedState {
   passage: string;
   isReading: boolean;
+  view: ReaderView;
   translationMode: TranslationMode;
   translationCache: TranslationCache | null;
   showComprehensibility: boolean;
@@ -42,6 +46,9 @@ interface ReaderStore extends ReaderPersistedState {
   /** Put a generated story in the reader: passage, reading view and highlight-unknown on. */
   loadStory: (story: Story) => void;
   setIsReading: (r: boolean) => void;
+  setView: (v: ReaderView) => void;
+  /** Photo transcription landed: put the text in the passage and open it for review. */
+  loadTranscription: (text: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
@@ -72,6 +79,7 @@ export const useReaderStore = create<ReaderStore>()(
     (set) => ({
       passage: DEFAULT_TEST_PASSAGE,
       isReading: false,
+      view: 'home',
       translationMode: 'off',
       translationCache: null,
       showComprehensibility: false,
@@ -97,6 +105,16 @@ export const useReaderStore = create<ReaderStore>()(
           failedAttempts: [],
         }),
       setIsReading: (isReading) => set({ isReading }),
+      setView: (view) => set({ view }),
+      loadTranscription: (text) =>
+        set({
+          passage: text,
+          view: 'paste',
+          currentStory: null,
+          translationCache: null,
+          comprehensibilityCache: null,
+          failedAttempts: [],
+        }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
@@ -117,6 +135,7 @@ export const useReaderStore = create<ReaderStore>()(
         set({
           passage: '',
           isReading: false,
+          view: 'home',
           translationMode: 'off',
           translationCache: null,
           showComprehensibility: false,
@@ -130,6 +149,7 @@ export const useReaderStore = create<ReaderStore>()(
       partialize: (state): ReaderPersistedState => ({
         passage: state.passage,
         isReading: state.isReading,
+        view: state.view,
         translationMode: state.translationMode,
         translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,

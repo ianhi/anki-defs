@@ -5,6 +5,7 @@ import { rootDeck } from '@/lib/languages';
 import { hasServerTts } from '@/lib/speech';
 import { Button } from '../ui/Button';
 import { SpeakButton } from '../SpeakButton';
+import type { KnownShare } from '@/lib/knownShare';
 import type { ComprehensibilityCache } from './readerStore';
 import type { StoryGenerator } from './useStoryGenerator';
 import { useStoryAudio } from './useStoryAudio';
@@ -15,19 +16,28 @@ interface StoryReadingProps {
   generator: StoryGenerator;
   /** The existing comprehensibility result for this passage (null while pending or off). */
   result: ComprehensibilityCache | null;
+  /** Share of running words known, computed once in the Reader (null while pending or off). */
+  knownShare: KnownShare | null;
   isChecking: boolean;
 }
 
 /** The inputs a "Try again" repeats: this session's request, else rebuilt from the saved story. */
 function requestFor(story: Story, last: StoryRequest | null): StoryRequest {
-  if (last && rootDeck(last.deck) === story.deck && last.lengthWords === story.lengthWords) {
+  if (
+    last &&
+    rootDeck(last.deck) === story.deck &&
+    last.lengthWords === story.lengthWords &&
+    last.level === story.level
+  ) {
     return last;
   }
   return {
     deck: story.deck,
     lengthWords: story.lengthWords,
     targetKnownPct: story.targetKnownPct,
+    level: story.level,
     ...(story.topic ? { topic: story.topic } : {}),
+    ...(story.targetWords?.length ? { targetWords: story.targetWords } : {}),
   };
 }
 
@@ -41,6 +51,7 @@ export function StoryReading({
   language,
   generator,
   result,
+  knownShare,
   isChecking,
 }: StoryReadingProps) {
   const ttsEnabled = useSettingsStore((s) => s.settings.ttsEnabled);
@@ -49,21 +60,21 @@ export function StoryReading({
   const canPlayAll = hasServerTts({ ttsEnabled, _ttsEffective }, language);
   const { generate, isGenerating, error, lastRequest } = generator;
 
-  const knownPct =
-    result && result.total > 0 ? Math.round((result.knownCount / result.total) * 100) : null;
-
   return (
     <section className="space-y-3 rounded-md border border-border bg-card p-3" aria-label="Story">
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold">{story.title}</h2>
         <p className="min-h-5 text-sm text-muted-foreground">{story.titleTranslation}</p>
+        <p className="text-xs text-muted-foreground">
+          Level {story.level} · {story.lengthWords} words
+        </p>
       </div>
 
       {/* Reserved line: the readout fills in when the comprehension check lands. */}
       <p className="flex min-h-5 items-center gap-2 text-sm">
-        {result && knownPct !== null ? (
+        {result && knownShare ? (
           <span>
-            {knownPct}% known, {result.unknownSurfaces.length} new words{' '}
+            {knownShare.pct}% of words known · {result.unknownSurfaces.length} new words{' '}
             <span className="text-muted-foreground">(target {story.targetKnownPct}%)</span>
           </span>
         ) : (

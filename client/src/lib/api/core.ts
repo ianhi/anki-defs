@@ -146,3 +146,10 @@ export async function fetchJson<T>(url: string, options?: RequestInit): Promise<
 
   return response.json();
 }
+
+/** POST multipart form data (the browser sets the boundary header); errors go through `throwHttpError`. */
+export async function postForm<T>(url: string, body: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE}${url}`, { method: 'POST', body });
+  if (!response.ok) await throwHttpError(response);
+  return response.json();
+}

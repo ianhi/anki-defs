@@ -71,6 +71,7 @@ function Harness() {
           language="bn-IN"
           generator={generator}
           result={null}
+          knownShare={null}
           isChecking={false}
         />
       )}
@@ -117,6 +118,8 @@ describe('story generation', () => {
     render(<Harness />, { wrapper: QueryWrapper });
 
     fireEvent.click(screen.getByRole('button', { name: '300' }));
+    fireEvent.click(screen.getByRole('button', { name: 'B2' }));
+    expect(screen.getByText('Natural prose, varied grammar')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '95%' }));
     fireEvent.change(screen.getByLabelText(/topic/i), { target: { value: 'market' } });
     fireEvent.change(screen.getByLabelText(/must-use/i), { target: { value: 'a, b' } });
@@ -130,6 +133,7 @@ describe('story generation', () => {
       deck: 'D',
       lengthWords: 300,
       targetKnownPct: 95,
+      level: 'B2',
       topic: 'market',
       targetWords: ['a', 'b'],
     });

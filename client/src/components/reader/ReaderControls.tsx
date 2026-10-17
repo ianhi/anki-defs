@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Loader2, AlertTriangle, Languages, Rows3, Columns2, EyeOff, Brain } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { KnownShare } from '@/lib/knownShare';
 import type { ComprehensibilityProgress } from './useComprehensibility';
 import type { TranslationMode } from './readerStore';
 
@@ -17,7 +18,8 @@ interface ComprehensibilityToggleProps {
   enabled: boolean;
   isLoading: boolean;
   progress: ComprehensibilityProgress | null;
-  result: { total: number; knownCount: number } | null;
+  /** Share of running words known (null until the check lands). */
+  knownShare: KnownShare | null;
   onToggle: () => void;
 }
 
@@ -25,11 +27,10 @@ export function ComprehensibilityToggle({
   enabled,
   isLoading,
   progress,
-  result,
+  knownShare,
   onToggle,
 }: ComprehensibilityToggleProps) {
-  const finalPct =
-    result && result.total > 0 ? Math.round((result.knownCount / result.total) * 100) : null;
+  const finalPct = knownShare?.pct ?? null;
   const partialPct =
     progress && progress.total > 0
       ? Math.round((progress.cacheKnown / progress.total) * 100)
@@ -38,8 +39,8 @@ export function ComprehensibilityToggle({
   let trailing: ReactNode = null;
   let label = 'Show which words are not yet in your Anki deck';
   if (enabled) {
-    if (finalPct !== null && result) {
-      label = `Known: ${finalPct}% (${result.knownCount} of ${result.total} unique words)`;
+    if (finalPct !== null && knownShare) {
+      label = `Known: ${finalPct}% (${knownShare.knownTokens} of ${knownShare.totalTokens} words)`;
       trailing = <span className="tabular-nums">{finalPct}%</span>;
     } else if (progress) {
       label = `${progress.cacheKnown}/${progress.total} from your deck, looking up ${progress.needingAi} more…`;
