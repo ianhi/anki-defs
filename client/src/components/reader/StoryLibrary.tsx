@@ -74,7 +74,7 @@ export function StoryLibrary() {
               >
                 <span className="block truncate text-sm">{s.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {s.deck} · {s.lengthWords} words · {new Date(s.createdAt).toLocaleDateString()}
+                  {s.deck} · {s.level} · {s.lengthWords} words · {new Date(s.createdAt).toLocaleDateString()}
                 </span>
               </button>
               {busyId === s.id ? (

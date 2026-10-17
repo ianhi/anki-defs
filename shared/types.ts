@@ -156,6 +156,7 @@ export interface StorySummary {
   deck: string;
   title: string;
   lengthWords: StoryLength;
+  level: StoryLevel;
   createdAt: number;
 }
 
