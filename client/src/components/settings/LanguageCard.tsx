@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { ChevronUp, X } from 'lucide-react';
 import type { LanguageEntry, Settings } from 'shared';
-import type { TtsProviderInfo } from '@/lib/api';
+import type { TtsProviderInfo } from '@/lib/api/tts';
 import { languageLabel, normalizeLocale, type LanguageFile } from '@/lib/languages';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';

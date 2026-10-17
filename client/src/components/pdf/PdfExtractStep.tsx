@@ -3,7 +3,7 @@ import type { CardPreview as CardPreviewType, PdfExtractRequest, ScoutedSection 
 import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { CardPreview } from '../CardPreview';
-import { pdfApi } from '@/lib/api';
+import { pdfApi } from '@/lib/api/pdf';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { getSectionText, type ExtractedOutline } from '@/lib/pdf';
 

@@ -7,11 +7,11 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './ui/Card'
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useCreateNote, useDeleteNote, useAnkiStatus } from '@/hooks/useAnki';
-import { ankiApi, MigrationRequiredError } from '@/lib/api';
-import type { MigrationInfo } from '@/lib/api';
+import { ankiApi, MigrationRequiredError } from '@/lib/api/anki';
+import type { MigrationInfo } from '@/lib/api/anki';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useSessionCards } from '@/hooks/useSessionCards';
-import { chatApi } from '@/lib/api';
+import { chatApi } from '@/lib/api/chat';
 import {
   Check,
   AlertTriangle,

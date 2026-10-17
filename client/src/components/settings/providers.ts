@@ -1,4 +1,4 @@
-import type { TtsProviderInfo } from '@/lib/api';
+import type { TtsProviderInfo } from '@/lib/api/tts';
 
 export function providerSupports(provider: TtsProviderInfo, languageCode: string): boolean {
   if (provider.supportedLanguages === '*') return true;

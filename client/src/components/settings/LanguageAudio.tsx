@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
 import type { LanguageEntry, Settings, TtsProviderId } from 'shared';
-import type { TtsProviderInfo } from '@/lib/api';
+import type { TtsProviderInfo } from '@/lib/api/tts';
 import { effectiveLocale } from '@/lib/languages';
 import { Label } from '../ui/Label';
 import { Select } from '../ui/Select';

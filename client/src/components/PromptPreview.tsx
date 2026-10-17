@@ -6,7 +6,7 @@ import {
   getCleanText,
   isEnglishToTarget as isEnglishToTargetMode,
 } from '../lib/focus';
-import { chatApi, promptApi, type PromptPreviewResult } from '../lib/api';
+import { chatApi, promptApi, type PromptPreviewResult } from '../lib/api/chat';
 import { useSettingsStore } from '../hooks/useSettings';
 import type { CardPreview, NotFoundData, TokenUsage } from 'shared';
 import { DEFAULT_TEXT_MODEL, assertNever, computeCost } from 'shared';

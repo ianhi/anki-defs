@@ -24,7 +24,7 @@
 - `MessageInput.tsx` -- Text input with word focus UI (Focus bar, Ctrl+B, auto-resize, draft persistence)
 - `CardPreview.tsx` -- Flashcard preview with editing, TTS, card-type checkboxes (vocab/cloze/mcCloze) plus per-card vocab template overrides (recognition/production/listening), add/skip/queue. Sends the new domain `CreateNoteRequest` payload (deck, cardType, word, definition, etc.)
 - `AlertBanner.tsx` -- Shared full-width banner shell (tone, title, optional dismiss) used by `CircuitBreakerBanner` and `UnauthorizedBanner`.
-- `UnauthorizedBanner.tsx` -- Persistent banner shown when `/anki/status` answers 401 (`useAuthDenied` in `hooks/useAnki.ts`, `isUnauthorizedError` in `lib/api.ts`); the header deck selector shows "Not authorized" instead of "Anki not connected", and the status poll stops on 401.
+- `UnauthorizedBanner.tsx` -- Persistent banner shown when `/anki/status` answers 401 (`useAuthDenied` in `hooks/useAnki.ts`, `isUnauthorizedError` in `lib/api/core.ts`); the header deck selector shows "Not authorized" instead of "Anki not connected", and the status poll stops on 401.
 - `ApiTokenSection.tsx` -- Preferences-tab block to show/set/rotate the API token (`authApi`); fixed layout, disabled with a note when the server is not on this computer.
 - `Settings.tsx` -- Settings modal shell: owns the draft + loaded baseline, tab bar (Languages | AI & Audio | Anki | Preferences | Debug) and Save. Save PUTs only the keys that differ from the baseline (`diffSettings`), so a `deckLanguages` write made from the header is never clobbered; fresh server data is three-way merged (`rebaseDraft`).
 - `settings/` -- One file per Settings section. Tabs get `{draft, update, dirty}` (`types.ts`; `update` takes a patch or a function of the latest draft):
@@ -58,7 +58,13 @@
 
 ## Lib (`src/lib/`)
 
-- `api.ts` -- API client (`photoApi.estimateGenerate` / `pdfApi.estimateExtract` return the planned AI-call count for the confirm prompt; REST fetch wrappers + SSE stream (non-2xx responses throw `ApiError{status, body}` whose message is the server's `{error}` text verbatim; a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through `setCircuitTripListener`; `circuitNoticeFrom(err)` extracts the notice) + distractor generation + `languageApi` + `ttsApi`). No `getModels`/`getModelFields` — the client no longer picks note types.
+- `api/` -- API client, one file per domain; every module imports its transport from `core.ts` (no barrel; import from the domain file directly). No `getModels`/`getModelFields` — the client no longer picks note types.
+  - `core.ts` -- transport: `fetchJson`, `streamSSE`, `throwHttpError`, `API_BASE`, `ApiError{status, body}` (message is the server's `{error}` verbatim), `isUnauthorizedError`, `circuitNoticeFrom(err)`, `setCircuitTripListener` (a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through it; never a retry), `USAGE_CHANGED_EVENT`/`notifyUsageChanged`. Every paid call goes through `fetchJson`/`streamSSE`/`throwHttpError`. `core.test.ts` covers it.
+  - `anki.ts` -- `ankiApi` (incl. `comprehensibility` stream), `languageApi`, `MigrationRequiredError`
+  - `chat.ts` -- `chatApi`, `translateApi`, `promptApi` (dev prompt preview)
+  - `tts.ts` -- `ttsApi`, `TtsProviderInfo`/`TtsProviderConfigField`
+  - `photo.ts` / `pdf.ts` -- `photoApi` / `pdfApi` (`estimateGenerate` / `estimateExtract` return the planned AI-call count for the confirm prompt)
+  - `session.ts` -- `sessionApi`; `cost.ts` -- `costApi` (breaker + usage series); `settings.ts` -- `platformApi`, `settingsApi`, `authApi`
 - `languages.ts` -- Pure helpers: `primaryLanguage` (language of `defaultDeck`, else `languages[0]`, else `bn-IN`), `resolveDeckLanguage`, `newLanguageEntry`, `languageLabel`, `effectiveLocale`, `normalizeLocale`, `diffSettings` (patch of changed keys), `rebaseDraft`. Tested in `languages.test.ts`.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
@@ -75,6 +81,6 @@
 
 ## Adding a New API Endpoint (Client Side)
 
-1. Add fetch wrapper in `src/lib/api.ts`
+1. Add fetch wrapper in the matching `src/lib/api/<domain>.ts` (or a new domain file), built on `fetchJson`/`streamSSE` from `core.ts`
 2. Add TanStack Query hook in `src/hooks/`
 3. Types come from `shared/types.ts` (imported as `shared`)

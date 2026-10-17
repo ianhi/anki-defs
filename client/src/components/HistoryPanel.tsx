@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { sessionApi } from '@/lib/api';
+import { sessionApi } from '@/lib/api/session';
 import { Input } from './ui/Input';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { Search } from 'lucide-react';

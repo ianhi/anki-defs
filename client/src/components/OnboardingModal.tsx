@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import type { Settings } from 'shared';
 import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
-import { settingsApi } from '@/lib/api';
+import { settingsApi } from '@/lib/api/settings';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { newLanguageEntry, primaryLanguage } from '@/lib/languages';
 import { useDecks, useLanguages } from '@/hooks/useAnki';

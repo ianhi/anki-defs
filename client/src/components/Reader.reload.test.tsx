@@ -18,11 +18,11 @@ vi.hoisted(() => {
 });
 
 const passageApi = vi.fn();
-vi.mock('@/lib/api', () => ({
+vi.mock('@/lib/api/chat', () => ({
   translateApi: { passage: (...a: unknown[]) => passageApi(...a) },
-  ankiApi: {},
   chatApi: {},
 }));
+vi.mock('@/lib/api/anki', () => ({ ankiApi: {} }));
 vi.mock('@/hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) =>
     sel({ settings: { defaultDeck: 'D', leftHanded: false }, resolveActiveLanguage: () => 'en' }),

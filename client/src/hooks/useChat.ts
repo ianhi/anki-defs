@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { chatApi } from '@/lib/api';
+import { chatApi } from '@/lib/api/chat';
 import { generateId } from '@/lib/utils';
 import { parseHighlightedWords, getCleanText } from '@/lib/focus';
 import { useSettingsStore } from '@/hooks/useSettings';

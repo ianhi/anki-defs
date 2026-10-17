@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComprehensibilityEvent } from 'shared';
 import { assertNever } from 'shared';
-import { ankiApi } from '@/lib/api';
+import { ankiApi } from '@/lib/api/anki';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { useRefreshCircuit } from '@/hooks/useCircuitStatus';
 import { createLogger } from '@/lib/logger';

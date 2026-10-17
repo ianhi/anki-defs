@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { CardContent, SessionCard, PendingCard } from 'shared';
 import { generateId } from '@/lib/utils';
-import { sessionApi } from '@/lib/api';
+import { sessionApi } from '@/lib/api/session';
 import { mergeServerState, type SyncList, type SyncOp } from '@/lib/sessionSync';
 import { createLogger } from '@/lib/logger';
 

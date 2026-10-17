@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import type { PdfSection } from 'shared';
 
 const scout = vi.fn();
-vi.mock('@/lib/api', () => ({ pdfApi: { scout: (...a: unknown[]) => scout(...a) } }));
+vi.mock('@/lib/api/pdf', () => ({ pdfApi: { scout: (...a: unknown[]) => scout(...a) } }));
 vi.mock('@/hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) => sel({ settings: { defaultDeck: 'D' } }),
 }));

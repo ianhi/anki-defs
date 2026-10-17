@@ -1,6 +1,6 @@
 import { CONFIRM_ABOVE_CALLS } from 'shared';
 import type { CardType } from 'shared';
-import { circuitNoticeFrom } from './api';
+import { circuitNoticeFrom } from './api/core';
 import { hasServerTts, type SpeechSettings } from './speech';
 
 /** Audio clips the server synthesizes when it creates one note (embedded TTS). */

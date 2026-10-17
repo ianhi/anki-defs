@@ -2,7 +2,7 @@ import { useState, useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
 import { DEFAULT_TEXT_MODEL, MODEL_PRICING } from 'shared';
 import { Button } from './ui/Button';
-import { ankiApi } from '@/lib/api';
+import { ankiApi } from '@/lib/api/anki';
 import { useNoteTypeHealth, useUpdateTemplates } from '@/hooks/useAnki';
 import { useSettingsStore } from '@/hooks/useSettings';
 import type { NoteTypeIssue, StaleTemplate } from 'shared';
