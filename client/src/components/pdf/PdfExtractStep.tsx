@@ -67,12 +67,13 @@ export function PdfExtractStep({
     let tripped = false;
 
     (async () => {
-      // Estimate-and-confirm: the server counts the AI calls without making any.
+      // Estimate-and-confirm: the server counts the AI calls without making any, and
+      // refuses each real request unless it carries the agreed total as `confirmedCalls`.
+      let planned = 0;
       try {
         const requests = selected.map((section) =>
           buildRequest(section, byId, outline, [], defaultDeck)
         );
-        let planned = 0;
         for (const req of requests) {
           planned += (await pdfApi.estimateExtract(req, controller.signal)).plannedCalls;
         }
@@ -98,7 +99,10 @@ export function PdfExtractStep({
         const section = selected[i]!;
         setStatus(`Extracting section ${i + 1}/${selected.length}: ${section.heading}`);
         const tags = [sourceTag, ...section.suggestedTags].filter(Boolean);
-        const req = buildRequest(section, byId, outline, tags, defaultDeck);
+        const req = {
+          ...buildRequest(section, byId, outline, tags, defaultDeck),
+          confirmedCalls: planned,
+        };
         try {
           for await (const event of pdfApi.extract(req, controller.signal)) {
             switch (event.type) {

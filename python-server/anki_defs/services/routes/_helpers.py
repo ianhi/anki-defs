@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import httpx
+from bottle import response
 
 from .. import ai_circuit, card_extraction
 
@@ -54,6 +55,32 @@ MIME_TO_EXT = {v: k for k, v in _EXT_TO_MIME.items() if k != ".jpeg"}
 
 def ext_to_mime(ext: str) -> str:
     return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
+
+
+def require_confirmation(body: dict[str, Any], estimated_calls: int) -> dict[str, Any] | None:
+    """Server-side half of estimate-and-confirm for a bulk paid job.
+
+    Returns None when the job may start. Above ``CONFIRM_ABOVE_CALLS`` the request
+    must carry ``confirmedCalls`` >= this server's own estimate for the same input;
+    otherwise sets HTTP 409 and returns ``{error, estimatedCalls}``. Makes no AI call.
+    """
+    if estimated_calls <= ai_circuit.CONFIRM_ABOVE_CALLS:
+        return None
+    confirmed = body.get("confirmedCalls")
+    if (
+        isinstance(confirmed, int)
+        and not isinstance(confirmed, bool)
+        and confirmed >= estimated_calls
+    ):
+        return None
+    response.status = 409
+    return {
+        "error": (
+            f"This job will make about {estimated_calls} AI calls and needs "
+            "confirmation before it starts."
+        ),
+        "estimatedCalls": estimated_calls,
+    }
 
 
 def sse_event(event: dict[str, Any]) -> str:

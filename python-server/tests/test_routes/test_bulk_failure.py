@@ -34,7 +34,7 @@ def test_photo_generate_stops_scheduling_chunks_after_a_worker_raises(
     common.register(app, "web")
     photo.register(app, _NoAnki())  # type: ignore[arg-type]
     pairs = [{"word": f"w{i}", "definition": "d"} for i in range(5 * 12)]  # 12 chunks
-    body: Any = {"pairs": pairs, "deck": "d"}
+    body: Any = {"pairs": pairs, "deck": "d", "confirmedCalls": 12}
     TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"}).post_json("/api/photo/generate", body)
     assert len(calls) <= ai_circuit.BULK_WORKERS  # only the chunks already running
 

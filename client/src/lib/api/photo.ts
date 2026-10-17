@@ -27,8 +27,9 @@ export const photoApi = {
     return response.json();
   },
 
-  generate: (pairs: VocabPair[], deck: string, signal?: AbortSignal) =>
-    streamSSE<PhotoGenerateEvent>('/photo/generate', { pairs, deck }, signal),
+  /** `confirmedCalls`: the estimate the user agreed to (the server refuses bulk jobs without it). */
+  generate: (pairs: VocabPair[], deck: string, signal?: AbortSignal, confirmedCalls?: number) =>
+    streamSSE<PhotoGenerateEvent>('/photo/generate', { pairs, deck, confirmedCalls }, signal),
 
   /** AI calls generating these pairs will make (no AI call itself). */
   estimateGenerate: (pairs: VocabPair[], deck: string) =>
