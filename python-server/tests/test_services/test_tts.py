@@ -135,48 +135,6 @@ def test_anki_tag_derives_from_resolve_locale() -> None:
 
 
 # ---------------------------------------------------------------------------
-# synthesize() routing
-# ---------------------------------------------------------------------------
-
-
-def test_synthesize_routes_to_the_language_provider(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    fake = fake_registry["fake"]
-    out = tts.synthesize("silav", "tr-TR", _langs(kmr="fake"), language_code="kmr")
-    assert out == b"FAKE_MP3"
-    assert fake.calls == [("silav", "tr-TR", None)]
-
-
-def test_synthesize_raises_when_no_provider_configured(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    with pytest.raises(ValueError, match="No TTS provider configured"):
-        tts.synthesize("hola", "es-MX", _langs(kmr="fake"), language_code="es-MX")
-
-
-# ---------------------------------------------------------------------------
-# audio_filename — provider id is part of the hash; None when no provider
-# ---------------------------------------------------------------------------
-
-
-def test_audio_filename_includes_provider_id(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    """Switching provider should change the filename so cached audio doesn't get reused."""
-    name_a = tts.audio_filename("silav", "tr-TR", _langs(kmr="fake"), language_code="kmr")
-    name_b = tts.audio_filename("silav", "tr-TR", _langs(kmr="wild"), language_code="kmr")
-    assert name_a is not None and name_b is not None
-    assert name_a != name_b
-    assert name_a.startswith("anki-defs-") and name_a.endswith(".mp3")
-
-
-def test_audio_filename_none_when_no_provider() -> None:
-    """No mapping means no audio means no filename."""
-    assert tts.audio_filename("silav", "tr-TR", {}, language_code="kmr") is None
-
-
-# ---------------------------------------------------------------------------
 # check_available + list_providers + capability filtering
 # ---------------------------------------------------------------------------
 

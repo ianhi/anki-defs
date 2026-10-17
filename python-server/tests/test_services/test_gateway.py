@@ -220,7 +220,7 @@ def test_tts_dispatcher_goes_through_gateway(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(tts, "_resolve_provider_id", lambda _pid: fake)
     monkeypatch.setattr(tts_providers, "PROVIDERS_BY_ID", {"fake": fake})
     settings = {"languages": [{"code": "es", "tts": {"provider": "fake", "voices": []}}]}
-    out = tts.synthesize("hola", "es-US", settings, "es")
+    _name, out = tts.synthesize_cached(fake, "fake", "hola", "es-US", settings, None)  # type: ignore[arg-type]
     assert out == b"audio"
     assert _rows()[0]["meter"] == "tts"
 

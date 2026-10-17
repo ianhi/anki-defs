@@ -157,7 +157,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             target_deck = rq_deck or settings["defaultDeck"]
             language = ai.get_language_for_deck(target_deck)
             prompt = ai.get_relemmatize_prompt(word, sentence, language)
-            resp = ai.get_completion(prompt, word, purpose="relemmatize")
+            resp = ai.get_text_completion(prompt, word, purpose="relemmatize")["text"]
 
             try:
                 parsed = json.loads(resp)
