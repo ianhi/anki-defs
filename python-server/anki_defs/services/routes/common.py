@@ -7,6 +7,9 @@ platform routes and the cost-breaker mapping are written exactly once:
 * A Bottle plugin that maps a tripped AI circuit breaker raised from any
   non-streaming route to HTTP 429 carrying the actionable notice. Streaming
   routes are covered by ``sse_stream`` (``circuit_open`` event) instead.
+* The same plugin maps ``ModelCapabilityError`` (the configured model lacks a
+  capability) to HTTP 400 ``{"error": <message>}``; ``sse_stream`` turns it into
+  an ``error`` event.
 """
 
 from __future__ import annotations
@@ -19,12 +22,14 @@ from typing import Any
 from bottle import HTTPResponse
 
 from ..ai_circuit import AICircuitTripped
+from ..models import ModelCapabilityError
 
 log = logging.getLogger(__name__)
 
 
 class CircuitBreakerPlugin:
-    """Bottle plugin: ``AICircuitTripped`` -> 429 ``{"error": <message>, "notice": <notice>}``."""
+    """Bottle plugin: ``AICircuitTripped`` -> 429 ``{"error", "notice"}``;
+    ``ModelCapabilityError`` -> 400 ``{"error"}`` (429 stays reserved for trips)."""
 
     name = "circuit-breaker"
     api = 2
@@ -39,6 +44,13 @@ class CircuitBreakerPlugin:
                 return HTTPResponse(
                     status=429,
                     body=json.dumps({"error": notice["message"], "notice": notice}),
+                    headers={"Content-Type": "application/json"},
+                )
+            except ModelCapabilityError as e:
+                log.warning("%s rejected by model capability check: %s", route.rule, e.message)
+                return HTTPResponse(
+                    status=400,
+                    body=json.dumps({"error": e.message}),
                     headers={"Content-Type": "application/json"},
                 )
 

@@ -147,9 +147,10 @@ passes the breaker. A future bulk mcCloze add must declare a plan and estimate f
 `except Exception` is `tts.py:416`, which re-raises `AICircuitTripped` first. All routes reach
 the AI only via `services/ai.py` -> `gateway`.
 
-**Left alone:** `ModelCapabilityError` on non-vision plain routes (e.g. a model without JSON
-support) is uncaught and becomes a generic 500; only vision routes use `capability_400`. Not a
-cost issue; worth a follow-up. The client-side `PdfScoutStep` brake (item 3) is separate.
+**Fixed (follow-up):** `ModelCapabilityError` now maps to HTTP 400 `{error}` on every route via
+`routes/common.py`'s plugin (the vision-only `capability_400` decorator is gone); SSE routes
+already surfaced it as an `error` event. Test: `test_circuit_trip.py`. The client-side
+`PdfScoutStep` brake (item 3) is separate.
 
 ## Cost-safety audit 2 (2026-10-17, at 35c460f)
 

@@ -388,8 +388,10 @@ data-URI content parts.
 A route that needs a capability the configured model lacks (e.g.
 `openRouterVisionModel` is text-only, or is not in the registry at all) answers
 **HTTP 400** `{ "error": "<what to change>" }` before any breaker count, network
-call or spend. `POST /api/photo/extract` and `POST /api/photo/cloze-transcribe`
-return it. 429 stays reserved for circuit-breaker trips.
+call or spend. This holds for **every** AI route, not just the photo ones: the
+`CircuitBreakerPlugin` in `routes/common.py` maps `ModelCapabilityError` to the 400 on plain
+routes, and `sse_stream` surfaces it as the usual `error` event. 429 stays reserved for
+circuit-breaker trips.
 
 ### Circuit-breaker trips (all AI routes)
 

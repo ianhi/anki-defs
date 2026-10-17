@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import json
 import logging
 import queue
@@ -13,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from bottle import response as bottle_response
 
 from .. import ai_circuit, card_extraction
 
@@ -52,26 +50,6 @@ MIME_TO_EXT = {v: k for k, v in _EXT_TO_MIME.items() if k != ".jpeg"}
 
 def ext_to_mime(ext: str) -> str:
     return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
-
-
-def capability_400(handler: Callable[..., Any]) -> Callable[..., Any]:
-    """Report a model-capability rejection as HTTP 400 with its actionable message.
-
-    Apply under the route decorator on handlers whose model can lack a
-    capability (the vision routes). 400 is the config-error class; 429 stays
-    reserved for circuit-breaker trips.
-    """
-
-    @functools.wraps(handler)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        try:
-            return handler(*args, **kwargs)
-        except ModelCapabilityError as e:
-            log.warning("Model capability rejected: %s", e.message)
-            bottle_response.status = 400
-            return {"error": e.message}
-
-    return wrapper
 
 
 def sse_event(event: dict[str, Any]) -> str:
