@@ -26,32 +26,36 @@ const _persisted = (() => {
 
 interface ChatState {
   messages: Message[];
-  activeStreamCount: number;
+  /** Ids of assistant messages whose stream is in flight. Not persisted. */
+  streamingIds: string[];
   inputDraft: string;
   setMessages: (updater: Message[] | ((prev: Message[]) => Message[])) => void;
   setInputDraft: (draft: string) => void;
   clearMessages: () => void;
-  incrementStreams: () => void;
-  decrementStreams: () => void;
+  startStream: (msgId: string) => void;
+  finishStream: (msgId: string) => void;
 }
 
-const useChatStore = create<ChatState>()(
+export const useChatStore = create<ChatState>()(
   persist(
     (set) => ({
       messages: _persisted?.messages ?? [],
-      activeStreamCount: 0,
+      streamingIds: [],
       inputDraft: _persisted?.inputDraft ?? '',
       setMessages: (updater) =>
         set((state) => ({
           messages: typeof updater === 'function' ? updater(state.messages) : updater,
         })),
       setInputDraft: (draft) => set({ inputDraft: draft }),
-      clearMessages: () => set({ messages: [], activeStreamCount: 0, inputDraft: '' }),
-      incrementStreams: () => set((state) => ({ activeStreamCount: state.activeStreamCount + 1 })),
-      decrementStreams: () =>
+      clearMessages: () => set({ messages: [], streamingIds: [], inputDraft: '' }),
+      startStream: (msgId) =>
         set((state) => ({
-          activeStreamCount: Math.max(0, state.activeStreamCount - 1),
+          streamingIds: state.streamingIds.includes(msgId)
+            ? state.streamingIds
+            : [...state.streamingIds, msgId],
         })),
+      finishStream: (msgId) =>
+        set((state) => ({ streamingIds: state.streamingIds.filter((id) => id !== msgId) })),
     }),
     {
       name: CHAT_STORAGE_KEY,
@@ -87,24 +91,54 @@ function addNotFound(setMessages: ChatState['setMessages'], msgId: string, data:
 export function useChat() {
   const {
     messages,
-    activeStreamCount,
+    streamingIds,
     inputDraft,
     setMessages,
     setInputDraft,
     clearMessages,
-    incrementStreams,
-    decrementStreams,
+    startStream,
+    finishStream,
   } = useChatStore();
 
-  const isStreaming = activeStreamCount > 0;
+  const isStreaming = streamingIds.length > 0;
 
-  // Track active AbortControllers for cancellation on clear
-  const activeControllersRef = useRef(new Set<AbortController>());
+  // One AbortController per streaming assistant message, so streams abort independently
+  const controllersRef = useRef(new Map<string, AbortController>());
+
+  /** Register a new stream for a message (aborting any stream already running for it). */
+  const beginStream = useCallback(
+    (msgId: string) => {
+      controllersRef.current.get(msgId)?.abort();
+      const controller = new AbortController();
+      controllersRef.current.set(msgId, controller);
+      startStream(msgId);
+      return controller;
+    },
+    [startStream]
+  );
+
+  /** Clear a message's indicator, unless a newer stream has since replaced this one. */
+  const endStream = useCallback(
+    (msgId: string, controller: AbortController) => {
+      if (controllersRef.current.get(msgId) !== controller) return;
+      controllersRef.current.delete(msgId);
+      finishStream(msgId);
+    },
+    [finishStream]
+  );
+
+  /** Abort one message's stream without touching the others. */
+  const stopMessage = useCallback(
+    (msgId: string) => {
+      controllersRef.current.get(msgId)?.abort();
+      controllersRef.current.delete(msgId);
+      finishStream(msgId);
+    },
+    [finishStream]
+  );
 
   const sendMessage = useCallback(
     async (content: string, deck?: string, userContext?: string, mode?: 'english-to-target') => {
-      const controller = new AbortController();
-
       // content has ** markers — extract highlighted words for API, keep raw for display
       const highlightedWords = parseHighlightedWords(content);
       const cleanText = getCleanText(content);
@@ -128,8 +162,7 @@ export function useChat() {
       };
 
       setMessages((prev) => [...prev, userMessage, assistantMessage]);
-      incrementStreams();
-      activeControllersRef.current.add(controller);
+      const controller = beginStream(assistantMsgId);
 
       try {
         // Send clean text + extracted words to API
@@ -203,17 +236,14 @@ export function useChat() {
         const errorMsg = err instanceof Error ? err.message : 'An error occurred';
         setMessageError(setMessages, assistantMsgId, errorMsg);
       } finally {
-        activeControllersRef.current.delete(controller);
-        decrementStreams();
+        endStream(assistantMsgId, controller);
       }
     },
-    [setMessages, incrementStreams, decrementStreams]
+    [setMessages, beginStream, endStream]
   );
 
   const retryWithContext = useCallback(
     async (assistantMsgId: string, context: string) => {
-      const controller = new AbortController();
-
       // Find the assistant message and the preceding user message
       const msgs = useChatStore.getState().messages;
       const assistantMsg = msgs.find((m) => m.id === assistantMsgId);
@@ -257,8 +287,7 @@ export function useChat() {
             : msg
         )
       );
-      incrementStreams();
-      activeControllersRef.current.add(controller);
+      const controller = beginStream(assistantMsgId);
 
       const settings = useSettingsStore.getState().settings;
 
@@ -332,11 +361,10 @@ export function useChat() {
         const errorMsg = err instanceof Error ? err.message : 'An error occurred';
         setMessageError(setMessages, assistantMsgId, errorMsg);
       } finally {
-        activeControllersRef.current.delete(controller);
-        decrementStreams();
+        endStream(assistantMsgId, controller);
       }
     },
-    [setMessages, incrementStreams, decrementStreams]
+    [setMessages, beginStream, endStream]
   );
 
   /**
@@ -361,16 +389,18 @@ export function useChat() {
 
   const clearChat = useCallback(() => {
     // Abort all active streams
-    for (const controller of activeControllersRef.current) {
+    for (const controller of controllersRef.current.values()) {
       controller.abort();
     }
-    activeControllersRef.current.clear();
+    controllersRef.current.clear();
     clearMessages();
   }, [clearMessages]);
 
   return {
     messages,
     isStreaming,
+    streamingIds,
+    stopMessage,
     inputDraft,
     setInputDraft,
     sendMessage,

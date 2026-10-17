@@ -41,8 +41,7 @@ Other open items are in [next-steps.md](next-steps.md).
 
 2. **Unmarked sentence mode** — Auto-detect unknown words in a sentence, generate
    cards only for those. Different from sentence translation.
-3. **Per-message streaming indicator** — Loading indicator only shows on last
-   message during concurrent streaming.
+3. ~~Per-message streaming indicator~~ — done: per-message `streamingIds` in the chat store.
 4. **TTS follow-ups** — OpenRouter TTS provider shipped (default ElevenLabs v4 Turbo); wire MMS-TTS for Kurmanji + DRY shared audio-generator
    closure across both backends. See [tts-followups.md](tts-followups.md).
 

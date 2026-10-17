@@ -49,7 +49,7 @@
 
 ## Hooks (`src/hooks/`)
 
-- `useChat.ts` -- Chat state + SSE streaming + input draft persistence (Zustand + persist)
+- `useChat.ts` -- Chat state + SSE streaming + input draft persistence (Zustand + persist). Streaming is tracked per assistant message: non-persisted `streamingIds` in the store plus one `AbortController` per message id (`stopMessage(id)` aborts one stream; a retry on the same message replaces its stream). `MessageList` shows the loading dots for messages in `streamingIds`.
 - `useAnki.ts` -- TanStack Query hooks for Anki API calls (sync invalidates all queries), `useLanguages()` for language list
 - `useSettings.ts` -- Zustand settings store; `resolveActiveLanguage` = deck language, else `primaryLanguage`
 - `useTtsProviders.ts` -- cached `/api/tts/providers` registry
