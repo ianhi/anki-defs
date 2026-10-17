@@ -14,7 +14,6 @@ from anki_defs._services.routes import (
     translate,
     usage,
 )
-from anki_defs._services.word_cache import WordCache
 from anki_defs.server.app import app, register_spa
 from anki_defs.services import anki_service
 
@@ -28,7 +27,7 @@ def register_routes():
     _registered = True
 
     common.register(app, "anki-addon")
-    anki.register(app, anki_service, WordCache(anki_service.fetch_deck_notes))
+    anki.register(app, anki_service, anki_service.word_cache)
     auth.register(app)
     chat.register(app, anki_service)
     pdf.register(app, anki_service)

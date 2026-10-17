@@ -52,10 +52,29 @@ export function setCircuitTripListener(listener: ((notice: CircuitNotice) => voi
   circuitTripListener = listener;
 }
 
-/** Throw an ApiError carrying the server's `{error}` message verbatim (e.g. 400 capability notices). */
+/** Parse an error body: JSON `{error}`, or an SSE route's pre-stream `data: {type:"error"}` line. */
+function parseErrorBody(text: string): { body: unknown; message: unknown } {
+  try {
+    const body: unknown = JSON.parse(text);
+    return { body, message: (body as { error?: unknown } | null)?.error };
+  } catch {
+    for (const line of text.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const event = JSON.parse(line.slice(6)) as { type?: unknown; data?: unknown };
+        if (event.type === 'error') return { body: event, message: event.data };
+      } catch {
+        // not JSON; keep looking
+      }
+    }
+    return { body: null, message: undefined };
+  }
+}
+
+/** Throw an ApiError carrying the server's error message verbatim (e.g. 400 capability notices). */
 export async function throwHttpError(response: Response): Promise<never> {
-  const body: unknown = await response.json().catch(() => null);
-  const serverMessage = (body as { error?: unknown } | null)?.error;
+  const text = await response.text().catch(() => '');
+  const { body, message: serverMessage } = parseErrorBody(text);
   const message =
     typeof serverMessage === 'string' && serverMessage
       ? serverMessage

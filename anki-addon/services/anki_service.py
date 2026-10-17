@@ -12,6 +12,7 @@ from anki_defs._services.headwords import (
     known_query,
     ordered_unique_headwords,
 )
+from anki_defs._services.word_cache import WordCache
 from anki_defs.server.bridge import main_thread
 from aqt import mw
 
@@ -270,6 +271,8 @@ def create_card(
     model_name, fields = prepared.model_name, prepared.fields
 
     note_id = create_note(deck, model_name, fields, tags)
+    if word:
+        word_cache.add_word(word, deck)  # visible to the next comprehensibility check
     return note_id, model_name
 
 
@@ -411,3 +414,8 @@ def _note_to_dict(col, note):
         "tags": list(note.tags),
         "fields": fields,
     }
+
+
+# The add-on's word cache (comprehensibility, graded reader). Owned here, like
+# anki_connect.word_cache, so create_card can add new words without waiting for the TTL.
+word_cache = WordCache(fetch_deck_notes)

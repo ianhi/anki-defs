@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CircuitNotice } from 'shared';
-import { ApiError, circuitNoticeFrom, setCircuitTripListener } from './core';
+import { ApiError, circuitNoticeFrom, setCircuitTripListener, throwHttpError } from './core';
 import { chatApi, translateApi } from './chat';
 
 const notice: CircuitNotice = {
@@ -52,5 +52,14 @@ describe('breaker trips', () => {
   it('a non-breaker error is not mistaken for a trip', () => {
     expect(circuitNoticeFrom(new ApiError(500, { error: 'boom' }, 'boom'))).toBeNull();
     expect(circuitNoticeFrom(new ApiError(429, { error: 'slow down' }, 'slow down'))).toBeNull();
+  });
+});
+
+describe('error bodies', () => {
+  it("an SSE route's pre-stream 400 surfaces the server message, not a generic one", async () => {
+    const sse = 'data: {"type": "error", "data": "Deck needs at least 30 known words."}\n\n';
+    const err = await throwHttpError(new Response(sse, { status: 400 })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toBe('Deck needs at least 30 known words.');
   });
 });
