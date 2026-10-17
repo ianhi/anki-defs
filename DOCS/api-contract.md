@@ -224,11 +224,11 @@ short sentence ("no provider set", "no OpenRouter key", "Kurdish TTS does not su
 
 Cost-safety surface. None of these make AI calls.
 
-| Method | Endpoint                | Description                                                                                                          |
-| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/ai/circuit`       | Breaker state, limits (`windows`, `plan`, `ttsWindows`), `notice` when tripped, `refusal` after a refused batch plan |
-| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)                                                        |
-| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`)                                              |
+| Method | Endpoint                | Description                                                                                                                      |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/ai/circuit`       | Breaker state, limits (`windows`, `plan`, `ttsWindows`, `ttsChars`), `notice` when tripped, `refusal` after a refused batch plan |
+| POST   | `/api/ai/circuit/reset` | Manually close the breaker (e.g. after a latched hourly trip)                                                                    |
+| GET    | `/api/usage/series`     | Time-bucketed usage for the dashboard (`?range=hour\|day\|week\|month`)                                                          |
 
 Every paid call (AI completion or TTS synthesis) goes through the metered
 gateway (`services/gateway.py`), the only module allowed to reach provider
@@ -269,8 +269,9 @@ normally, so a runaway loop still trips while a plan is active. Plans expire wit
 window and release unused reservation when the job ends. The long (hourly) window counts plan
 calls too and stays the absolute ceiling. Bulk fan-outs (photo generate, deck index build) run at
 most 3 calls concurrently. `GET /api/ai/circuit` also returns `plan` (`{seconds, limit, used,
-reserved}`), `refusal` (the last refused plan's notice for two minutes, else `null`) and
-`ttsWindows` (TTS meter limits).
+reserved}`), `refusal` (the last refused plan's notice for two minutes, else `null`),
+`ttsWindows` (TTS meter limits) and `ttsChars` (`{seconds, limit, used}`: the TTS character
+budget and characters spent in the last window).
 
 **Estimate before fanning out.** `POST /api/photo/generate` and `POST /api/pdf/extract` accept
 `"estimateOnly": true` and then return `{ "plannedCalls": n }` without any AI call; the client

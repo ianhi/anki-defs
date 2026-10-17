@@ -168,8 +168,8 @@ backoff 30 min. Review also found and fixed: multi-paragraph Reader translations
 their cache and were misaligned (blank-line segments), the bulk confirm counted notes rather
 than paid calls, and breaker seeding could double-count under a race.
 
-Open follow-ups: the TTS character budget is not shown in `GET /api/ai/circuit` (contract
-change); a failed small index build (≤5 calls) cannot be overridden within its backoff except by
+Follow-up done: `GET /api/ai/circuit` now returns `ttsChars` (`{seconds, limit, used}`), shown in the
+breaker banner's limits line. Open follow-up: a failed small index build (≤5 calls) cannot be overridden within its backoff except by
 a restart.
 
 | #    | Finding                                                                                                                                                                   | Fix                                                                |

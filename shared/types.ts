@@ -161,6 +161,8 @@ export interface CircuitStatus {
   refusal: CircuitNotice | null;
   /** Limits of the separate TTS meter (no live counts). */
   ttsWindows: Array<Omit<CircuitWindowState, 'count'>>;
+  /** The TTS hourly character budget (latches when exceeded) and characters spent in the window. */
+  ttsChars: { seconds: number; limit: number; used: number };
 }
 
 // --- Usage dashboard ---
