@@ -6,7 +6,7 @@ export interface NormalizedPoint {
   y: number;
 }
 
-export type MaskTool = 'brush' | 'rect';
+type MaskTool = 'brush' | 'rect';
 
 /** A mask shape: either a freehand stroke or a filled rectangle (2-point array). */
 export interface MaskShape {
@@ -53,7 +53,7 @@ export function sampleBackgroundColor(img: HTMLImageElement): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
-export function drawShape(
+function drawShape(
   ctx: CanvasRenderingContext2D,
   shape: MaskShape | null,
   w: number,

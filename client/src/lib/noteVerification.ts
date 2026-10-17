@@ -8,7 +8,7 @@
 export type NoteVerification = 'exists' | 'missing' | 'unknown';
 
 /** Exact message the server's GET /api/anki/notes/<id> returns with a 404 for a missing note. */
-export const NOTE_NOT_FOUND_MESSAGE = 'Note not found';
+const NOTE_NOT_FOUND_MESSAGE = 'Note not found';
 
 export function classifyNoteResponse(status: number, body: unknown): NoteVerification {
   if (status >= 200 && status < 300) return 'exists';

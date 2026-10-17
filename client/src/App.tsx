@@ -29,26 +29,16 @@ import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
 import { useTokenUsage } from './hooks/useTokenUsage';
 import { useAnkiSync, useAnkiStatus } from './hooks/useAnki';
-// Dev-only demo pages. `PromptPreview` can fire dozens of parallel paid streams, so
-// they are neither reachable nor bundled in production: Vite folds the DEV branch away.
+// Dev-only demo page. `PromptPreview` can fire dozens of parallel paid streams, so
+// it is neither reachable nor bundled in production: Vite folds the DEV branch away.
 const demoParam = import.meta.env.DEV
   ? new URLSearchParams(window.location.search).get('demo')
-  : null;
-const RetryUxDemo = import.meta.env.DEV
-  ? lazy(() => import('./components/RetryUxDemo').then((m) => ({ default: m.RetryUxDemo })))
   : null;
 const PromptPreview = import.meta.env.DEV
   ? lazy(() => import('./components/PromptPreview').then((m) => ({ default: m.PromptPreview })))
   : null;
 
 export default function App() {
-  if (RetryUxDemo && demoParam === 'retry') {
-    return (
-      <Suspense fallback={null}>
-        <RetryUxDemo />
-      </Suspense>
-    );
-  }
   if (PromptPreview && demoParam === 'prompts') {
     return (
       <Suspense fallback={null}>

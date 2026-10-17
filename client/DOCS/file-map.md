@@ -32,11 +32,9 @@
 - `HelpPage.tsx` -- In-app help/documentation page
 - `ErrorBoundary.tsx` -- React error boundary
 - `KeyringWarning.tsx` -- Reusable insecure storage consent dialog
-- `SessionCardsPanel.tsx` -- Session card panel (removed from header, used internally)
 - `HistoryPanel.tsx` -- Word history sidebar
 - `TokenDisplay.tsx` -- Header spend: button shows "Today $X" (AI + TTS, server-local day) at a fixed width (no layout shift), lifetime in the tooltip and popover with reset; unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
-- `PromptPreview.tsx` -- Debug prompt preview (via ?demo=prompts)
-- `RetryUxDemo.tsx` -- Debug retry UX demo (via ?demo=retry)
+- `PromptPreview.tsx` -- Debug prompt preview (dev server only, via ?demo=prompts; uses `promptApi`)
 - `ui/` -- Base UI primitives (Badge, Button, Card, Input, Label, Select)
 - `photo/` -- Photo-to-flashcards flow: `UploadStep` (capture/upload, owns `useImageInput` hook internally), `ExtractStep` (vision vocab extraction), `GenerateStep` (AI card generation), `MaskCanvas` (crop overlay), `PhotoCapture` (camera), `ClozeTranscribeStep` (vision transcription of exercise images), `ClozeReviewStep` (review/edit cloze items, add to Anki)
 - `pdf/` -- PDF-to-flashcards flow: `PdfPage` (step container), `PdfUploadStep` (pdfjs parse), `PdfChapterStep` (chapter picker from outline), `PdfScoutStep` (scouted TOC checkboxes; one scout call per deck+section-ids key via attempt-key ref, aborts on unmount, explicit Retry only), `PdfExtractStep` (stream CardPreviews with tags)
@@ -49,7 +47,6 @@
 - `useTtsProviders.ts` -- cached `/api/tts/providers` registry
 - `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
 - `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` refetches
-- `usePlatform.ts` -- Platform detection (web / anki-addon)
 
 ## Lib (`src/lib/`)
 
@@ -62,7 +59,7 @@
 - `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)` + `failedIds`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).
 - `noteVerification.ts` -- Pure outcome mapping for "does this note still exist in Anki": `exists` / `missing` (only HTTP 404 with the exact server body `Note not found`) / `unknown` (every other error, network failure, timeout, abort). `CardPreview` removes a session card only on `missing`; `unknown` shows an amber "Added" badge and changes nothing. Used via `ankiApi.verifyNote`.
 - `speech.ts` -- `speakText` / `hasServerTts`: the one entry for pronounce buttons. Plays server audio (`ttsApi.speak`, blob URL via `Audio`, revoked after) when `ttsEnabled` and the server's `_ttsEffective[language].provider` is set (no routing logic on the client), else browser speech; with `voice` (Settings preview) always the server, never browser fallback; click-only, never retried; a 429 is left to the circuit banner.
-- `bulkAdd.ts` -- `confirmBulkAdd` / `estimateBulkAdd` / `isBreakerTrip`: guard for bulk createNote loops (MessageList Add All, PhotoCapture, ClozeReviewStep, SessionCardsPanel Sync All). Above `CONFIRM_ABOVE_CALLS` notes with server TTS it estimates clips (vocab 2, cloze 1, mcCloze 2 + 1 AI call) and `window.confirm`s; loops `break` on a breaker 429 instead of continuing or queueing.
+- `bulkAdd.ts` -- `confirmBulkAdd` / `estimateBulkAdd` / `isBreakerTrip`: guard for bulk createNote loops (MessageList Add All, PhotoCapture, ClozeReviewStep). Above `CONFIRM_ABOVE_CALLS` notes with server TTS it estimates clips (vocab 2, cloze 1, mcCloze 2 + 1 AI call) and `window.confirm`s; loops `break` on a breaker 429 instead of continuing or queueing.
 - `tts.ts` -- Text-to-speech using browser SpeechSynthesis API (voice detection, selection)
 - `tokenize.ts` -- Two-pass `Intl.Segmenter` wrapper for Reader mode. Exposes `tokenizePassage(passage, locale)` returning `{ sentences, tokens }` with absolute char offsets, plus `capSentenceAroundToken` to bound prompt cost on giant unpunctuated passages, and `translatableSentences` / `alignTranslations` (translation requests skip blank-line sentences; translations map back by index).
 - `storage-keys.ts` -- localStorage key constants (`CHAT_STORAGE_KEY`, `READER_STORAGE_KEY`, `THEME_STORAGE_KEY`, `ONBOARDED_STORAGE_KEY`) plus a one-shot key migrator.

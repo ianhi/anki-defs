@@ -352,6 +352,21 @@ export const translateApi = {
     }),
 };
 
+// Prompt preview (dev-only PromptPreview page; builds a prompt, makes no AI call)
+export interface PromptPreviewResult {
+  mode: string;
+  systemPrompt: string;
+  userMessage: string;
+}
+
+export const promptApi = {
+  preview: (body: { newMessage: string; highlightedWords?: string[]; mode?: string }) =>
+    fetchJson<PromptPreviewResult>('/prompts/preview', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+};
+
 // Language API
 export const languageApi = {
   getLanguages: () =>

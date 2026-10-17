@@ -1,7 +1,7 @@
 import { MODEL_REGISTRY, type ModelCapability, type ModelInfo } from 'shared';
 
 /** Compact price label: "Free", "$0.10/$0.40 per M", or "unpriced". */
-export function priceLabel(m: ModelInfo): string {
+function priceLabel(m: ModelInfo): string {
   if (!m.pricing) return 'unpriced';
   if (m.pricing.input === 0 && m.pricing.output === 0) return 'Free';
   return `$${m.pricing.input.toFixed(2)}/$${m.pricing.output.toFixed(2)} per M`;
