@@ -25,7 +25,12 @@ import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useSessionCards } from '@/hooks/useSessionCards';
 import { useLanguages } from '@/hooks/useAnki';
-import { tokenizePassage, capSentenceAroundToken } from '@/lib/tokenize';
+import {
+  tokenizePassage,
+  capSentenceAroundToken,
+  translatableSentences,
+  alignTranslations,
+} from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
 import { pendingIndexBuildCalls } from '@/lib/indexBuild';
@@ -253,11 +258,12 @@ export function Reader({ onBack }: ReaderProps) {
     if (!translationCache) return null;
     if (translationCache.passage !== passage) return null;
     if (translationCache.language !== language) return null;
-    if (translationCache.sentenceTexts.length !== tokenized.sentences.length) {
-      return null;
-    }
-    return translationCache.translations;
-  }, [translationCache, passage, language, tokenized.sentences.length]);
+    return alignTranslations(
+      tokenized.sentences,
+      translationCache.sentenceTexts,
+      translationCache.translations
+    );
+  }, [translationCache, passage, language, tokenized.sentences]);
 
   useEffect(() => {
     if (translationMode === 'off') {
@@ -276,7 +282,7 @@ export function Reader({ onBack }: ReaderProps) {
       return;
     }
 
-    const sentenceTexts = tokenized.sentences.map((s) => s.text.trim()).filter(Boolean);
+    const sentenceTexts = translatableSentences(tokenized.sentences);
     if (sentenceTexts.length === 0) return;
     if (sentenceTexts.length > MAX_TRANSLATE_BATCH_SENTENCES) {
       setTranslationError(

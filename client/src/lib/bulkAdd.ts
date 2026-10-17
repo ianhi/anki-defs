@@ -35,17 +35,16 @@ export function estimateBulkAdd(
 }
 
 /**
- * Ask before a bulk add that would create more than CONFIRM_ABOVE_CALLS notes with
- * embedded audio. Returns true to proceed (nothing to confirm, or the user agreed).
+ * Ask before a bulk add that would make more than CONFIRM_ABOVE_CALLS paid calls (audio
+ * clips plus AI calls). Returns true to proceed (nothing to confirm, or the user agreed).
  */
 export function confirmBulkAdd(
   notes: BulkNote[],
   settings: SpeechSettings,
   languageForDeck: (deck: string) => string
 ): boolean {
-  if (notes.length <= CONFIRM_ABOVE_CALLS) return true;
   const { clips, aiCalls } = estimateBulkAdd(notes, settings, languageForDeck);
-  if (clips === 0) return true;
+  if (clips + aiCalls <= CONFIRM_ABOVE_CALLS) return true;
   const extra = aiCalls > 0 ? ` and ${aiCalls} AI calls` : '';
   return window.confirm(
     `Adding ${notes.length} cards will generate about ${clips} audio clips${extra} (paid). Continue?`
