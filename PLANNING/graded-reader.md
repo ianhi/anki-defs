@@ -1,6 +1,8 @@
 # Graded reader: generated stories from known vocabulary
 
-**Status:** proposed 2026-10-15 (design only; open questions for Ian at the bottom).
+**Status:** decided 2026-10-17 (Ian answered the open questions; see "Decisions"). Phase 1 in
+progress. Contract: `shared/types.ts` (`StoryRequest`, `Story`, `StorySummary`,
+`storyTargetKnownPct`) and `shared/events.ts` (`StoryStreamEvent`).
 
 ## Idea
 
@@ -27,7 +29,53 @@ a word already defines it and offers a card.
 - **Lemma index** (`services/lemma_index.py`): confirm gate above 5 calls, `work_plan`.
 - **TTS:** `/api/tts/speak` caps text at 500 characters, so a story needs per-paragraph audio.
 
-## Proposed design
+## Decisions (2026-10-17)
+
+From Ian's answers (kept verbatim at the bottom):
+
+1. **Known = anything that has left the new queue.** Anki search `deck:"X" -is:new`: learning,
+   relearning, review and lapsed cards all count ("those are all fine to reinforce"). No interval
+   tiers. Suspended cards that were studied count too (they were learned once); revisit if
+   stories feel off.
+2. **Implement once, both backends from day one.** Routes, prompts and storage are shared;
+   only the Anki engine differs. Each engine gets one small `AnkiBackend.known_words(deck)`
+   method built on a shared headword heuristic (extracted from `word_cache`). The add-on gets
+   its own `WordCache` (the class takes an injected fetcher), so the comprehensibility check —
+   and therefore the story's coverage readout — works in the add-on too (no more 501).
+3. **Comprehension target as a percent, user-configurable.** Setting `storyTargetKnownPct`
+   (default 90, range 70–98), shown as chips in the story panel (85 / 90 / 95) and in
+   Settings. The prompt asks for at least that share of running words from the known list.
+4. **Off-level story: one-tap regenerate.** No automatic retry.
+5. **Library + on-demand audio.** Every generated story is saved (SQLite via the shared
+   `session.py`, so both backends). Audio is per paragraph on demand through the existing
+   cached `/api/tts/speak`; "Play all" plays paragraphs in sequence, asking first when more
+   than `CONFIRM_ABOVE_CALLS` paragraphs would be synthesized.
+
+## Phase 1 (both backends)
+
+- **Server** (`services/routes/story.py`, shared):
+  - `POST /api/reader/story` (SSE via `sse_stream`, passes `cancel`): validate (400) → known
+    words via `anki.known_words(deck)` (free) → sample 300–600 headwords (recently reviewed
+    first via `rated:7`, then random) → one `ai.get_json_completion` call (heal ≤ 1) →
+    validate/split paragraphs to fit the TTS per-clip cap → save → `story` event.
+  - `GET /api/reader/stories`, `GET /api/reader/stories/<id>`, `DELETE /api/reader/stories/<id>`.
+  - Prompt `shared/prompts/graded-story.json`, builder in `prompt_builder.py`, call in `ai.py`.
+  - Input caps in `routes/_limits.py` (topic, targetWords).
+- **Client** (`components/reader/`):
+  - `StoryPanel` in the Reader's empty state (fixed height): deck, length chips, comprehension
+    chips, optional topic and must-use words, one button with "1 AI call".
+  - Result → `setPassage` with comprehensibility on; shows "N% known, M new words".
+  - "Try again" (one tap, one call). Library list (open / delete). Per-paragraph speaker
+    buttons and "Play all".
+- **Cost:** 1 generation (+ ≤ 1 heal) per tap; comprehensibility adds 0–1 lemmatize calls;
+  audio only on tap. Button-only, never an effect. Never catch `AICircuitTripped`.
+
+## Later phases
+
+- Series with recurring characters; due / leech cards as target words; optional bounded
+  auto-regeneration under a `work_plan`.
+
+## Original proposal (2026-10-15, superseded where it conflicts with Decisions)
 
 - **UI.** A "Write me a story" panel in the Reader's empty state, in a new `StoryPanel.tsx`.
   Fixed height, so there is no layout shift. Inputs:
@@ -86,11 +134,24 @@ a word already defines it and offers a card.
 - Lemma vs inflection undercount.
 - AnkiConnect `cardsInfo` fields unverified.
 
-## Open questions for Ian
+## Ian's answers (2026-10-17)
 
 1. What counts as known: mature only (≥21d), or young/learning too?
+
+- Anything that has ever gone throguh the learning steps, even if recently forgotten or being learned today. those are all fine re-informce
+
 2. MVP python-server only, or must the add-on work from day one?
+
+- I thought that these were consolidated into one codebase? MVP is fine for dev, but ideally we'd only ever have to implement once
+
 3. New-word budget: a percent, or an exact count (perhaps drawn from your new/unseen cards)?
+
+- I think percent aiming for like 90%+ comprehension. user configruable if possible
+
 4. Off-level story: a one-tap regenerate (recommended), or one automatic retry?
+
+- one tap
+
 5. Save a library of stories, or one current story? Audio on demand per paragraph, or
    generated up front?
+   - Audio is on demand, can possibly be on demand for htre whole story. And yes builds up a library

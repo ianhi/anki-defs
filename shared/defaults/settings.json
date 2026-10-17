@@ -10,6 +10,7 @@
   "translationPrefix": "bn:",
   "autoDetectEnglish": true,
   "aiDeckLemmatization": false,
+  "storyTargetKnownPct": 90,
   "deckLanguages": {},
   "languages": [],
   "defaultCardTypes": ["vocab"],

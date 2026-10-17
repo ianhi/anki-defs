@@ -102,6 +102,51 @@ export interface LemmatizeBatchResponse {
   usage?: TokenUsage;
 }
 
+// --- Graded reader (stories from known vocabulary) ---
+
+export type StoryLength = 80 | 150 | 300;
+
+/** POST /api/reader/story (SSE). Validated (400) before any AI call. One paid call. */
+export interface StoryRequest {
+  deck: string;
+  lengthWords: StoryLength;
+  /** Share of running words the user should already know (70–98). Defaults to the
+   *  `storyTargetKnownPct` setting. */
+  targetKnownPct?: number;
+  topic?: string;
+  /** Words the story must use (at most 10). */
+  targetWords?: string[];
+}
+
+export interface StoryNewWord {
+  word: string;
+  gloss: string;
+}
+
+/** A generated story; saved to the library when generation succeeds. */
+export interface Story {
+  id: string;
+  deck: string;
+  title: string;
+  titleTranslation: string;
+  /** Each paragraph fits one TTS clip (≤ the server's per-clip cap). */
+  paragraphs: string[];
+  newWords: StoryNewWord[];
+  lengthWords: StoryLength;
+  targetKnownPct: number;
+  topic?: string;
+  createdAt: number;
+}
+
+/** GET /api/reader/stories item. */
+export interface StorySummary {
+  id: string;
+  deck: string;
+  title: string;
+  lengthWords: StoryLength;
+  createdAt: number;
+}
+
 export interface ComprehensibilityRequest {
   forms: LemmaForm[];
   deck?: string;
@@ -334,6 +379,8 @@ export interface Settings {
   // AI cost (each word maps to itself). Passage words are lemmatized regardless;
   // this only governs the deck side. Enable for decks with inflected headwords.
   aiDeckLemmatization: boolean;
+  // Graded reader: share of a generated story's words the user should already know (70–98).
+  storyTargetKnownPct: number;
   // Per-deck language settings
   deckLanguages: Record<string, string>; // Deck name -> language code (a languages[].code)
   // "Languages I study": the root of per-language settings (locale, TTS provider, voices).

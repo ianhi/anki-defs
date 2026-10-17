@@ -13,6 +13,7 @@ import type {
   CircuitNotice,
   ComprehensibilityResponse,
   SpellingSuggestion,
+  Story,
   TokenUsage,
 } from './types';
 
@@ -102,6 +103,11 @@ export type ComprehensibilityEvent =
   | ComprehensibilityDoneEvent
   | ErrorEvent
   | CircuitOpenEvent;
+
+export type StoryEvent = { type: 'story'; data: Story };
+
+/** POST /api/reader/story */
+export type StoryStreamEvent = StoryEvent | UsageEvent | ErrorEvent | CircuitOpenEvent | DoneEvent;
 
 /** Exhaustiveness guard: put in the `default:` of a `switch (event.type)`. */
 export function assertNever(value: never): never {
