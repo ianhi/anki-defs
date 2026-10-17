@@ -200,6 +200,10 @@ self.timer.timeout.connect(self.server.advance)
 self.timer.start(POLL_INTERVAL_MS)  # AnkiConnect uses 25ms
 ```
 
+**Card creation**: `anki_service.create_card` runs on the Bottle thread, so TTS synthesis
+(network, paid) never blocks Qt. Collection access (`ensure_language_models`,
+`_store_media`, `create_note`) is each its own `@main_thread` hop.
+
 ### Why Not Threaded Flask/Bottle?
 
 - Flask/Bottle run in their own thread, requiring `mw.taskman.run_on_main()` bridges

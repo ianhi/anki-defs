@@ -33,7 +33,7 @@ rewrite also changes, so do them after it merges.
 4. **Non-streaming AI routes pass no `cancel`** -- **done (2026-10-17)**; see
    "Item 4 conclusions" below. Size M.
 
-5a. **Add-on: card audio is synthesized on Anki's main thread** (found 2026-10-17 while
+5a. **Add-on: card audio is synthesized on Anki's main thread** -- **done (2026-10-17)**: `create_card` is no longer `@main_thread`; TTS runs on the Bottle thread and only `ensure_language_models`, each `_store_media` write and `create_note` hop to main (no nesting left; the `bridge.py` docstring explains the nesting rule). Test: `anki-addon/tests/test_create_card_threading.py`. Original note: (found 2026-10-17 while
 reviewing item 1; pre-existing). `anki_service.create_card` is `@main_thread`, and the
 TTS embed in `note_type_sync.prepare_card` runs inside it, so a slow TTS call freezes
 Anki's UI, and past the bridge's 30 s timeout the client gets a 500 for a note that was
