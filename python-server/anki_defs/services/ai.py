@@ -487,17 +487,18 @@ def lemmatize_batch(
 
     try:
         parsed = parse_json_with_healing(raw_response, acc.add, cancel=cancel, plan=plan)
-    except (json.JSONDecodeError, ValueError):
+    except (json.JSONDecodeError, ValueError) as exc:
         log.error("lemmatize_batch: JSON parse failed even after healing")
-        parsed = None
+        # Raise rather than return an identity map: callers persist what we return, and a
+        # fabricated "every word is its own lemma" would poison the deck index for good.
+        raise ValueError("lemmatization response was not valid JSON") from exc
 
-    ai_lemmas: dict[str, str] = {}
-    if isinstance(parsed, dict):
-        candidate = parsed.get("lemmas")
-        if isinstance(candidate, dict):
-            for k, v in candidate.items():
-                if isinstance(k, str) and isinstance(v, str):
-                    ai_lemmas[k] = v
+    candidate = parsed.get("lemmas") if isinstance(parsed, dict) else None
+    if not isinstance(candidate, dict):
+        raise ValueError("lemmatization response had no 'lemmas' object")
+    ai_lemmas: dict[str, str] = {
+        k: v for k, v in candidate.items() if isinstance(k, str) and isinstance(v, str)
+    }
 
     lemmas: dict[str, str] = {}
     for entry in forms:

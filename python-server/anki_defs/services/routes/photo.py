@@ -31,6 +31,7 @@ from ._helpers import (
     sse_stream,
     strip_article,
 )
+from ._limits import MAX_IMAGE_BASE64_CHARS, MAX_TRANSCRIPTION_CHARS, too_large
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
@@ -107,6 +108,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": "image file is required"}
 
         image_base64 = base64.b64encode(upload.file.read()).decode()
+        if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
+            response.status = 400
+            return too_large(
+                "image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters"
+            )
         mime_type = upload.content_type or "image/jpeg"
 
         if os.environ.get("ANKI_DEFS_DEV"):
@@ -173,6 +179,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": "image file is required"}
 
         image_base64 = base64.b64encode(upload.file.read()).decode()
+        if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
+            response.status = 400
+            return too_large(
+                "image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters"
+            )
         mime_type = upload.content_type or "image/jpeg"
 
         if os.environ.get("ANKI_DEFS_DEV"):
@@ -204,6 +215,9 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not transcription:
             response.status = 400
             return {"error": "transcription is required"}
+        if len(transcription) > MAX_TRANSCRIPTION_CHARS:
+            response.status = 400
+            return too_large("transcription", len(transcription), MAX_TRANSCRIPTION_CHARS)
 
         if os.environ.get("ANKI_DEFS_DEV"):
             ai.reload_prompts()
@@ -358,19 +372,28 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     with ThreadPoolExecutor(
                         max_workers=ai_circuit.BULK_WORKERS
                     ) as pool:
-                        futures = [
-                            pool.submit(
-                                _process_chunk,
-                                q,
-                                chunk,
-                                target_deck,
-                                language,
-                                transliteration,
-                                cancel,
-                                plan,
-                            )
-                            for chunk in chunks
-                        ]
+                        # A worker that raises sets ``failed``; chunks not yet started
+                        # then return without spending (running ones finish).
+                        failed = threading.Event()
+
+                        def _guarded(chunk: list[dict[str, str]]) -> None:
+                            if failed.is_set():
+                                return
+                            try:
+                                _process_chunk(
+                                    q,
+                                    chunk,
+                                    target_deck,
+                                    language,
+                                    transliteration,
+                                    cancel,
+                                    plan,
+                                )
+                            except BaseException:
+                                failed.set()
+                                raise
+
+                        futures = [pool.submit(_guarded, chunk) for chunk in chunks]
                         for f in futures:
                             f.result()
 

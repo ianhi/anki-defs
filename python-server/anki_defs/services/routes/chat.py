@@ -22,6 +22,7 @@ from ._helpers import (
     sse_event,
     sse_stream,
 )
+from ._limits import MAX_CHAT_MESSAGE_CHARS, too_large
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
@@ -43,6 +44,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not new_message:
             response.status = 400
             return iter([sse_event({"type": "error", "data": "newMessage is required"})])
+        if len(new_message) > MAX_CHAT_MESSAGE_CHARS:
+            response.status = 400
+            msg = too_large("newMessage", len(new_message), MAX_CHAT_MESSAGE_CHARS)["error"]
+            return iter([sse_event({"type": "error", "data": msg})])
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
