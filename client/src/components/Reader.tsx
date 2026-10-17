@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
@@ -15,7 +14,10 @@ import { useReaderLookup } from './reader/useReaderLookup';
 import { SentenceView } from './reader/SentenceView';
 import { ReaderPanel } from './reader/ReaderPanel';
 import { StoryPanel } from './reader/StoryPanel';
-import { StoryLibrary } from './reader/StoryLibrary';
+import { ReaderHome } from './reader/ReaderHome';
+import { PassageEditor } from './reader/PassageEditor';
+import { PhotoPassage } from './reader/PhotoPassage';
+import { runningKnownShare } from '@/lib/knownShare';
 import { StoryReading } from './reader/StoryReading';
 import { useStoryGenerator } from './reader/useStoryGenerator';
 import {
@@ -31,8 +33,9 @@ interface ReaderProps {
 export function Reader({ onBack }: ReaderProps) {
   const passage = useReaderStore((s) => s.passage);
   const isReading = useReaderStore((s) => s.isReading);
-  const setPassage = useReaderStore((s) => s.setPassage);
   const setIsReading = useReaderStore((s) => s.setIsReading);
+  const view = useReaderStore((s) => s.view);
+  const setView = useReaderStore((s) => s.setView);
 
   const currentStory = useReaderStore((s) => s.currentStory);
   const storyGenerator = useStoryGenerator();
@@ -84,69 +87,47 @@ export function Reader({ onBack }: ReaderProps) {
 
   const handleEdit = () => {
     lookup.reset();
+    setView('paste');
     setIsReading(false);
   };
+
+  // Back from the reading view returns to the Reader home, not to the chat.
+  const handleReadingBack = () => {
+    lookup.reset();
+    setView('home');
+    setIsReading(false);
+  };
+
+  // Share of running words known (repeats count), not of unique forms.
+  const knownShare = useMemo(
+    () =>
+      comprehension.unknownSurfaceSet
+        ? runningKnownShare(tokenized.tokens, comprehension.unknownSurfaceSet)
+        : null,
+    [tokenized.tokens, comprehension.unknownSurfaceSet]
+  );
 
   if (!isReading) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-3xl mx-auto space-y-4">
-            <StoryPanel generator={storyGenerator} />
-            <StoryLibrary />
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <BookOpen className="h-4 w-4" />
-              <span className="text-sm">
-                Paste a passage in your target language, then tap any word for a definition.
-              </span>
-            </div>
-            {comprehension.enabled && (
-              // Reserved line: appears when the user switches the feature on, so
-              // filling it later never moves the text below.
-              <div className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground">
-                {comprehension.pendingIndexCalls !== null && (
-                  <>
-                    <span>Deck index not built ({comprehension.pendingIndexCalls} AI calls)</span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={comprehension.isChecking}
-                      onClick={() => comprehension.startCheck(true)}
-                    >
-                      Build index
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-            {mismatchWarning && <MismatchBanner message={mismatchWarning.message} />}
-            <textarea
-              value={passage}
-              onChange={(e) => setPassage(e.target.value)}
-              placeholder="Paste text here…"
-              className="w-full min-h-[40vh] p-3 rounded-md border border-input bg-background text-base leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-ring"
+          {view === 'paste' && (
+            <PassageEditor
+              comprehension={comprehension}
+              mismatchMessage={mismatchWarning?.message ?? null}
+              onRead={handleRead}
             />
-            <div className="flex items-center justify-between gap-2">
-              <Button variant="ghost" size="sm" onClick={onBack}>
+          )}
+          {view === 'photo' && <PhotoPassage />}
+          {view === 'story' && (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <StoryPanel generator={storyGenerator} />
+              <Button variant="ghost" size="sm" onClick={() => setView('home')}>
                 Back
               </Button>
-              <div className="flex items-center gap-2">
-                {passage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setPassage('')}
-                    title="Clear passage"
-                  >
-                    Clear
-                  </Button>
-                )}
-                <Button onClick={handleRead} disabled={!passage.trim()} size="sm">
-                  Read
-                </Button>
-              </div>
             </div>
-          </div>
+          )}
+          {view === 'home' && <ReaderHome onBack={onBack} />}
         </div>
       </div>
     );
@@ -182,11 +163,11 @@ export function Reader({ onBack }: ReaderProps) {
                 enabled={comprehension.enabled}
                 isLoading={comprehension.isChecking}
                 progress={comprehension.progress}
-                result={comprehension.result}
+                knownShare={knownShare}
                 onToggle={comprehension.toggle}
               />
             </div>
-            <Button variant="ghost" size="sm" onClick={onBack}>
+            <Button variant="ghost" size="sm" onClick={handleReadingBack}>
               Back
             </Button>
           </div>
@@ -196,6 +177,7 @@ export function Reader({ onBack }: ReaderProps) {
               language={language}
               generator={storyGenerator}
               result={comprehension.result}
+              knownShare={knownShare}
               isChecking={comprehension.isChecking}
             />
           )}

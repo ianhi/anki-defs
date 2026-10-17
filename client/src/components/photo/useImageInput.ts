@@ -1,17 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import imageCompression from 'browser-image-compression';
-
-const COMPRESSION_OPTIONS = {
-  maxWidthOrHeight: 1500,
-  useWebWorker: true,
-  fileType: 'image/jpeg' as const,
-};
-
-async function compressFile(file: File | Blob): Promise<Blob> {
-  // imageCompression expects File; wrap Blob if needed
-  const f = file instanceof File ? file : new File([file], 'paste.jpg', { type: file.type });
-  return imageCompression(f, COMPRESSION_OPTIONS);
-}
+import { compressImage } from '@/lib/imageCompression';
 
 export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: string) => void) {
   const [isDragging, setIsDragging] = useState(false);
@@ -19,7 +7,7 @@ export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: str
   const handleFile = useCallback(
     async (file: File | Blob) => {
       try {
-        const compressed = await compressFile(file);
+        const compressed = await compressImage(file);
         onImage(compressed);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to load image';

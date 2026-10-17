@@ -6,7 +6,7 @@ import type {
   VocabPair,
   PlannedCallsResponse,
 } from 'shared';
-import { API_BASE, fetchJson, streamSSE, throwHttpError } from './core';
+import { fetchJson, postForm, streamSSE } from './core';
 
 // Photo API
 export const photoApi = {
@@ -19,12 +19,7 @@ export const photoApi = {
     formData.append('image', blob, 'photo.jpg');
     formData.append('deck', deck);
     if (instructions) formData.append('instructions', instructions);
-    const response = await fetch(`${API_BASE}/photo/extract`, {
-      method: 'POST',
-      body: formData,
-    });
-    if (!response.ok) await throwHttpError(response);
-    return response.json();
+    return postForm<PhotoExtractResponse>('/photo/extract', formData);
   },
 
   /** `confirmedCalls`: the estimate the user agreed to (the server refuses bulk jobs without it). */
@@ -41,12 +36,7 @@ export const photoApi = {
   clozeTranscribe: async (blob: Blob): Promise<PhotoClozeTranscribeResponse> => {
     const formData = new FormData();
     formData.append('image', blob, 'photo.jpg');
-    const response = await fetch(`${API_BASE}/photo/cloze-transcribe`, {
-      method: 'POST',
-      body: formData,
-    });
-    if (!response.ok) await throwHttpError(response);
-    return response.json();
+    return postForm<PhotoClozeTranscribeResponse>('/photo/cloze-transcribe', formData);
   },
 
   clozeExtract: (transcription: string, deck?: string) =>

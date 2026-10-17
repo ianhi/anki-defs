@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
-import type { Settings as SettingsType } from 'shared';
+import { STORY_LEVELS } from 'shared';
+import type { Settings as SettingsType, StoryLevel } from 'shared';
 import { hasTTS } from '@/lib/tts';
 import { Input } from '../ui/Input';
 import { Label } from '../ui/Label';
+import { Select } from '../ui/Select';
 import { ApiTokenSection } from '../ApiTokenSection';
 import { BrowserVoicePicker } from './BrowserVoicePicker';
 import { ThemeSelector } from './ThemeSelector';
@@ -106,6 +108,29 @@ export function PreferencesTab({ draft: localSettings, update }: SettingsTabProp
           onBlur={() => setStoryPctText(String(localSettings.storyTargetKnownPct))}
           className="w-20 shrink-0"
         />
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label htmlFor="story-level">Story level</Label>
+          <p className="text-xs text-muted-foreground">
+            Default CEFR level for generated stories (A1 easiest, C2 hardest).
+          </p>
+        </div>
+        <Select
+          id="story-level"
+          value={localSettings.storyLevel}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+            handleChange('storyLevel', e.target.value as StoryLevel)
+          }
+          className="w-20 shrink-0"
+        >
+          {STORY_LEVELS.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <div className="space-y-2">
