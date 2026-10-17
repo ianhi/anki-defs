@@ -107,6 +107,65 @@ word cache until the next refresh (python-server's `create_card` calls `word_cac
   above (a larger sample), a lower %, a prompt rule against writing "beneath" the sample, and
   a level/style input.
 
+## Known/new is decided by code (2026-10-17, Ian)
+
+**Problem, verified 2026-10-17 at `73961f9` on Ian's collection** (story "A Day at the Zoo"):
+
+- The story's `newWords` list is the model's own claim, shown unchecked. The model sees only a
+  random 450 of ~2,650 studied headwords (`graded_story.SAMPLE_SIZE`). So of 16 "new" words, at
+  least 7 are studied headwords (খুশি, বাদাম, ডাল, মিষ্টি, ফল, ঘাস, খাঁচা).
+- The highlights (comprehensibility) treat **every note in the deck** as known, new cards
+  included (`WordCache` uses `deck_scope`, the duplicate-detection set). So ভিড়, added today with
+  0 reviews, was not highlighted.
+- `sentence_forms` reads **every field**, definitions included, so ভিড় also counted as known
+  from appearing in the Bangla definitions of ঝাঁক and জনতা.
+- সতর্ক was highlighted, and that was technically right: the deck has সতর্কতা (well studied), not
+  সতর্ক.
+- Passage lemmas are **not persisted**. Only the deck-side index writes `lemma_cache`
+  (`lemma_index.py`), and the comprehensibility route and `/api/chat` lemmatize re-pay for the
+  same surfaces every time.
+- The header shows two lists that can disagree: the model's `newWords` and the count
+  computed from `unknownSurfaces`.
+
+**Rule: the model writes text; code decides facts.** The model does only what code can't:
+write the story, write glosses, and map an inflected surface to its dictionary form. Each
+surface is mapped once, then cached for good.
+
+**Decisions (Ian, 2026-10-17):**
+
+1. **Known = studied.** A headword counts only if its note has a card that has left the new
+   queue (`known_query`, `-is:new`). Cards that were never studied are unknown, with no
+   separate style. Duplicate detection keeps the whole-deck set; the two sets are separate.
+2. **Sentence forms come from studied notes only, and not from definition fields.** The
+   headword and example/sentence fields count; definition fields (any language) don't.
+3. **One source of truth.** The server tokenizes the story (or passage) and checks each token:
+   - in the studied set → known;
+   - else a deterministic suffix match (item 4) → known;
+   - else the cached dictionary form (item 5) → check again;
+   - else unknown.
+
+   The new-word chips, highlights, "N% known" and the header count all come from this one
+   result. Model `newWords` only supplies glosses for words code already marked new; a code-new
+   word with no gloss is still listed.
+
+4. **A simple suffix counts as known**, in both directions: a passage word that is a studied
+   word plus a suffix (বাদামগুলো, ডালে), or a studied word that is the passage word plus a
+   suffix (সতর্কতা → সতর্ক). The suffix list is fixed per language and lives in the language
+   file (`shared/languages/*.json`, a new field). It is free and deterministic, and matches only
+   against the studied set. Anything further away (other derivations, compounds) stays
+   unknown, and tapping it may show "related: X is in your deck" when a studied word shares the
+   stem (free).
+5. **Lemma cache by language, persisted** (SQLite, survives restarts). Keyed by
+   `(language, surface)`, not by deck. Written by every paid lemmatize call (comprehensibility
+   and `/api/chat` lemmatize), read before any AI call. A surface is paid for at most once.
+   The breaker and gateway rules stay as they are.
+6. **Story prompt: full studied list, sorted, before the variable request fields**, so the
+   prompt is deterministic and Gemini's implicit prefix cache (via OpenRouter: automatic,
+   ≥1024 tokens, 0.25× on cached input, ~3–5 min) can hit on "Try again". Ian's concern: a long
+   list may lower story quality. **Measure, don't assume:** run 3 stories with the old sample and
+   3 with the full list (same settings), compare the code-computed % known, and let Ian read
+   them. Estimated cost ~$0.03–0.05; record the actual spend.
+
 ## Photo to Reader text (2026-10-17)
 
 `POST /api/reader/transcribe` (both backends, `routes/story.py`): one vision call turns a page photo into
