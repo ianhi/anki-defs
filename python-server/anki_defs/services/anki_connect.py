@@ -16,10 +16,11 @@ from typing import Any
 
 import httpx
 
-from . import ai, lemma_index, note_types, tts
+from . import ai, lemma_index, note_type_sync
 from .ai_circuit import AICircuitTripped
 from .gateway import AICancelled
-from .note_types import CardType, build_card_fields, embed_audio_fields, render_note_type
+from .note_type_sync import ModelSnapshot, TemplateTexts
+from .note_types import CardType
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
 
@@ -126,53 +127,61 @@ def create_model(
     )
 
 
+class _Store:
+    """``NoteTypeStore`` over AnkiConnect."""
+
+    def model_names(self) -> list[str]:
+        return _invoke("modelNames") or []
+
+    def field_names(self, model_name: str) -> list[str]:
+        return _invoke("modelFieldNames", modelName=model_name) or []
+
+    def read_model(self, model_name: str) -> ModelSnapshot:
+        live = _invoke("modelTemplates", modelName=model_name) or {}
+        css = (_invoke("modelStyling", modelName=model_name) or {}).get("css", "")
+        return ModelSnapshot(
+            templates={n: (t.get("Front", ""), t.get("Back", "")) for n, t in live.items()},
+            css=css,
+        )
+
+    def create_model(
+        self,
+        model_name: str,
+        fields: list[str],
+        css: str,
+        is_cloze: bool,
+        templates: list[dict[str, str]],
+    ) -> None:
+        create_model(model_name, fields, css, is_cloze, templates)
+
+    def add_fields(self, model_name: str, fields: list[str]) -> None:
+        index = len(self.field_names(model_name))
+        for name in fields:
+            _invoke("modelFieldAdd", modelName=model_name, fieldName=name, index=index)
+            index += 1
+
+    def write_templates_and_css(
+        self, model_name: str, templates: TemplateTexts, css: str
+    ) -> None:
+        payload = {n: {"Front": f, "Back": b} for n, (f, b) in templates.items()}
+        _invoke("updateModelTemplates", model={"name": model_name, "templates": payload})
+        log.info("Updating CSS on model %s", model_name)
+        _invoke("updateModelStyling", model={"name": model_name, "css": css})
+
+
+_store = _Store()
+
+
 def ensure_language_models(
     language: dict[str, Any],
     note_type_prefix: str,
     tts_locale: str,
     card_types: list[CardType] | None = None,
 ) -> dict[str, str]:
-    """Ensure note types exist in Anki for the given language.
-
-    Returns a mapping ``{card_type: model_name}``. Idempotent: consults Anki
-    once per process for missing models, caches results in
-    ``_ensured_models``, and creates only what's missing.
-    """
-    wanted: tuple[CardType, ...] = tuple(card_types) if card_types else note_types.all_card_types()
-    code = language["code"]
-
-    result: dict[str, str] = {}
-    missing: list[CardType] = []
-    for ct in wanted:
-        key = (note_type_prefix, code, ct)
-        if key in _ensured_models:
-            result[ct] = _ensured_models[key]
-        else:
-            missing.append(ct)
-
-    if not missing:
-        return result
-
-    # Query Anki once for the full model list, then create whatever's absent.
-    existing_models = set(_invoke("modelNames") or [])
-    for ct in missing:
-        rendered = render_note_type(ct, language, note_type_prefix, tts_locale)
-        model_name = rendered["modelName"]
-        if model_name not in existing_models:
-            log.info("Auto-creating Anki note type: %s", model_name)
-            create_model(
-                model_name=model_name,
-                fields=rendered["fields"],
-                css=rendered["css"],
-                is_cloze=rendered["isCloze"],
-                templates=rendered["templates"],
-            )
-        else:
-            _migrate_existing_model(model_name, rendered)
-        _ensured_models[(note_type_prefix, code, ct)] = model_name
-        result[ct] = model_name
-
-    return result
+    """Ensure note types exist in Anki for the given language (``{card_type: model_name}``)."""
+    return note_type_sync.ensure_language_models(
+        _store, _ensured_models, language, note_type_prefix, tts_locale, card_types
+    )
 
 
 def check_pending_migrations(
@@ -181,145 +190,24 @@ def check_pending_migrations(
     tts_locale: str,
     card_types: list[CardType] | None = None,
 ) -> list[dict[str, Any]]:
-    """Check for note types that need field additions (without modifying anything).
-
-    Returns a list of ``{"modelName": ..., "newFields": [...]}`` dicts for
-    models that exist but are missing fields.  Returns ``[]`` when nothing
-    needs migrating (the common case).  Respects ``_ensured_models`` cache —
-    if the model was already ensured this process, it won't appear here.
-    """
-    wanted = tuple(card_types) if card_types else note_types.all_card_types()
-    code = language["code"]
-
-    to_check: list[CardType] = []
-    for ct in wanted:
-        if (note_type_prefix, code, ct) not in _ensured_models:
-            to_check.append(ct)
-
-    if not to_check:
-        return []
-
-    existing_models = set(_invoke("modelNames") or [])
-    pending: list[dict[str, Any]] = []
-
-    for ct in to_check:
-        rendered = render_note_type(ct, language, note_type_prefix, tts_locale)
-        model_name = rendered["modelName"]
-        if model_name not in existing_models:
-            continue  # New model — will be created, not migrated
-        current = set(_invoke("modelFieldNames", modelName=model_name) or [])
-        new_fields = [f for f in rendered["fields"] if f not in current]
-        if new_fields:
-            pending.append({"modelName": model_name, "newFields": new_fields})
-
-    return pending
+    return note_type_sync.check_pending_migrations(
+        _store, _ensured_models, language, note_type_prefix, tts_locale, card_types
+    )
 
 
 def check_migrations_for_deck(
     deck: str,
     card_types: list[CardType] | None = None,
 ) -> list[dict[str, Any]]:
-    """Resolve deck language and check for pending note-type migrations."""
-    from .settings import get_settings
-
-    settings = get_settings()
-    prefix = settings.get("noteTypePrefix", "anki-defs")
-    language = ai.get_language_for_deck(deck)
-    tts_locale = tts.resolve_locale(settings, language["code"])
-    return check_pending_migrations(language, prefix, tts_locale, card_types)
+    return note_type_sync.check_migrations_for_deck(
+        _store, _ensured_models, get_settings(), deck, card_types
+    )
 
 
 def check_template_versions(
     note_type_prefix: str,
 ) -> list[dict[str, Any]]:
-    """Check all models matching the prefix for outdated templates or missing fields.
-
-    Returns a list of issues — one per model that needs attention.
-    """
-    from .settings import get_settings
-
-    settings = get_settings()
-
-    existing_models = _invoke("modelNames") or []
-    prefix_with_dash = note_type_prefix + "-"
-    matching = [m for m in existing_models if m.startswith(prefix_with_dash)]
-    if not matching:
-        return []
-
-    issues: list[dict[str, Any]] = []
-    for model_name in matching:
-        # Determine card type from model name suffix
-        remainder = model_name[len(prefix_with_dash):]
-        card_type: CardType | None = None
-        for ct in note_types.all_card_types():
-            defn = note_types.get_note_type_definition(ct)
-            suffix = defn.get("modelNameSuffix", "")
-            if suffix and remainder.endswith(suffix):
-                card_type = ct
-                break
-        if card_type is None:
-            card_type = "vocab"  # no suffix = vocab
-
-        # Resolve language code from model name
-        defn = note_types.get_note_type_definition(card_type)
-        suffix = defn.get("modelNameSuffix", "")
-        lang_code = remainder[: -len(suffix)] if suffix else remainder
-        language = ai.get_language_by_code(lang_code)
-        if language is None:
-            continue
-
-        rendered = note_types.render_note_type(
-            card_type, language, note_type_prefix, tts.resolve_locale(settings, lang_code)
-        )
-
-        # Check fields
-        current_fields = set(_invoke("modelFieldNames", modelName=model_name) or [])
-        missing_fields = [f for f in rendered["fields"] if f not in current_fields]
-
-        # Check template versions
-        live_templates = _invoke("modelTemplates", modelName=model_name) or {}
-        stale_templates: list[dict[str, Any]] = []
-        latest_version = rendered.get("version", 0)
-
-        for tmpl in rendered["templates"]:
-            tmpl_name = tmpl["Name"]
-            live = live_templates.get(tmpl_name, {})
-            live_front = live.get("Front", "")
-            live_back = live.get("Back", "")
-
-            front_ver = note_types.extract_template_version(live_front)
-            back_ver = note_types.extract_template_version(live_back)
-            current_ver = min(
-                v for v in (front_ver, back_ver) if v is not None
-            ) if front_ver is not None or back_ver is not None else None
-
-            if current_ver is None or current_ver < latest_version:
-                stale_templates.append({
-                    "name": tmpl_name,
-                    "currentVersion": current_ver,
-                    "current": {"front": live_front, "back": live_back},
-                    "proposed": {"front": tmpl["Front"], "back": tmpl["Back"]},
-                })
-
-        # Check CSS
-        live_css = (_invoke("modelStyling", modelName=model_name) or {}).get("css", "")
-        css_outdated = live_css.strip() != rendered["css"].strip()
-
-        if missing_fields or stale_templates or css_outdated:
-            issue: dict[str, Any] = {
-                "modelName": model_name,
-                "cardType": card_type,
-                "latestVersion": latest_version,
-                "missingFields": missing_fields,
-                "staleTemplates": stale_templates,
-                "cssOutdated": css_outdated,
-            }
-            if css_outdated:
-                issue["currentCss"] = live_css
-                issue["proposedCss"] = rendered["css"]
-            issues.append(issue)
-
-    return issues
+    return note_type_sync.check_template_versions(_store, get_settings(), note_type_prefix)
 
 
 def update_model_templates(
@@ -328,84 +216,9 @@ def update_model_templates(
     template_overrides: dict[str, dict[str, str]] | None = None,
     css_override: str | None = None,
 ) -> dict[str, Any]:
-    """Update a model's templates and CSS.
-
-    When ``template_overrides`` is provided, uses the user-edited content
-    instead of the rendered defaults. Format: ``{templateName: {front, back}}``.
-    Also adds any missing fields.
-    """
-    from .settings import get_settings
-
-    settings = get_settings()
-
-    prefix_with_dash = note_type_prefix + "-"
-    remainder = model_name[len(prefix_with_dash):]
-
-    card_type: CardType = "vocab"
-    for ct in note_types.all_card_types():
-        defn = note_types.get_note_type_definition(ct)
-        suffix = defn.get("modelNameSuffix", "")
-        if suffix and remainder.endswith(suffix):
-            card_type = ct
-            break
-
-    defn = note_types.get_note_type_definition(card_type)
-    suffix = defn.get("modelNameSuffix", "")
-    lang_code = remainder[: -len(suffix)] if suffix else remainder
-    language = ai.get_language_by_code(lang_code)
-    if language is None:
-        raise ValueError(f"Unknown language code: {lang_code}")
-
-    rendered = note_types.render_note_type(
-        card_type, language, note_type_prefix, tts.resolve_locale(settings, lang_code)
+    return note_type_sync.update_model_templates(
+        _store, get_settings(), model_name, note_type_prefix, template_overrides, css_override
     )
-
-    # Add missing fields
-    _migrate_existing_model(model_name, rendered)
-
-    # Build templates — use overrides when provided
-    templates_payload: dict[str, dict[str, str]] = {}
-    for t in rendered["templates"]:
-        name = t["Name"]
-        if template_overrides and name in template_overrides:
-            override = template_overrides[name]
-            templates_payload[name] = {
-                "Front": override["front"] if "front" in override else t["Front"],
-                "Back": override["back"] if "back" in override else t["Back"],
-            }
-        else:
-            templates_payload[name] = {"Front": t["Front"], "Back": t["Back"]}
-
-    log.info("Updating templates on model %s to v%s", model_name, rendered.get("version"))
-    _invoke("updateModelTemplates", model={"name": model_name, "templates": templates_payload})
-
-    # Update CSS
-    final_css = css_override if css_override is not None else rendered["css"]
-    log.info("Updating CSS on model %s", model_name)
-    _invoke("updateModelStyling", model={"name": model_name, "css": final_css})
-
-    return {
-        "modelName": model_name,
-        "version": rendered.get("version", 0),
-        "updated": True,
-    }
-
-
-def _migrate_existing_model(model_name: str, rendered: dict[str, Any]) -> None:
-    """Ensure an existing model has all required fields.
-
-    Only adds missing fields — never touches templates or CSS. Modifying
-    templates would destroy user customizations and trigger a forced one-way
-    sync in Anki (schema modification bumps scm).
-    """
-    current = _invoke("modelFieldNames", modelName=model_name) or []
-    current_set = set(current)
-    for name in rendered["fields"]:
-        if name not in current_set:
-            log.info("Adding field %s to existing model %s", name, model_name)
-            _invoke("modelFieldAdd", modelName=model_name, fieldName=name, index=len(current))
-            current.append(name)
-            current_set.add(name)
 
 
 def search_notes(query: str) -> list[dict[str, Any]]:
@@ -469,11 +282,6 @@ def _store_media_file(filename: str, data: bytes) -> None:
     _invoke("storeMediaFile", filename=filename, data=base64.b64encode(data).decode())
 
 
-def _make_audio_generator(locale: str, language_code: str, settings: dict[str, Any]):
-    """AnkiConnect-backed wrapper around the shared dispatcher generator."""
-    return tts.make_audio_generator(locale, language_code, settings, _store_media_file)
-
-
 def create_card(
     deck: str,
     card_type: CardType,
@@ -496,42 +304,21 @@ def create_card(
     was used (for session card display, history, etc.).
     """
     settings = get_settings()
-    note_type_prefix = settings.get("noteTypePrefix", "anki-defs")
-
-    language = ai.get_language_for_deck(deck)
-    tts_locale = tts.resolve_locale(settings, language["code"])
-    models = ensure_language_models(language, note_type_prefix, tts_locale, [card_type])
-    model_name = models[card_type]
-
-    # Fall back to the global vocabCardTemplates default when the caller
-    # didn't override per-note.
-    if card_type == "vocab" and vocab_templates is None:
-        vocab_templates = settings.get("vocabCardTemplates") or {}
-
-    fields = build_card_fields(
+    prepared = note_type_sync.prepare_card(
+        settings,
+        ensure_language_models,
+        _store_media_file,
+        deck,
         card_type,
-        word=word,
-        definition=definition,
-        native_definition=native_definition,
-        example=example,
-        translation=translation,
-        vocab_templates=vocab_templates,
-        distractors=distractors,
+        word,
+        definition,
+        native_definition,
+        example,
+        translation,
+        vocab_templates,
+        distractors,
     )
-
-    # --- TTS audio injection (best-effort) ---
-    if tts.is_enabled(settings):
-        generate_fn = _make_audio_generator(tts_locale, language["code"], settings)
-        try:
-            embed_audio_fields(fields, card_type, word, example, generate_fn)
-        except (
-            OSError,
-            ValueError,
-            RuntimeError,
-            NotImplementedError,
-            httpx.HTTPError,
-        ):
-            log.warning("TTS audio embedding failed", exc_info=True)
+    model_name, fields = prepared.model_name, prepared.fields
 
     log.info("Creating %s card with model: %s", card_type, model_name)
     log.debug("Fields: %s", fields)

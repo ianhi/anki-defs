@@ -416,7 +416,7 @@ anki-defs/                          # Add-on root (folder name = add-on ID)
 |
 |-- services/
 |   |-- __init__.py
-|   |-- anki_service.py             # Anki collection operations (wrapper around mw.col)
+|   |-- anki_service.py             # Anki collection I/O over mw.col; note-type logic is shared (_services/note_type_sync.py)
 |   |-- ai_service.py               # AI provider abstraction
 |   |-- claude_provider.py          # Claude API (urllib.request)
 |   |-- gemini_provider.py          # Gemini API (urllib.request)

@@ -64,6 +64,8 @@ BN_LANG = {
 
 
 class TestEnsureLanguageModels:
+    """Decisions are tested in test_note_type_sync; this checks the AnkiConnect mapping."""
+
     def test_creates_missing_models(self, patched):
         result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         assert result["vocab"] == "anki-defs-bn-IN"
@@ -77,29 +79,6 @@ class TestEnsureLanguageModels:
         assert set(created["cardTemplates"][0].keys()) == {"Name", "Front", "Back"}
         # Locale substituted
         assert "tts bn_IN:Word" in created["cardTemplates"][0]["Back"]
-
-    def test_idempotent_when_model_already_exists(self, patched):
-        patched.existing_models = ["anki-defs-bn-IN"]
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
-        create_calls = [c for c in patched.calls if c[0] == "createModel"]
-        assert create_calls == []
-
-    def test_caches_across_calls(self, patched):
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
-        first_call_count = len(patched.calls)
-        # Second call: cache hit → no additional AnkiConnect calls at all.
-        anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
-        assert len(patched.calls) == first_call_count
-
-    def test_all_three_defaults(self, patched):
-        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN")
-        assert set(result.keys()) == {"vocab", "cloze", "mcCloze"}
-        created_names = [
-            c[1]["modelName"] for c in patched.calls if c[0] == "createModel"
-        ]
-        assert "anki-defs-bn-IN" in created_names
-        assert "anki-defs-bn-IN-cloze" in created_names
-        assert "anki-defs-bn-IN-mc-cloze" in created_names
 
 
 class TestCreateCardVocab:
