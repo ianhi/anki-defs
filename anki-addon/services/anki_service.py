@@ -315,27 +315,8 @@ def delete_note(note_id):
     col.remove_notes([note_id])
 
 
-# --- Word cache (AnkiBackend protocol) ---
-# The per-deck word cache / lemma index lives in python-server's anki_connect module and
-# is not ported to the add-on yet, so the comprehensibility route answers 501 here
-# (it checks supports_word_cache first and makes no AI calls).
-supports_word_cache = False
-
-
-def refresh_word_cache_for(deck_name, force=False, cancel=None, confirm_index=False):
-    raise RuntimeError("Word cache is not available in the Anki add-on")
-
-
-def pending_lemma_index_calls(deck_name):
-    raise RuntimeError("Word cache is not available in the Anki add-on")
-
-
-def get_cached_words(deck_name):
-    raise RuntimeError("Word cache is not available in the Anki add-on")
-
-
-def is_lemma_index_degraded(deck_name):
-    raise RuntimeError("Word cache is not available in the Anki add-on")
+# No word cache in the add-on: register(app, anki) is called without one, so the
+# comprehensibility route answers 501 here and makes no AI calls.
 
 
 @main_thread
