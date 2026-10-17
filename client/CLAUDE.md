@@ -16,6 +16,11 @@ Shared frontend for all backends. Runs in the browser (web + Anki addon webview)
 - **Styling**: Tailwind utility classes, `cn()` helper for conditional classes
 - **Components**: Functional components, `forwardRef` for UI primitives
 
+## Interaction rules
+
+Read `DOCS/interaction-guidelines.md` before any UI change. The overriding rule is no unexpected
+behavior: Chat is home, Back goes up exactly one level, and only a tap starts a paid call.
+
 ## Boundaries
 
 - **You own**: `client/` (React frontend)

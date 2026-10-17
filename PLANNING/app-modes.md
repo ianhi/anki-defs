@@ -5,6 +5,10 @@ branch `sketch/bulk-mode` (not merged).
 
 ## Idea
 
+**Overriding rule (Ian, 2026-10-17): uniform, consistent interaction, with no unexpected behavior.**
+The standing rules are in `client/DOCS/interaction-guidelines.md`. This plan applies them to the
+modes, and every change here must follow them.
+
 Ian (2026-10-17): photo and PDF "are really two versions of automated bulk flashcard creation,
 separate from the reader mode and the chat mode". The app has three peer modes:
 
@@ -64,8 +68,7 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 1. **Header:** a labelled segmented control (`Chat | Read | Bulk`, clearer but wider on a phone) or
    three icons?
 2. **Bulk tiles:** (a) Photo + PDF, or (b) Word list photo / Exercise photo / PDF?
-3. **Back at a mode's home:** should it do nothing (modes are peers, switch with the header) or
-   go to Chat as it does now?
+3. ~~Back at a mode's home~~: **answered: Chat is home.** Back at a mode's home goes to Chat.
 4. **Later idea, not now:** should a PDF chapter also be a Reader source ("read this chapter")?
 
 ## Phases
