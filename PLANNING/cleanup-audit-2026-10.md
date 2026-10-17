@@ -63,10 +63,11 @@ rewrite also changes, so do them after it merges.
 12. **Hardcoded `"Bangla"` default deck\*.** Being fixed in the settings rewrite.
 13. **`ai.get_completion`** -- **done (2026-10-17)**: inlined.
 14. **`reset_clients`** -- **partly done (2026-10-17)**: it is a delegation chain (`ai` -> `gateway` / `tts_providers`), not four copies; the `tts` hop is removed. The rest is real work.
-15. **`except Exception`** in `anki-addon/dev_reload.py` -- **done (2026-10-17)**: now a named tuple of reload errors. (`bridge.py` is
-    legitimate.)
+15. **`except Exception`** in `anki-addon/dev_reload.py` -- **kept on purpose (2026-10-17)**: reload
+    re-imports just-edited code, which can raise anything, and must never reach Anki's error
+    dialog (3804401). Marked `noqa` with the reason. (`bridge.py` is legitimate too.)
 16. **Test cruft** -- **done (2026-10-17)**: `test_shared_data.py` deleted.
-17. **Stale docs** -- **partly done (2026-10-17)**: `client/DOCS/file-map.md` fixed; INDEX test counts still to refresh.
+17. **Stale docs** -- **partly done (2026-10-17)**: `client/DOCS/file-map.md` fixed; INDEX test counts refreshed.
 
 ## Suggested order
 
