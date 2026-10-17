@@ -4,6 +4,7 @@ import 'react-image-crop/dist/ReactCrop.css';
 import type { TokenUsage, VocabPair } from 'shared';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { Checkbox } from '../ui/Checkbox';
 import {
   Loader2,
   ArrowRight,
@@ -344,25 +345,31 @@ export function ExtractStep({
               </Button>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={selectAll}
-                className="text-xs px-2 py-0.5 rounded border border-border hover:bg-muted transition-colors"
+                className="h-auto px-2 py-0.5 rounded border border-border font-normal hover:bg-muted hover:text-current"
               >
                 Select all
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={deselectAll}
-                className="text-xs px-2 py-0.5 rounded border border-border hover:bg-muted transition-colors"
+                className="h-auto px-2 py-0.5 rounded border border-border font-normal hover:bg-muted hover:text-current"
               >
                 Deselect all
-              </button>
+              </Button>
               {duplicateCount > 0 && newCount > 0 && (
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={selectNewOnly}
-                  className="text-xs px-2 py-0.5 rounded border border-border hover:bg-muted transition-colors"
+                  className="h-auto px-2 py-0.5 rounded border border-border font-normal hover:bg-muted hover:text-current"
                 >
                   New only
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -378,8 +385,7 @@ export function ExtractStep({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={pair.selected}
                     onChange={() => togglePair(pair.id)}
                     className="h-3.5 w-3.5 rounded border-border flex-shrink-0"

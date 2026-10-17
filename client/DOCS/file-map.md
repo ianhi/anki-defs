@@ -44,7 +44,7 @@
 - `HistoryPanel.tsx` -- Word history sidebar
 - `TokenDisplay.tsx` -- Header spend: button shows "Today $X" (AI + TTS, server-local day) at a fixed width (no layout shift), lifetime in the tooltip and popover with reset; unpriced calls read e.g. "$0.42 + 3 unpriced" (`formatTotalCost`)
 - `PromptPreview.tsx` -- Debug prompt preview (dev server only, via ?demo=prompts; uses `promptApi`)
-- `ui/` -- Base UI primitives (Badge, Button, Card, Input, Label, Select)
+- `ui/` -- Base UI primitives (Badge, Button, Card, Checkbox (unstyled native checkbox, size via className), Input, Label, Select)
 - `photo/` -- Photo-to-flashcards flow: `UploadStep` (capture/upload, owns `useImageInput` hook internally), `ExtractStep` (vision vocab extraction), `GenerateStep` (AI card generation), `MaskCanvas` (crop overlay), `PhotoCapture` (camera), `ClozeTranscribeStep` (vision transcription of exercise images), `ClozeReviewStep` (review/edit cloze items, add to Anki)
 - `pdf/` -- PDF-to-flashcards flow: `PdfPage` (step container), `PdfUploadStep` (pdfjs parse), `PdfChapterStep` (chapter picker from outline), `PdfScoutStep` (scouted TOC checkboxes; one scout call per deck+section-ids key via attempt-key ref, aborts on unmount, explicit Retry only), `PdfExtractStep` (stream CardPreviews with tags)
 

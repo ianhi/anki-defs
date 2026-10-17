@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { CardFooter } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
+import { Checkbox } from '../ui/Checkbox';
 
 interface AddControlsProps {
   leftHanded: boolean;
@@ -152,8 +153,7 @@ export function AddControls({
           <div className="flex flex-col gap-1 mr-auto text-xs">
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-1 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selectedTypes.has('vocab')}
                   onChange={() => onToggleType('vocab')}
                   className="h-3 w-3"
@@ -161,8 +161,7 @@ export function AddControls({
                 Vocab
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selectedTypes.has('cloze')}
                   onChange={() => onToggleType('cloze')}
                   className="h-3 w-3"
@@ -170,8 +169,7 @@ export function AddControls({
                 Cloze
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selectedTypes.has('mcCloze')}
                   onChange={() => onToggleType('mcCloze')}
                   className="h-3 w-3"
@@ -183,8 +181,7 @@ export function AddControls({
             {selectedTypes.has('vocab') && (
               <div className="flex items-center gap-3 pl-4 text-muted-foreground">
                 <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={vocabTemplates.recognition}
                     onChange={() => onToggleVocabTemplate('recognition')}
                     className="h-3 w-3"
@@ -192,8 +189,7 @@ export function AddControls({
                   Recognition
                 </label>
                 <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={vocabTemplates.production}
                     onChange={() => onToggleVocabTemplate('production')}
                     className="h-3 w-3"
@@ -201,8 +197,7 @@ export function AddControls({
                   Production
                 </label>
                 <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={vocabTemplates.listening}
                     onChange={() => onToggleVocabTemplate('listening')}
                     className="h-3 w-3"
