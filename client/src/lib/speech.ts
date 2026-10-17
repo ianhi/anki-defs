@@ -44,7 +44,22 @@ function stopCurrent(): void {
   current = null;
 }
 
-async function playBlob(blob: Blob): Promise<void> {
+/** Settles when `audio` ends ('ended'), is paused or replaced ('interrupted'), or fails (rejects). */
+function finished(audio: HTMLAudioElement): Promise<'ended' | 'interrupted'> {
+  const done = new Promise<'ended' | 'interrupted'>((resolve, reject) => {
+    audio.addEventListener('ended', () => resolve('ended'), { once: true });
+    // `pause` also fires just before `ended`; only a pause mid-clip is an interruption.
+    audio.addEventListener('pause', () => audio.ended || resolve('interrupted'), { once: true });
+    audio.addEventListener('error', () => reject(new Error('Audio playback failed')), {
+      once: true,
+    });
+  });
+  done.catch(() => {}); // the awaiting caller handles it; never an unhandled rejection
+  return done;
+}
+
+/** Starts playback; `done` is wired before `play()` so a short clip cannot finish unseen. */
+async function playBlob(blob: Blob) {
   stopCurrent();
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
@@ -56,12 +71,35 @@ async function playBlob(blob: Blob): Promise<void> {
   };
   audio.addEventListener('ended', release, { once: true });
   audio.addEventListener('error', release, { once: true });
+  const done = finished(audio);
   try {
     await audio.play();
   } catch (err) {
     release();
     throw err;
   }
+  return done;
+}
+
+/** Stop whatever clip is playing (a pending `speakClip` resolves 'interrupted'). */
+export function stopPlayback(): void {
+  stopCurrent();
+}
+
+/**
+ * Server audio for one clip, resolving when it has finished playing. Unlike `speakText`
+ * there is no browser-speech fallback: every failure, including a breaker trip (429),
+ * rejects so a sequence can stop at the first one. `isCancelled` is checked once the
+ * (possibly slow) synthesis returns, so Stop during a request does not play the clip.
+ * Click-initiated only; never retried.
+ */
+export async function speakClip(
+  req: Pick<SpeakRequest, 'text' | 'language' | 'seedText'>,
+  isCancelled: () => boolean = () => false
+): Promise<'ended' | 'interrupted'> {
+  const blob = await ttsApi.speak(req);
+  if (isCancelled()) return 'interrupted';
+  return playBlob(blob);
 }
 
 export interface SpeakRequest {

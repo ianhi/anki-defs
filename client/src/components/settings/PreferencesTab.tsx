@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type { Settings as SettingsType } from 'shared';
 import { hasTTS } from '@/lib/tts';
@@ -8,9 +9,14 @@ import { BrowserVoicePicker } from './BrowserVoicePicker';
 import { ThemeSelector } from './ThemeSelector';
 import type { SettingsTabProps } from './types';
 
+const STORY_PCT_MIN = 70;
+const STORY_PCT_MAX = 98;
+
 export function PreferencesTab({ draft: localSettings, update }: SettingsTabProps) {
   const handleChange = <K extends keyof SettingsType>(key: K, value: SettingsType[K]) =>
     update({ [key]: value } as Partial<SettingsType>);
+  // Typed text, so a half-typed "9" on the way to "95" is not clamped mid-edit.
+  const [storyPctText, setStoryPctText] = useState(String(localSettings.storyTargetKnownPct));
 
   return (
     <>
@@ -72,6 +78,33 @@ export function PreferencesTab({ draft: localSettings, update }: SettingsTabProp
             handleChange('aiDeckLemmatization', e.target.checked)
           }
           className="mt-1 h-4 w-4 shrink-0 rounded border-input"
+        />
+      </div>
+
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <Label htmlFor="story-target-pct">Story comprehension target (%)</Label>
+          <p className="text-xs text-muted-foreground">
+            Share of a generated story&apos;s words you should already know ({STORY_PCT_MIN}–
+            {STORY_PCT_MAX}). Used as the default in the Reader&apos;s story panel.
+          </p>
+        </div>
+        <Input
+          id="story-target-pct"
+          type="number"
+          inputMode="numeric"
+          min={STORY_PCT_MIN}
+          max={STORY_PCT_MAX}
+          value={storyPctText}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            setStoryPctText(e.target.value);
+            const n = Number(e.target.value);
+            if (Number.isInteger(n) && n >= STORY_PCT_MIN && n <= STORY_PCT_MAX) {
+              handleChange('storyTargetKnownPct', n);
+            }
+          }}
+          onBlur={() => setStoryPctText(String(localSettings.storyTargetKnownPct))}
+          className="w-20 shrink-0"
         />
       </div>
 

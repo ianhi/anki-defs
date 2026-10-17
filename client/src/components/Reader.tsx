@@ -13,6 +13,10 @@ import { useComprehensibility } from './reader/useComprehensibility';
 import { useReaderLookup } from './reader/useReaderLookup';
 import { SentenceView } from './reader/SentenceView';
 import { ReaderPanel } from './reader/ReaderPanel';
+import { StoryPanel } from './reader/StoryPanel';
+import { StoryLibrary } from './reader/StoryLibrary';
+import { StoryReading } from './reader/StoryReading';
+import { useStoryGenerator } from './reader/useStoryGenerator';
 import {
   MismatchBanner,
   ComprehensibilityToggle,
@@ -29,12 +33,17 @@ export function Reader({ onBack }: ReaderProps) {
   const setPassage = useReaderStore((s) => s.setPassage);
   const setIsReading = useReaderStore((s) => s.setIsReading);
 
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const currentStory = useReaderStore((s) => s.currentStory);
+  const storyGenerator = useStoryGenerator();
+
+  const settingsDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  // A story is checked and defined against the deck it was written for.
+  const activeDeck = currentStory?.deck ?? settingsDeck;
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
   const { data: languages } = useLanguages();
 
-  const language = resolveActiveLanguage(defaultDeck);
+  const language = resolveActiveLanguage(activeDeck);
   const activeLang = languages?.find((l) => l.code === language);
   const expectedScript = activeLang?.script;
 
@@ -49,13 +58,18 @@ export function Reader({ onBack }: ReaderProps) {
     isReading,
     sentences: tokenized.sentences,
   });
-  const comprehension = useComprehensibility({ passage, defaultDeck, isReading, tokenized });
-  const lookup = useReaderLookup({ tokenized, passage, language, defaultDeck });
+  const comprehension = useComprehensibility({
+    passage,
+    defaultDeck: activeDeck,
+    isReading,
+    tokenized,
+  });
+  const lookup = useReaderLookup({ tokenized, passage, language, defaultDeck: activeDeck });
 
   const mismatchWarning = useMemo(
     () =>
-      passage.trim().length >= 5 ? checkScriptMismatch(passage, expectedScript, defaultDeck) : null,
-    [passage, expectedScript, defaultDeck]
+      passage.trim().length >= 5 ? checkScriptMismatch(passage, expectedScript, activeDeck) : null,
+    [passage, expectedScript, activeDeck]
   );
 
   const translationMode = translation.translationMode;
@@ -75,6 +89,8 @@ export function Reader({ onBack }: ReaderProps) {
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-3xl mx-auto space-y-4">
+            <StoryPanel generator={storyGenerator} />
+            <StoryLibrary />
             <div className="flex items-center gap-2 text-muted-foreground">
               <BookOpen className="h-4 w-4" />
               <span className="text-sm">
@@ -171,6 +187,15 @@ export function Reader({ onBack }: ReaderProps) {
               Back
             </Button>
           </div>
+          {currentStory && (
+            <StoryReading
+              story={currentStory}
+              language={language}
+              generator={storyGenerator}
+              result={comprehension.result}
+              isChecking={comprehension.isChecking}
+            />
+          )}
           {mismatchWarning && <MismatchBanner message={mismatchWarning.message} />}
           {translation.notice && (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">
