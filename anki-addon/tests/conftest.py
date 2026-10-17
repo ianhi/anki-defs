@@ -45,7 +45,10 @@ def _ensure_services_dir(addon: Path) -> None:
             target.unlink()  # dangling link from a moved checkout
         if not target.exists():
             target.symlink_to(py)
-    shutil.copyfile(addon / "_services_settings_wrapper.py", dest / "settings.py")
+    wrapper, copy = addon / "_services_settings_wrapper.py", dest / "settings.py"
+    # install-dev.sh hands the copy to the Anki user; rewrite it only when it changed.
+    if not copy.exists() or copy.read_bytes() != wrapper.read_bytes():
+        shutil.copyfile(wrapper, copy)
 
 
 # Add the anki-addon dir to sys.path so `server`, `handlers`, `services`
@@ -68,6 +71,16 @@ if "anki_defs" not in sys.modules:
     _pkg.__path__ = [addon_dir]  # type: ignore[attr-defined]
     _pkg.__package__ = "anki_defs"
     sys.modules["anki_defs"] = _pkg
+
+# Point the add-on's data dir at a temp dir before any test module imports services:
+# ``anki_service`` builds its WordCache at import, which opens the session DB, and the
+# per-test fixture below runs too late for that. Never touch the real user_files/.
+import importlib  # noqa: E402
+import tempfile  # noqa: E402
+
+_addon_config = importlib.import_module("anki_defs.config")
+_addon_config.CONFIG_DIR = Path(tempfile.mkdtemp(prefix="anki-defs-addon-tests-"))
+_addon_config.DB_FILE = _addon_config.CONFIG_DIR / "session.db"
 
 # Mock aqt before anything tries to import it (prevents segfault from Qt init)
 
