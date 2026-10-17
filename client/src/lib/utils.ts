@@ -16,39 +16,6 @@ export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, '');
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-// Convert **word** markdown bold markers to <b>word</b> HTML for Anki
-export function markdownBoldToHtml(text: string): string {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts
-    .map((part) => {
-      const match = part.match(/^\*\*([^*]+)\*\*$/);
-      return match?.[1] ? `<b>${escapeHtml(match[1])}</b>` : escapeHtml(part);
-    })
-    .join('');
-}
-
-/**
- * Convert **word** markers to cloze syntax, handling multiple markers.
- * Returns the converted text and the number of cloze deletions created.
- * Display formatting only; the server builds the actual cloze fields
- * (python-server `note_types.cloze_text`).
- */
-export function sentenceToCloze(sentence: string, startIndex = 1): { text: string; count: number } {
-  let idx = startIndex;
-  const text = sentence.replace(/\*\*([^*]+)\*\*/g, (_match, word: string) => {
-    return `{{c${idx++}::${word}}}`;
-  });
-  return { text, count: idx - startIndex };
-}
-
 /** Dollar amount with precision that keeps small totals visible. */
 function formatUsd(cost: number): string {
   return `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}`;

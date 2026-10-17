@@ -44,7 +44,6 @@ exhaustive `switch`es.
 - `LanguageEntry` -- one "language I study": `{ code, name?, custom?, ttsLocale?, tts: { provider: TtsProviderId | null, voices: string[] } }`. `Settings.languages` is the ordered list (`languages[0]` is primary); custom entries carry `name` + `custom: true`. Effective locale = `ttsLocale ?? languageFile.ttsLocale ?? code`. Voices belong to the provider's configured model.
 - `Settings` -- Full settings (openRouterApiKey, openRouterModel, openRouterVisionModel, showTransliteration, leftHanded, defaultDeck, ankiConnectUrl, translationPrefix, autoDetectEnglish, aiDeckLemmatization, `storyTargetKnownPct` (graded reader target, 70-98, default 90, clamped on save), `storyLevel` (graded reader default CEFR level, default `A2`; an unknown value falls back to `A2` on save), `deckLanguages` (deck -> a `languages[].code`), `languages`, defaultCardTypes, vocabCardTemplates, noteTypePrefix, ttsEnabled, `ttsDefaultProvider` (`TtsProviderId | ''`; only the provider given to a newly added language), `ttsProviderConfig` (one model/config per provider), kurdishttsApiKey, ttsGoogleApiKey, onboardingComplete). Server-owned, read-only: `_ttsEffective` (keyed by `languages[].code`), `_settingsSchema`. Removed in schema 2: targetLanguage, customLanguages, ankiTtsLocaleByLanguage, ttsProviderByLanguage, ttsVoicesByProviderLanguage, ttsOpenaiApiKey.
 - `DEFAULT_SETTINGS` -- Derived from `shared/defaults/settings.json` (the single source, also read by the Python backends); cast to `Settings` because the JSON's literal types are wider
-- `CARD_DATA_FIELDS` -- `['Word', 'Definition', 'NativeDefinition', 'Example', 'Translation']`
 - `FieldMapping` -- Maps card data fields to Anki note type field names
 - `ModelOption` -- `{ value, label }` for model selector UI
 - `MODEL_REGISTRY` / `ModelInfo` / `ModelCapability` -- the model registry from `shared/data/models.json`: per model `{ id, name, capabilities (text|json|vision), maxOutputTokens, pricing | null, reasoning? }`. `reasoning` (optional, server-only) is OpenRouter's `reasoning` object sent with every request to that model, e.g. `{ "effort": "low" }`; thinking tokens bill as output. The Python backends load the same file (`services/models.py`).
@@ -65,8 +64,6 @@ exhaustive `switch`es.
 
 ## Request Types
 
-- `ChatStreamRequest` -- `{ newMessage, deck?, highlightedWords?, userContext?, mode?: 'english-to-target' }`
-- `SearchNotesRequest` -- `{ query }`
 - `CreateNoteRequest` -- `{ deckName, modelName, fields, tags? }`
 - `RelemmatizeRequest` / `RelemmatizeResponse` -- Re-check dictionary form with context
 
@@ -95,4 +92,3 @@ Two-stage pipeline for creating cloze cards from textbook exercise photos.
 
 - `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model. Server-produced usage (from the metered gateway) also carries optional `cost` (USD, `null` when unpriced) and `priced` (`false` = model not in pricing data and provider reported no cost; clients show "—", never $0).
 - `ApiTokenResponse` -- `{ token }`, from `/api/auth/token` (loopback peers only)
-- `PlatformInfo` -- `{ platform: 'web' | 'anki-addon', ankiAvailable?, hasPermission? }`

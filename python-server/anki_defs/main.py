@@ -35,7 +35,6 @@ from .config import (  # noqa: E402
     OLD_CONFIG_DIR,
     SETTINGS_FILE,
     load_dotenv,
-    migrate_config_dir,
 )
 from .middleware.auth import check_auth, reject  # noqa: E402
 from .services import anki_connect, api_token, secure_files  # noqa: E402
@@ -61,8 +60,7 @@ from .services.routes import (  # noqa: E402
 )
 from .services.settings import run_startup_migrations  # noqa: E402
 
-# Migrate config dir from old name and load .env files
-migrate_config_dir()
+# Load .env files
 load_dotenv()
 
 app = Bottle()

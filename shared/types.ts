@@ -277,16 +277,6 @@ export interface UsageSeriesResponse {
   };
 }
 
-// Distractor for MC cloze cards
-export interface Distractor {
-  word: string;
-  definition: string;
-}
-
-export interface DistractorResponse {
-  distractors: Distractor[];
-}
-
 // Session card types (synced between devices via server)
 export interface SessionCard extends CardContent {
   id: string;
@@ -429,15 +419,6 @@ export interface Settings {
   ttsGoogleApiKey: string;
   onboardingComplete: boolean;
 }
-
-export const CARD_DATA_FIELDS = [
-  'Word',
-  'Definition',
-  'NativeDefinition',
-  'Example',
-  'Translation',
-] as const;
-export type CardDataField = (typeof CARD_DATA_FIELDS)[number];
 
 // Model registry. Source of truth: shared/data/models.json (also read by the
 // Python backends). Pricing is USD per million tokens; `null` means unpriced.
@@ -679,19 +660,6 @@ export interface PhotoClozeExtractResponse {
   usage?: TokenUsage;
 }
 
-// API request/response types
-export interface ChatStreamRequest {
-  newMessage: string;
-  deck?: string;
-  highlightedWords?: string[];
-  userContext?: string;
-  mode?: 'english-to-target';
-}
-
-export interface SearchNotesRequest {
-  query: string;
-}
-
 // Domain payload for creating a note. The server resolves the deck's
 // language, ensures the right note type exists, and builds the field map.
 // The client never deals with model names or field mapping directly.
@@ -726,13 +694,6 @@ export interface TokenUsage {
 // GET/POST /api/auth/token (loopback peers only)
 export interface ApiTokenResponse {
   token: string;
-}
-
-// Platform detection
-export interface PlatformInfo {
-  platform: 'web' | 'anki-addon';
-  ankiAvailable?: boolean;
-  hasPermission?: boolean;
 }
 
 // SSE event types live in ./events (one `ServerEvent` union + per-route subsets).

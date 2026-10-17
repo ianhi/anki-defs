@@ -96,6 +96,15 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
     dialog (3804401). Marked `noqa` with the reason. (`bridge.py` is legitimate too.)
 16. **Test cruft** -- **done (2026-10-17)**: `test_shared_data.py` deleted.
 17. **Stale docs** -- **partly done (2026-10-17)**: `client/DOCS/file-map.md` fixed; INDEX test counts refreshed.
+18. **Dead-code sweep** -- **done (2026-10-17)**: unused client helpers (`markdownBoldToHtml`,
+    `sentenceToCloze`, `failedIds`, `platformApi`, `CardDescription`), unused shared types
+    (`DistractorResponse`, `CardDataField`, `ChatStreamRequest`, `SearchNotesRequest`,
+    `PlatformInfo`), add-on `search_words`/`reset_ensured_models_cache`, `note_types.reset_cache`,
+    the `bangla-anki` config-dir move (`migrate_config_dir`), `client/public/segmenter-test.html`,
+    and Android remnants in the docs site and ESLint ignores. Left on purpose: `GET /api/platform`
+    (no client caller; curl/MCP may use it), `lemma_index.planned_calls` (cost-estimate helper,
+    only tests call it), the settings legacy-rename and v2 migrations (the add-on's stored
+    config is unverified), `OLD_CONFIG_DIR` (still permission-swept by `secure_files`).
 
 ## Suggested order
 

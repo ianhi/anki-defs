@@ -7,9 +7,8 @@ from any thread (Bottle's request threads, daemon threads, etc.).
 from anki.errors import NotFoundError
 from anki_defs._services import note_type_sync as _note_type_sync
 from anki_defs._services.headwords import (
-    deck_scope,
     KnownWords,
-    get_root_deck,
+    deck_scope,
     known_query,
     known_vocabulary,
 )
@@ -79,17 +78,6 @@ def search_word(word, deck_name):
         return None
     note = col.get_note(note_ids[0])
     return _note_to_dict(col, note)
-
-
-@main_thread
-def search_words(words, deck_name):
-    """Search for multiple words, returning a dict of word -> note_dict."""
-    results = {}
-    for word in words:
-        note = search_word(word, deck_name)
-        if note:
-            results[word] = note
-    return results
 
 
 @main_thread
@@ -275,11 +263,6 @@ def create_card(
     if word:
         word_cache.add_word(word, deck)  # visible to the next comprehensibility check
     return note_id, model_name
-
-
-def reset_ensured_models_cache():
-    """Drop the ensured-models cache (used by tests)."""
-    _ensured_models.clear()
 
 
 @main_thread

@@ -276,9 +276,3 @@ def embed_audio_fields(
             ref = generate_fn(answer)
             if ref:
                 fields["AnswerAudio"] = ref
-
-
-def reset_cache() -> None:
-    """Drop the cached note-types.json (used by tests)."""
-    global _note_types_cache
-    _note_types_cache = None

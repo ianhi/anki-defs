@@ -1,10 +1,5 @@
-import type { Settings, PlatformInfo, ApiTokenResponse } from 'shared';
+import type { Settings, ApiTokenResponse } from 'shared';
 import { fetchJson } from './core';
-
-// Platform API
-export const platformApi = {
-  get: () => fetchJson<PlatformInfo>('/platform'),
-};
 
 // Settings API
 export const settingsApi = {

@@ -14,7 +14,6 @@ export default [
       '**/node_modules/**',
       '**/.vite/**',
       'docs/**',
-      'android/**',
       'anki-addon/**',
       'python-server/**',
     ],

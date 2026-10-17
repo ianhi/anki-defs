@@ -88,9 +88,8 @@ No `text` events — the client shows a spinner until cards arrive.
 
 ### 6. Bolding on the Anki Card
 
-When the user clicks "Add to Anki", the client calls `markdownBoldToHtml(sentence)`
-which converts `**word**` to `<b>word</b>` for Anki HTML rendering, with proper
-HTML escaping of non-bold parts.
+When the user clicks "Add to Anki", the server (`note_types.py`) converts `**word**` to
+`<b>word</b>` for Anki HTML rendering.
 
 Each card bolds only its own word. If two words are highlighted from the same
 sentence, each card gets the full sentence with only its word bolded.
@@ -124,11 +123,9 @@ context with `; ` separators.
 | `python-server/anki_defs/services/ai.py`                   | `get_json_completion()` and the other paid calls    |
 | `python-server/anki_defs/services/prompt_builder.py`       | Prompt loading, rendering, `select_prompt()`        |
 | `python-server/anki_defs/services/language_resolver.py`    | Deck/code -> language definition                    |
-| `python-server/anki_defs/services/providers/gemini.py`     | Gemini JSON completion (`responseMimeType`)         |
-| `python-server/anki_defs/services/providers/claude.py`     | Claude JSON completion                              |
 | `python-server/anki_defs/services/providers/openrouter.py` | OpenRouter JSON completion                          |
 | `client/src/components/CardPreview.tsx`                    | Card UI, add/undo/edit, retry-with-context          |
-| `client/src/lib/utils.ts`                                  | `markdownBoldToHtml()`                              |
+| `client/src/lib/utils.ts`                                  | (removed; bolding is server-side, `note_types.py`)  |
 | `shared/prompts/*.json`                                    | Prompt templates with `{{variable}}` substitution   |
 | `shared/prompts/variables.json`                            | Universal variables (outputRules)                   |
-| `shared/languages/bn.json`                                 | Bangla language definition (rules, examples, etc.)  |
+| `shared/languages/bn-IN.json`                              | Bangla language definition (rules, examples, etc.)  |

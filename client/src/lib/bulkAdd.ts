@@ -13,13 +13,13 @@ export interface BulkNote {
   cardType: CardType;
 }
 
-export interface BulkEstimate {
+interface BulkEstimate {
   clips: number;
   aiCalls: number;
 }
 
 /** Paid work a bulk add will cause. Audio only counts for decks whose language has server TTS. */
-export function estimateBulkAdd(
+function estimateBulkAdd(
   notes: BulkNote[],
   settings: SpeechSettings,
   languageForDeck: (deck: string) => string

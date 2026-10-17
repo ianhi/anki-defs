@@ -12,7 +12,7 @@ export interface LanguageFile {
 }
 
 /** Last-resort primary language (matches the server's fallback). */
-export const FALLBACK_LANGUAGE = 'bn-IN';
+const FALLBACK_LANGUAGE = 'bn-IN';
 
 /** Deck -> language code, walking `::` ancestors. `undefined` when no ancestor is mapped. */
 export function resolveDeckLanguage(

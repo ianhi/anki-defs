@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How anki-defs is structured -- one frontend, three backends.
+description: How anki-defs is structured -- one frontend, two backends.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,38 +10,34 @@ import { Aside } from '@astrojs/starlight/components';
   anki-defs, see the [Usage Guide](/anki-defs/usage/).
 </Aside>
 
-## One frontend, three backends
+## One frontend, two backends
 
 anki-defs has a single React frontend shared across all platforms. Each platform provides its own backend that serves the frontend and implements the same HTTP API.
 
 ```
 +---------------------------------------------------------+
 |              client/ -- React Frontend                  |
-|         (shared by ALL platforms via /api/*)             |
+|         (shared by ALL platforms via /api/*)            |
 |                                                         |
 |   shared/ -- TypeScript types (API contract)            |
 +----------------------------+----------------------------+
                              |
                +-------------+-------------+
-               |             |             |
-+--------------+--+ +--------+-------+ +---+--------------+
-|   python-server/| |  android/      | |  anki-addon/     |
-|                 | |                | |                  |
-|  Python/Bottle  | |  NanoHTTPd     | |  Bottle (WSGI)   |
-|  AnkiConnect    | | ContentProv.   | |  Direct Anki     |
-|  OpenRouter     | |  Gemini API    | |  DB access       |
-|                 | |                | |                  |
-|  Desktop/Web    | |   Android      | |  Anki Desktop    |
-+-----------------+ +----------------+ +------------------+
+               |                           |
++--------------+-----+        +------------+-------+
+|   python-server/   |        |   anki-addon/      |
+|                    |        |                    |
+|  Python/Bottle     |        |  Bottle (WSGI)     |
+|  AnkiConnect       |        |  Direct Anki       |
+|  OpenRouter        |        |  DB access         |
+|                    |        |                    |
+|  Desktop/Web       |        |  Anki Desktop      |
++--------------------+        +--------------------+
 ```
 
 ### Desktop/Web (`python-server/`)
 
 A Python server built on Bottle (threaded WSGI) that proxies AI API calls through OpenRouter and talks to Anki via AnkiConnect. This is the primary backend for desktop use. The Vite dev server serves the React frontend and proxies `/api/*` requests to the Python server on port 3001.
-
-### Android (`android/`)
-
-A Kotlin app with an in-process NanoHTTPd server. A WebView loads the same React frontend from local assets. The backend talks to AnkiDroid via Android's ContentProvider API and calls the Gemini API directly.
 
 ### Anki Add-on (`anki-addon/`)
 
@@ -51,17 +47,16 @@ A Python backend that runs inside Anki Desktop's process. It has direct access t
 
 When you type a word and press Enter, here is what happens:
 
-1. **User input** -- the React frontend sends a `POST /api/chat/stream` request with the word and conversation history.
-2. **AI generation** -- the backend calls the selected model through OpenRouter with a Bangla-specific system prompt. The response streams back to the frontend via Server-Sent Events (SSE).
-3. **Card extraction** -- once the AI response is complete, the frontend sends it to `POST /api/extract` to extract structured card data (word, definition, example sentence, translation) using a second AI call.
-4. **Duplicate check** -- the frontend calls `POST /api/anki/search` to check if the word already exists in the selected Anki deck.
-5. **Card creation** -- when the user clicks "Add to Anki", the frontend calls `POST /api/anki/notes` to create the note in Anki.
+1. **User input** -- the React frontend sends a `POST /api/chat/stream` request with the word and the deck.
+2. **AI generation** -- the backend calls the selected model through OpenRouter with a prompt built from the deck's language definition, and checks Anki for an existing note.
+3. **Card previews** -- the structured card (word, definition, example sentence, translation) comes back as `card_preview` events over Server-Sent Events (SSE).
+4. **Card creation** -- when you click "Add to Anki", the frontend calls `POST /api/anki/notes`; the server builds the note fields and creates the note in Anki.
 
 ## Shared types and prompts
 
-The API contract lives in `shared/types.ts`. All backends implement the same endpoints with the same request/response shapes. TypeScript types are the source of truth -- the Android (Kotlin) and add-on (Python) backends implement them manually.
+The API contract lives in `shared/types.ts`. All backends implement the same endpoints with the same request/response shapes. TypeScript types are the source of truth -- both Python backends share one route layer.
 
-Prompt templates are shared data defined on the server side. They include Bangla-specific rules for lemmatization, example sentence quality, and translation formatting.
+Prompt templates are shared data defined on the server side. Language-specific rules (lemmatization, example sentence quality, translation formatting) come from the per-language definitions in `shared/languages/`.
 
 ## Tech stack
 
@@ -69,6 +64,5 @@ Prompt templates are shared data defined on the server side. They include Bangla
 | --------------- | -------------------------------------------------------- |
 | Frontend        | React 19, Vite, Tailwind CSS v4, TanStack Query, Zustand |
 | Desktop backend | Python 3, Bottle, threaded WSGI, SSE streaming, SQLite   |
-| Android         | Kotlin, Jetpack Compose, Gemini API, NanoHTTPd           |
 | Anki Add-on     | Python, Bottle, threaded WSGI server inside Anki         |
 | AI provider     | OpenRouter (unified streaming interface)                 |

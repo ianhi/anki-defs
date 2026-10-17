@@ -8,7 +8,7 @@ export type ReaderView = 'home' | 'paste' | 'photo' | 'story';
 
 export type TranslationMode = 'off' | 'inline' | 'parallel';
 
-export interface TranslationCache {
+interface TranslationCache {
   passage: string;
   language: string;
   sentenceTexts: string[];

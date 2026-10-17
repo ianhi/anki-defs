@@ -77,13 +77,13 @@
   - `chat.ts` -- `chatApi`, `translateApi`, `promptApi` (dev prompt preview)
   - `tts.ts` -- `ttsApi`, `TtsProviderInfo`/`TtsProviderConfigField`
   - `photo.ts` / `pdf.ts` -- `photoApi` / `pdfApi` (`estimateGenerate` / `estimateExtract` return the planned AI-call count for the confirm prompt)
-  - `session.ts` -- `sessionApi`; `cost.ts` -- `costApi` (breaker + usage series); `settings.ts` -- `platformApi`, `settingsApi`, `authApi`
+  - `session.ts` -- `sessionApi`; `cost.ts` -- `costApi` (breaker + usage series); `settings.ts` -- `settingsApi`, `authApi`
 - `languages.ts` -- Pure helpers: `primaryLanguage` (language of `defaultDeck`, else `languages[0]`, else `bn-IN`), `resolveDeckLanguage`, `newLanguageEntry`, `languageLabel`, `effectiveLocale`, `normalizeLocale`, `diffSettings` (patch of changed keys), `rebaseDraft`. Tested in `languages.test.ts`.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
 - `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
-- `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `sentenceToCloze`, `markdownBoldToHtml`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
+- `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
-- `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)` + `failedIds`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).
+- `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).
 - `noteVerification.ts` -- Pure outcome mapping for "does this note still exist in Anki": `exists` / `missing` (only HTTP 404 with the exact server body `Note not found`) / `unknown` (every other error, network failure, timeout, abort). `CardPreview` removes a session card only on `missing`; `unknown` shows an amber "Added" badge and changes nothing. Used via `ankiApi.verifyNote`.
 - `speech.ts` -- `speakText` / `hasServerTts`: the one entry for pronounce buttons. Plays server audio (`ttsApi.speak`, blob URL via `Audio`, revoked after) when `ttsEnabled` and the server's `_ttsEffective[language].provider` is set (no routing logic on the client), else browser speech; with `voice` (Settings preview) always the server, never browser fallback; click-only, never retried; a 429 is left to the circuit banner.
 - `api/reader.ts` -- `readerApi.transcribe` (multipart photo -> text, one paid vision call). `core.ts` also exports `postForm` (multipart POST through `throwHttpError`; used by photo + reader).

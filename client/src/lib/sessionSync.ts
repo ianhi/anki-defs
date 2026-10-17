@@ -8,7 +8,7 @@ import type { PendingCard, SessionCard, SessionState } from 'shared';
  * monotonically increasing sequence number (`seq` in the store).
  */
 export type SyncList = 'cards' | 'pending';
-export type SyncStatus = 'saving' | 'failed' | 'settled';
+type SyncStatus = 'saving' | 'failed' | 'settled';
 
 export interface SyncOp {
   /** Unique per operation; a late response from a superseded op must not touch its successor. */
@@ -51,9 +51,4 @@ export function mergeServerState(
     }
   }
   return { state: { cards, pendingQueue }, ops: keep };
-}
-
-/** Ids of items the user should see flagged "not saved" (failed add, or failed remove). */
-export function failedIds(ops: SyncOp[]): Set<string> {
-  return new Set(ops.filter((o) => o.status === 'failed').map((o) => o.item.id));
 }

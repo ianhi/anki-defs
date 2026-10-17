@@ -14,7 +14,7 @@ const LENGTHS: StoryLength[] = [80, 150, 300];
 const PCT_CHOICES = [85, 90, 95];
 const MAX_TARGET_WORDS = 10;
 
-export const LEVEL_DESCRIPTIONS: Record<StoryLevel, string> = {
+const LEVEL_DESCRIPTIONS: Record<StoryLevel, string> = {
   A1: 'Very short sentences, present tense',
   A2: 'Simple sentences, past and future',
   B1: 'Everyday narrative, linked clauses',

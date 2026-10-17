@@ -38,7 +38,7 @@ vocabulary list or exercise sheet you want turned into cards.
 - Done: the header buttons are mutually exclusive (`4f6f164`). Previously the Reader always rendered
   on top, so the camera button did nothing while the Reader was open.
 - Done: the Reader home with three equal options and Back to the Reader home (merged 2026-10-17).
-- Sketch (`sketch/bulk-mode`):
+- Done (merged; the `sketch/bulk-mode` branch is deleted):
   - One header "Bulk" button opens a Bulk home with two tiles, Photo and PDF.
   - Back from Photo or PDF returns to the Bulk home, and Back from the Bulk home returns to Chat.
   - The tile layout is extracted into `components/ui/OptionTiles.tsx` and shared with the Reader
@@ -85,7 +85,7 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 
 ## Phases
 
-1. ~~Rework `sketch/bulk-mode` to three tiles and land it together with the segmented-control
+1. ~~Rework the bulk-mode sketch to three tiles and land it together with the segmented-control
    header.~~ **Done** (see Status).
 2. Persist per-mode place (Reader already does this; Bulk if cheap). First fix the
    start-on-open trap below, or restoring a step will start paid calls again.
@@ -99,9 +99,7 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 - Worktrees branch from a stale `origin/main` (main is unpushed). Before anything else run
   `git reset --hard <current local main sha>` and confirm `client/src/components/reader/ReaderHome.tsx`
   exists.
-- The sketch is `sketch/bulk-mode` (`aa4ef8a`, based on `4f6f164`). Read it with
-  `git show aa4ef8a`. Rebase or cherry-pick it once Ian has answered the questions; don't
-  rebuild it.
+- The bulk-mode sketch was merged (phase 1) and its branch deleted; build on `main`.
 - Ownership: `client/` only. No server or contract change is needed.
 
 **Where things live**

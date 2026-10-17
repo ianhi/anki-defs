@@ -107,7 +107,7 @@ files outside your stated scope.
 - Prompt templates live in `shared/prompts/*.json` -- not duplicated per-backend.
 - **UI follows `client/DOCS/interaction-guidelines.md`**: no unexpected behavior; Chat is home,
   Back goes up one level, only a tap starts a paid call, and leaving never silently drops paid work.
-- Platform-specific UI branches inside one component (on `platformApi` data), not separate
+- Platform-specific UI branches inside one component, not separate
   per-platform components.
 - This is an application, not a library. No backwards-compatibility shims.
 - **No duplication**: Always reuse shared constants, components, and utilities. Model lists
