@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -132,7 +133,7 @@ def parse_json_with_healing(
     from . import ai
 
     try:
-        return ai.parse_json_response(raw)
+        return parse_json_response(raw)
     except (json.JSONDecodeError, ValueError):
         log.warning("JSON parse failed, retrying with healing prompt")
         retry = ai.get_json_completion(
@@ -145,4 +146,11 @@ def parse_json_with_healing(
         retry_usage = retry.get("usage")
         if retry_usage and usage_cb:
             usage_cb(retry_usage)
-        return ai.parse_json_response(retry.get("text", ""))
+        return parse_json_response(retry.get("text", ""))
+
+
+def parse_json_response(raw: str) -> Any:
+    """Strip markdown code fences and parse JSON."""
+    stripped = re.sub(r"^```(?:json)?\s*\n?", "", raw, count=1)
+    stripped = re.sub(r"\n?```\s*$", "", stripped, count=1)
+    return json.loads(stripped)

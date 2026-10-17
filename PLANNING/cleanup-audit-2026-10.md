@@ -63,7 +63,9 @@ directly when already on the main thread (Qt AutoConnection) — worth a comment
    ClozeReviewStep (4) and others. Watch for mobile layout shift.
 9. **Oversized files** (after Settings):
    - `Reader.tsx` (1276): extract `useReaderLookup`, `useComprehensibility`, `ReaderPanel`.
-   - `ai.py` (815): split into languages / prompt render / dispatch.
+   - `ai.py` (815): **done (2026-10-17)** -- split into `language_resolver.py` (168),
+     `prompt_builder.py` (453) and a 221-line `ai.py` (paid calls only);
+     `parse_json_response` moved to `_utils.py`.
    - `anki_connect.py` (777): move the word cache + lemma refresh into its own module.
    - `CardPreview.tsx` (724).
    - `lib/api.ts` (505): split by domain.

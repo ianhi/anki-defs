@@ -8,13 +8,12 @@ from unittest.mock import patch
 
 import pytest
 
-from anki_defs.services import ai
-from anki_defs.services.ai import (
-    _default_language,
-    get_language_for_deck,
+from anki_defs.services import language_resolver, prompt_builder
+from anki_defs.services._utils import parse_json_response
+from anki_defs.services.language_resolver import _default_language, get_language_for_deck
+from anki_defs.services.prompt_builder import (
     get_relemmatize_prompt,
     get_system_prompts,
-    parse_json_response,
     render_user_template,
     select_prompt,
 )
@@ -24,12 +23,12 @@ _PLACEHOLDER = re.compile(r"\{\{\w+\}\}")
 
 def _all_languages() -> list[dict[str, Any]]:
     # Every shipped language file plus the generated default used for custom languages.
-    return [*ai._languages.values(), _default_language("zz", "Zedish")]
+    return [*language_resolver._languages.values(), _default_language("zz", "Zedish")]
 
 
 _SYSTEM_TEMPLATES = [
     (key, field)
-    for key, tpl in ai._prompt_templates.items()
+    for key, tpl in prompt_builder._prompt_templates.items()
     for field, value in tpl.items()
     if field.startswith("system") and isinstance(value, str)
 ]
@@ -40,11 +39,11 @@ class TestPromptRendering:
     @pytest.mark.parametrize("key,field", _SYSTEM_TEMPLATES)
     def test_no_unrendered_placeholders(self, key: str, field: str, transliteration: bool):
         """Every system prompt renders cleanly against every language."""
-        template = ai._prompt_templates[key][field]
+        template = prompt_builder._prompt_templates[key][field]
         # relemmatize fills {{word}}/{{context}} per call, outside _render_prompt.
         per_call = {"{{word}}", "{{context}}"} if key == "relemmatize" else set()
         for lang in _all_languages():
-            rendered = ai._render_prompt(template, transliteration, lang)
+            rendered = prompt_builder._render_prompt(template, transliteration, lang)
             leftover = set(_PLACEHOLDER.findall(rendered)) - per_call
             assert not leftover, f"{key}.{field} / {lang['code']}: {leftover}"
 
@@ -150,24 +149,25 @@ class TestLanguageForDeck:
         ],
     )
     def test_resolution(self, deck: str, settings: dict[str, Any], code: str):
-        with patch("anki_defs.services.ai.get_settings", return_value=settings):
+        with patch("anki_defs.services.language_resolver.get_settings", return_value=settings):
             assert get_language_for_deck(deck)["code"] == code
 
 
 class TestLocaleFallback:
     @pytest.mark.parametrize("code", ["bn-IN", "es-MX"])
     def test_regional_file_wins(self, code: str):
-        assert ai._resolve_language(code, {})["code"] == code
+        assert language_resolver._resolve_language(code, {})["code"] == code
 
     def test_regional_falls_back_to_base_language(self):
-        with patch.dict(ai._languages, {"bn": {"code": "bn", "name": "Bangla"}}, clear=True):
-            assert ai._resolve_language("bn-BD", {})["code"] == "bn"
+        bn = {"bn": {"code": "bn", "name": "Bangla"}}
+        with patch.dict(language_resolver._languages, bn, clear=True):
+            assert language_resolver._resolve_language("bn-BD", {})["code"] == "bn"
 
     def test_unknown_code_generates_default(self):
-        lang = ai._resolve_language("zz-ZZ", {})
+        lang = language_resolver._resolve_language("zz-ZZ", {})
         assert lang["code"] == "zz-ZZ"
         assert "preamble" in lang
 
     def test_custom_language_name_is_used(self):
         settings = {"languages": [{"code": "tlh", "name": "Klingon", "custom": True}]}
-        assert ai._resolve_language("tlh", settings)["name"] == "Klingon"
+        assert language_resolver._resolve_language("tlh", settings)["name"] == "Klingon"

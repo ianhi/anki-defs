@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, ai_circuit, card_extraction
+from .. import ai, ai_circuit, card_extraction, language_resolver, prompt_builder
 from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
@@ -116,10 +116,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         mime_type = upload.content_type or "image/jpeg"
 
         if os.environ.get("ANKI_DEFS_DEV"):
-            ai.reload_prompts()
+            prompt_builder.reload_prompts()
             _save_dev_image(image_base64, mime_type)
 
-        language = ai.get_language_for_deck(
+        language = language_resolver.get_language_for_deck(
             deck or get_settings()["defaultDeck"]
         )
         try:
@@ -187,7 +187,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         mime_type = upload.content_type or "image/jpeg"
 
         if os.environ.get("ANKI_DEFS_DEV"):
-            ai.reload_prompts()
+            prompt_builder.reload_prompts()
             _save_dev_image(image_base64, mime_type)
 
         try:
@@ -220,15 +220,15 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return too_large("transcription", len(transcription), MAX_TRANSCRIPTION_CHARS)
 
         if os.environ.get("ANKI_DEFS_DEV"):
-            ai.reload_prompts()
+            prompt_builder.reload_prompts()
 
         settings = get_settings()
         target_deck = deck or settings["defaultDeck"]
-        language = ai.get_language_for_deck(target_deck)
+        language = language_resolver.get_language_for_deck(target_deck)
         transliteration = settings.get("showTransliteration", False)
 
         try:
-            system_prompt, user_message = ai.build_cloze_extract_prompt(
+            system_prompt, user_message = prompt_builder.build_cloze_extract_prompt(
                 transcription, language, transliteration
             )
             result = ai.get_json_completion(
@@ -293,7 +293,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         ) -> None:
             try:
                 system_prompt, user_message = (
-                    ai.build_photo_generate_prompt(
+                    prompt_builder.build_photo_generate_prompt(
                         chunk, language, transliteration
                     )
                 )
@@ -349,10 +349,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
                 if os.environ.get("ANKI_DEFS_DEV"):
-                    ai.reload_prompts()
+                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or settings["defaultDeck"]
-                language = ai.get_language_for_deck(target_deck)
+                language = language_resolver.get_language_for_deck(target_deck)
                 transliteration = settings.get(
                     "showTransliteration", False
                 )

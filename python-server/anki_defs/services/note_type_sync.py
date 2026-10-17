@@ -21,7 +21,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from . import ai, note_types, tts
+from . import language_resolver, note_types, tts
 from .note_types import CardType, build_card_fields, embed_audio_fields, render_note_type
 
 log = logging.getLogger(__name__)
@@ -172,7 +172,7 @@ def check_migrations_for_deck(
 ) -> list[dict[str, Any]]:
     """Resolve the deck's language, then ``check_pending_migrations``."""
     prefix = settings.get("noteTypePrefix", "anki-defs")
-    language = ai.get_language_for_deck(deck)
+    language = language_resolver.get_language_for_deck(deck)
     tts_locale = tts.resolve_locale(settings, language["code"])
     return check_pending_migrations(store, ensured, language, prefix, tts_locale, card_types)
 
@@ -200,7 +200,7 @@ def check_template_versions(
     issues: list[dict[str, Any]] = []
     for model_name in matching:
         card_type, lang_code = _parse_model_name(model_name, note_type_prefix)
-        language = ai.get_language_by_code(lang_code)
+        language = language_resolver.get_language_by_code(lang_code)
         if language is None:
             continue
 
@@ -265,7 +265,7 @@ def update_model_templates(
     or note type.
     """
     card_type, lang_code = _parse_model_name(model_name, note_type_prefix)
-    language = ai.get_language_by_code(lang_code)
+    language = language_resolver.get_language_by_code(lang_code)
     if language is None:
         raise ValueError(f"Unknown language code: {lang_code}")
 
@@ -323,7 +323,7 @@ def prepare_card(
     (best-effort; ``store_media`` saves a file into the collection).
     """
     note_type_prefix = settings.get("noteTypePrefix", "anki-defs")
-    language = ai.get_language_for_deck(deck)
+    language = language_resolver.get_language_for_deck(deck)
     tts_locale = tts.resolve_locale(settings, language["code"])
     model_name = ensure_models(language, note_type_prefix, tts_locale, [card_type])[card_type]
 

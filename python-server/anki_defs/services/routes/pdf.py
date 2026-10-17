@@ -21,8 +21,8 @@ import httpx
 from bottle import request, response
 
 from ...config import PROMPTS_DIR
-from .. import ai, ai_circuit, card_extraction
-from .._utils import UsageAccumulator
+from .. import ai, ai_circuit, card_extraction, language_resolver, prompt_builder
+from .._utils import UsageAccumulator, parse_json_response
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -76,14 +76,14 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return too_large("sections", outline_chars, MAX_PDF_SCOUT_JSON_CHARS)
 
         if os.environ.get("ANKI_DEFS_DEV"):
-            ai.reload_prompts()
+            prompt_builder.reload_prompts()
 
         try:
             settings = get_settings()
             target_deck = deck or settings.get("defaultDeck", "")
-            language = ai.get_language_for_deck(target_deck)
+            language = language_resolver.get_language_for_deck(target_deck)
 
-            system_prompt, user_message = ai.build_pdf_scout_prompt(sections, language)
+            system_prompt, user_message = prompt_builder.build_pdf_scout_prompt(sections, language)
             # Scout output scales with section count (~100 tokens each).
             # Default 4096 truncates at ~40 sections.
             max_tokens = max(4096, len(sections) * 120)
@@ -195,10 +195,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         def worker(q: Any, cancel: threading.Event) -> None:
             try:
                 if os.environ.get("ANKI_DEFS_DEV"):
-                    ai.reload_prompts()
+                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or settings.get("defaultDeck", "")
-                language = ai.get_language_for_deck(target_deck)
+                language = language_resolver.get_language_for_deck(target_deck)
                 transliteration = settings.get("showTransliteration", False)
 
                 if content_type not in ("vocab", "glossary", "passage"):
@@ -304,8 +304,8 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
     The photo-generate prompt works best with ≤12 words at a time.
     Larger inputs cause the model to silently truncate output.
     """
-    sys1, usr1 = ai.build_pdf_vocab_extract_prompt(section_text, ctx.language)
-    parsed = ai.parse_json_response(_ai_json(ctx, sys1, usr1))
+    sys1, usr1 = prompt_builder.build_pdf_vocab_extract_prompt(section_text, ctx.language)
+    parsed = parse_json_response(_ai_json(ctx, sys1, usr1))
     pairs = parsed if isinstance(parsed, list) else parsed.get("pairs", [])
     pairs = [p for p in pairs if isinstance(p, dict) and p.get("word")]
     if not pairs:
@@ -313,7 +313,9 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
 
     for i in range(0, len(pairs), _VOCAB_BATCH_SIZE):
         batch = pairs[i : i + _VOCAB_BATCH_SIZE]
-        sys2, usr2 = ai.build_photo_generate_prompt(batch, ctx.language, ctx.transliteration)
+        sys2, usr2 = prompt_builder.build_photo_generate_prompt(
+            batch, ctx.language, ctx.transliteration
+        )
         cards = parse_cards_with_healing(
             _ai_json(ctx, sys2, usr2),
             lambda u: _emit_usage(ctx, u),
@@ -337,7 +339,7 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
 
     if len(glossary_lines) <= _PASSAGE_GLOSSARY_BATCH:
         # Small enough for one call
-        sys1, usr1 = ai.build_pdf_passage_extract_prompt(
+        sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
             passage_text, glossary_text, ctx.language, ctx.transliteration
         )
         cards = parse_cards_with_healing(
@@ -350,7 +352,7 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
     else:
         for i in range(0, len(glossary_lines), _PASSAGE_GLOSSARY_BATCH):
             batch_text = "\n".join(glossary_lines[i : i + _PASSAGE_GLOSSARY_BATCH])
-            sys1, usr1 = ai.build_pdf_passage_extract_prompt(
+            sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
                 passage_text, batch_text, ctx.language, ctx.transliteration
             )
             cards = parse_cards_with_healing(

@@ -7,7 +7,7 @@ from typing import Any
 
 from bottle import request, response
 
-from .. import ai
+from .. import prompt_builder
 from ..settings import get_settings
 
 
@@ -15,7 +15,7 @@ def register(app: Any) -> None:
     @app.post("/api/prompts/preview")
     def preview() -> dict:
         if os.environ.get("ANKI_DEFS_DEV"):
-            ai.reload_prompts()
+            prompt_builder.reload_prompts()
 
         body = request.json or {}
         new_message: str = body.get("newMessage", "")
@@ -27,11 +27,11 @@ def register(app: Any) -> None:
             return {"error": "newMessage is required"}
 
         settings = get_settings()
-        prompts = ai.get_system_prompts(
+        prompts = prompt_builder.get_system_prompts(
             settings.get("showTransliteration", False)
         )
 
-        selection = ai.select_prompt(
+        selection = prompt_builder.select_prompt(
             prompts,
             new_message,
             highlighted_words=highlighted_words,

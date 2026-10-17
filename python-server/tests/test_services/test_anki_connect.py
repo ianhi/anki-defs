@@ -85,7 +85,7 @@ class TestCreateCardVocab:
     def test_builds_fields_and_calls_addnote(self, patched, monkeypatch):
         # Stub the language resolver so we don't depend on settings state.
         monkeypatch.setattr(
-            anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG
+            anki_connect.language_resolver, "get_language_for_deck", lambda deck: BN_LANG
         )
         # Stub settings for noteTypePrefix + vocabCardTemplates defaults.
         monkeypatch.setattr(
@@ -128,7 +128,7 @@ class TestCreateCardVocab:
 class TestCreateCardCloze:
     def test_cloze_builds_text_and_uses_cloze_model(self, patched, monkeypatch):
         monkeypatch.setattr(
-            anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG
+            anki_connect.language_resolver, "get_language_for_deck", lambda deck: BN_LANG
         )
         monkeypatch.setattr(
             anki_connect,
@@ -173,7 +173,9 @@ class TestDeckLemmatizationGating:
 
         monkeypatch.setattr(anki_connect, "_invoke", fake_invoke)
         monkeypatch.setattr(anki_connect, "get_settings", lambda: {"aiDeckLemmatization": enabled})
-        monkeypatch.setattr(anki_connect.ai, "get_language_for_deck", lambda deck: BN_LANG)
+        monkeypatch.setattr(
+            anki_connect.language_resolver, "get_language_for_deck", lambda deck: BN_LANG
+        )
         monkeypatch.setattr(anki_connect.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
         monkeypatch.setattr(anki_connect.lemma_index, "lemma_values", lambda deck: set())
         monkeypatch.setattr(anki_connect, "replace_deck_cache", lambda deck, words: None)
@@ -225,7 +227,7 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
         lambda: {"defaultDeck": "Bangla", "aiDeckLemmatization": True},
     )
     monkeypatch.setattr(anki_connect, "_get_root_deck", lambda d: d)
-    monkeypatch.setattr(anki_connect.ai, "get_language_for_deck", lambda d: None)
+    monkeypatch.setattr(anki_connect.language_resolver, "get_language_for_deck", lambda d: None)
     ai_calls: list[int] = []
 
     def fake_lemmatize_batch(forms, language, cancel=None, plan=None):

@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import ai, lemma_index, note_type_sync
+from . import language_resolver, lemma_index, note_type_sync
 from .ai_circuit import AICircuitTripped
 from .gateway import AICancelled
 from .note_type_sync import ModelSnapshot, TemplateTexts
@@ -485,7 +485,7 @@ def _do_refresh_locked(
     # cached from a previous run (already paid for), but make no new AI calls.
     # Passage words are lemmatized regardless, in the comprehensibility route.
     if index_build and get_settings().get("aiDeckLemmatization"):
-        language = ai.get_language_for_deck(root_deck)
+        language = language_resolver.get_language_for_deck(root_deck)
         new_lemmas = lemma_index.lemmatize_new_surfaces(
             root_deck, words, language, cancel=cancel, confirmed=confirm_index
         )
