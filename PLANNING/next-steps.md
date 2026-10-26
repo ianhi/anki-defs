@@ -11,6 +11,9 @@ chunks (≤750 new words per check); dead `/api/chat/lemmatize-batch` removed.
 
 Open, in order:
 
+0. **Trim long example sentences for cards** (Ian, 2026-10-26, high priority): the card's
+   lookup returns a shortened target-language sentence when the source sentence is long, plus
+   a manual trim in `CardPreview`. See [card-sentence-trim.md](card-sentence-trim.md).
 1. **Phone reading controls** — built 2026-10-26 ("Hold" mode + swipe in parallel mode,
    reading position kept). Needs Ian to try both on the phone. See
    [reader-sources-and-books.md](reader-sources-and-books.md) §1.

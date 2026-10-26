@@ -4,6 +4,10 @@
 
 ### Ready now
 
+- **Next up: trim long example sentences for cards** (Ian, 2026-10-26). A long sentence from
+  a text gets a shorter target-language version for the card, from the same lookup call, plus
+  a manual trim. Idea and pointers: [card-sentence-trim.md](card-sentence-trim.md).
+
 - **START HERE (handoff 2026-10-26):** the ordered list under "Handoff" at the top of
   [next-steps.md](next-steps.md). Phone "Hold" translation mode + parallel-mode swipe built
   2026-10-26 ([reader-sources-and-books.md](reader-sources-and-books.md) §1), needs a phone try-out.
