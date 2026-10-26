@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { Button } from './ui/Button';
 
 export type Mode = 'chat' | 'reader' | 'bulk';
@@ -13,12 +14,20 @@ const MODES: ReadonlyArray<{ key: Mode; label: string }> = [
  * returns to Chat (Chat is home). The active segment is filled; sizes don't change with it,
  * so nothing shifts.
  */
-export function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (next: Mode) => void }) {
+export function ModeSwitch({
+  mode,
+  onChange,
+  className,
+}: {
+  mode: Mode;
+  onChange: (next: Mode) => void;
+  className?: string;
+}) {
   return (
     <div
       role="group"
       aria-label="Mode"
-      className="flex flex-shrink-0 rounded-md border border-border"
+      className={cn('flex flex-shrink-0 rounded-md border border-border', className)}
     >
       {MODES.map(({ key, label }) => (
         <Button
@@ -28,7 +37,7 @@ export function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (next: Mo
           variant={mode === key ? 'default' : 'ghost'}
           aria-pressed={mode === key}
           onClick={() => onChange(key !== 'chat' && mode === key ? 'chat' : key)}
-          className="h-7 px-2 shadow-none sm:h-8 sm:px-3 sm:text-sm"
+          className="h-8 flex-1 px-2 shadow-none sm:flex-none sm:px-3 sm:text-sm"
         >
           {label}
         </Button>

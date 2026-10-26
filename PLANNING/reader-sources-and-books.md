@@ -5,7 +5,11 @@ day). Build order: (1) phone controls, (2) books, (3) link import, then PDF impo
 
 ## 1. Phone reading controls — BUILT 2026-10-26 (client only, no API change)
 
-Built as designed below; vitest covers Hold and swipe. Not yet tried on a real phone.
+Built, then revised after Ian's first phone try (2026-10-26): Hold reveals **all** English
+while holding anywhere in the passage (a finger on one line covered it; long-press selection
+is off in Hold); Side mode is a finger-following pager over one grid, a row per sentence, so
+both sides share heights (no scroll re-anchoring needed); English on phones is full size and
+contrast. The design notes below are the first version.
 
 ### 1a. "Hold" translation mode (Ian: "the below holds its space, but the English isn't always visible; I have to hold down on it to reveal it")
 

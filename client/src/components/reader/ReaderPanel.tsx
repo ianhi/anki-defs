@@ -1,5 +1,5 @@
 import Markdown from 'react-markdown';
-import { Loader2, X, BookOpen } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/Button';
 import { CardPreview } from '../CardPreview';
@@ -26,13 +26,14 @@ export function ReaderPanel({
   onHistoryTap,
   onRetryWithContext,
 }: ReaderPanelProps) {
-  // Collapsed: ~h-20 (just header + history strip). Expanded: ~h-[50vh]
-  // mobile / sidebar desktop. Always mounted, but the collapsed height is
-  // small enough that the lower passage stays tappable.
+  // Phones: nothing until the first lookup (the hint is a line above the passage); then the
+  // Recent strip, and while a word is open its header and definition (~h-[50vh]).
+  // Desktop: always the sidebar, with the hint in its header until a word is open.
   return (
     <aside
       className={cn(
         'fixed inset-x-0 bottom-0 bg-card border-t border-border z-30 flex flex-col',
+        !lookup && history.length === 0 && 'hidden md:flex',
         'md:left-auto md:right-0 md:top-12 sm:md:top-14 md:bottom-0 md:w-[360px] md:border-l md:border-t-0',
         // Mobile height switches on expand state. Desktop is always full height.
         isExpanded ? 'h-[50vh] md:h-auto' : 'h-auto md:h-auto'
@@ -42,12 +43,14 @@ export function ReaderPanel({
       <div
         className={cn(
           'flex items-center justify-between px-3 py-2 border-b border-border flex-shrink-0',
-          leftHanded ? 'flex-row-reverse' : 'flex-row'
+          leftHanded ? 'flex-row-reverse' : 'flex-row',
+          !lookup && 'hidden md:flex'
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <BookOpen className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          <span className="text-sm font-medium truncate">
+          <span
+            className={cn('text-sm truncate', lookup ? 'font-medium' : 'text-muted-foreground')}
+          >
             {lookup?.word ?? 'Tap a word to look it up'}
           </span>
           {lookup?.isStreaming && (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 
 vi.mock('@/hooks/useSessionCards', () => ({
   useSessionCards: () => ({ cards: [], pendingQueue: [], getWordsByLemma: () => new Set() }),
@@ -29,32 +29,72 @@ function renderView(translationMode: TranslationMode) {
   );
 }
 
-const visibleSide = (container: HTMLElement) =>
-  container.querySelector('[data-row="0"]:not(.hidden)')?.getAttribute('data-side');
+const pager = (container: HTMLElement) => container.querySelector('[data-side-shown]')!;
+const visibleSide = (container: HTMLElement) => pager(container).getAttribute('data-side-shown');
 
 const swipe = (el: Element, from: [number, number], to: [number, number]) => {
-  fireEvent.touchStart(el, { touches: [{ clientX: from[0], clientY: from[1] }] });
-  fireEvent.touchEnd(el, { changedTouches: [{ clientX: to[0], clientY: to[1] }] });
+  const point = (p: [number, number]) => [{ clientX: p[0], clientY: p[1] }];
+  fireEvent.touchStart(el, { touches: point(from) });
+  fireEvent.touchMove(el, { touches: point(to) });
+  fireEvent.touchEnd(el, { changedTouches: point(to) });
 };
 
 afterEach(cleanup);
 
 describe('Hold translation mode', () => {
-  it('keeps the English in place but concealed until pressed and held', () => {
-    renderView('hidden');
-    const first = screen.getAllByRole('button', { name: 'Hold to show the English' })[0]!;
-    expect(first).toHaveProperty('textContent', 'Ek biral.');
-    expect(first.className).toContain('text-transparent');
+  it('holding anywhere reveals every English line; release hides them', () => {
+    vi.useFakeTimers();
+    try {
+      const onTokenTap = vi.fn();
+      render(
+        <SentenceView
+          passage={passage}
+          tokenized={tokenizePassage(passage, 'en')}
+          activeTokenStart={null}
+          onTokenTap={onTokenTap}
+          translationMode="hidden"
+          translations={translations}
+          isTranslating={false}
+          unknownSurfaceSet={null}
+        />
+      );
+      const lines = screen.getAllByRole('button', { name: 'Hold to show the English' });
+      expect(lines.map((l) => l.textContent)).toEqual(translations);
+      const concealed = () => lines.map((l) => l.className.includes('text-transparent'));
+      expect(concealed()).toEqual([true, true]);
 
-    fireEvent.pointerDown(first);
-    expect(first.className).not.toContain('text-transparent');
-    fireEvent.pointerUp(first);
-    expect(first.className).toContain('text-transparent');
+      // Hold on a word: everything shows, and the release is not a word tap.
+      const word = screen.getByText('cat');
+      fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(250));
+      expect(concealed()).toEqual([false, false]);
+      fireEvent.pointerUp(word);
+      fireEvent.click(word);
+      expect(concealed()).toEqual([true, true]);
+      expect(onTokenTap).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(first, { key: ' ' });
-    expect(first.className).not.toContain('text-transparent');
-    fireEvent.keyUp(first, { key: ' ' });
-    expect(first.className).toContain('text-transparent');
+      // A quick tap is still a word tap and shows nothing.
+      fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
+      fireEvent.pointerUp(word);
+      fireEvent.click(word);
+      act(() => vi.advanceTimersByTime(250));
+      expect(concealed()).toEqual([true, true]);
+      expect(onTokenTap).toHaveBeenCalledTimes(1);
+
+      // Moving (a scroll) before the delay cancels the hold.
+      fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(word, { clientX: 10, clientY: 40 });
+      act(() => vi.advanceTimersByTime(250));
+      expect(concealed()).toEqual([true, true]);
+
+      // Keyboard: Space held on a line.
+      fireEvent.keyDown(lines[0]!, { key: ' ' });
+      expect(concealed()).toEqual([false, false]);
+      fireEvent.keyUp(lines[0]!, { key: ' ' });
+      expect(concealed()).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is selectable from the English toggle', () => {
@@ -68,7 +108,7 @@ describe('Hold translation mode', () => {
 describe('Parallel mode swipe (phone)', () => {
   it('a left swipe shows the English, a right swipe the target', () => {
     const { container } = renderView('parallel');
-    const root = container.firstElementChild!;
+    const root = pager(container);
     expect(visibleSide(container)).toBe('source');
     swipe(root, [300, 100], [150, 110]);
     expect(visibleSide(container)).toBe('translation');
@@ -78,9 +118,40 @@ describe('Parallel mode swipe (phone)', () => {
 
   it('ignores a mostly vertical gesture and a short one', () => {
     const { container } = renderView('parallel');
-    const root = container.firstElementChild!;
+    const root = pager(container);
     swipe(root, [300, 100], [200, 300]);
-    swipe(root, [300, 100], [260, 100]);
+    swipe(root, [300, 100], [280, 100]);
     expect(visibleSide(container)).toBe('source');
+  });
+
+  it('puts each sentence and its English in one grid row, so both sides keep their height', () => {
+    const { container } = renderView('parallel');
+    const cells = [...container.querySelectorAll('[data-row]')].map(
+      (c) => `${c.getAttribute('data-row')}:${c.getAttribute('data-side')}`
+    );
+    expect(cells).toEqual(['0:source', '0:translation', '1:source', '1:translation']);
+  });
+
+  it('a tap after a swipe does not count as a word tap', () => {
+    const onTokenTap = vi.fn();
+    const { container } = render(
+      <SentenceView
+        passage={passage}
+        tokenized={tokenizePassage(passage, 'en')}
+        activeTokenStart={null}
+        onTokenTap={onTokenTap}
+        translationMode="parallel"
+        translations={translations}
+        isTranslating={false}
+        unknownSurfaceSet={null}
+      />
+    );
+    const token = screen.getByText('cat');
+    swipe(token, [300, 100], [150, 100]);
+    fireEvent.click(token);
+    expect(onTokenTap).not.toHaveBeenCalled();
+    fireEvent.click(token);
+    expect(onTokenTap).toHaveBeenCalledTimes(1);
+    expect(visibleSide(container)).toBe('translation');
   });
 });

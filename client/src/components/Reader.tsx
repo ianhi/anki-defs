@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
@@ -38,6 +38,8 @@ export function Reader({ onBack }: ReaderProps) {
   const setView = useReaderStore((s) => s.setView);
 
   const currentStory = useReaderStore((s) => s.currentStory);
+  const lookupHintSeen = useReaderStore((s) => s.lookupHintSeen);
+
   const storyGenerator = useStoryGenerator();
 
   const settingsDeck = useSettingsStore((s) => s.settings.defaultDeck);
@@ -108,6 +110,15 @@ export function Reader({ onBack }: ReaderProps) {
     [tokenized.tokens, comprehension.unknownSurfaceSet]
   );
 
+  const lookupTokenTap = lookup.handleTokenTap;
+  const handleTokenTap = useCallback(
+    (tokenStart: number) => {
+      useReaderStore.getState().setLookupHintSeen();
+      lookupTokenTap(tokenStart);
+    },
+    [lookupTokenTap]
+  );
+
   if (!isReading) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -141,7 +152,8 @@ export function Reader({ onBack }: ReaderProps) {
       <div
         className={cn(
           'flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6',
-          isPanelExpanded ? 'pb-[52vh] md:pb-6 md:pr-[360px]' : 'pb-24 md:pb-6 md:pr-[360px]'
+          'md:pb-6 md:pr-[360px]',
+          isPanelExpanded ? 'pb-[52vh]' : lookup.history.length > 0 ? 'pb-14' : 'pb-6'
         )}
       >
         <div
@@ -199,11 +211,14 @@ export function Reader({ onBack }: ReaderProps) {
               </Button>
             </div>
           )}
+          {!lookupHintSeen && (
+            <p className="text-sm text-muted-foreground md:hidden">Tap any word to look it up.</p>
+          )}
           <SentenceView
             passage={passage}
             tokenized={tokenized}
             activeTokenStart={lookup.lookup?.tokenStart ?? null}
-            onTokenTap={lookup.handleTokenTap}
+            onTokenTap={handleTokenTap}
             translationMode={translationMode}
             translations={translation.translations}
             isTranslating={translation.isTranslating}

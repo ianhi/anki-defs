@@ -1,5 +1,12 @@
-import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, TouchEvent } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  CSSProperties,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  ReactNode,
+  TouchEvent,
+} from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSessionCards } from '@/hooks/useSessionCards';
@@ -84,6 +91,7 @@ export function SentenceView({
   unknownSurfaceSet,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
+  const hold = useHoldToReveal();
   const addedWords = useMemo(
     () => sessionCards.getWordsByLemma(),
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,8 +113,13 @@ export function SentenceView({
     );
   }
 
+  const concealed = translationMode === 'hidden';
   return (
-    <div className="space-y-3">
+    <div
+      className={cn('space-y-3', concealed && 'select-none')}
+      style={concealed ? { WebkitTouchCallout: 'none' } : undefined}
+      {...(concealed ? hold.handlers : {})}
+    >
       {tokenized.sentences.map((sentence, idx) => (
         <div key={sentence.start} className="space-y-1">
           <SentenceProse
@@ -121,7 +134,8 @@ export function SentenceView({
             <TranslationCell
               text={translations?.[idx]}
               isTranslating={isTranslating}
-              concealed={translationMode === 'hidden'}
+              concealed={concealed}
+              revealed={hold.revealed}
               className="text-sm italic text-muted-foreground leading-relaxed pl-3 border-l-2 border-border"
             />
           )}
@@ -153,108 +167,124 @@ function ParallelView({
   unknownSurfaceSet,
 }: ParallelViewProps) {
   const [mobileSide, setMobileSide] = useState<ParallelSide>('source');
-  const showSource = mobileSide === 'source';
-  const showTranslation = mobileSide === 'translation';
-  const rootRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<ReadingAnchor | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  // The two sides have different heights, so a switch keeps the sentence row that was at the
-  // top of the viewport at the same height on screen.
-  const switchSide = (side: ParallelSide) => {
-    if (side === mobileSide) return;
-    anchorRef.current = rootRef.current ? readingAnchor(rootRef.current, mobileSide) : null;
-    setMobileSide(side);
-  };
-
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    anchorRef.current = null;
-    const root = rootRef.current;
-    if (!anchor || !root) return;
-    const cell = root.querySelector(`[data-side="${mobileSide}"][data-row="${anchor.row}"]`);
-    if (!cell) return;
-    scrollContainer(root).scrollTop += cell.getBoundingClientRect().top - anchor.top;
-  }, [mobileSide]);
+  // Finger offset while a horizontal drag is under way; null when not dragging.
+  const [dragPx, setDragPx] = useState<number | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const suppressClickRef = useRef(false);
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
-    touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+    gestureRef.current =
+      t && !window.matchMedia?.(MD_UP).matches
+        ? { x: t.clientX, y: t.clientY, time: e.timeStamp, axis: null }
+        : null;
   };
 
-  // Phones only (both columns show from md up). Never preventDefault: vertical scroll stays native.
-  const onTouchEnd = (e: TouchEvent) => {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    const t = e.changedTouches[0];
-    if (!start || !t || window.matchMedia?.(MD_UP).matches) return;
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (Math.abs(dx) <= SWIPE_MIN_PX || Math.abs(dx) <= 2 * Math.abs(dy)) return;
-    switchSide(dx < 0 ? 'translation' : 'source');
+  // The page scrolls vertically as usual (`touch-pan-y`); a gesture that starts out horizontal
+  // drags the two sides under the finger instead.
+  const onTouchMove = (e: TouchEvent) => {
+    const g = gestureRef.current;
+    const t = e.touches[0];
+    if (!g || !t) return;
+    const dx = t.clientX - g.x;
+    const dy = t.clientY - g.y;
+    if (g.axis === null) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK_PX) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (g.axis !== 'x') return;
+    // Past either end the drag resists, like a native pager.
+    const pastEnd = (mobileSide === 'source' && dx > 0) || (mobileSide === 'translation' && dx < 0);
+    setDragPx(pastEnd ? dx * EDGE_RESISTANCE : dx);
   };
+
+  const onTouchEnd = (e: TouchEvent) => {
+    const g = gestureRef.current;
+    gestureRef.current = null;
+    const t = e.changedTouches[0];
+    setDragPx(null);
+    if (!g || !t || g.axis !== 'x') return;
+    suppressClickRef.current = true;
+    const dx = t.clientX - g.x;
+    const width = viewportRef.current?.clientWidth ?? 0;
+    const flick = Math.abs(dx) > FLICK_MIN_PX && e.timeStamp - g.time < FLICK_MAX_MS;
+    if (Math.abs(dx) < Math.max(SWIPE_MIN_PX, width * SWIPE_MIN_SHARE) && !flick) return;
+    setMobileSide(dx < 0 ? 'translation' : 'source');
+  };
+
+  const shift = `calc(${mobileSide === 'translation' ? '-50%' : '0%'} + ${dragPx ?? 0}px)`;
 
   return (
-    <div ref={rootRef} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <MobileParallelToggle side={mobileSide} onChange={switchSide} />
-      <div className="md:grid md:grid-cols-2 md:gap-x-6 md:gap-y-3">
-        {sentences.map((sentence, idx) => (
-          <Fragment key={sentence.start}>
-            <div data-row={idx} data-side="source" className={cn(!showSource && 'hidden md:block')}>
-              <SentenceProse
-                passage={passage}
-                sentence={sentence}
-                activeTokenStart={activeTokenStart}
-                addedWords={addedWords}
-                onTokenTap={onTokenTap}
-                unknownSurfaceSet={unknownSurfaceSet}
-              />
-            </div>
-            <div
-              data-row={idx}
-              data-side="translation"
-              className={cn(!showTranslation && 'hidden md:block')}
-            >
-              <TranslationCell
-                text={translations?.[idx]}
-                isTranslating={isTranslating}
-                className="text-base leading-relaxed text-muted-foreground"
-              />
-            </div>
-          </Fragment>
-        ))}
+    <div>
+      <MobileParallelToggle side={mobileSide} onChange={setMobileSide} />
+      {/* Phones: a two-page pager, one side in view. Each sentence and its English share a grid
+          row, so both sides keep the same height and the reading position survives a swipe.
+          From md up both columns show side by side. */}
+      <div
+        ref={viewportRef}
+        data-side-shown={mobileSide}
+        className="overflow-clip touch-pan-y md:overflow-visible md:touch-auto"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        onClickCapture={(e) => {
+          if (!suppressClickRef.current) return;
+          suppressClickRef.current = false;
+          e.stopPropagation();
+        }}
+      >
+        <div
+          className={cn(
+            'grid w-[200%] grid-cols-2 gap-y-3 md:w-full md:gap-x-6',
+            '[transform:translateX(var(--parallel-shift))] md:[transform:none]',
+            dragPx === null && 'transition-transform duration-300 ease-out'
+          )}
+          style={{ '--parallel-shift': shift } as CSSProperties}
+        >
+          {sentences.map((sentence, idx) => (
+            <Fragment key={sentence.start}>
+              <div data-row={idx} data-side="source" className="pr-4 md:pr-0">
+                <SentenceProse
+                  passage={passage}
+                  sentence={sentence}
+                  activeTokenStart={activeTokenStart}
+                  addedWords={addedWords}
+                  onTokenTap={onTokenTap}
+                  unknownSurfaceSet={unknownSurfaceSet}
+                />
+              </div>
+              <div data-row={idx} data-side="translation" className="pl-4 md:pl-0">
+                {/* Phones show one side at a time, so the English reads at full size and
+                    contrast; muted only next to the target text. */}
+                <TranslationCell
+                  text={translations?.[idx]}
+                  isTranslating={isTranslating}
+                  className="text-lg leading-relaxed text-foreground md:text-base md:text-muted-foreground"
+                />
+              </div>
+            </Fragment>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
 const MD_UP = '(min-width: 768px)';
+const AXIS_LOCK_PX = 8;
 const SWIPE_MIN_PX = 60;
+const SWIPE_MIN_SHARE = 0.2;
+const FLICK_MIN_PX = 30;
+const FLICK_MAX_MS = 250;
+const EDGE_RESISTANCE = 0.3;
 
-interface ReadingAnchor {
-  row: number;
-  top: number;
-}
-
-/** The nearest scrollable ancestor (the page itself when none is). */
-function scrollContainer(el: HTMLElement): Element {
-  for (let node = el.parentElement; node; node = node.parentElement) {
-    const { overflowY } = window.getComputedStyle(node);
-    if (overflowY === 'auto' || overflowY === 'scroll') return node;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
-/** The first row on `side` that is still on screen, and where its top sits. */
-function readingAnchor(root: HTMLElement, side: ParallelSide): ReadingAnchor | null {
-  const container = scrollContainer(root);
-  const viewTop =
-    container === document.scrollingElement ? 0 : container.getBoundingClientRect().top;
-  for (const cell of root.querySelectorAll<HTMLElement>(`[data-side="${side}"]`)) {
-    const rect = cell.getBoundingClientRect();
-    if (rect.bottom > viewTop) return { row: Number(cell.dataset.row), top: rect.top };
-  }
-  return null;
+interface Gesture {
+  x: number;
+  y: number;
+  time: number;
+  axis: 'x' | 'y' | null;
 }
 
 interface SentenceProseProps {
@@ -306,45 +336,96 @@ function SentenceProse({
 interface TranslationCellProps {
   text: string | undefined;
   isTranslating: boolean;
-  /** Hold mode: the text keeps its space but shows only while pressed and held. */
+  /** Hold mode: the text keeps its space but shows only while `revealed` (a hold). */
   concealed?: boolean;
+  revealed?: boolean;
   className?: string;
 }
 
 const isHoldKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
 
+const HOLD_DELAY_MS = 200;
+const HOLD_SLOP_PX = 10;
+
+/**
+ * Hold mode: pressing and holding anywhere in the passage reveals every English line until
+ * release, so the finger never covers the line being read. A short delay and a movement slop
+ * keep taps and scrolls from flashing it; the click that ends a hold is swallowed so it never
+ * looks up a word. Space/Enter on a concealed line does the same from the keyboard.
+ */
+function useHoldToReveal() {
+  const [revealed, setRevealed] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const heldRef = useRef(false);
+
+  const clearTimer = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+  };
+  useEffect(() => clearTimer, []);
+
+  const release = () => {
+    clearTimer();
+    startRef.current = null;
+    setRevealed(false);
+  };
+
+  const handlers = {
+    onPointerDown: (e: PointerEvent) => {
+      clearTimer();
+      heldRef.current = false;
+      startRef.current = { x: e.clientX, y: e.clientY };
+      timerRef.current = setTimeout(() => {
+        heldRef.current = true;
+        setRevealed(true);
+      }, HOLD_DELAY_MS);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const start = startRef.current;
+      if (!start || heldRef.current) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > HOLD_SLOP_PX) release();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onPointerLeave: release,
+    onClickCapture: (e: MouseEvent) => {
+      if (!heldRef.current) return;
+      heldRef.current = false;
+      e.stopPropagation();
+    },
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (!isHoldKey(e) || !(e.target as HTMLElement).hasAttribute('data-hold-cell')) return;
+      e.preventDefault();
+      setRevealed(true);
+    },
+    onKeyUp: (e: KeyboardEvent) => {
+      if (isHoldKey(e)) setRevealed(false);
+    },
+  };
+
+  return { revealed, handlers };
+}
+
 function TranslationCell({
   text,
   isTranslating,
   concealed = false,
+  revealed = false,
   className,
 }: TranslationCellProps) {
-  const [revealed, setRevealed] = useState(false);
   if (text && concealed) {
-    const show = () => setRevealed(true);
-    const hide = () => setRevealed(false);
     return (
       <div className={className}>
         <span
           role="button"
           tabIndex={0}
           aria-label="Hold to show the English"
+          data-hold-cell=""
           data-revealed={revealed}
-          onPointerDown={show}
-          onPointerUp={hide}
-          onPointerLeave={hide}
-          onPointerCancel={hide}
-          onBlur={hide}
-          onKeyDown={(e) => {
-            if (!isHoldKey(e)) return;
-            e.preventDefault();
-            show();
-          }}
-          onKeyUp={(e) => isHoldKey(e) && hide()}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ WebkitTouchCallout: 'none' }}
           className={cn(
-            'select-none cursor-pointer rounded box-decoration-clone transition-colors',
+            'cursor-pointer rounded box-decoration-clone',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             !revealed && 'bg-muted text-transparent'
           )}

@@ -118,12 +118,18 @@ function MainApp() {
       <div className="flex-1 flex flex-col min-w-0">
         <UnauthorizedBanner />
         <CircuitBreakerBanner />
-        <header className="flex items-center justify-between px-3 h-12 sm:h-14 border-b border-border bg-background gap-2 flex-shrink-0">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        {/* Phones: deck + icons on the first row, the mode switch full width below (one row
+            cannot fit a deck name, three modes and the icons at 360px). */}
+        <header className="flex flex-wrap sm:flex-nowrap items-center justify-between px-3 py-2 sm:py-0 sm:h-14 border-b border-border bg-background gap-2 flex-shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 sm:flex-initial">
             <span className="text-xs text-muted-foreground hidden sm:inline">Deck</span>
             <HeaderDeckSelector />
           </div>
-          <ModeSwitch mode={modeOf(mainView)} onChange={setMainView} />
+          <ModeSwitch
+            mode={modeOf(mainView)}
+            onChange={setMainView}
+            className="order-last w-full sm:order-none sm:w-auto"
+          />
           <div className="flex items-center sm:gap-1 flex-shrink-0 [&>button]:h-8 [&>button]:w-8 sm:[&>button]:h-9 sm:[&>button]:w-9">
             {lifetime.requestCount > 0 && (
               <TokenDisplay today={today} lifetime={lifetime} onReset={resetUsage} />

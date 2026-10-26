@@ -45,6 +45,8 @@ interface ReaderPersistedState {
   failedAttempts: string[];
   /** The generated story being read (null for a pasted passage). Cleared by any manual edit. */
   currentStory: Story | null;
+  /** The "tap a word" hint shows above the passage until the first lookup ever; not reset. */
+  lookupHintSeen: boolean;
 }
 
 interface ReaderStore extends ReaderPersistedState {
@@ -61,6 +63,7 @@ interface ReaderStore extends ReaderPersistedState {
   setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
   markAttemptStarted: (key: string) => void;
   clearAttempt: (key: string) => void;
+  setLookupHintSeen: () => void;
   reset: () => void;
 }
 
@@ -92,6 +95,7 @@ export const useReaderStore = create<ReaderStore>()(
       comprehensibilityCache: null,
       failedAttempts: [],
       currentStory: null,
+      lookupHintSeen: false,
       setPassage: (passage) =>
         set({
           passage,
@@ -137,6 +141,7 @@ export const useReaderStore = create<ReaderStore>()(
             ? { failedAttempts: s.failedAttempts.filter((k) => k !== key) }
             : s
         ),
+      setLookupHintSeen: () => set((s) => (s.lookupHintSeen ? s : { lookupHintSeen: true })),
       reset: () =>
         set({
           passage: '',
@@ -175,6 +180,7 @@ export const useReaderStore = create<ReaderStore>()(
         comprehensibilityCache: state.comprehensibilityCache,
         failedAttempts: state.failedAttempts,
         currentStory: state.currentStory,
+        lookupHintSeen: state.lookupHintSeen,
       }),
     }
   )
