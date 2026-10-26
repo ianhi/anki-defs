@@ -50,6 +50,10 @@ cd docs && npm install && npm run dev  # Local dev server
 - **No bare exceptions**: Always catch specific exception types, never `except:` or
   `except Exception:`. Use `ValueError`, `OSError`, `json.JSONDecodeError`,
   `sqlite3.Error`, `keyring.errors.KeyringError`, `httpx.HTTPError`, etc.
+- **American English** in UI text, prompts, comments, docs and commits (color, behavior,
+  canceled).
+- **Comments describe the code, not the change**: no "now", "moved to", "no longer" in code
+  comments; that history goes in the commit message.
 - **Absolute imports for cross-package boundaries**: Code in `_services/` (shared layer)
   uses `from anki_defs.config import ...` (absolute). Code within `services/`, `server/`
   uses relative imports (they're within the same package).

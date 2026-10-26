@@ -4,6 +4,10 @@
 
 ### Ready now
 
+- **START HERE (handoff 2026-10-26 evening):** "Handoff" at the top of
+  [next-steps.md](next-steps.md): what shipped, what waits on Ian (re-enter the OpenRouter key,
+  phone try-out), and the ordered open items.
+
 - **Next up: trim long example sentences for cards** (Ian, 2026-10-26). A long sentence from
   a text gets a shorter target-language version for the card, from the same lookup call, plus
   a manual trim. Idea and pointers: [card-sentence-trim.md](card-sentence-trim.md).
@@ -11,9 +15,6 @@
 - **Idea: reading statistics** (Ian, 2026-10-26): words looked up, words read, time read,
   over time. [reading-stats.md](reading-stats.md).
 
-- **START HERE (handoff 2026-10-26):** the ordered list under "Handoff" at the top of
-  [next-steps.md](next-steps.md). Phone "Hold" translation mode + parallel-mode swipe built
-  2026-10-26 ([reader-sources-and-books.md](reader-sources-and-books.md) §1), needs a phone try-out.
 
 - **Cost-safety audits 1 and 2: done (2026-10-17).** Client effect brakes, plain-route bounds,
   TTS length cap + character budget, breaker survives restarts, no paid work on the status poll,

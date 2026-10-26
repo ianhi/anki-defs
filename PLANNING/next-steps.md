@@ -2,28 +2,48 @@
 
 ## High Priority
 
-### Handoff 2026-10-25/26 (usage notes) — start here
+### Handoff 2026-10-26 (evening) — start here
 
-Shipped and committed (`0a04453`..`dab677f`): one `AnkiEngine`/app/`SettingsService` for both
-servers (`test_thin_adapters.py` enforces it); duplicate check across the whole root deck and
-the `<root deck>` field; phone header spend (Ian confirmed he sees it); comprehensibility in
-chunks (≤750 new words per check); dead `/api/chat/lemmatize-batch` removed.
+Shipped this session (`064766e`..`7caedcf`, on `main`, **not pushed**; pushing needs Ian's
+go-ahead), all from Ian's phone use:
+
+- Reader on phones: Hold mode (hold anywhere 400ms reveals all English), Side mode as a
+  finger-following pager with sentence rows aligned, pinch to resize text, swipe the lookup
+  sheet down to an island, one-time "tap a word" hint, reliable word taps.
+- Every screen is a URL (`lib/router.ts`): phone/browser Back = in-app Back (up one level);
+  one top-left Back bar (`ScreenBar`). Phone header hides on scroll down.
+- Settings: fixed-height modal, less repeated text, refetch when a tab comes back (a phone tab
+  showed stale settings), "No OpenRouter key" banner + startup log warning.
+- Secrets: add-on `_vendor/` built for Anki's Python (keyring works in Anki now); a save no
+  longer drops a stored secret the keyring lacks; startup moves store secrets into the keyring.
+- Live model prices from OpenRouter (`GET /api/models/prices`).
+- Dev loop: `npm run dev:addon` (client rebuild on save, `anki-addon/web` links to
+  `client/dist`) + `scripts/addon-reload.sh` (Python hot reload). No reinstall needed.
+
+Waiting on Ian:
+
+- **Re-enter the OpenRouter key** (Settings → AI & Audio). It was lost on 2026-10-26 (see
+  item 3); until then every AI feature fails and the banner shows.
+- **Google TTS key**: one sits in the add-on backup
+  `user_files/backups/pre-settings-v2-20261015-224728/settings.json`; Ian decides whether to
+  put it into the keyring (never print it).
+- **Phone try-out** of everything above; it was only unit-tested and checked by build.
 
 Open, in order:
 
 0. **Trim long example sentences for cards** (Ian, 2026-10-26, high priority): the card's
    lookup returns a shortened target-language sentence when the source sentence is long, plus
    a manual trim in `CardPreview`. Up to $0.05 of AI calls allowed for experiments; the UI
-   must show clearly when a sentence was shortened and keep the full original visible. See
+   must show clearly when a sentence was shortened and keep the full original visible
+   (Ian: maybe two cards, swipe between them on a phone). See
    [card-sentence-trim.md](card-sentence-trim.md).
 0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
    reading or "Mark as read", not just scrolling), time read, over time. See
    [reading-stats.md](reading-stats.md).
-1. **Phone reading controls** — built 2026-10-26 ("Hold" mode + swipe in parallel mode,
-   reading position kept). Needs Ian to try both on the phone. See
-   [reader-sources-and-books.md](reader-sources-and-books.md) §1.
-2. **Verify in real Anki** (needs Ian): `scripts/install-dev.sh` from the repo root (rebuilds
-   `anki-addon/web/`, which is stale), restart Anki, then in the Reader tap আর
+1. **Bulk flow steps as routes**: the photo/PDF flows' inner steps (extract → review) still
+   have their own in-flow "Back" buttons and are not URLs, so the phone Back leaves the whole
+   flow. Make the steps routes or rename those buttons (e.g. "← Edit transcription").
+2. **Verify in real Anki** (needs Ian): restart Anki, then in the Reader tap আর
    (`Bangla::beginners bangla::Vocab`) and ঝোলা (`Bangla::Immersion::shera-satyjit`) with deck
    `Bangla::Immersion`: both must show "already in Anki". Also run a >150-word passage through
    "Highlight unknown".
@@ -53,8 +73,8 @@ Open, in order:
   to origin. Pushing `main` needs Ian's go-ahead.
 - Done: desktop web app (localhost:5173) and the Anki add-on inside real Anki
   (definitions, TTS, hot reload).
-- Still open: phone over Tailscale (the phone is not in the tailnet yet), and
-  adding a cloze card end-to-end.
+- Phone over Tailscale works (Ian uses it daily, 2026-10-26). Still open: adding a cloze card
+  end-to-end.
 - Other open items are listed under "Open items" in
   [architecture-overhaul.md](architecture-overhaul.md).
 
