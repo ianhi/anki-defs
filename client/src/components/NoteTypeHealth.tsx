@@ -1,7 +1,7 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
 import { DEFAULT_TEXT_MODEL } from 'shared';
-import { pricingFor } from '@/lib/models';
+import { estimateCostLabel } from '@/lib/models';
 import { Button } from './ui/Button';
 import { ankiApi } from '@/lib/api/anki';
 import { useNoteTypeHealth, useUpdateTemplates } from '@/hooks/useAnki';
@@ -65,14 +65,9 @@ function highlightWithDiff(
 
 /** Rough token estimate: ~4 chars per token for template text */
 function estimateMergeCost(current: string, proposed: string, model: string): string {
-  const pricing = pricingFor(model);
-  if (!pricing) return '';
-  if (pricing.input === 0 && pricing.output === 0) return 'Free';
   const inputTokens = Math.ceil((current.length + proposed.length + 300) / 4); // +300 for prompt
   const outputTokens = Math.ceil(Math.max(current.length, proposed.length) / 4);
-  const cost = (inputTokens * pricing.input + outputTokens * pricing.output) / 1_000_000;
-  if (cost < 0.001) return '<$0.001';
-  return `~$${cost.toFixed(3)}`;
+  return estimateCostLabel(model, inputTokens, outputTokens) ?? '';
 }
 
 /** Side-by-side current vs editable merged template */

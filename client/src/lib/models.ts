@@ -11,6 +11,23 @@ export function pricingFor(modelId: string): Pricing | null {
   return usePriceStore.getState().prices[modelId] ?? MODEL_PRICING[modelId] ?? null;
 }
 
+/**
+ * Label for the estimated cost of a call ("Free", "<$0.001", "~$0.012"), or null when the
+ * model is unpriced. Token counts are the caller's estimate.
+ */
+export function estimateCostLabel(
+  modelId: string,
+  inputTokens: number,
+  outputTokens: number
+): string | null {
+  const pricing = pricingFor(modelId);
+  if (!pricing) return null;
+  if (pricing.input === 0 && pricing.output === 0) return 'Free';
+  const cost = (inputTokens * pricing.input + outputTokens * pricing.output) / 1_000_000;
+  if (cost < 0.001) return '<$0.001';
+  return `~$${cost.toFixed(3)}`;
+}
+
 /** Compact price label: "Free", "$0.10/$0.40 per M", or "unpriced". */
 function priceLabel(m: ModelInfo): string {
   const pricing = pricingFor(m.id);

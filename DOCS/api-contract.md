@@ -130,6 +130,15 @@ AI calls.
 | POST   | `/stream`      | SSE endpoint for AI card generation    |
 | POST   | `/distractors` | MC cloze distractors (optional `deck`) |
 | POST   | `/relemmatize` | Re-check the dictionary form of a word |
+| POST   | `/shorten`     | Re-make a card's shortened sentence    |
+
+**`POST /api/chat/shorten`** (`ShortenSentenceRequest` → `ShortenSentenceResponse`): body
+`{sentence, word, previous?, note?, deck?}`; `sentence` is the full original (word bolded),
+`previous` the shortening being replaced (the answer differs from it), `note` the user's hint.
+One paid call per tap (prompt `shorten-sentence.json`, rules shared with `focused-words` through
+`variables.json` `shortenRules`), never retried or healed. Returns
+`{shortenedSentence, shortenedTranslation, usage}`; an answer that lost the bold word or is not
+shorter is `422 {error, usage}`. The client refetches usage totals after every call.
 
 **Language lemma cache** (`lemma_index.py`, SQLite table `language_lemmas(language, surface, lemma)` in
 `session.db`, keyed by `(language code, NFC surface)`, not by deck). Every paid lemmatize call
@@ -450,6 +459,7 @@ AI call. All constants live in `services/routes/_limits.py`.
 | Route                                                                    | Limit                                                                   |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | `POST /api/chat/stream`                                                  | `newMessage` at most 20,000 characters                                  |
+| `POST /api/chat/shorten`                                                 | `sentence` at most 2,000 characters; `note` and `previous` at most 300  |
 | `POST /api/translate/passage`                                            | `passage` + all `sentences` at most 40,000 characters                   |
 | `POST /api/anki/merge-templates`                                         | `current` and `proposed` each at most 50,000 characters                 |
 | `POST /api/photo/extract`, `/cloze-transcribe`, `/api/reader/transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
@@ -566,7 +576,10 @@ sends it yet; it serves experiments and a later per-request model choice.
 **Prompt caching**: every request marks its system prompt with a `cache_control` breakpoint.
 Gemini via OpenRouter caches only with it, and only above the model's minimum (4,096 tokens on
 Gemini 3.8 Flash); a cached prefix bills at a tenth of the input price. Usage carries
-`cachedInputTokens` per call.
+`cachedInputTokens` per call. Measured on Gemini 3.8 Flash (2026-10-26, a 5.5k-token lookup
+prompt): a cache write and a hit both cost ~$0.0010-0.0012 (write ≈ read price + storage; reads
+~0.1x input), uncached $0.0047; the explicit cache lives 5 minutes and is rewritten on the next
+call after that. So a prompt over the minimum is cheaper on every call, cold or warm.
 
 ## Settings Storage
 

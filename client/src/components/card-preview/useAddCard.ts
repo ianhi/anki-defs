@@ -14,6 +14,9 @@ interface UseAddCardArgs {
   preview: CardPreviewType;
   currentWord: string;
   currentDefinition: string;
+  /** The sentence going on the card (shortened or original) and its translation. */
+  currentSentence: string;
+  currentTranslation: string;
   alreadyExists: boolean;
   extraTags?: string[];
   addCard: (card: CardContent, deckName: string, modelName: string, noteId: number) => void;
@@ -30,6 +33,8 @@ export function useAddCard({
   preview,
   currentWord,
   currentDefinition,
+  currentSentence,
+  currentTranslation,
   alreadyExists,
   extraTags,
   addCard,
@@ -75,7 +80,13 @@ export function useAddCard({
     }
 
     const targetDeck = defaultDeck;
-    const cardPreview = { ...preview, word: currentWord, definition: currentDefinition };
+    const cardPreview = {
+      ...preview,
+      word: currentWord,
+      definition: currentDefinition,
+      exampleSentence: currentSentence,
+      sentenceTranslation: currentTranslation,
+    };
 
     // If Anki is not connected, add to pending queue (model name unknown until server runs)
     if (!ankiConnected) {
@@ -97,8 +108,8 @@ export function useAddCard({
           word: currentWord,
           definition: currentDefinition,
           nativeDefinition: preview.nativeDefinition,
-          example: preview.exampleSentence,
-          translation: preview.sentenceTranslation,
+          example: currentSentence,
+          translation: currentTranslation,
           vocabTemplates,
           tags: ['auto-generated', ...(extraTags || [])],
           ...(approveMigration && { approveMigration: true }),
@@ -115,8 +126,8 @@ export function useAddCard({
           word: currentWord,
           definition: currentDefinition,
           nativeDefinition: preview.nativeDefinition,
-          example: preview.exampleSentence,
-          translation: preview.sentenceTranslation,
+          example: currentSentence,
+          translation: currentTranslation,
           tags: ['auto-generated', ...(extraTags || [])],
           ...(approveMigration && { approveMigration: true }),
         });
@@ -136,8 +147,8 @@ export function useAddCard({
             word: currentWord,
             definition: currentDefinition,
             nativeDefinition: preview.nativeDefinition,
-            example: preview.exampleSentence,
-            translation: preview.sentenceTranslation,
+            example: currentSentence,
+            translation: currentTranslation,
             tags: ['auto-generated', ...(extraTags || [])],
             ...(approveMigration && { approveMigration: true }),
           });

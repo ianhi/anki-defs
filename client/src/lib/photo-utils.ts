@@ -1,10 +1,5 @@
-import { pricingFor } from '@/lib/models';
+import { estimateCostLabel } from '@/lib/models';
 
 export function estimateGenerateCost(n: number, model: string): string | null {
-  const pricing = pricingFor(model);
-  if (!pricing) return null;
-  if (pricing.input === 0 && pricing.output === 0) return 'Free';
-  const cost = (n * (600 * pricing.input + 80 * pricing.output)) / 1_000_000;
-  if (cost < 0.001) return '<$0.001';
-  return `~$${cost.toFixed(3)}`;
+  return estimateCostLabel(model, n * 600, n * 80);
 }

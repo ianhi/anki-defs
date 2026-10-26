@@ -68,6 +68,7 @@ exhaustive `switch`es.
 
 - `CreateNoteRequest` -- `{ deckName, modelName, fields, tags? }`
 - `RelemmatizeRequest` / `RelemmatizeResponse` -- Re-check dictionary form with context
+- `ShortenSentenceRequest` / `ShortenSentenceResponse` -- `POST /api/chat/shorten`: re-make a card's shortened sentence (`previous`, `note` optional)
 
 ## PDF-to-Cards
 

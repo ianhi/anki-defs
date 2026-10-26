@@ -37,7 +37,7 @@ export function CardPreview({
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const cardLanguage = resolveActiveLanguage(defaultDeck);
 
-  const { currentWord, currentDefinition } = edits;
+  const { currentWord, currentDefinition, currentSentence, currentTranslation } = edits;
 
   // Check if word exists in session cards (in addition to Anki check from server)
   const existsInSession = session.sessionCards.hasWord(currentWord);
@@ -47,6 +47,8 @@ export function CardPreview({
     preview,
     currentWord,
     currentDefinition,
+    currentSentence,
+    currentTranslation,
     alreadyExists,
     extraTags,
     addCard: session.sessionCards.addCard,
@@ -55,9 +57,7 @@ export function CardPreview({
 
   // The note's first audio text fixes its voice: the word for a vocab note, else the cloze sentence.
   const audioSeed =
-    add.selectedTypes.has('vocab') || !preview.exampleSentence
-      ? currentWord
-      : preview.exampleSentence;
+    add.selectedTypes.has('vocab') || !currentSentence ? currentWord : currentSentence;
 
   if (isDismissed) return null;
 
@@ -93,6 +93,16 @@ export function CardPreview({
         onToggleExisting={() => setShowExisting(!showExisting)}
         cardLanguage={cardLanguage}
         audioSeed={audioSeed}
+        shortened={edits.shortened}
+        onChooseShortened={canModify ? edits.setUseShortened : undefined}
+        shorten={{
+          sentence: edits.shortSentence,
+          translation: edits.shortTranslation,
+          isShortening: edits.isShortening,
+          error: edits.shortenError,
+          cost: edits.shortenCost,
+          onShorten: canModify ? (note) => void edits.handleShorten(note) : undefined,
+        }}
       />
       <AddControls
         leftHanded={leftHanded}

@@ -14,6 +14,7 @@ import httpx
 from bottle import request, response
 
 from .. import ai, card_extraction, language_resolver, prompt_builder
+from .._utils import parse_json_response
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -22,7 +23,12 @@ from ._helpers import (
     sse_event,
     sse_stream,
 )
-from ._limits import MAX_CHAT_MESSAGE_CHARS, too_large
+from ._limits import (
+    MAX_CHAT_MESSAGE_CHARS,
+    MAX_SHORTEN_NOTE_CHARS,
+    MAX_SHORTEN_SENTENCE_CHARS,
+    too_large,
+)
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
@@ -85,6 +91,58 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)
+
+    @app.post("/api/chat/shorten")
+    def shorten() -> dict:
+        """Re-make a card's shortened sentence: one paid call per tap, never retried."""
+        body = request.json or {}
+        sentence = str(body.get("sentence") or "").strip()
+        word = str(body.get("word") or "").strip()
+        previous = str(body.get("previous") or "").strip() or None
+        note = str(body.get("note") or "").strip() or None
+        if not sentence or not word:
+            response.status = 400
+            return {"error": "sentence and word are required"}
+        if len(sentence) > MAX_SHORTEN_SENTENCE_CHARS:
+            response.status = 400
+            return too_large("sentence", len(sentence), MAX_SHORTEN_SENTENCE_CHARS)
+        for name, value in (("previous", previous), ("note", note)):
+            if value and len(value) > MAX_SHORTEN_NOTE_CHARS:
+                response.status = 400
+                return too_large(name, len(value), MAX_SHORTEN_NOTE_CHARS)
+
+        target_deck = body.get("deck") or get_settings()["defaultDeck"]
+        language = language_resolver.get_language_for_deck(target_deck)
+        system, user = prompt_builder.get_shorten_prompt(
+            sentence, word, previous=previous, note=note, language=language
+        )
+        try:
+            result = ai.get_json_completion(system, user, purpose="shorten-sentence")
+        except httpx.HTTPError as e:
+            log.error("Shorten HTTP error: %s", e)
+            response.status = 502
+            return {"error": format_http_error(e)}
+        usage = result.get("usage")
+        try:
+            parsed = parse_json_response(result.get("text", ""))
+        except (json.JSONDecodeError, ValueError):
+            parsed = None
+        shortened = (
+            card_extraction.usable_shortening(parsed, sentence)
+            if isinstance(parsed, dict)
+            else None
+        )
+        if shortened is None:
+            response.status = 422
+            return {
+                "error": "Couldn't make a shorter sentence that keeps the word.",
+                "usage": usage,
+            }
+        return {
+            "shortenedSentence": shortened[0],
+            "shortenedTranslation": shortened[1],
+            "usage": usage,
+        }
 
     @app.post("/api/chat/distractors")
     def generate_distractors() -> dict:

@@ -1,11 +1,13 @@
 import type {
   RelemmatizeRequest,
   RelemmatizeResponse,
+  ShortenSentenceRequest,
+  ShortenSentenceResponse,
   ChatStreamEvent,
   TranslatePassageRequest,
   TranslatePassageResponse,
 } from 'shared';
-import { fetchJson, streamSSE } from './core';
+import { fetchJson, notifyUsageChanged, streamSSE } from './core';
 
 // Chat API
 export const chatApi = {
@@ -20,6 +22,18 @@ export const chatApi = {
       method: 'POST',
       body: JSON.stringify(request),
     }),
+
+  /** One paid call; only ever from a tap. A failure may still have spent, so totals refetch. */
+  shorten: async (request: ShortenSentenceRequest) => {
+    try {
+      return await fetchJson<ShortenSentenceResponse>('/chat/shorten', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      });
+    } finally {
+      notifyUsageChanged();
+    }
+  },
 
   stream: (
     message: string,

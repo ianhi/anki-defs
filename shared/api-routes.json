@@ -94,6 +94,11 @@
       },
       {
         "method": "POST",
+        "path": "/api/chat/shorten",
+        "description": "Re-make a card's shortened sentence: one paid call per tap, never retried."
+      },
+      {
+        "method": "POST",
         "path": "/api/chat/stream",
         "description": "SSE stream: generate vocabulary card definitions from a prompt."
       }

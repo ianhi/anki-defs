@@ -30,15 +30,14 @@ def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
     return out[:MAX_SPELLING_CANDIDATES] if len(out) >= 2 else []
 
 
-def _shortened(item: dict[str, Any]) -> tuple[str, str] | None:
+def usable_shortening(item: dict[str, Any], full: str) -> tuple[str, str] | None:
     """The model's ``(shortenedSentence, shortenedTranslation)`` when usable, else ``None``.
 
     Usable means both are present, the shortened sentence still bolds the word,
-    and it has fewer words than the full ``exampleSentence``.
+    and it has fewer words than the full sentence ``full``.
     """
     short = str(item.get("shortenedSentence") or "").strip()
     translation = str(item.get("shortenedTranslation") or "").strip()
-    full = str(item.get("exampleSentence") or "")
     if not short or not translation or "**" not in short:
         return None
     if len(short.split()) >= len(full.split()):
@@ -75,7 +74,7 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
         spelling = item.get("spellingCorrection")
         if spelling:
             card["spellingCorrection"] = str(spelling)
-        shortened = _shortened(item)
+        shortened = usable_shortening(item, card["exampleSentence"])
         if shortened:
             card["shortenedSentence"], card["shortenedTranslation"] = shortened
         cards.append(card)

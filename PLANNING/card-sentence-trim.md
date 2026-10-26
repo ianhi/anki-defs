@@ -1,6 +1,6 @@
 # Trim long example sentences for cards
 
-Status: **server side built (2026-10-26); CardPreview UI next.** High priority (Ian, 2026-10-26).
+Status: **built (2026-10-26), needs Ian's phone try-out.** High priority (Ian, 2026-10-26).
 
 ## Done (server)
 
@@ -15,10 +15,24 @@ Status: **server side built (2026-10-26); CardPreview UI next.** High priority (
   childhood memory awoke in his mind.); the control was left alone. Output tokens rose ~30-50
   per lookup (~$0.0002).
 
+## Done (UI, 2026-10-26)
+
+- CardPreview: when a card has a shortened sentence, two labeled boxes, "Original (from the
+  text)" first (it matches what was just read) then "Shortened"; the chosen one says "On card",
+  the other "Use this". Shortened is the default (Ian generally wants it on the card). Vocab,
+  cloze and MC cloze notes all use the chosen sentence and its translation.
+- "Shorten again" (re-make; or "Shorten" under a 7+ word sentence the server left alone):
+  `POST /api/chat/shorten` with its own prompt (`shorten-sentence.json`), the previous attempt
+  (so the new one differs) and an optional hint. One paid call per tap (~$0.001, shown on the
+  button), never retried. Tried once: the স্মৃতি sentence re-made to "চাবিটি দেখে তার
+  ছেলেবেলার **স্মৃতি** জেগে উঠল।" (keeps the key).
+- Ian's first try-out: shortened-first and a thin divider were unclear, hence the boxes. Two
+  cards to swipe between (Ian's idea) is still open if the boxes don't work on the phone.
+
 ## Remaining
 
-- CardPreview UI (below). The card must use the chosen sentence and its translation; cloze
-  cards too.
+- Ian's phone try-out of the boxes and Shorten again.
+- Hand edit of the sentence.
 - Other flows that pass a long source sentence (photo/PDF extraction) do not shorten yet.
 
 ## Problem

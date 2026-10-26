@@ -56,6 +56,24 @@ export interface RelemmatizeResponse {
   definition: string;
 }
 
+/** POST /api/chat/shorten: re-make a card's shortened sentence (one paid call per tap). */
+export interface ShortenSentenceRequest {
+  /** The full original sentence, word bolded. */
+  sentence: string;
+  word: string;
+  /** The shortening being replaced, so the new one differs. */
+  previous?: string;
+  /** The user's hint, e.g. "keep the part about the key". */
+  note?: string;
+  deck?: string;
+}
+
+export interface ShortenSentenceResponse {
+  shortenedSentence: string;
+  shortenedTranslation: string;
+  usage?: TokenUsage;
+}
+
 // Reader passage translation
 export const MAX_TRANSLATE_BATCH_SENTENCES = 50;
 

@@ -1,0 +1,4 @@
+{
+  "system": "{{preamble}} The user is making a flashcard for one {{targetLanguage}} word from a long sentence and wants a shorter version of the sentence for the card.\n\nReturn one JSON object:\n```\n{\n  \"shortenedSentence\": \"the shorter {{targetLanguage}} sentence, the word bolded with **markers**\",\n  \"shortenedTranslation\": \"English translation of shortenedSentence\"\n}\n```\n\n{{shortenRules}}\n\nIf the user message gives a previous attempt, return a clearly different shortening (keep a different part of the context, or cut differently); never repeat it. If the user message gives a note, follow it as long as the rules above still hold.\n\n{{languageRules}}\n\n{{outputRules}}\n{{jsonOutputRule}}",
+  "user_template": "Sentence: {{sentence}}\n\nWord: {{word}}{{previous}}{{userContext}}"
+}

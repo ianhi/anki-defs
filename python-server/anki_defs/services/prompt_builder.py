@@ -60,6 +60,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "lemmatizeBatch": _load_json("lemmatize-batch.json"),
         "gradedStory": _load_json("graded-story.json"),
         "readerTranscribe": _load_json("reader-transcribe.json"),
+        "shortenSentence": _load_json("shorten-sentence.json"),
     }
 
 
@@ -82,7 +83,8 @@ def _render_prompt(
     """Apply variable and language substitutions to a prompt template."""
     lang = language or get_default_language()
     key = "true" if transliteration else "false"
-    result = template
+    # Shared rule blocks first: they contain language placeholders themselves.
+    result = template.replace("{{shortenRules}}", _variables.get("shortenRules", ""))
     # Language substitutions
     result = result.replace("{{preamble}}", lang["preamble"])
     result = result.replace("{{targetLanguage}}", lang["name"])
@@ -282,6 +284,30 @@ def get_relemmatize_prompt(
     raw = raw.replace("{{targetLanguage}}", lang["name"])
     raw = raw.replace("{{relemmatizeRules}}", lang.get("lemmaExamples", {}).get("relemmatize", ""))
     return raw
+
+
+def get_shorten_prompt(
+    sentence: str,
+    word: str,
+    *,
+    previous: str | None = None,
+    note: str | None = None,
+    language: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """``(system, user)`` for re-making a card's shortened sentence.
+
+    ``previous`` is the shortening the user wants replaced; ``note`` is their hint.
+    """
+    template = _prompt_templates["shortenSentence"]
+    system = _render_prompt(template["system"], False, language)
+    user = (
+        template["user_template"]
+        .replace("{{sentence}}", sentence)
+        .replace("{{word}}", word)
+        .replace("{{previous}}", f"\n\nPrevious attempt: {previous}" if previous else "")
+        .replace("{{userContext}}", f"\n\n(User note: {note})" if note else "")
+    )
+    return system, user
 
 
 def get_lemmatize_batch_prompt(
