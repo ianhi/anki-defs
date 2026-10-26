@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Camera, Loader2, ScanText } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useRouter } from '@/lib/router';
 import { readerApi } from '@/lib/api/reader';
 import { compressImage } from '@/lib/imageCompression';
 import { useSettingsStore } from '@/hooks/useSettings';
@@ -15,7 +16,6 @@ import { useReaderStore } from './readerStore';
  */
 export function PhotoPassage() {
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const setView = useReaderStore((s) => s.setView);
   const loadTranscription = useReaderStore((s) => s.loadTranscription);
   const inputRef = useRef<HTMLInputElement>(null);
   const busyRef = useRef(false);
@@ -55,6 +55,7 @@ export function PhotoPassage() {
         return;
       }
       loadTranscription(text);
+      useRouter.getState().navigate('/reader/paste');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -115,11 +116,6 @@ export function PhotoPassage() {
       >
         {error ?? (isBusy ? 'Reading the page, this takes a few seconds…' : '')}
       </p>
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => setView('home')}>
-          Back
-        </Button>
-      </div>
     </div>
   );
 }

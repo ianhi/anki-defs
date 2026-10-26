@@ -7,7 +7,6 @@ import { render, cleanup, waitFor } from '@testing-library/react';
 vi.hoisted(() => {
   const state = {
     passage: 'One two. Three four.',
-    isReading: true,
     translationMode: 'inline',
     translationCache: null,
     showComprehensibility: false,
@@ -35,6 +34,10 @@ vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
+import { useRouter } from '@/lib/router';
+
+// Open the reading view (its route, lib/router.ts).
+useRouter.setState({ path: '/reader/read' });
 import { QueryWrapper } from './reader/testUtils';
 
 afterEach(() => {
@@ -48,7 +51,7 @@ describe('Reader translation effect', () => {
     passageApi.mockRejectedValue(new Error('boom'));
     const ui = (
       <StrictMode>
-        <Reader onBack={() => {}} />
+        <Reader />
       </StrictMode>
     );
     const { rerender } = render(ui, { wrapper: QueryWrapper });

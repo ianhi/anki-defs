@@ -75,9 +75,8 @@ class SettingsService:
         """The store minus each secret the keyring holds with the same value.
 
         A secret saved in the store while no keyring existed stays there until it has been
-        copied into the keyring (:meth:`move_store_secrets_to_keyring`). Dropping it any
-        earlier lost it: a settings save right after the keyring appeared wiped the add-on's
-        OpenRouter key (2026-10-26).
+        copied into the keyring (:meth:`move_store_secrets_to_keyring`); dropping it any
+        earlier would lose it on the first save after a keyring appears.
         """
         data = self._store.read()
         for field in SECRET_FIELDS:

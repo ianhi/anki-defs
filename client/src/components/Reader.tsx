@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
@@ -7,7 +7,8 @@ import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
 import { rootDeck } from '@/lib/languages';
 import { Button } from './ui/Button';
-import { useReaderStore } from './reader/readerStore';
+import { useReaderStore, type ReaderView } from './reader/readerStore';
+import { useRouter } from '@/lib/router';
 import { useReaderTranslation } from './reader/useReaderTranslation';
 import { useComprehensibility } from './reader/useComprehensibility';
 import { useReaderLookup } from './reader/useReaderLookup';
@@ -26,16 +27,14 @@ import {
   TranslationModeToggle,
 } from './reader/ReaderControls';
 
-interface ReaderProps {
-  onBack: () => void;
-}
-
-export function Reader({ onBack }: ReaderProps) {
+/** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,story}`,
+ *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx). */
+export function Reader() {
   const passage = useReaderStore((s) => s.passage);
-  const isReading = useReaderStore((s) => s.isReading);
-  const setIsReading = useReaderStore((s) => s.setIsReading);
-  const view = useReaderStore((s) => s.view);
-  const setView = useReaderStore((s) => s.setView);
+  const path = useRouter((s) => s.path);
+  const navigate = useRouter((s) => s.navigate);
+  const isReading = path === '/reader/read' && passage.trim() !== '';
+  const view = (path.split('/')[2] ?? 'home') as ReaderView | 'read';
 
   const currentStory = useReaderStore((s) => s.currentStory);
   const lookupHintSeen = useReaderStore((s) => s.lookupHintSeen);
@@ -85,21 +84,17 @@ export function Reader({ onBack }: ReaderProps) {
 
   const handleRead = () => {
     if (!passage.trim()) return;
-    setIsReading(true);
+    navigate('/reader/read');
   };
 
-  const handleEdit = () => {
-    lookup.reset();
-    setView('paste');
-    setIsReading(false);
-  };
+  const handleEdit = () => navigate('/reader/paste');
 
-  // Back from the reading view returns to the Reader home, not to the chat.
-  const handleReadingBack = () => {
-    lookup.reset();
-    setView('home');
-    setIsReading(false);
-  };
+  // Leaving the reading view (Edit, Back, the browser's Back) closes the open lookup.
+  const lookupRef = useRef(lookup);
+  lookupRef.current = lookup;
+  useEffect(() => {
+    if (!isReading) lookupRef.current.reset();
+  }, [isReading]);
 
   // Share of running words known (repeats count), not of unique forms.
   const knownShare = useMemo(
@@ -134,12 +129,9 @@ export function Reader({ onBack }: ReaderProps) {
           {view === 'story' && (
             <div className="max-w-3xl mx-auto space-y-4">
               <StoryPanel generator={storyGenerator} />
-              <Button variant="ghost" size="sm" onClick={() => setView('home')}>
-                Back
-              </Button>
             </div>
           )}
-          {view === 'home' && <ReaderHome onBack={onBack} />}
+          {(view === 'home' || view === 'read') && <ReaderHome />}
         </div>
       </div>
     );
@@ -180,9 +172,6 @@ export function Reader({ onBack }: ReaderProps) {
                 onToggle={comprehension.toggle}
               />
             </div>
-            <Button variant="ghost" size="sm" onClick={handleReadingBack}>
-              Back
-            </Button>
           </div>
           {currentStory && (
             <StoryReading

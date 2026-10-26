@@ -14,7 +14,6 @@ interface PassageEditorProps {
 export function PassageEditor({ comprehension, mismatchMessage, onRead }: PassageEditorProps) {
   const passage = useReaderStore((s) => s.passage);
   const setPassage = useReaderStore((s) => s.setPassage);
-  const setView = useReaderStore((s) => s.setView);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -50,10 +49,7 @@ export function PassageEditor({ comprehension, mismatchMessage, onRead }: Passag
         placeholder="Paste text here…"
         className="w-full min-h-[40vh] p-3 rounded-md border border-input bg-background text-base leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-ring"
       />
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setView('home')}>
-          Back
-        </Button>
+      <div className="flex items-center justify-end gap-2">
         <div className="flex items-center gap-2">
           {passage && (
             <Button variant="ghost" size="sm" onClick={() => setPassage('')} title="Clear passage">

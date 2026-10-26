@@ -6,7 +6,6 @@ import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/re
 const seed = vi.hoisted(() => (failed: boolean) => {
   const state = {
     passage: 'One two. Three four.',
-    isReading: true,
     translationMode: 'off',
     translationCache: null,
     showComprehensibility: true,
@@ -46,8 +45,10 @@ async function mountReader(failed: boolean) {
     yield* [];
   });
   const { Reader } = await import('./Reader');
+  // Open the reading view (its route, lib/router.ts).
+  (await import('@/lib/router')).useRouter.setState({ path: '/reader/read' });
   const { QueryWrapper } = await import('./reader/testUtils');
-  render(<Reader onBack={() => {}} />, { wrapper: QueryWrapper });
+  render(<Reader />, { wrapper: QueryWrapper });
 }
 
 describe('Reader comprehensibility index-build confirmation', () => {

@@ -6,7 +6,6 @@ import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/re
 vi.hoisted(() => {
   const state = {
     passage: 'One two. Three four.',
-    isReading: true,
     translationMode: 'inline',
     translationCache: null,
     showComprehensibility: false,
@@ -35,6 +34,10 @@ vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
+import { useRouter } from '@/lib/router';
+
+// Open the reading view (its route, lib/router.ts).
+useRouter.setState({ path: '/reader/read' });
 import { QueryWrapper } from './reader/testUtils';
 
 afterEach(() => {
@@ -46,7 +49,7 @@ afterEach(() => {
 describe('Reader reload with a persisted failed attempt', () => {
   it('does not call the paid API on mount; only the Retry click does', async () => {
     passageApi.mockResolvedValue({ translations: ['a', 'b'] });
-    render(<Reader onBack={() => {}} />, { wrapper: QueryWrapper });
+    render(<Reader />, { wrapper: QueryWrapper });
     await screen.findByText(/did not finish last time/);
     await new Promise((r) => setTimeout(r, 30));
     expect(passageApi).not.toHaveBeenCalled();

@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { Story, StoryNewWord } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
-/** Which Reader screen is showing while not reading: the home (three options) or one option. */
+/** A Reader screen other than reading: the home (three options) or one option (lib/router.ts). */
 export type ReaderView = 'home' | 'paste' | 'photo' | 'story';
 
 /**
@@ -31,8 +31,6 @@ export interface ComprehensibilityCache {
 
 interface ReaderPersistedState {
   passage: string;
-  isReading: boolean;
-  view: ReaderView;
   translationMode: TranslationMode;
   translationCache: TranslationCache | null;
   showComprehensibility: boolean;
@@ -53,11 +51,9 @@ interface ReaderPersistedState {
 
 interface ReaderStore extends ReaderPersistedState {
   setPassage: (p: string) => void;
-  /** Put a generated story in the reader: passage, reading view and highlight-unknown on. */
+  /** Put a generated story in the reader: passage and highlight-unknown on (the caller opens it). */
   loadStory: (story: Story) => void;
-  setIsReading: (r: boolean) => void;
-  setView: (v: ReaderView) => void;
-  /** Photo transcription landed: put the text in the passage and open it for review. */
+  /** Photo transcription landed: put the text in the passage (the caller opens it for review). */
   loadTranscription: (text: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
@@ -90,8 +86,6 @@ export const useReaderStore = create<ReaderStore>()(
   persist(
     (set) => ({
       passage: DEFAULT_TEST_PASSAGE,
-      isReading: false,
-      view: 'home',
       translationMode: 'off',
       translationCache: null,
       showComprehensibility: false,
@@ -112,18 +106,14 @@ export const useReaderStore = create<ReaderStore>()(
         set({
           passage: story.paragraphs.join('\n\n'),
           currentStory: story,
-          isReading: true,
           showComprehensibility: true,
           translationCache: null,
           comprehensibilityCache: null,
           failedAttempts: [],
         }),
-      setIsReading: (isReading) => set({ isReading }),
-      setView: (view) => set({ view }),
       loadTranscription: (text) =>
         set({
           passage: text,
-          view: 'paste',
           currentStory: null,
           translationCache: null,
           comprehensibilityCache: null,
@@ -150,8 +140,6 @@ export const useReaderStore = create<ReaderStore>()(
       reset: () =>
         set({
           passage: '',
-          isReading: false,
-          view: 'home',
           translationMode: 'off',
           translationCache: null,
           showComprehensibility: false,
@@ -163,7 +151,8 @@ export const useReaderStore = create<ReaderStore>()(
     {
       name: READER_STORAGE_KEY,
       // v1: the cached check gained `newWords`. A v0 cache gets them from its surfaces, free.
-      version: 1,
+      // v2: `view`/`isReading` moved to the URL (lib/router.ts); the stored ones are dropped.
+      version: 2,
       migrate: (persisted, version) => {
         const state = persisted as ReaderPersistedState;
         if (version < 1 && state.comprehensibilityCache) {
@@ -173,12 +162,15 @@ export const useReaderStore = create<ReaderStore>()(
             gloss: '',
           }));
         }
+        if (version < 2) {
+          const legacy = state as ReaderPersistedState & { view?: unknown; isReading?: unknown };
+          delete legacy.view;
+          delete legacy.isReading;
+        }
         return state;
       },
       partialize: (state): ReaderPersistedState => ({
         passage: state.passage,
-        isReading: state.isReading,
-        view: state.view,
         translationMode: state.translationMode,
         translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,

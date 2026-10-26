@@ -142,7 +142,6 @@ describe('story generation', () => {
     await screen.findByText('The market');
     const state = useReaderStore.getState();
     expect(state.passage).toBe('Paragraph 1.\n\nParagraph 2.');
-    expect(state.isReading).toBe(true);
     expect(state.showComprehensibility).toBe(true);
     expect(state.currentStory?.id).toBe('s1');
     expect(streamMock).toHaveBeenCalledTimes(1);

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useRouter } from '@/lib/router';
 import type { StoryRequest, StoryStreamEvent } from 'shared';
 import { assertNever } from 'shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,6 +39,10 @@ export function useStoryGenerator() {
             case 'story':
               received = true;
               loadStory(event.data);
+              // Open it, unless the user has moved on to another screen meanwhile.
+              if (useRouter.getState().path === '/reader/story') {
+                useRouter.getState().navigate('/reader/read');
+              }
               void queryClient.invalidateQueries({ queryKey: STORIES_QUERY_KEY });
               break;
             case 'usage':

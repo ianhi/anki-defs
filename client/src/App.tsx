@@ -1,4 +1,3 @@
-import { MAIN_VIEW_STORAGE_KEY } from './lib/storage-keys';
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Chat } from './components/Chat';
 import { Settings, type SettingsTab } from './components/Settings';
@@ -9,7 +8,8 @@ import { PhotoCapture } from './components/photo/PhotoCapture';
 import { PdfPage } from './components/pdf/PdfPage';
 import { BulkHome, type BulkSource } from './components/BulkHome';
 import { ModeSwitch, type Mode } from './components/ModeSwitch';
-import { confirmLeave } from './lib/leaveGuard';
+import { useRouter, initRouter } from './lib/router';
+import { ScreenBar } from './components/ScreenBar';
 import { Reader } from './components/Reader';
 import { HeaderDeckSelector } from './components/HeaderDeckSelector';
 import { HistoryPanel } from './components/HistoryPanel';
@@ -55,44 +55,31 @@ function needsOnboarding(settings: {
   return !settings.openRouterApiKey;
 }
 
-type MainView = Mode | BulkSource;
-
 /** The mode a screen belongs to; Bulk's sources are screens inside Bulk. */
-function modeOf(view: MainView): Mode {
-  return view === 'chat' || view === 'reader' ? view : 'bulk';
-}
-
-/** Only the mode is remembered. Unknown or legacy values ('photo', 'pdf') land on Chat or Bulk home. */
-function readMainView(): MainView {
-  try {
-    const v = localStorage.getItem(MAIN_VIEW_STORAGE_KEY);
-    return v === 'reader' || v === 'bulk' || v === 'photo' || v === 'pdf'
-      ? modeOf(v as MainView)
-      : 'chat';
-  } catch {
-    return 'chat';
-  }
+function modeOf(path: string): Mode {
+  return path.startsWith('/reader') ? 'reader' : path.startsWith('/bulk') ? 'bulk' : 'chat';
 }
 
 function MainApp() {
   useEffect(() => initSessionCards(), []);
 
-  const [showSettings, setShowSettings] = useState(false);
+  useEffect(() => initRouter(), []);
+  // One main screen at a time, from the URL (lib/router.ts): the header's mode switch, each
+  // Back and the browser's Back/Forward all go through the router, which first asks before
+  // dropping unsaved Bulk work. Settings, Help and History are overlays on top of it.
+  const path = useRouter((s) => s.path);
+  const overlay = useRouter((s) => s.overlay);
+  const navigate = useRouter((s) => s.navigate);
+  const openOverlay = useRouter((s) => s.openOverlay);
+  const closeOverlay = useRouter((s) => s.closeOverlay);
+  const showSettings = overlay === 'settings';
+  const showHistory = overlay === 'history';
+  const showHelp = overlay === 'help';
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('languages');
-  const [showHistory, setShowHistory] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  // One main screen at a time. The header's mode switch and each Back go through
-  // `setMainView`, which first asks before dropping unsaved Bulk work.
-  const [mainView, setMainViewState] = useState<MainView>(readMainView);
-  const setMainView = (next: MainView) => {
-    if (next === mainView || !confirmLeave()) return;
-    setMainViewState(next);
-    try {
-      localStorage.setItem(MAIN_VIEW_STORAGE_KEY, modeOf(next));
-    } catch {
-      // storage unavailable (private mode): the choice just isn't remembered
-    }
+  const openSettings = (tab: SettingsTab) => {
+    setSettingsTab(tab);
+    openOverlay('settings');
   };
   const { pendingQueue } = useSessionCards();
   const onboardingComplete = useSettingsStore((s) => s.settings.onboardingComplete);
@@ -117,7 +104,7 @@ function MainApp() {
   }, [settingsLoaded, openRouterApiKey, onboardingComplete]);
 
   const mainRef = useRef<HTMLDivElement>(null);
-  const headerHidden = useAutoHideHeader(mainRef, mainView);
+  const headerHidden = useAutoHideHeader(mainRef, path);
 
   return (
     <div className="fixed inset-0 flex overflow-hidden h-dvh">
@@ -125,12 +112,7 @@ function MainApp() {
       <div ref={mainRef} className="flex-1 flex flex-col min-w-0">
         <UnauthorizedBanner />
         <CircuitBreakerBanner />
-        <MissingKeyBanner
-          onOpenSettings={() => {
-            setSettingsTab('ai');
-            setShowSettings(true);
-          }}
-        />
+        <MissingKeyBanner onOpenSettings={() => openSettings('ai')} />
         {/* Phones: deck + icons on the first row, the mode switch full width below (one row
             cannot fit a deck name, three modes and the icons at 360px). The two rows slide away
             while reading down and come back on a quick upward swipe (useAutoHideHeader); the
@@ -147,8 +129,8 @@ function MainApp() {
               <HeaderDeckSelector />
             </div>
             <ModeSwitch
-              mode={modeOf(mainView)}
-              onChange={setMainView}
+              mode={modeOf(path)}
+              onChange={(mode) => navigate(mode === 'chat' ? '/' : `/${mode}`)}
               className="order-last w-full sm:order-none sm:w-auto"
             />
             <div className="flex items-center sm:gap-1 flex-shrink-0 [&>button]:h-8 [&>button]:w-8 sm:[&>button]:h-9 sm:[&>button]:w-9">
@@ -172,7 +154,7 @@ function MainApp() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setShowHistory(true)}
+                  onClick={() => openOverlay('history')}
                   title={`${pendingQueue.length} card${pendingQueue.length > 1 ? 's' : ''} queued — waiting for Anki`}
                 >
                   <AlertTriangle className="h-4 w-4 text-orange-500" />
@@ -181,21 +163,19 @@ function MainApp() {
               <Button
                 variant={showHistory ? 'secondary' : 'ghost'}
                 size="icon"
-                onClick={() => setShowHistory(!showHistory)}
+                onClick={() => (showHistory ? closeOverlay() : openOverlay('history'))}
                 title="Word history"
               >
                 <History className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => setShowHelp(true)} title="Help">
+              <Button variant="ghost" size="icon" onClick={() => openOverlay('help')} title="Help">
                 <HelpCircle className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => {
-                  setSettingsTab('languages');
-                  setShowSettings(!showSettings);
-                }}
+                onClick={() => (showSettings ? closeOverlay() : openSettings('languages'))}
+                title="Settings"
               >
                 {showSettings ? <X className="h-5 w-5" /> : <SettingsIcon className="h-5 w-5" />}
               </Button>
@@ -203,18 +183,16 @@ function MainApp() {
           </header>
         </div>
         <NoteTypeHealth />
+        <ScreenBar />
         <ErrorBoundary>
-          {mainView === 'reader' ? (
-            <Reader onBack={() => setMainView('chat')} />
-          ) : mainView === 'pdf' ? (
-            <PdfPage onBack={() => setMainView('bulk')} />
-          ) : mainView === 'words' || mainView === 'exercises' ? (
-            <PhotoCapture
-              mode={mainView === 'exercises' ? 'cloze' : 'vocab'}
-              onBack={() => setMainView('bulk')}
-            />
-          ) : mainView === 'bulk' ? (
-            <BulkHome onSelect={setMainView} onBack={() => setMainView('chat')} />
+          {modeOf(path) === 'reader' ? (
+            <Reader />
+          ) : path === '/bulk/pdf' ? (
+            <PdfPage />
+          ) : path === '/bulk/words' || path === '/bulk/exercises' ? (
+            <PhotoCapture mode={path === '/bulk/exercises' ? 'cloze' : 'vocab'} />
+          ) : path === '/bulk' ? (
+            <BulkHome onSelect={(source: BulkSource) => navigate(`/bulk/${source}`)} />
           ) : (
             <Chat />
           )}
@@ -226,12 +204,7 @@ function MainApp() {
         <aside className="fixed inset-0 z-40 bg-card sm:static sm:inset-auto sm:w-72 sm:border-l sm:border-border flex flex-col">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <h2 className="font-medium">Word History</h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => setShowHistory(false)}
-            >
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeOverlay}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -244,18 +217,13 @@ function MainApp() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sm:p-8"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setShowSettings(false);
+            if (e.target === e.currentTarget) closeOverlay();
           }}
         >
           <div className="bg-card rounded-lg shadow-lg w-full max-w-5xl border border-border flex flex-col h-[85vh]">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
               <h2 className="font-medium">Settings</h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => setShowSettings(false)}
-              >
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeOverlay}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -263,7 +231,7 @@ function MainApp() {
           </div>
         </div>
       )}
-      {showHelp && <HelpPage onClose={() => setShowHelp(false)} />}
+      {showHelp && <HelpPage onClose={closeOverlay} />}
       {showOnboarding && <OnboardingModal onComplete={() => setShowOnboarding(false)} />}
     </div>
   );

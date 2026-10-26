@@ -19,7 +19,7 @@ import { ClozeReviewStep } from './ClozeReviewStep';
 export type PhotoMode = 'vocab' | 'cloze';
 type Step = 'upload' | 'extract' | 'generate' | 'cloze-transcribe' | 'cloze-review';
 
-export function PhotoCapture({ mode, onBack }: { mode: PhotoMode; onBack: () => void }) {
+export function PhotoCapture({ mode }: { mode: PhotoMode }) {
   const [step, setStep] = useState<Step>('upload');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
@@ -338,12 +338,6 @@ export function PhotoCapture({ mode, onBack }: { mode: PhotoMode; onBack: () => 
             onGoBack={() => setStep('cloze-transcribe')}
           />
         )}
-      </div>
-
-      <div className="border-t border-border px-3 py-2 flex-shrink-0">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          Back
-        </Button>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 import { Camera, ClipboardPaste, Sparkles } from 'lucide-react';
-import { Button } from '../ui/Button';
+import { useRouter } from '@/lib/router';
 import { OptionTiles, type OptionTile } from '../ui/OptionTiles';
 import { StoryLibrary } from './StoryLibrary';
-import { useReaderStore, type ReaderView } from './readerStore';
+import type { ReaderView } from './readerStore';
 
 const OPTIONS: ReadonlyArray<OptionTile<Exclude<ReaderView, 'home'>>> = [
   {
@@ -17,20 +17,14 @@ const OPTIONS: ReadonlyArray<OptionTile<Exclude<ReaderView, 'home'>>> = [
 
 /**
  * The Reader's entry: three equal options, then the saved stories. Fixed layout (the
- * library box has a fixed height), so nothing moves while the library loads. Back here is
- * the only Back that leaves the Reader.
+ * library box has a fixed height), so nothing moves while the library loads.
  */
-export function ReaderHome({ onBack }: { onBack: () => void }) {
-  const setView = useReaderStore((s) => s.setView);
+export function ReaderHome() {
+  const navigate = useRouter((s) => s.navigate);
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <OptionTiles options={OPTIONS} onSelect={setView} />
+      <OptionTiles options={OPTIONS} onSelect={(view) => navigate(`/reader/${view}`)} />
       <StoryLibrary />
-      <div>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          Back
-        </Button>
-      </div>
     </div>
   );
 }

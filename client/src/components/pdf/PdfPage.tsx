@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { ScoutedSection } from 'shared';
 import { useLeaveWarning } from '@/lib/leaveGuard';
-import { Button } from '../ui/Button';
 import { PdfUploadStep } from './PdfUploadStep';
 import { PdfChapterStep } from './PdfChapterStep';
 import { PdfScoutStep } from './PdfScoutStep';
@@ -10,7 +9,7 @@ import type { ExtractedOutline } from '@/lib/pdf';
 
 type Step = 'upload' | 'chapters' | 'scout' | 'extract';
 
-export function PdfPage({ onBack }: { onBack: () => void }) {
+export function PdfPage() {
   const [step, setStep] = useState<Step>('upload');
   const [outline, setOutline] = useState<ExtractedOutline | null>(null);
   const [selectedChapterIds, setSelectedChapterIds] = useState<string[]>([]);
@@ -96,12 +95,6 @@ export function PdfPage({ onBack }: { onBack: () => void }) {
             onRestart={handleRestart}
           />
         )}
-      </div>
-
-      <div className="border-t border-border px-3 py-2 flex-shrink-0">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          Back
-        </Button>
       </div>
     </div>
   );

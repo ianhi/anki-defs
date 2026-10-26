@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from '@/lib/router';
 import { Library, Loader2, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { STORIES_QUERY_KEY, storyApi } from '@/lib/api/story';
@@ -28,6 +29,7 @@ export function StoryLibrary() {
     setActionError(null);
     try {
       loadStory(await storyApi.get(id));
+      useRouter.getState().navigate('/reader/read');
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {

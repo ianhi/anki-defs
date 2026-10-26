@@ -18,11 +18,17 @@ breaking one.
 - **Back goes up exactly one level.** From an option inside a mode, Back goes to that mode's
   home. From the mode's home, Back goes to Chat. Back never jumps sideways into another mode,
   and never skips a level.
-- **Back is always in the same place** on every screen (bottom-left of the content, a ghost
-  `Button` labeled "Back").
-- **The app remembers where you were.** Reloading, or leaving a mode and returning, restores the
-  same mode, sub-view and content (as the Reader does with `readerStore`). If a screen can't be
-  restored, it opens at its mode's home, never in a different mode.
+- **Back is always in the same place** on every screen but Chat: the top-left of the screen bar
+  under the header (`ScreenBar`, "← Back" plus the screen's name). Screens never add their own.
+  (Ian, 2026-10-26; it was bottom-left, which put it below long content or among controls.)
+- **The browser's and the phone's Back are the same Back.** Every screen is a URL
+  (`lib/router.ts`) and the history holds exactly its chain of parents, so the system Back goes
+  up one level too, and Forward works. Settings, Help and History are one entry on top: Back
+  closes them first.
+- **The app remembers where you were.** Reloading restores the URL; opening the app at `/`
+  restores the last screen. Content is restored too (as the Reader does with `readerStore`). If
+  a screen can't be restored (Bulk sources keep their work in memory), it opens at its mode's
+  home, never in a different mode.
 
 ## Paid actions (AI and TTS)
 

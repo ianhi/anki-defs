@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 
 // Heavy neighbours are stubbed; the navigation, the real BulkHome and the real leave guard run.
 const stub = vi.hoisted(() => (name: string) => {
@@ -18,27 +18,15 @@ vi.mock('./components/TokenDisplay', () => ({ TokenDisplay: () => null }));
 vi.mock('./components/CircuitBreakerBanner', () => ({ CircuitBreakerBanner: () => null }));
 vi.mock('./components/UnauthorizedBanner', () => ({ UnauthorizedBanner: () => null }));
 vi.mock('./components/Reader', () => ({ Reader: stub('reader screen') }));
-vi.mock('./components/pdf/PdfPage', () => ({
-  PdfPage: ({ onBack }: { onBack: () => void }) => (
-    <div>
-      pdf screen
-      <button onClick={onBack}>Back</button>
-    </div>
-  ),
-}));
+vi.mock('./components/pdf/PdfPage', () => ({ PdfPage: stub('pdf screen') }));
 
 // A photo screen holding results, as PhotoCapture does mid-job.
 vi.mock('./components/photo/PhotoCapture', async () => {
   const { useLeaveWarning } = await import('./lib/leaveGuard');
   return {
-    PhotoCapture: ({ mode, onBack }: { mode: string; onBack: () => void }) => {
+    PhotoCapture: ({ mode }: { mode: string }) => {
       useLeaveWarning('Discard the results?');
-      return (
-        <div>
-          photo screen {mode}
-          <button onClick={onBack}>Back</button>
-        </div>
-      );
+      return <div>photo screen {mode}</div>;
     },
   };
 });
@@ -61,57 +49,82 @@ vi.mock('./hooks/useAnki', () => ({
 
 import App from './App';
 
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+// Going up or sideways steps the browser history back first; its popstate is asynchronous.
+const click = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await act(() => new Promise((r) => setTimeout(r, 20)));
+};
 const showing = (text: string) => expect(screen.queryByText(text)).not.toBeNull();
+const browserBack = async () => {
+  window.history.back();
+  await act(() => new Promise((r) => setTimeout(r, 20)));
+};
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-describe('Bulk navigation', () => {
-  it('tile -> source -> Back -> Bulk home -> Back -> Chat; header switches modes', () => {
+describe('Navigation (URL routes, lib/router.ts)', () => {
+  it('Back goes up one level, never sideways; the browser Back does the same', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<App />);
     showing('chat screen');
 
-    click('Bulk');
-    click(/word list photo/i);
+    await click('Bulk');
+    await click(/word list photo/i);
     showing('photo screen vocab');
-    click('Back');
-    click(/exercise photo/i);
-    showing('photo screen cloze');
-    click('Back');
-    click(/^PDF/);
+    expect(window.location.pathname).toBe('/bulk/words');
+    await click('Back');
+    await click(/^PDF/);
     showing('pdf screen');
-    click('Back');
-    // Bulk home: Back goes to Chat.
-    click('Back');
+    await browserBack();
+    expect(window.location.pathname).toBe('/bulk');
+    await click('Back');
     showing('chat screen');
 
-    click('Reader');
+    // Sideways through the header, then Back: up to Chat, not back to Bulk.
+    await click('Bulk');
+    await click(/exercise photo/i);
+    await click('Reader');
     showing('reader screen');
-    click('Bulk');
-    expect(screen.getByRole('button', { name: /word list photo/i })).toBeTruthy();
+    await browserBack();
+    showing('chat screen');
     // Tapping the active non-Chat segment returns to Chat.
-    click('Bulk');
+    await click('Bulk');
+    await click('Bulk');
     showing('chat screen');
   });
 
-  it('asks before dropping Bulk results; Cancel keeps you there', () => {
+  it('asks before dropping Bulk results, also on the browser Back; Cancel keeps you there', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<App />);
-    click('Bulk');
-    click(/word list photo/i);
+    await click('Bulk');
+    await click(/word list photo/i);
 
-    click('Reader');
-    click('Back');
-    expect(confirm).toHaveBeenCalledTimes(2);
+    await click('Reader');
+    await click('Back');
+    await browserBack();
+    expect(confirm).toHaveBeenCalledTimes(3);
     showing('photo screen vocab');
+    expect(window.location.pathname).toBe('/bulk/words');
 
     confirm.mockReturnValue(true);
-    click('Chat');
+    await click('Chat');
     showing('chat screen');
+  });
+
+  it('the browser Back closes Settings first', async () => {
+    render(<App />);
+    await click('Reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    showing('settings');
+    await browserBack();
+    expect(screen.queryByText('settings')).toBeNull();
+    showing('reader screen');
   });
 });
