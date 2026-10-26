@@ -111,11 +111,7 @@ class OpenRouterTtsProvider(TtsProvider):
                 "options": list(TTS_MODELS),
                 "optionLabels": {m.id: _label(m) for m in TTS_MODELS.values()},
                 "required": False,
-                "help": (
-                    "Billed per input character on your OpenRouter key. Cost shown in "
-                    "Usage is estimated from list prices (OpenRouter reports none). "
-                    "Voices are model-specific."
-                ),
+                "help": "Billed per character. Each model has its own voices.",
             }
         ]
 

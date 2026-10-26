@@ -83,7 +83,7 @@ function ProviderConfigForm({
 }) {
   if (schema.length === 0) return null;
   return (
-    <div className="space-y-2 pl-3 border-l border-border">
+    <div className="space-y-2">
       {schema.map((field) => {
         const id = `tts-cfg-${field.key}`;
         const current = (values[field.key] ?? '') as string;
@@ -141,7 +141,7 @@ export function ProviderBlock({
   const secretField = PROVIDER_SECRET_FIELD[providerId];
   const secretValue = secretField ? ((localSettings[secretField] as string) ?? '') : '';
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 border-l-2 border-border pl-3 py-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{provider.displayName}</span>
         <ProviderTestButton providerId={providerId} disabled={!provider.available} />
@@ -181,10 +181,6 @@ export function ProviderBlock({
           )}
         </div>
       ) : null}
-
-      {providerId === 'openrouter' && (
-        <p className="text-xs text-muted-foreground">Uses your OpenRouter API key (above).</p>
-      )}
 
       <ProviderConfigForm
         schema={provider.configSchema}

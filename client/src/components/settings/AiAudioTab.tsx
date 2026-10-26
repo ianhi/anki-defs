@@ -131,9 +131,8 @@ export function AiAudioTab({
           <div>
             <Label htmlFor="tts-enabled">Spoken audio</Label>
             <p className="text-xs text-muted-foreground">
-              Real voices for new cards (saved in Anki) and the speaker buttons. Audio is only made
-              when you add a card or press a speaker button. Pick each language&apos;s provider and
-              voices on the Languages tab.
+              Made only when you add a card or press a speaker button. Voices per language are on
+              the Languages tab.
             </p>
           </div>
           <input
@@ -150,7 +149,7 @@ export function AiAudioTab({
         {draft.ttsEnabled && (
           <>
             <div className="space-y-1">
-              <Label htmlFor="tts-default-provider">Provider for newly added languages</Label>
+              <Label htmlFor="tts-default-provider">Starting provider for new languages</Label>
               <Select
                 id="tts-default-provider"
                 value={defaultId}
@@ -167,23 +166,19 @@ export function AiAudioTab({
                     </option>
                   ))}
               </Select>
-              <p className="text-xs text-muted-foreground">
-                Only the starting choice for a language you add; existing languages keep theirs.
-              </p>
             </div>
 
             {/* Model, key and test for each provider a language (or the default) uses */}
             {(providers ?? [])
               .filter((p) => inUse.has(p.id))
               .map((p) => (
-                <div key={p.id} className="border-l-2 border-border pl-3 py-1">
-                  <ProviderBlock
-                    provider={p}
-                    localSettings={draft}
-                    update={update}
-                    onConfigChange={onConfigChange}
-                  />
-                </div>
+                <ProviderBlock
+                  key={p.id}
+                  provider={p}
+                  localSettings={draft}
+                  update={update}
+                  onConfigChange={onConfigChange}
+                />
               ))}
           </>
         )}
