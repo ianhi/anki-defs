@@ -39,6 +39,7 @@ vi.mock('./hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) =>
     sel({ settings: { onboardingComplete: true, openRouterApiKey: 'k' }, isLoaded: true }),
 }));
+vi.mock('./hooks/useModelPrices', () => ({ useModelPrices: () => {} }));
 vi.mock('./hooks/useTokenUsage', () => ({
   useTokenUsage: () => ({ today: {}, lifetime: { requestCount: 0 }, reset: () => {} }),
 }));

@@ -32,8 +32,11 @@ from __future__ import annotations
 import logging
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
+
+import httpx
 
 from . import ai_circuit, models, providers, session
 from ._utils import price_tokens
@@ -280,3 +283,37 @@ def synthesize_speech(
 def reset_clients() -> None:
     """Drop cached HTTP clients (settings changed). Not a billable operation."""
     providers.openrouter.reset_client()
+
+
+_PRICES_MAX_AGE_S = 3600
+_PRICES_RETRY_S = 300
+_prices_lock = threading.Lock()
+_prices_tried_at = 0.0
+
+
+def refresh_model_prices_if_stale() -> None:
+    """Load OpenRouter's current list prices when the copy is over an hour old.
+
+    Free metadata, not a paid call: no breaker, no usage record. The prices feed the picker
+    labels and the cost estimates shown before a call (they influence which model people
+    pick); recorded costs stay OpenRouter's billed ``usage.cost``. Called from the prices
+    route, which the client polls hourly, so no background job is needed. A failure keeps
+    the last prices (or the registry's) and is retried after five minutes.
+    """
+    global _prices_tried_at
+    updated = models.live_prices_updated_at()
+    now = time.time()
+    if updated is not None and now - updated < _PRICES_MAX_AGE_S:
+        return
+    if not _prices_lock.acquire(blocking=False):
+        return  # another request is refreshing
+    try:
+        if now - _prices_tried_at < _PRICES_RETRY_S:
+            return
+        _prices_tried_at = now
+        try:
+            models.set_live_prices(providers.openrouter.fetch_model_prices())
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("Model price refresh failed, keeping the last prices: %s", e)
+    finally:
+        _prices_lock.release()

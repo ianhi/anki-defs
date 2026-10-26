@@ -1,6 +1,7 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Check, Loader2, ArrowLeft, Sparkles } from 'lucide-react';
-import { DEFAULT_TEXT_MODEL, MODEL_PRICING } from 'shared';
+import { DEFAULT_TEXT_MODEL } from 'shared';
+import { pricingFor } from '@/lib/models';
 import { Button } from './ui/Button';
 import { ankiApi } from '@/lib/api/anki';
 import { useNoteTypeHealth, useUpdateTemplates } from '@/hooks/useAnki';
@@ -64,7 +65,7 @@ function highlightWithDiff(
 
 /** Rough token estimate: ~4 chars per token for template text */
 function estimateMergeCost(current: string, proposed: string, model: string): string {
-  const pricing = MODEL_PRICING[model];
+  const pricing = pricingFor(model);
   if (!pricing) return '';
   if (pricing.input === 0 && pricing.output === 0) return 'Free';
   const inputTokens = Math.ceil((current.length + proposed.length + 300) / 4); // +300 for prompt

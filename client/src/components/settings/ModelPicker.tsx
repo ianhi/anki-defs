@@ -1,6 +1,12 @@
 import type { ChangeEvent } from 'react';
 import type { ModelCapability } from 'shared';
-import { isCustomModel, findModel, modelOptionText, modelsWithCapability } from '@/lib/models';
+import {
+  isCustomModel,
+  findModel,
+  modelOptionText,
+  modelsWithCapability,
+  usePriceStore,
+} from '@/lib/models';
 import { Select } from '../ui/Select';
 import { Label } from '../ui/Label';
 import { Badge } from '../ui/Badge';
@@ -21,6 +27,7 @@ export function ModelPicker({
   value: string;
   onChange: (value: string) => void;
 }) {
+  usePriceStore((st) => st.prices); // re-render the labels when prices arrive
   const selected = findModel(value);
   const custom = isCustomModel(value);
   return (

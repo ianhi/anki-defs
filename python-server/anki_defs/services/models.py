@@ -12,6 +12,7 @@ the codebase hard-codes a model id.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -89,11 +90,37 @@ def default_model(kind: Literal["text", "vision"]) -> str:
     return DEFAULTS[kind]
 
 
+# OpenRouter's current list prices (gateway.refresh_model_prices_if_stale), over the registry's.
+_live_prices: dict[str, tuple[float, float]] = {}
+_live_prices_at: float | None = None
+
+
+def set_live_prices(prices: dict[str, tuple[float, float]]) -> None:
+    global _live_prices, _live_prices_at
+    _live_prices = dict(prices)
+    _live_prices_at = time.time()
+
+
+def live_prices_updated_at() -> float | None:
+    """Unix time of the last successful price refresh (None: registry prices only)."""
+    return _live_prices_at
+
+
 def price_per_million(model_id: str) -> tuple[float, float] | None:
+    """Input/output USD per million tokens: OpenRouter's live price, else the registry's."""
+    live = _live_prices.get(model_id)
+    if live is not None:
+        return live
     info = MODELS.get(model_id)
     if info is None or info.input_price is None or info.output_price is None:
         return None
     return info.input_price, info.output_price
+
+
+def current_prices(model_ids: list[str] | None = None) -> dict[str, tuple[float, float]]:
+    """Prices for the registry models (plus ``model_ids``, e.g. a custom model in use)."""
+    ids = list(MODELS) + [m for m in (model_ids or []) if m not in MODELS]
+    return {m: p for m in ids if (p := price_per_million(m)) is not None}
 
 
 def check_capability(model_id: str, capability: ModelCapability, setting: str) -> None:

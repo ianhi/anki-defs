@@ -49,7 +49,8 @@ exhaustive `switch`es.
 - `MODEL_REGISTRY` / `ModelInfo` / `ModelCapability` -- the model registry from `shared/data/models.json`: per model `{ id, name, capabilities (text|json|vision), maxOutputTokens, pricing | null, reasoning? }`. `reasoning` (optional, server-only) is OpenRouter's `reasoning` object sent with every request to that model, e.g. `{ "effort": "low" }`; thinking tokens bill as output. The Python backends load the same file (`services/models.py`).
 - `DEFAULT_TEXT_MODEL` / `DEFAULT_VISION_MODEL` -- registry-named defaults (the only place default model ids live)
 - `modelOptions(capability)` -- registry models as `ModelOption[]`; `OPENROUTER_MODELS` is `modelOptions('text')`
-- `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry
+- `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry (the bundled fallback; the client shows `pricingFor`, which prefers the server's live prices)
+- `ModelPricesResponse` -- `GET /api/models/prices`: `{ prices: Record<id, { input, output }>, updatedAt: number | null }`
 - `computeCost(usage)` -- USD cost from TokenUsage: server-reported `cost` when present, else registry pricing (0 if unknown)
 - `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day)
 - `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, voiceCount, source, locale, sample

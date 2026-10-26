@@ -1,10 +1,22 @@
-import { MODEL_REGISTRY, type ModelCapability, type ModelInfo } from 'shared';
+import { create } from 'zustand';
+import { MODEL_PRICING, MODEL_REGISTRY, type ModelCapability, type ModelInfo } from 'shared';
+
+type Pricing = { input: number; output: number };
+
+/** Current prices from the server (`hooks/useModelPrices`); empty until the first answer. */
+export const usePriceStore = create<{ prices: Record<string, Pricing> }>(() => ({ prices: {} }));
+
+/** USD per million tokens: the server's current price, else the bundled registry's. */
+export function pricingFor(modelId: string): Pricing | null {
+  return usePriceStore.getState().prices[modelId] ?? MODEL_PRICING[modelId] ?? null;
+}
 
 /** Compact price label: "Free", "$0.10/$0.40 per M", or "unpriced". */
 function priceLabel(m: ModelInfo): string {
-  if (!m.pricing) return 'unpriced';
-  if (m.pricing.input === 0 && m.pricing.output === 0) return 'Free';
-  return `$${m.pricing.input.toFixed(2)}/$${m.pricing.output.toFixed(2)} per M`;
+  const pricing = pricingFor(m.id);
+  if (!pricing) return 'unpriced';
+  if (pricing.input === 0 && pricing.output === 0) return 'Free';
+  return `$${pricing.input.toFixed(2)}/$${pricing.output.toFixed(2)} per M`;
 }
 
 /** Option text shown in model pickers: name plus price. */

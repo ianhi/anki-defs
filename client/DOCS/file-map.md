@@ -83,7 +83,7 @@
   - `session.ts` -- `sessionApi`; `cost.ts` -- `costApi` (breaker + usage series); `settings.ts` -- `settingsApi`, `authApi`
 - `languages.ts` -- Pure helpers: `primaryLanguage` (language of `defaultDeck`, else `languages[0]`, else `bn-IN`), `resolveDeckLanguage`, `newLanguageEntry`, `languageLabel`, `effectiveLocale`, `normalizeLocale`, `diffSettings` (patch of changed keys), `rebaseDraft`. Tested in `languages.test.ts`.
 - `focus.ts` -- Word focus/highlight logic (parse tokens, toggle `**` markers, `isEnglishToTarget` detection)
-- `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`.
+- `models.ts` -- Registry helpers for model pickers (`modelsWithCapability`, `modelOptionText`, `isCustomModel`); the only place client code derives picker lists from `MODEL_REGISTRY`. `pricingFor(id)`: the server's live price (`usePriceStore`, filled by `hooks/useModelPrices.ts`, fetched at startup and hourly) else the registry's; every price label and estimate uses it.
 - `utils.ts` -- Utilities: `formatCost` (per call; "—" when unpriced), `formatTotalCost`, `isUnpriced`, `cn`, `generateId`. Field-building helpers (`buildNoteFields`, `buildClozeFields`, `buildMCClozeFields`) were removed — field mapping is now server-side.
 - `logger.ts` -- Structured console logging with levels (`createLogger`)
 - `sessionSync.ts` -- Pure `mergeServerState(server, ops, fetchStartSeq)`: replays unconfirmed local ops over a fetched session snapshot (an op confirmed after the fetch began is still replayed).

@@ -3,7 +3,8 @@
 Registered once per backend (``common.register(app, platform)``) so the
 platform routes and the cost-breaker mapping are written exactly once:
 
-* ``GET /api/health`` and ``GET /api/platform``.
+* ``GET /api/health``, ``GET /api/platform`` and ``GET /api/models/prices`` (current
+  list prices, free).
 * A Bottle plugin that maps a tripped AI circuit breaker raised from any
   non-streaming route to HTTP 429 carrying the actionable notice. Streaming
   routes are covered by ``sse_stream`` (``circuit_open`` event) instead.
@@ -21,8 +22,10 @@ from typing import Any
 
 from bottle import HTTPResponse
 
+from .. import gateway, models
 from ..ai_circuit import AICircuitTripped
 from ..models import ModelCapabilityError
+from ..settings import get_settings
 
 log = logging.getLogger(__name__)
 
@@ -69,3 +72,15 @@ def register(app: Any, platform: str) -> None:
     def platform_info() -> dict:
         """Returns backend platform identifier."""
         return {"platform": platform}
+
+    @app.get("/api/models/prices")
+    def model_prices() -> dict:
+        """Current prices (USD per million tokens) for the registry and the chosen models."""
+        gateway.refresh_model_prices_if_stale()
+        settings = get_settings()
+        chosen = [str(settings.get(f) or "") for f in ("openRouterModel", "openRouterVisionModel")]
+        prices = models.current_prices([m for m in chosen if m])
+        return {
+            "prices": {m: {"input": i, "output": o} for m, (i, o) in prices.items()},
+            "updatedAt": models.live_prices_updated_at(),
+        }

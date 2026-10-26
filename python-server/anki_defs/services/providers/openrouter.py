@@ -30,6 +30,7 @@ from ..settings import get_settings
 log = logging.getLogger(__name__)
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
+MODELS_URL = "https://openrouter.ai/api/v1/models"  # public, free, no key needed
 TEXT_TIMEOUT = 60.0
 VISION_TIMEOUT = 120.0
 
@@ -189,3 +190,32 @@ def complete(
         )
         resp.raise_for_status()
     return parse_response(resp.json(), model)
+
+
+def fetch_model_prices() -> dict[str, tuple[float, float]]:
+    """OpenRouter's current list prices: model id -> (input, output) USD per million tokens.
+
+    A free, unauthenticated metadata request (no completion, nothing billed). OpenRouter
+    gives prices per token as decimal strings; models without both are left out. Raises
+    ``httpx.HTTPError`` or ``ValueError`` when the list can't be read.
+    """
+    with httpx.Client(timeout=15.0) as client:
+        resp = client.get(MODELS_URL)
+        resp.raise_for_status()
+        data = resp.json().get("data")
+    if not isinstance(data, list):
+        raise ValueError("OpenRouter model list: no 'data' array")
+    prices: dict[str, tuple[float, float]] = {}
+    for entry in data:
+        pricing = entry.get("pricing") if isinstance(entry, dict) else None
+        if not isinstance(pricing, dict):
+            continue
+        try:
+            prompt = float(pricing["prompt"])
+            completion = float(pricing["completion"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if prompt < 0 or completion < 0:  # OpenRouter uses -1 for "varies" (routers)
+            continue
+        prices[str(entry["id"])] = (round(prompt * 1e6, 6), round(completion * 1e6, 6))
+    return prices

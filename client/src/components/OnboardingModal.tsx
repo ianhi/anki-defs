@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import type { Settings } from 'shared';
-import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, OPENROUTER_MODELS, MODEL_PRICING } from 'shared';
+import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, OPENROUTER_MODELS } from 'shared';
+import { pricingFor } from '@/lib/models';
 import { settingsApi } from '@/lib/api/settings';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { newLanguageEntry, primaryLanguage } from '@/lib/languages';
@@ -19,7 +20,7 @@ function getDefaultModelLabel(): string {
 
 /** Estimate cost per 1000 cards for a model (based on ~680 tokens per card avg) */
 function estimateCostPer1000(modelId: string): string | null {
-  const pricing = MODEL_PRICING[modelId];
+  const pricing = pricingFor(modelId);
   if (!pricing) return null;
   if (pricing.input === 0 && pricing.output === 0) return 'Free';
   // Average observed: ~600 input + ~80 output tokens per card

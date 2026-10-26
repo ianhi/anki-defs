@@ -41,6 +41,10 @@ test input.
 - **The whole original sentence stays visible** next to the shortened one, so the user can
   read and understand the real context before adding the card (the card itself gets the
   short one).
+- **Ian's suggestion (2026-10-26): two card versions side by side.** When the sentence was
+  shortened (or, sometimes, lengthened for context), show two cards: the original and the
+  edited one. On a phone, swipe between them (like the Reader's Side mode pager); on desktop,
+  show them next to each other or stacked. The visible/selected one is what gets added.
 - The user picks which goes on the card (shortened, original, or a hand edit); the choice
   must be obvious at a glance. Design it for the phone first (CardPreview in the Reader's
   bottom sheet) and follow `client/DOCS/interaction-guidelines.md` (no layout shift, one

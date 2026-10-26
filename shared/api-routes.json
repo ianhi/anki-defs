@@ -98,6 +98,13 @@
         "description": "SSE stream: generate vocabulary card definitions from a prompt."
       }
     ],
+    "models": [
+      {
+        "method": "GET",
+        "path": "/api/models/prices",
+        "description": "Current prices (USD per million tokens) for the registry and the chosen models."
+      }
+    ],
     "pdf": [
       {
         "method": "POST",

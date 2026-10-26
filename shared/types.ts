@@ -433,6 +433,13 @@ export interface ModelInfo {
 }
 
 export const MODEL_REGISTRY = modelRegistry.models as ModelInfo[];
+
+/** GET /api/models/prices: USD per million tokens, OpenRouter's current list price where the
+ *  server has one (refreshed hourly), else the registry's. `updatedAt`: unix seconds or null. */
+export interface ModelPricesResponse {
+  prices: Record<string, { input: number; output: number }>;
+  updatedAt: number | null;
+}
 export const DEFAULT_TEXT_MODEL: string = modelRegistry.defaults.text;
 export const DEFAULT_VISION_MODEL: string = modelRegistry.defaults.vision;
 

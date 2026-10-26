@@ -58,6 +58,14 @@ Open, in order:
 - Other open items are listed under "Open items" in
   [architecture-overhaul.md](architecture-overhaul.md).
 
+### Live model prices — done 2026-10-26
+
+Picker labels and cost estimates use OpenRouter's current list prices
+(`GET /api/models/prices`; the server refetches `/api/v1/models` when its copy is an hour old,
+the client asks at startup and hourly; no background job). Recorded costs were already exact
+(`usage.cost`). TTS stays on list prices in `shared/data/tts-models.json`: OpenRouter's model
+list doesn't include the TTS models.
+
 ### Cost-tracking gap for ad-hoc tests
 
 - TTS cost reconciled 2026-10-15: the per-character list price matched OpenRouter's billed cost exactly on 2026-10-15 (Eleven v4 406 chars = $0.0162, v4 Turbo 373 chars = $0.00746, v3, Grok), so the app's TTS cost is accurate even though OpenRouter reports none per request.

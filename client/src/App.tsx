@@ -25,6 +25,7 @@ import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
 import { useTokenUsage } from './hooks/useTokenUsage';
 import { useAutoHideHeader } from './hooks/useAutoHideHeader';
+import { useModelPrices } from './hooks/useModelPrices';
 import { useAnkiSync, useAnkiStatus } from './hooks/useAnki';
 // Dev-only demo page. `PromptPreview` can fire dozens of parallel paid streams, so
 // it is neither reachable nor bundled in production: Vite folds the DEV branch away.
@@ -64,6 +65,7 @@ function MainApp() {
   useEffect(() => initSessionCards(), []);
 
   useEffect(() => initRouter(), []);
+  useModelPrices();
   // One main screen at a time, from the URL (lib/router.ts): the header's mode switch, each
   // Back and the browser's Back/Forward all go through the router, which first asks before
   // dropping unsaved Bulk work. Settings, Help and History are overlays on top of it.
