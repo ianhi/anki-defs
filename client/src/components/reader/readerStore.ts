@@ -47,6 +47,8 @@ interface ReaderPersistedState {
   currentStory: Story | null;
   /** The "tap a word" hint shows above the passage until the first lookup ever; not reset. */
   lookupHintSeen: boolean;
+  /** Reading text size (1 = 16px base), set by pinching the passage; not reset. */
+  textScale: number;
 }
 
 interface ReaderStore extends ReaderPersistedState {
@@ -64,6 +66,7 @@ interface ReaderStore extends ReaderPersistedState {
   markAttemptStarted: (key: string) => void;
   clearAttempt: (key: string) => void;
   setLookupHintSeen: () => void;
+  setTextScale: (scale: number) => void;
   reset: () => void;
 }
 
@@ -96,6 +99,7 @@ export const useReaderStore = create<ReaderStore>()(
       failedAttempts: [],
       currentStory: null,
       lookupHintSeen: false,
+      textScale: 1,
       setPassage: (passage) =>
         set({
           passage,
@@ -142,6 +146,7 @@ export const useReaderStore = create<ReaderStore>()(
             : s
         ),
       setLookupHintSeen: () => set((s) => (s.lookupHintSeen ? s : { lookupHintSeen: true })),
+      setTextScale: (textScale) => set({ textScale }),
       reset: () =>
         set({
           passage: '',
@@ -181,6 +186,7 @@ export const useReaderStore = create<ReaderStore>()(
         failedAttempts: state.failedAttempts,
         currentStory: state.currentStory,
         lookupHintSeen: state.lookupHintSeen,
+        textScale: state.textScale,
       }),
     }
   )

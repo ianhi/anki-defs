@@ -9,6 +9,7 @@ vi.mock('@/hooks/useSessionCards', () => ({
 import { tokenizePassage } from '@/lib/tokenize';
 import { SentenceView } from './SentenceView';
 import { TranslationModeToggle } from './ReaderControls';
+import { useReaderStore } from './readerStore';
 import type { TranslationMode } from './readerStore';
 
 const passage = 'One cat. Two dogs.';
@@ -153,5 +154,29 @@ describe('Parallel mode swipe (phone)', () => {
     fireEvent.click(token);
     expect(onTokenTap).toHaveBeenCalledTimes(1);
     expect(visibleSide(container)).toBe('translation');
+  });
+});
+
+describe('Pinch to resize the reading text', () => {
+  const touches = (d: number) => [
+    { clientX: 100, clientY: 100 },
+    { clientX: 100 + d, clientY: 100 },
+  ];
+
+  it('two fingers spreading enlarge the text and the size is remembered; one finger is not a pinch', () => {
+    useReaderStore.getState().setTextScale(1);
+    const { container } = renderView('inline');
+    const root = container.firstElementChild as HTMLElement;
+    fireEvent.touchStart(root, { touches: touches(100) });
+    fireEvent.touchMove(root, { touches: touches(150) });
+    expect(root.style.fontSize).toBe('1.5rem');
+    fireEvent.touchEnd(root, { touches: [] });
+    expect(useReaderStore.getState().textScale).toBe(1.5);
+
+    fireEvent.touchStart(root, { touches: touches(100).slice(0, 1) });
+    fireEvent.touchMove(root, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(root, { touches: [] });
+    expect(useReaderStore.getState().textScale).toBe(1.5);
+    useReaderStore.getState().setTextScale(1);
   });
 });

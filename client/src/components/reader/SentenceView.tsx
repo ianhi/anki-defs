@@ -11,7 +11,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSessionCards } from '@/hooks/useSessionCards';
 import type { TokenizeResult } from '@/lib/tokenize';
-import type { TranslationMode } from './readerStore';
+import { useReaderStore, type TranslationMode } from './readerStore';
 
 type ParallelSide = 'source' | 'translation';
 
@@ -91,36 +91,69 @@ export function SentenceView({
   unknownSurfaceSet,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
-  const hold = useHoldToReveal();
   const addedWords = useMemo(
     () => sessionCards.getWordsByLemma(),
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   if (tokenized.sentences.length === 0) return null;
-  if (translationMode === 'parallel') {
-    return (
-      <ParallelView
-        passage={passage}
-        sentences={tokenized.sentences}
-        activeTokenStart={activeTokenStart}
-        addedWords={addedWords}
-        onTokenTap={onTokenTap}
-        translations={translations}
-        isTranslating={isTranslating}
-        unknownSurfaceSet={unknownSurfaceSet}
-      />
-    );
-  }
+  return (
+    <PinchTextSize>
+      {translationMode === 'parallel' ? (
+        <ParallelView
+          passage={passage}
+          sentences={tokenized.sentences}
+          activeTokenStart={activeTokenStart}
+          addedWords={addedWords}
+          onTokenTap={onTokenTap}
+          translations={translations}
+          isTranslating={isTranslating}
+          unknownSurfaceSet={unknownSurfaceSet}
+        />
+      ) : (
+        <SentenceList
+          passage={passage}
+          sentences={tokenized.sentences}
+          activeTokenStart={activeTokenStart}
+          addedWords={addedWords}
+          onTokenTap={onTokenTap}
+          translations={translations}
+          isTranslating={isTranslating}
+          unknownSurfaceSet={unknownSurfaceSet}
+          concealed={translationMode === 'hidden'}
+          showTranslation={translationMode !== 'off'}
+        />
+      )}
+    </PinchTextSize>
+  );
+}
 
-  const concealed = translationMode === 'hidden';
+interface SentenceListProps extends ParallelViewProps {
+  concealed: boolean;
+  showTranslation: boolean;
+}
+
+/** Off, Below and Hold: each sentence with its English (if any) under it. */
+function SentenceList({
+  passage,
+  sentences,
+  activeTokenStart,
+  addedWords,
+  onTokenTap,
+  translations,
+  isTranslating,
+  unknownSurfaceSet,
+  concealed,
+  showTranslation,
+}: SentenceListProps) {
+  const hold = useHoldToReveal();
   return (
     <div
       className={cn('space-y-3', concealed && 'select-none')}
       style={concealed ? { WebkitTouchCallout: 'none' } : undefined}
       {...(concealed ? hold.handlers : {})}
     >
-      {tokenized.sentences.map((sentence, idx) => (
+      {sentences.map((sentence, idx) => (
         <div key={sentence.start} className="space-y-1">
           <SentenceProse
             passage={passage}
@@ -130,13 +163,13 @@ export function SentenceView({
             onTokenTap={onTokenTap}
             unknownSurfaceSet={unknownSurfaceSet}
           />
-          {(translationMode === 'inline' || translationMode === 'hidden') && (
+          {showTranslation && (
             <TranslationCell
               text={translations?.[idx]}
               isTranslating={isTranslating}
               concealed={concealed}
               revealed={hold.revealed}
-              className="text-sm italic text-muted-foreground leading-relaxed pl-3 border-l-2 border-border"
+              className="text-[0.875em] italic text-muted-foreground leading-relaxed pl-3 border-l-2 border-border"
             />
           )}
         </div>
@@ -176,7 +209,7 @@ function ParallelView({
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
     gestureRef.current =
-      t && !window.matchMedia?.(MD_UP).matches
+      t && e.touches.length === 1 && !window.matchMedia?.(MD_UP).matches
         ? { x: t.clientX, y: t.clientY, time: e.timeStamp, axis: null }
         : null;
   };
@@ -187,6 +220,12 @@ function ParallelView({
     const g = gestureRef.current;
     const t = e.touches[0];
     if (!g || !t) return;
+    if (e.touches.length > 1) {
+      // A second finger: this is a pinch (text size), not a swipe.
+      gestureRef.current = null;
+      setDragPx(null);
+      return;
+    }
     const dx = t.clientX - g.x;
     const dy = t.clientY - g.y;
     if (g.axis === null) {
@@ -261,7 +300,7 @@ function ParallelView({
                 <TranslationCell
                   text={translations?.[idx]}
                   isTranslating={isTranslating}
-                  className="text-lg leading-relaxed text-foreground md:text-base md:text-muted-foreground"
+                  className="text-[1.125em] leading-relaxed text-foreground md:text-[1em] md:text-muted-foreground"
                 />
               </div>
             </Fragment>
@@ -327,7 +366,7 @@ function SentenceProse({
     nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, sentence.end)}</span>);
   }
   return (
-    <div className="whitespace-pre-wrap break-words text-lg leading-relaxed text-foreground">
+    <div className="whitespace-pre-wrap break-words text-[1.125em] leading-relaxed text-foreground">
       {nodes}
     </div>
   );
@@ -343,6 +382,59 @@ interface TranslationCellProps {
 }
 
 const isHoldKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
+
+const MIN_TEXT_SCALE = 0.75;
+const MAX_TEXT_SCALE = 2.5;
+
+const touchDistance = (touches: TouchEvent['touches']) => {
+  const a = touches[0];
+  const b = touches[1];
+  return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+};
+
+/**
+ * Reading text size, pinched with two fingers on touch screens and remembered
+ * (`readerStore.textScale`). Every size inside is in `em`, so the passage and its English
+ * scale together. `touch-pan-y` turns off the browser's own pinch zoom here (the page would
+ * zoom, not the text), while one-finger scrolling stays native.
+ */
+function PinchTextSize({ children }: { children: ReactNode }) {
+  const textScale = useReaderStore((s) => s.textScale);
+  const setTextScale = useReaderStore((s) => s.setTextScale);
+  const [liveScale, setLiveScale] = useState<number | null>(null);
+  const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
+  const scale = liveScale ?? textScale;
+
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 2) return;
+    pinchRef.current = { distance: touchDistance(e.touches), scale: textScale };
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    const pinch = pinchRef.current;
+    if (!pinch || e.touches.length !== 2 || pinch.distance === 0) return;
+    const next = (pinch.scale * touchDistance(e.touches)) / pinch.distance;
+    setLiveScale(Math.min(MAX_TEXT_SCALE, Math.max(MIN_TEXT_SCALE, next)));
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    if (!pinchRef.current || e.touches.length >= 2) return;
+    pinchRef.current = null;
+    if (liveScale !== null) setTextScale(liveScale);
+    setLiveScale(null);
+  };
+
+  return (
+    <div
+      className="touch-pan-y"
+      style={{ fontSize: `${scale}rem` }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+    >
+      {children}
+    </div>
+  );
+}
 
 const HOLD_DELAY_MS = 200;
 const HOLD_SLOP_PX = 10;
