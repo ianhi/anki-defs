@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
@@ -96,6 +96,9 @@ export function Reader() {
     if (!isReading) lookupRef.current.reset();
   }, [isReading]);
 
+  // The lookup the phone sheet was swiped down on; tapping another word opens it again.
+  const [minimizedAt, setMinimizedAt] = useState<number | null | undefined>(undefined);
+
   // Share of running words known (repeats count), not of unique forms.
   const knownShare = useMemo(
     () =>
@@ -137,7 +140,9 @@ export function Reader() {
     );
   }
 
-  const isPanelExpanded = lookup.lookup !== null;
+  const openToken = lookup.lookup?.tokenStart ?? null;
+  const panelMinimized = minimizedAt !== undefined && minimizedAt === openToken;
+  const isPanelExpanded = lookup.lookup !== null && !panelMinimized;
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden relative">
@@ -145,7 +150,13 @@ export function Reader() {
         className={cn(
           'flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6',
           'md:pb-6 md:pr-[360px]',
-          isPanelExpanded ? 'pb-[52vh]' : lookup.history.length > 0 ? 'pb-14' : 'pb-6'
+          isPanelExpanded
+            ? 'pb-[52vh]'
+            : panelMinimized
+              ? 'pb-16'
+              : lookup.history.length > 0
+                ? 'pb-14'
+                : 'pb-6'
         )}
       >
         <div
@@ -221,6 +232,9 @@ export function Reader() {
         history={lookup.history}
         tokenWordFor={lookup.tokenWordFor}
         isExpanded={isPanelExpanded}
+        minimized={panelMinimized}
+        onMinimize={() => setMinimizedAt(openToken)}
+        onRestore={() => setMinimizedAt(undefined)}
         leftHanded={leftHanded}
         onClose={lookup.close}
         onHistoryTap={lookup.handleTokenTap}
