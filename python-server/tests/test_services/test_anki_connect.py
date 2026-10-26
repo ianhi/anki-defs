@@ -16,9 +16,9 @@ from anki_defs.services import anki_connect, language_resolver
 
 @pytest.fixture(autouse=True)
 def _reset_caches():
-    anki_connect.reset_ensured_models_cache()
+    anki_connect.engine.reset_ensured_models_cache()
     yield
-    anki_connect.reset_ensured_models_cache()
+    anki_connect.engine.reset_ensured_models_cache()
 
 
 class FakeAnki:
@@ -67,7 +67,8 @@ class TestEnsureLanguageModels:
     """Decisions are tested in test_note_type_sync; this checks the AnkiConnect mapping."""
 
     def test_creates_missing_models(self, patched):
-        result = anki_connect.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
+        engine = anki_connect.engine
+        result = engine.ensure_language_models(BN_LANG, "anki-defs", "bn-IN", ["vocab"])
         assert result["vocab"] == "anki-defs-bn-IN"
         create_calls = [c for c in patched.calls if c[0] == "createModel"]
         assert len(create_calls) == 1
@@ -100,7 +101,7 @@ class TestCreateCardVocab:
                 },
             },
         )
-        note_id, model_name = anki_connect.create_card(
+        note_id, model_name = anki_connect.engine.create_card(
             deck="Bangla",
             card_type="vocab",
             word="বাজার",
@@ -135,7 +136,7 @@ class TestCreateCardCloze:
             "get_settings",
             lambda: {"noteTypePrefix": "anki-defs"},
         )
-        anki_connect.create_card(
+        anki_connect.engine.create_card(
             deck="Bangla",
             card_type="cloze",
             word="বাজার",
@@ -166,11 +167,14 @@ class TestKnownWords:
                 queries.append(params["query"])
                 return [3, 4] if "rated:7" in params["query"] else [1, 2, 3, 4, 5]
             if action == "notesInfo":
-                return [notes[n] for n in params["notes"]]
+                return [
+                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]}
+                    for n in params["notes"]
+                ]
             raise AssertionError(action)
 
         with patch.object(anki_connect, "_invoke", side_effect=invoke):
-            words = anki_connect.known_words("Spanish::Verbs")
+            words = anki_connect.engine.known_words("Spanish::Verbs")
 
         assert words.headwords == ["casa", "perro", "gato"]
         assert all("-is:new" in q for q in queries)

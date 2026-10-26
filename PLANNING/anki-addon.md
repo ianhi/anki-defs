@@ -200,9 +200,9 @@ self.timer.timeout.connect(self.server.advance)
 self.timer.start(POLL_INTERVAL_MS)  # AnkiConnect uses 25ms
 ```
 
-**Card creation**: `anki_service.create_card` runs on the Bottle thread, so TTS synthesis
-(network, paid) never blocks Qt. Collection access (`ensure_language_models`,
-`_store_media`, `create_note`) is each its own `@main_thread` hop.
+**Card creation**: `AnkiEngine.create_card` (shared with the standalone server) runs on the
+Bottle thread, so TTS synthesis (network, paid) never blocks Qt. Collection access goes
+through `anki_service._Transport`, whose every method is its own `@main_thread` hop.
 
 ### Why Not Threaded Flask/Bottle?
 
@@ -372,21 +372,8 @@ def delete_note(note_id):
 
 ### Duplicate Detection (searchWord equivalent)
 
-```python
-def search_word(word, deck_name):
-    """Search for a word in specific fields within a deck."""
-    escaped_deck = deck_name.replace('"', '\\"')
-    escaped_word = word.replace('"', '\\"')
-
-    word_fields = ['Bangla', 'Front', 'Word']
-    field_queries = ' OR '.join(f'{f}:"{escaped_word}"' for f in word_fields)
-    query = f'deck:"{escaped_deck}" ({field_queries})'
-
-    note_ids = mw.col.find_notes(query)
-    if not note_ids:
-        return None
-    return get_note(note_ids[0])
-```
+Implemented once in `AnkiEngine.search_word` over `headwords.word_search_query` (whole root
+deck; `Word`, `Front` and `<root deck>` fields), shared with the standalone server.
 
 ### GET /api/anki/status -- Connection Status
 
@@ -420,7 +407,7 @@ anki-defs/                          # Add-on root (folder name = add-on ID)
 |
 |-- services/
 |   |-- __init__.py
-|   |-- anki_service.py             # Anki collection I/O over mw.col; note-type logic is shared (_services/note_type_sync.py)
+|   |-- anki_service.py             # AnkiTransport over mw.col (I/O only); all logic is _services/anki_engine.py
 |   |-- ai_service.py               # AI provider abstraction
 |   |-- claude_provider.py          # Claude API (urllib.request)
 |   |-- gemini_provider.py          # Gemini API (urllib.request)

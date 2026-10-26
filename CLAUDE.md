@@ -163,12 +163,18 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
 **Python server** (`python-server/anki_defs/`):
 
 - `services/gateway.py` — the only path to a paid provider (see Cost Safety).
+- `services/anki_engine.py` — `AnkiEngine`, the ONE implementation of `AnkiBackend`. Both
+  servers run it over a thin `AnkiTransport` (`anki_connect._Transport` over AnkiConnect,
+  `anki_service._Transport` over `mw.col`, each method `@main_thread`). Transports only read and
+  write; every decision (duplicate-check query, known words, delete guard, card building, word
+  cache) is in the engine. `tests/test_services/test_engine_transports.py` fails if a transport
+  grows a public function, an extra method or Anki search syntax. Never add logic to a transport.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
   add-on does not ship it and fails to import (guarded by
   `anki-addon/tests/test_app_builds.py`). The anki routes also take a `word_cache:
-WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_service.word_cache`).
-  `AnkiBackend.known_words(deck)` lists studied headwords (`-is:new`), free.
+WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists studied
+  headwords (`-is:new`), free.
 - `services/_utils.py` — `UsageAccumulator` sums usage across several calls (never overwrite
   one call's usage with another's); `price_tokens()`.
 - `routes/common.py` — health/platform routes and the breaker-trip → 429 plugin; both
@@ -184,8 +190,8 @@ WordCacheBackend`; each engine owns one (`anki_connect.word_cache`, `anki_servic
   `languages.py` stays settings-free).
 - `services/note_type_sync.py` — note-type create/migrate/template-check logic shared by both
   Anki engines through a small `NoteTypeStore` adapter.
-- `services/headwords.py` — the one headword-field heuristic and deck-scope / known-query
-  builders, plus `tokenize`/`sentence_forms`/`known_vocabulary` (words known from studied
+- `services/headwords.py` — the one headword-field heuristic (`headword_fields`) and deck-scope /
+  known-query / duplicate-check (`word_search_query`, whole root deck) builders, plus `tokenize`/`sentence_forms`/`known_vocabulary` (words known from studied
   sentences: in 2+ notes, free). Never re-copy it into an engine. Sentence forms are known but
   never fed to the paid deck lemma index (headwords only).
 - `services/known_check.py` — the one definition of "known": studied set + language

@@ -5,7 +5,6 @@ import types
 
 import aqt
 import pytest
-from anki.errors import NotFoundError
 from anki_defs._services import ai
 from anki_defs.handlers import register_routes
 from anki_defs.server.app import app
@@ -21,10 +20,8 @@ def client():
 
 
 def test_missing_note_is_404_with_exact_body(client, monkeypatch):
-    def get_note(note_id):
-        raise NotFoundError("no such note")
-
-    monkeypatch.setattr(aqt.mw, "col", types.SimpleNamespace(get_note=get_note))
+    no_rows = types.SimpleNamespace(all=lambda sql: [])
+    monkeypatch.setattr(aqt.mw, "col", types.SimpleNamespace(db=no_rows))
 
     resp = client.get("/api/anki/notes/123", headers=HEADERS, expect_errors=True)
 
@@ -46,9 +43,9 @@ class FakeCol:
     def __init__(self):
         self.queries = []
         self.models = types.SimpleNamespace(
-            get=lambda mid: {"flds": [{"name": "Word"}, {"name": "English"}]}
+            get=lambda mid: {"name": "Vocab", "flds": [{"name": "Word"}, {"name": "English"}]}
             if mid == 1
-            else {"flds": [{"name": "Front"}]}
+            else {"name": "Basic", "flds": [{"name": "Front"}]}
         )
         self.db = types.SimpleNamespace(all=self._all)
 
@@ -60,7 +57,7 @@ class FakeCol:
 
     def _all(self, sql):
         ids = [int(i) for i in sql.split("(")[1].rstrip(")").split(",")]
-        return [(i, *self.NOTES[i]) for i in sorted(ids)]
+        return [(i, mid, " studied ", flds) for i in sorted(ids) for mid, flds in [self.NOTES[i]]]
 
 
 def test_known_words_are_deduped_headwords_recent_first(monkeypatch):
@@ -69,7 +66,7 @@ def test_known_words_are_deduped_headwords_recent_first(monkeypatch):
     col = FakeCol()
     monkeypatch.setattr(aqt.mw, "col", col)
 
-    assert anki_service.known_words("Spanish").headwords == ["casa", "gato", "Perro"]
+    assert anki_service.engine.known_words("Spanish").headwords == ["casa", "gato", "Perro"]
     assert all("-is:new" in q for q in col.queries)
     assert "rated:7" in col.queries[0]
 

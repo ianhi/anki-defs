@@ -83,7 +83,7 @@ def test_lemma_is_paid_for_once_then_read_from_the_cache(monkeypatch: pytest.Mon
 class TestComprehensibilityRoute:
     @pytest.fixture
     def client(self, monkeypatch: pytest.MonkeyPatch) -> TestApp:
-        cache = anki_connect.word_cache
+        cache = anki_connect.engine.word_cache
         monkeypatch.setattr(cache, "refresh_for", lambda *a, **k: None)
         # The deck holds চা and ভিড় but only চা (+ বাজার) was ever studied.
         monkeypatch.setattr(cache, "cached_words", lambda deck: {"বাজার", "চা", "ভিড়"})

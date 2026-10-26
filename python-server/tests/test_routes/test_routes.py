@@ -178,9 +178,9 @@ class TestComprehensibility:
     def test_cache_hits_skip_ai(self, client, monkeypatch):
         from anki_defs.services import ai, anki_connect
 
-        monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
+        monkeypatch.setattr(anki_connect.engine.word_cache, "refresh_for", lambda *a, **k: None)
         monkeypatch.setattr(
-            anki_connect.word_cache,
+            anki_connect.engine.word_cache,
             "studied_words",
             lambda deck, force=False: frozenset({"বাজার", "যাওয়া"}),
         )
@@ -210,10 +210,12 @@ class TestComprehensibility:
     def test_lemmatizes_misses_then_rechecks_cache(self, client, monkeypatch):
         from anki_defs.services import ai, anki_connect
 
-        monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
-        monkeypatch.setattr(anki_connect.word_cache, "cached_words", lambda deck: set())
+        monkeypatch.setattr(anki_connect.engine.word_cache, "refresh_for", lambda *a, **k: None)
+        monkeypatch.setattr(anki_connect.engine.word_cache, "cached_words", lambda deck: set())
         monkeypatch.setattr(
-            anki_connect.word_cache, "studied_words", lambda deck, force=False: frozenset({"বাজার"})
+            anki_connect.engine.word_cache,
+            "studied_words",
+            lambda deck, force=False: frozenset({"বাজার"}),
         )
 
         def fake_json(system, user, **_kw):

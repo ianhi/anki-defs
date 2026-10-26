@@ -73,3 +73,13 @@ def test_known_vocabulary_excludes_headwords_from_forms(monkeypatch: pytest.Monk
 
     assert known.headwords == ["বই", "চারখানা বই", "তার", "কলম"]
     assert known.forms == []  # বই, তার are headwords already
+
+
+def test_word_search_query_spans_the_root_deck_and_every_headword_field() -> None:
+    # The duplicate check from Bangla::Immersion must find a word studied in a sibling deck
+    # (Bangla::Vocab) or a child (Bangla::Immersion::book), stored in a field named "Bangla".
+    query = headwords.word_search_query('ঝো"লা', "Bangla::Immersion")
+    assert query.startswith('("deck:Bangla" OR "deck:Bangla::*") (')
+    assert '"Word:ঝো\\"লা"' in query
+    assert '"Front:ঝো\\"লা"' in query
+    assert '"Bangla:ঝো\\"লা"' in query

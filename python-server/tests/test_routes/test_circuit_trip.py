@@ -53,15 +53,16 @@ def tripped_client(monkeypatch: pytest.MonkeyPatch) -> TestApp:
 
     monkeypatch.setattr(ai_circuit, "record_and_check", _trip)
     # Comprehensibility reads the Anki word cache over HTTP; keep it offline.
-    monkeypatch.setattr(anki_connect.word_cache, "refresh_for", lambda *a, **k: None)
-    monkeypatch.setattr(anki_connect.word_cache, "cached_words", lambda *a, **k: set())
-    monkeypatch.setattr(anki_connect.word_cache, "studied_words", lambda *a, **k: frozenset())
-    monkeypatch.setattr(anki_connect.word_cache, "is_index_degraded", lambda *a, **k: False)
-    monkeypatch.setattr(anki_connect, "check_migrations_for_deck", lambda *a, **k: [])
+    cache = anki_connect.engine.word_cache
+    monkeypatch.setattr(cache, "refresh_for", lambda *a, **k: None)
+    monkeypatch.setattr(cache, "cached_words", lambda *a, **k: set())
+    monkeypatch.setattr(cache, "studied_words", lambda *a, **k: frozenset())
+    monkeypatch.setattr(cache, "is_index_degraded", lambda *a, **k: False)
+    monkeypatch.setattr(anki_connect.engine, "check_migrations_for_deck", lambda *a, **k: [])
 
     app = Bottle()
     common.register(app, "web")
-    anki.register(app, anki_connect, anki_connect.word_cache)
+    anki.register(app, anki_connect.engine, anki_connect.engine.word_cache)
     for module in (chat, pdf, photo):
         module.register(app, _NoAnki())
     translate.register(app)

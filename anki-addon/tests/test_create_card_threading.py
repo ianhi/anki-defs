@@ -39,27 +39,29 @@ def events(monkeypatch):
     monkeypatch.setattr(tts, "synthesize_cached", fake_synth)
 
     media = types.SimpleNamespace(write_data=lambda name, data: note("write_media"))
-    monkeypatch.setattr(anki_service, "_col", lambda: types.SimpleNamespace(media=media))
+    models = types.SimpleNamespace(all_names_and_ids=lambda: (note("model_names"), [])[1])
+    col = types.SimpleNamespace(media=media, models=models)
+    monkeypatch.setattr(anki_service, "_col", lambda: col)
 
-    def fake_ensure(*args, **kwargs):
-        note("ensure_models")
+    def fake_ensure(store, *args, **kwargs):
+        store.model_names()  # the engine reaches the collection only through the transport
         return {"vocab": "model"}
 
     monkeypatch.setattr(note_type_sync, "ensure_language_models", fake_ensure)
     monkeypatch.setattr(
-        anki_service,
-        "create_note",
-        bridge.main_thread(lambda *a, **k: (note("create_note"), 42)[1]),
+        anki_service._Transport,
+        "add_note",
+        bridge.main_thread(lambda *a, **k: (note("add_note"), 42)[1]),
     )
     return log
 
 
 def test_tts_runs_off_main_and_collection_work_on_main(events):
-    note_id, model = anki_service.create_card("Deck", "vocab", "hola", "def", "", "ejemplo", "tr")
+    note_id, model = anki_service.engine.create_card("Deck", "vocab", "hola", "def", "", "ejemplo", "tr")
 
     assert (note_id, model) == (42, "model")
     on_main = {name for name, main in events if main}
     off_main = {name for name, main in events if not main}
     assert off_main == {"synthesize"}
-    assert {"ensure_models", "write_media", "create_note"} <= on_main
+    assert {"model_names", "write_media", "add_note"} <= on_main
     assert "synthesize" not in on_main

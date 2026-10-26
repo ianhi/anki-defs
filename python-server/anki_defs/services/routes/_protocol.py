@@ -1,8 +1,8 @@
 """Protocol defining the Anki backend interface used by route modules.
 
-Both ``anki_connect`` (python-server) and ``anki_service`` (anki-addon)
-implement this interface.  Routes accept an ``AnkiBackend`` parameter
-instead of ``Any`` so that pyright can verify call signatures.
+``anki_engine.AnkiEngine`` is the one implementation (both servers run it, each over its own
+transport); tests pass small fakes. Routes accept an ``AnkiBackend`` parameter instead of
+``Any`` so that pyright can verify call signatures.
 """
 
 from __future__ import annotations

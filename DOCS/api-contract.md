@@ -18,10 +18,12 @@ uv run --project python-server python scripts/export-api-contract.py --check  # 
 (`tests/test_routes/test_api_contract.py`). Dev-only routes (`/api/photo/examples*`) are
 included. The python-server serves every route; the Anki add-on registers every route
 module (see `anki-addon/handlers/__init__.py`), including `POST /api/anki/comprehensibility`:
-each backend gives `anki.register(app, anki, word_cache)` its own `word_cache.WordCache` (python-server over
-AnkiConnect, the add-on over `anki_service.fetch_deck_notes` on the main thread). Passing none would make
-that route answer 501. The add-on's cache is refreshed only by the comprehensibility route (it has no
-status-poll refresh); the paid lemma-index build keeps all its gates.
+both backends run `anki_engine.AnkiEngine` and pass `anki.register(app, engine, engine.word_cache)`
+(the engine's `word_cache.WordCache`, over AnkiConnect or `mw.col`). Passing none would make that route
+answer 501. In both, the status poll does the free word-cache refresh and only the comprehensibility
+route may start the paid lemma-index build, which keeps all its gates. The duplicate check
+(`alreadyExists`) searches the whole top-level deck of the target deck, in the `Word`, `Front` and
+`<root deck name>` fields (`headwords.word_search_query`).
 A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ## Endpoints

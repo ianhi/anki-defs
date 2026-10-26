@@ -120,16 +120,16 @@ def error_500(err: Exception) -> str:
 # --- Mount route modules ---
 
 common.register(app, "web")  # health/platform + AICircuitTripped -> 429
-anki.register(app, anki_connect, anki_connect.word_cache)
+anki.register(app, anki_connect.engine, anki_connect.engine.word_cache)
 auth.register(app)
-chat.register(app, anki_connect)
-pdf.register(app, anki_connect)
-photo.register(app, anki_connect)
+chat.register(app, anki_connect.engine)
+pdf.register(app, anki_connect.engine)
+photo.register(app, anki_connect.engine)
 prompts.register(app)
 session.register(app)
 translate.register(app)
 settings.register(app)
-story.register(app, anki_connect)
+story.register(app, anki_connect.engine)
 usage.register(app)
 
 # --- Static file serving (production) ---

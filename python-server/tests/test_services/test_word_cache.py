@@ -59,7 +59,7 @@ class TestWordCacheRefreshStamp:
     def test_failed_refresh_does_not_stamp_the_ttl(self, monkeypatch):
         import httpx
 
-        anki_connect.word_cache._last_refresh_per_deck.pop("StampDeck", None)
+        anki_connect.engine.word_cache._last_refresh_per_deck.pop("StampDeck", None)
         calls = {"n": 0}
 
         def flaky_invoke(action: str, **params: Any) -> Any:
@@ -71,12 +71,12 @@ class TestWordCacheRefreshStamp:
         monkeypatch.setattr(anki_connect, "_invoke", flaky_invoke)
         monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
 
-        anki_connect.word_cache.refresh_for("StampDeck")  # fails, swallowed
-        assert "StampDeck" not in anki_connect.word_cache._last_refresh_per_deck
+        anki_connect.engine.word_cache.refresh_for("StampDeck")  # fails, swallowed
+        assert "StampDeck" not in anki_connect.engine.word_cache._last_refresh_per_deck
 
-        anki_connect.word_cache.refresh_for("StampDeck")  # next request retries, once
+        anki_connect.engine.word_cache.refresh_for("StampDeck")  # next request retries, once
         assert calls["n"] == 2
-        assert anki_connect.word_cache._last_refresh_per_deck["StampDeck"] > 0
+        assert anki_connect.engine.word_cache._last_refresh_per_deck["StampDeck"] > 0
 
 
 def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monkeypatch):
@@ -84,8 +84,8 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
 
     lemma_index._index.clear()
     lemma_index._failed_at.clear()
-    anki_connect.word_cache._last_refresh_per_deck.clear()
-    anki_connect.word_cache._index_attempted.clear()
+    anki_connect.engine.word_cache._last_refresh_per_deck.clear()
+    anki_connect.engine.word_cache._index_attempted.clear()
     monkeypatch.setattr(lemma_index, "add_lemmas_to_db_cache", lambda *a, **k: None)
     monkeypatch.setattr(
         word_cache,
@@ -106,14 +106,16 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
         if action == "findNotes":
             return [1]
         if action == "notesInfo":
-            return [{"fields": {"Word": {"value": "বাজারে"}}}]
+            word = {"Word": {"value": "বাজারে"}}
+            return [{"noteId": 1, "modelName": "M", "tags": [], "fields": word}]
         return 6
 
     with patch.object(anki_connect, "_invoke", side_effect=invoke):
         for _ in range(3):
-            assert anki_connect.test_connection() is True
+            assert anki_connect.engine.get_status()["connected"] is True
         assert ai_calls == []  # the 10 s status poll is free
-        anki_connect.word_cache.refresh_for("Bangla")  # TTL-fresh, yet the index still builds
+        # TTL-fresh, yet the index still builds
+        anki_connect.engine.word_cache.refresh_for("Bangla")
     assert ai_calls == [1]
 
 

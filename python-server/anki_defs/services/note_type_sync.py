@@ -1,11 +1,9 @@
 """Engine-independent note-type logic shared by both Anki engines.
 
-``anki_connect`` (HTTP to AnkiConnect) and the add-on's ``anki_service`` (direct
-``mw.col``) differ only in how they read and write note types. The decisions live
-here -- which note types exist, which fields are missing, which templates are stale,
-what a card's fields are -- parameterised by a small ``NoteTypeStore`` adapter that
-each engine implements. This module does no I/O of its own, so the add-on must call
-it from inside its ``@main_thread`` functions.
+``anki_engine.AnkiEngine`` calls this with the engine's transport as the
+``NoteTypeStore``. The decisions live here -- which note types exist, which fields are
+missing, which templates are stale, what a card's fields are; the store only reads and
+writes. This module does no I/O of its own.
 
 Migration rule: ``ensure_language_models`` only ever *adds missing fields* to an
 existing note type. Templates and CSS are rewritten only by ``update_model_templates``,
