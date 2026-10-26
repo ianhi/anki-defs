@@ -2,6 +2,37 @@
 
 ## High Priority
 
+### Handoff 2026-10-25/26 (usage notes) — start here
+
+Shipped and committed (`0a04453`..`dab677f`): one `AnkiEngine`/app/`SettingsService` for both
+servers (`test_thin_adapters.py` enforces it); duplicate check across the whole root deck and
+the `<root deck>` field; phone header spend (Ian confirmed he sees it); comprehensibility in
+chunks (≤750 new words per check); dead `/api/chat/lemmatize-batch` removed.
+
+Open, in order:
+
+1. **Phone reading controls** — "Hold" translation mode + swipe in parallel mode. Designed in
+   detail, nothing applied (Ian tried swiping: not built yet). See
+   [reader-sources-and-books.md](reader-sources-and-books.md) §1.
+2. **Verify in real Anki** (needs Ian): `scripts/install-dev.sh` from the repo root (rebuilds
+   `anki-addon/web/`, which is stale), restart Anki, then in the Reader tap আর
+   (`Bangla::beginners bangla::Vocab`) and ঝোলা (`Bangla::Immersion::shera-satyjit`) with deck
+   `Bangla::Immersion`: both must show "already in Anki". Also run a >150-word passage through
+   "Highlight unknown".
+3. **Keyring secrets**: the keyring works in Ian's session (SecretService, probe `True`,
+   checked 2026-10-26), but `~/.config/anki-defs/settings.json` still holds the API token and
+   the KurdishTTS key in plain text (saved via the consented fallback while the keyring was
+   unavailable; a stale `"_keyringAvailable": false` is in the file). With the keyring
+   available, `SettingsService` strips those fields from the store, so they may no longer be
+   read. Check whether the keyring has them; if not, move them in and delete the plain-text
+   copies (ask Ian first; never print the values). Check the add-on log for
+   `Keyring backend:` too.
+4. **Add-on `_services/` per-file symlinks** are themselves a manual-sync point: a new shared
+   module needs `install-dev.sh` (or a test run, whose conftest re-links) before the installed
+   add-on can import it. Consider one directory symlink, which needs `settings.py` to stop being
+   swapped per platform (e.g. the store registered at startup).
+5. **Books**, then **link/PDF import** — decided, see the plan §2–3.
+
 ### Finish the architecture overhaul smoke test
 
 - The overhaul (phases 0–4) is merged to `main` as of 2026-10-15, not yet pushed
@@ -24,7 +55,7 @@
 
 ### Test and polish Anki add-on
 
-- Both backends use Bottle (WSGI). Verified inside real Anki on 2026-10-15:
+- Both backends run the same app, Anki engine and settings service (2026-10-25). Verified inside real Anki on 2026-10-15 (before that unification):
   definitions, TTS, hot reload.
 - Not recorded as verified yet: search, deletion, settings/keyring, and a
   cloze card end-to-end (run `install-dev.sh` as ian, restart Anki, test).
