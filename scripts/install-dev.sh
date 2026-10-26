@@ -3,16 +3,16 @@
 #
 # Steps:
 #   1. Build the React frontend
-#   2. Copy client/dist/* into anki-addon/web/
+#   2. Link anki-addon/web -> client/dist (so a client rebuild is live in Anki)
 #   3. Copy shared services from python-server into anki-addon/_services/
 #   4. Install httpx, keyring, bottle into anki-addon/_vendor/ for Anki's Python
 #   5. Symlink anki-addon/ into ~/.local/share/Anki2/addons21/anki_defs
 #
 # After running, restart Anki to load the add-on. Python file edits in
 # anki-addon/ AND python-server/anki_defs/services/ take effect on Anki
-# restart (no reinstall needed) thanks to per-file symlinks in _services/.
-# Frontend changes require re-running this script or manually copying
-# client/dist/ to anki-addon/web/.
+# restart, or with scripts/addon-reload.sh (no reinstall needed), thanks to per-file
+# symlinks in _services/. Frontend: `npm run dev:addon` rebuilds client/dist on every
+# save; anki-addon/web points at it, so a page refresh shows the change.
 #
 # Usage: ./scripts/install-dev.sh
 
@@ -47,9 +47,9 @@ force_rm() {
     sudo rm -rf "$target"
 }
 
-echo "==> Copying frontend build to anki-addon/web/..."
+echo "==> Linking anki-addon/web -> client/dist..."
 force_rm "$ADDON_DIR/web"
-cp -r "$ROOT/client/dist" "$ADDON_DIR/web"
+ln -s ../client/dist "$ADDON_DIR/web"
 
 echo "==> Removing _shared/ (dev install reads directly from shared/)..."
 force_rm "$ADDON_DIR/_shared"
@@ -108,10 +108,9 @@ if [ "$(whoami)" != "$(stat -c '%U' "$ROOT")" ]; then
     echo "==> Fixing ownership of generated files..."
     sudo chown -R "$REPO_OWNER" \
         "$ROOT/client/dist" \
-        "$ADDON_DIR/web" \
         "$ADDON_DIR/_vendor"
     # _services/ is mostly symlinks; chown -h the dir itself
-    sudo chown -h "$REPO_OWNER" "$ADDON_DIR/_services" 2>/dev/null || true
+    sudo chown -h "$REPO_OWNER" "$ADDON_DIR/_services" "$ADDON_DIR/web" 2>/dev/null || true
 fi
 
 # Marker that enables the dev-only POST /api/dev/reload (see anki-addon/dev_reload.py).

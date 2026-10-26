@@ -35,7 +35,9 @@ cd anki-addon
 uv sync --group dev              # Dev tools (ruff, pyright, pytest)
 uv run ruff check . && uv run pytest tests/ -v
 scripts/build-addon.sh           # Package as .ankiaddon
-scripts/install-dev.sh           # Symlink into Anki addons dir
+scripts/install-dev.sh           # Symlink into Anki addons dir (once)
+npm run dev:addon                # Rebuild the client on save; refresh the page in Anki/phone
+scripts/addon-reload.sh          # Hot-reload the add-on's Python inside a running Anki
 
 # Docs site
 cd docs && npm install && npm run dev  # Local dev server

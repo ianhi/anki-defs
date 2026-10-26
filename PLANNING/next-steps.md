@@ -29,11 +29,15 @@ Open, in order:
    and the store copy is kept. Still open: `~/.config/anki-defs/settings.json` holds the
    KurdishTTS key and an older API token (moved or kept by the next python-server start). A
    `.ankiaddon` built on Linux only carries Linux wheels for one Python version.
-4. **Add-on `_services/` per-file symlinks** are themselves a manual-sync point: a new shared
+4. **Add-on frontend reload: done 2026-10-26.** `anki-addon/web` is a link to `client/dist`
+   (`install-dev.sh`); `npm run dev:addon` rebuilds on save, so a page refresh in Anki or on
+   the phone shows client changes with no reinstall. Python: `scripts/addon-reload.sh`.
+   `build-addon.sh` still replaces it with a copy (rerun `install-dev.sh` after packaging).
+5. **Add-on `_services/` per-file symlinks** are themselves a manual-sync point: a new shared
    module needs `install-dev.sh` (or a test run, whose conftest re-links) before the installed
    add-on can import it. Consider one directory symlink, which needs `settings.py` to stop being
    swapped per platform (e.g. the store registered at startup).
-5. **Books**, then **link/PDF import** — decided, see the plan §2–3.
+6. **Books**, then **link/PDF import** — decided, see the plan §2–3.
 
 ### Finish the architecture overhaul smoke test
 

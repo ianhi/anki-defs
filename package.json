@@ -12,6 +12,7 @@
     "dev:server": "cd python-server && ANKI_DEFS_DEV=1 uv run python -m anki_defs",
     "dev:client": "npm run dev --workspace=client",
     "build:client": "npm run build --workspace=client",
+    "dev:addon": "npm run build:watch --workspace=client",
     "start": "cd python-server && uv run python -m anki_defs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
