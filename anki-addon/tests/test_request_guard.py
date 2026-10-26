@@ -6,10 +6,10 @@ when absent.)
 """
 
 import pytest
+from anki_defs._services import api_token
 from anki_defs._services import request_guard as guard  # noqa: E402
+from anki_defs.server.app import create_app
 from webtest import TestApp
-
-from server import app as app_mod  # noqa: E402
 
 TOKEN = "addon-token"
 
@@ -20,17 +20,16 @@ def _configure(monkeypatch):
     monkeypatch.delenv(guard.ALLOWED_HOSTS_ENV, raising=False)
     guard._verdict_cache.clear()
     monkeypatch.setattr(guard, "_resolve", lambda h: ["100.101.1.1"])
-    monkeypatch.setattr(app_mod, "_get_token", lambda: TOKEN)
-    # Route that does not touch Anki.
-    if not any(r.rule == "/api/_guard_probe" for r in app_mod.app.routes):
+    monkeypatch.setattr(api_token, "get_token", lambda: TOKEN)
 
-        @app_mod.app.route("/api/_guard_probe", method=["GET", "POST"])
-        def probe():
-            return "ok"
+
+def _probe_routes(app):
+    """A route that does not touch Anki."""
+    app.route("/api/_guard_probe", method=["GET", "POST"], callback=lambda: "ok")
 
 
 def client(peer="127.0.0.1"):
-    return TestApp(app_mod.app, extra_environ={"REMOTE_ADDR": peer})
+    return TestApp(create_app(_probe_routes), extra_environ={"REMOTE_ADDR": peer})
 
 
 def test_allowed_request_echoes_origin_not_wildcard():

@@ -51,7 +51,7 @@ def _ensure_services_dir(addon: Path) -> None:
         shutil.copyfile(wrapper, copy)
 
 
-# Add the anki-addon dir to sys.path so `server`, `handlers`, `services`
+# Add the anki-addon dir to sys.path so `server`, `services`
 # can be imported as top-level packages in tests.
 addon_dir = os.path.dirname(os.path.dirname(__file__))
 _ensure_services_dir(Path(addon_dir))

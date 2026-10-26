@@ -2,11 +2,9 @@
 
 
 def test_addon_app_builds_with_expected_routes():
-    from anki_defs.handlers import register_routes
-    from anki_defs.server.app import app
+    from anki_defs.server.app import create_app
 
-    register_routes()
-    paths = {r.rule for r in app.routes}
+    paths = {r.rule for r in create_app().routes}
     assert {
         "/api/ai/circuit",
         "/api/auth/token",

@@ -49,8 +49,8 @@ cd docs && npm install && npm run dev  # Local dev server
   `except Exception:`. Use `ValueError`, `OSError`, `json.JSONDecodeError`,
   `sqlite3.Error`, `keyring.errors.KeyringError`, `httpx.HTTPError`, etc.
 - **Absolute imports for cross-package boundaries**: Code in `_services/` (shared layer)
-  uses `from anki_defs.config import ...` (absolute). Code within `handlers/`, `services/`,
-  `server/` uses relative imports (they're within the same package).
+  uses `from anki_defs.config import ...` (absolute). Code within `services/`, `server/`
+  uses relative imports (they're within the same package).
 - **Secrets in keyring**: API keys and tokens are stored via the `keyring` library, never
   in JSON files. The `_SECRET_FIELDS` list in settings modules defines which fields are
   secrets.
@@ -169,6 +169,10 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   write; every decision (duplicate-check query, known words, delete guard, card building, word
   cache) is in the engine. `tests/test_services/test_engine_transports.py` fails if a transport
   grows a public function, an extra method or Anki search syntax. Never add logic to a transport.
+- `services/web_app.py` — `build_app(engine, word_cache, platform, web_dir)`: the ONE Bottle app
+  (request guard + CORS hooks, JSON errors, every route module, SPA last) and
+  `make_threaded_server`. `main.py` and the add-on's `server/app.py` only call it;
+  `tests/test_services/test_one_app.py` fails if a server builds a `Bottle` or adds hooks/routes.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
   add-on does not ship it and fails to import (guarded by

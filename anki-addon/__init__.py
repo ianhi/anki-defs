@@ -37,12 +37,6 @@ class AnkiDefsAddon:
                 run_on_main=lambda fn: mw.taskman.run_on_main(fn),
             )
 
-    def _get_token(self):
-        """Return the current API token (called per-request by auth hook)."""
-        from anki_defs._services import api_token
-
-        return api_token.get_token()
-
     def on_profile_loaded(self):
         """Called when user profile is loaded (collection available)."""
         try:
@@ -69,10 +63,10 @@ class AnkiDefsAddon:
         """
         from anki_defs._services import api_token, log_redaction, secure_files
         from anki_defs._services.request_guard import bind_host
+        from anki_defs._services.web_app import make_threaded_server
         from anki_defs.config import CONFIG_DIR, DB_FILE
 
-        from .handlers import register_routes
-        from .server.app import app, configure_auth
+        from .server.app import create_app
         from .services.settings_service import run_startup_migrations
 
         # Owner-only, except on the dev install where the other dev user reads it.
@@ -90,57 +84,11 @@ class AnkiDefsAddon:
         api_token.ensure_token()
         port = self._port()
 
-        configure_auth(self._get_token)
-        if self._reloader is not None:
-            dev_reload.register_routes(app, self._reloader)
-        register_routes()
-
-        from socketserver import ThreadingMixIn
-        from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
-
-        class QuietHandler(WSGIRequestHandler):
-            def log_request(self, code="-", size="-"):
-                pass
-
-            def handle(self):
-                try:
-                    super().handle()
-                except (ConnectionResetError, BrokenPipeError) as e:
-                    # Client disconnected before we could read/write.
-                    # Normal with mobile browsers — not worth an error dialog.
-                    import logging
-                    logging.getLogger("anki_defs.server").debug(
-                        "Client disconnected: %s", e
-                    )
-
-            def get_stderr(self):
-                # Anki's ErrorHandler lacks flush(), which wsgiref requires.
-                # Wrap it so error dialogs still work without mutating the original.
-                stderr = super().get_stderr()
-                if hasattr(stderr, "flush"):
-                    return stderr
-
-                class _FlushableWrapper:
-                    def write(self, msg):
-                        return stderr.write(msg)
-
-                    def writelines(self, lines):
-                        for line in lines:
-                            stderr.write(line)
-
-                    def flush(self):
-                        pass
-
-                return _FlushableWrapper()
-
-        class ThreadedWSGIServer(ThreadingMixIn, WSGIServer):
-            daemon_threads = True
-
-        self._server = make_server(
-            bind_host(), port, app,
-            server_class=ThreadedWSGIServer,
-            handler_class=QuietHandler,
+        reloader = self._reloader
+        app = create_app(
+            (lambda a: dev_reload.register_routes(a, reloader)) if reloader is not None else None
         )
+        self._server = make_threaded_server(bind_host(), port, app)
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             daemon=True,

@@ -6,8 +6,7 @@ import types
 import aqt
 import pytest
 from anki_defs._services import ai
-from anki_defs.handlers import register_routes
-from anki_defs.server.app import app
+from anki_defs.server.app import create_app
 from webtest import TestApp
 
 HEADERS = {"Host": "localhost:28735"}
@@ -15,8 +14,7 @@ HEADERS = {"Host": "localhost:28735"}
 
 @pytest.fixture
 def client():
-    register_routes()
-    return TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
+    return TestApp(create_app(), extra_environ={"REMOTE_ADDR": "127.0.0.1"})
 
 
 def test_missing_note_is_404_with_exact_body(client, monkeypatch):

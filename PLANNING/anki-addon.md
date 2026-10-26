@@ -393,17 +393,8 @@ anki-defs/                          # Add-on root (folder name = add-on ID)
 |-- config.md                       # Settings documentation
 |
 |-- server/
-|   |-- __init__.py
-|   |-- web.py                      # Non-blocking HTTP server (socket + select)
-|   |-- router.py                   # URL routing and request dispatch
-|
-|-- handlers/
-|   |-- __init__.py
-|   |-- anki_routes.py              # /api/anki/* handlers
-|   |-- chat_routes.py              # /api/chat/* handlers (streaming + non-streaming)
-|   |-- settings_routes.py          # /api/settings handlers
-|   |-- session_routes.py           # /api/session handlers
-|   |-- platform_routes.py          # /api/platform, /api/health
+|   |-- app.py                      # create_app(): the shared _services/web_app.build_app over the add-on engine
+|   |-- bridge.py                   # @main_thread
 |
 |-- services/
 |   |-- __init__.py
