@@ -34,9 +34,9 @@ function UsageBlock({ title, totals }: { title: string; totals: UsageTotals }) {
 }
 
 /**
- * Header spend. The button shows today's cost (AI + TTS, server's local day); lifetime
- * is in the tooltip and the popover. Fixed width so a changing figure never shifts
- * the header.
+ * Header spend. The button shows today's cost (AI + TTS, server's local day; just the
+ * figure on phones, sized to fit); lifetime is in the tooltip and the popover. Fixed
+ * width from `sm` up so a changing figure never shifts the desktop header.
  */
 export function TokenDisplay({
   today,
@@ -50,13 +50,15 @@ export function TokenDisplay({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="relative mr-1 sm:mr-2 hidden sm:block">
+    <div className="relative mr-1 sm:mr-2">
       <button
-        className="block w-[9.5rem] text-right whitespace-nowrap text-xs text-muted-foreground tabular-nums hover:text-foreground transition-colors"
+        className="block px-1 sm:px-0 sm:w-[9.5rem] text-right whitespace-nowrap text-xs text-muted-foreground tabular-nums hover:text-foreground transition-colors"
         onClick={() => setExpanded(!expanded)}
         title={`Lifetime: ${costLabel(lifetime)}`}
+        aria-label={`Today ${costLabel(today)}; lifetime ${costLabel(lifetime)}`}
       >
-        Today {costLabel(today)}
+        <span className="hidden sm:inline">Today </span>
+        {costLabel(today)}
       </button>
       {expanded && (
         <div className="absolute right-0 top-full mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg p-3 text-xs tabular-nums min-w-[220px]">
