@@ -21,6 +21,9 @@ MAX_STORY_TOPIC_CHARS = 200  # POST /api/reader/story topic
 MAX_STORY_TARGET_WORDS = 10  # POST /api/reader/story targetWords (count)
 MAX_STORY_TARGET_WORD_CHARS = 60  # POST /api/reader/story, each target word
 MAX_DECK_NAME_CHARS = 200  # POST /api/reader/story deck
+# POST /api/anki/comprehensibility: unique passage words. Most are free (studied, deck or
+# cached); the paid lookups are bounded separately by lemma_index.lemmatize (chunks, plan).
+MAX_COMPREHENSIBILITY_FORMS = 5_000
 
 
 def too_large(what: str, size: int, limit: int, unit: str = "characters") -> dict[str, str]:

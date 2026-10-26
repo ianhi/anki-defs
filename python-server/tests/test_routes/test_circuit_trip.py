@@ -23,7 +23,6 @@ AI_ROUTES = [
     (STREAM, "/api/pdf/extract", {"primary": {"contentType": "vocab", "text": "a - b"}}),
     (STREAM, "/api/anki/comprehensibility", {"forms": [{"surface": "word"}]}),
     (JSON_ROUTE, "/api/chat/distractors", {"word": "w", "sentence": "s", "definition": "d"}),
-    (JSON_ROUTE, "/api/chat/lemmatize-batch", {"forms": [{"surface": "word"}]}),
     (JSON_ROUTE, "/api/chat/relemmatize", {"word": "word"}),
     (JSON_ROUTE, "/api/photo/cloze-extract", {"transcription": "text"}),
     (JSON_ROUTE, "/api/pdf/scout", {"sections": [{"id": "s1", "heading": "h", "text": "t"}]}),

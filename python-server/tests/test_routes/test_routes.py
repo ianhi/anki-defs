@@ -127,37 +127,6 @@ class TestTranslate:
         assert resp.status_code == 502
 
 
-class TestLemmatizeBatch:
-    def test_falls_back_to_surface_when_ai_drops_a_form(self, client, monkeypatch):
-        from anki_defs.services import ai
-
-        def fake_json(system, user, **_kw):
-            return {
-                "text": '{"lemmas": {"বাজারে": "বাজার"}}',  # missing যাচ্ছি
-                "usage": None,
-            }
-
-        monkeypatch.setattr(ai, "get_json_completion", fake_json)
-        resp = client.post_json(
-            "/api/chat/lemmatize-batch",
-            {
-                "forms": [{"surface": "বাজারে"}, {"surface": "যাচ্ছি"}],
-                "deck": "Bangla",
-            },
-        )
-        assert resp.status_code == 200
-        assert resp.json["lemmas"]["বাজারে"] == "বাজার"
-        assert resp.json["lemmas"]["যাচ্ছি"] == "যাচ্ছি"  # fell back to surface
-
-    def test_rejects_oversized(self, client):
-        resp = client.post_json(
-            "/api/chat/lemmatize-batch",
-            {"forms": [{"surface": str(i)} for i in range(200)], "deck": "Bangla"},
-            expect_errors=True,
-        )
-        assert resp.status_code == 400
-
-
 def _parse_sse_events(body: bytes | str) -> list[dict]:
     """Parse an SSE response body into a list of {type, data} events."""
     import json as _json

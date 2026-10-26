@@ -27,6 +27,7 @@ from typing import Any
 import httpx
 
 from . import ai, ai_circuit, language_resolver
+from ._utils import UsageAccumulator
 from .gateway import AICancelled
 from .headwords import normalize_word
 from .session import (
@@ -38,8 +39,7 @@ from .session import (
 
 log = logging.getLogger(__name__)
 
-# Cap on surfaces per AI call. Mirrors MAX_LEMMA_BATCH_FORMS in
-# shared/types.ts.
+# Surfaces per lemmatize AI call.
 _LEMMATIZE_CHUNK = 150
 
 # Persisted surface→lemma per language code, loaded on first use (not at import: a
@@ -113,6 +113,10 @@ def lemmas_of(code: str, surfaces: Iterable[str]) -> set[str]:
     return {normalize_word(cache[k]) for k in (normalize_word(s) for s in surfaces) if k in cache}
 
 
+class PassageTooLarge(ValueError):
+    """A passage needs more lemmatize calls than one tap may make without confirmation."""
+
+
 def lemmatize(
     forms: list[dict[str, str]],
     language: dict[str, Any] | None,
@@ -121,9 +125,11 @@ def lemmatize(
     """Lemmatize passage forms, paying only for surfaces never lemmatized in this language.
 
     ``forms`` are ``{"surface", "sentence"}`` entries. Returns ``(lemmas, usage)`` mapping
-    every input surface to its dictionary form; ``usage`` is ``None`` when the cache covered
-    everything (no AI call). Misses go to ``ai.lemmatize_batch`` (one call, through the
-    gateway, ``cancel`` passed on) and the result is persisted before returning.
+    every input surface to its dictionary form; ``usage`` (summed) is ``None`` when the cache
+    covered everything (no AI call). Misses go to ``ai.lemmatize_batch`` in chunks of
+    ``_LEMMATIZE_CHUNK`` (several chunks run under one declared work plan; more than
+    ``ai_circuit.CONFIRM_ABOVE_CALLS`` raises :class:`PassageTooLarge` before any call).
+    Each chunk's result is persisted as it lands, so a failed chunk loses only itself.
     """
     code = language_code(language)
     _ensure_loaded()
@@ -134,17 +140,54 @@ def lemmatize(
         key = normalize_word(surface)
         if surface and key not in cache and key not in misses:
             misses[key] = entry
-    usage: dict[str, Any] | None = None
-    if misses:
-        fresh, usage = ai.lemmatize_batch(list(misses.values()), language, cancel)
+    entries = list(misses.values())
+    chunks = [entries[i : i + _LEMMATIZE_CHUNK] for i in range(0, len(entries), _LEMMATIZE_CHUNK)]
+    if len(chunks) > ai_circuit.CONFIRM_ABOVE_CALLS:
+        limit = ai_circuit.CONFIRM_ABOVE_CALLS * _LEMMATIZE_CHUNK
+        raise PassageTooLarge(
+            f"This text has {len(entries):,} words not seen before; one check handles up to "
+            f"{limit:,}. Split it into shorter parts."
+        )
+    acc = UsageAccumulator()
+    if len(chunks) == 1:
+        fresh, usage = ai.lemmatize_batch(chunks[0], language, cancel)
         _store(code, fresh)
+        acc.add(usage)
+    elif chunks:
+        with ai_circuit.work_plan(ai_circuit.padded(len(chunks)), "Lemmatizing a passage") as plan:
+            _lemmatize_chunks_into(code, chunks, language, cancel, plan, acc)
     cache = _index.get(code, {})
     lemmas = {
         entry["surface"]: cache[normalize_word(entry["surface"])]
         for entry in forms
         if entry.get("surface") and normalize_word(entry["surface"]) in cache
     }
-    return lemmas, usage
+    return lemmas, acc.total()
+
+
+def _lemmatize_chunks_into(
+    code: str,
+    chunks: list[list[dict[str, str]]],
+    language: dict[str, Any] | None,
+    cancel: threading.Event | None,
+    plan: ai_circuit.Plan,
+    acc: UsageAccumulator,
+) -> None:
+    """Run the chunks concurrently, storing each result; re-raise the first failure."""
+    fn: Callable[..., Any] = ai.lemmatize_batch
+    with ThreadPoolExecutor(max_workers=min(ai_circuit.BULK_WORKERS, len(chunks))) as pool:
+        futures = [pool.submit(fn, chunk, language, cancel, plan) for chunk in chunks]
+        error: BaseException | None = None
+        for f in futures:
+            try:
+                fresh, usage = f.result()
+            except (httpx.HTTPError, RuntimeError, ValueError, AICancelled) as e:
+                error = error or e
+                continue
+            _store(code, fresh)
+            acc.add(usage)
+    if error is not None:
+        raise error
 
 
 def pending_calls(deck: str) -> int:

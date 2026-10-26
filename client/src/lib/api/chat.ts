@@ -4,8 +4,6 @@ import type {
   ChatStreamEvent,
   TranslatePassageRequest,
   TranslatePassageResponse,
-  LemmatizeBatchRequest,
-  LemmatizeBatchResponse,
 } from 'shared';
 import { fetchJson, streamSSE } from './core';
 
@@ -21,13 +19,6 @@ export const chatApi = {
     fetchJson<RelemmatizeResponse>('/chat/relemmatize', {
       method: 'POST',
       body: JSON.stringify(request),
-    }),
-
-  lemmatizeBatch: (req: LemmatizeBatchRequest, signal?: AbortSignal) =>
-    fetchJson<LemmatizeBatchResponse>('/chat/lemmatize-batch', {
-      method: 'POST',
-      body: JSON.stringify(req),
-      signal,
     }),
 
   stream: (

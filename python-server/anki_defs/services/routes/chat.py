@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, card_extraction, language_resolver, lemma_index, prompt_builder
+from .. import ai, card_extraction, language_resolver, prompt_builder
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -26,10 +26,6 @@ from ._limits import MAX_CHAT_MESSAGE_CHARS, too_large
 from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
-
-# Mirrors shared/types.ts MAX_LEMMA_BATCH_FORMS. Keep in sync.
-MAX_LEMMA_BATCH = 150
-
 
 def register(app: Any, anki: AnkiBackend) -> None:
     @app.post("/api/chat/stream")
@@ -112,34 +108,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
             log.error("Error generating distractors: %s", e)
             response.status = 500
             return {"error": f"Failed to generate distractors: {e}"}
-
-    @app.post("/api/chat/lemmatize-batch")
-    def lemmatize_batch() -> dict:
-        body = request.json or {}
-        forms = body.get("forms")
-        rq_deck: str | None = body.get("deck")
-
-        if not isinstance(forms, list) or not forms:
-            response.status = 400
-            return {"error": "forms (non-empty list) is required"}
-        if len(forms) > MAX_LEMMA_BATCH:
-            response.status = 400
-            return {"error": f"too many forms (got {len(forms)}, max {MAX_LEMMA_BATCH})"}
-
-        try:
-            settings = get_settings()
-            target_deck = rq_deck or settings["defaultDeck"]
-            language = language_resolver.get_language_for_deck(target_deck)
-            lemmas, usage = lemma_index.lemmatize(forms, language)
-            return {"lemmas": lemmas, "usage": usage}
-        except httpx.HTTPError as e:
-            log.error("lemmatize_batch HTTP error: %s", e)
-            response.status = 502
-            return {"error": format_http_error(e)}
-        except (RuntimeError, ValueError, OSError) as e:
-            log.error("lemmatize_batch failed: %s", e, exc_info=True)
-            response.status = 500
-            return {"error": str(e)}
 
     @app.post("/api/chat/relemmatize")
     def relemmatize() -> dict:

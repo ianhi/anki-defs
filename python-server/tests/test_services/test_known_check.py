@@ -80,6 +80,52 @@ def test_lemma_is_paid_for_once_then_read_from_the_cache(monkeypatch: pytest.Mon
     assert usage is not None and second_usage is None
 
 
+def test_a_long_passage_is_lemmatized_in_chunks_under_one_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 199 new words once failed with "too many forms (got 199, max 150)".
+    calls: list[tuple[int, object]] = []
+
+    def fake_batch(forms, language, cancel=None, plan=None):  # noqa: ANN001, ANN202
+        calls.append((len(forms), plan))
+        return {f["surface"]: f["surface"] + "_l" for f in forms}, {"inputTokens": 1}
+
+    monkeypatch.setattr(ai, "lemmatize_batch", fake_batch)
+    forms = [{"surface": f"w{i}", "sentence": ""} for i in range(199)]
+
+    lemmas, usage = lemma_index.lemmatize(forms, None)
+
+    assert sorted(n for n, _ in calls) == [49, 150]
+    assert all(plan is not None for _, plan in calls)  # admitted as one declared plan
+    assert len(lemmas) == 199 and usage is not None and usage["inputTokens"] == 2
+
+
+def test_more_new_words_than_one_check_allows_is_refused_before_any_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        raise AssertionError("no AI call for an over-limit passage")
+
+    monkeypatch.setattr(ai, "lemmatize_batch", forbidden)
+    forms = [{"surface": f"w{i}", "sentence": ""} for i in range(751)]
+
+    with pytest.raises(lemma_index.PassageTooLarge, match="751 words"):
+        lemma_index.lemmatize(forms, None)
+
+
+def test_a_form_the_ai_drops_falls_back_to_its_surface(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        ai,
+        "get_json_completion",
+        lambda system, user, **_kw: {"text": '{"lemmas": {"বাজারে": "বাজার"}}', "usage": None},
+    )
+    forms = [{"surface": "বাজারে", "sentence": ""}, {"surface": "যাচ্ছি", "sentence": ""}]
+
+    lemmas, _ = lemma_index.lemmatize(forms, None)
+
+    assert lemmas == {"বাজারে": "বাজার", "যাচ্ছি": "যাচ্ছি"}
+
+
 class TestComprehensibilityRoute:
     @pytest.fixture
     def client(self, monkeypatch: pytest.MonkeyPatch) -> TestApp:

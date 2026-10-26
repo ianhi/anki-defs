@@ -89,11 +89,6 @@
       },
       {
         "method": "POST",
-        "path": "/api/chat/lemmatize-batch",
-        "description": "Map surface forms to lemmas with one AI call."
-      },
-      {
-        "method": "POST",
         "path": "/api/chat/relemmatize",
         "description": "Re-run lemmatization on an existing card."
       },

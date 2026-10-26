@@ -124,16 +124,15 @@ AI calls.
 
 ### Chat Routes (`/api/chat`)
 
-| Method | Endpoint           | Description                                                                                    |
-| ------ | ------------------ | ---------------------------------------------------------------------------------------------- |
-| POST   | `/stream`          | SSE endpoint for AI card generation                                                            |
-| POST   | `/distractors`     | MC cloze distractors (optional `deck`)                                                         |
-| POST   | `/relemmatize`     | Re-check the dictionary form of a word                                                         |
-| POST   | `/lemmatize-batch` | Dictionary forms of up to 150 surfaces; the language lemma cache first, one AI call for misses |
+| Method | Endpoint       | Description                            |
+| ------ | -------------- | -------------------------------------- |
+| POST   | `/stream`      | SSE endpoint for AI card generation    |
+| POST   | `/distractors` | MC cloze distractors (optional `deck`) |
+| POST   | `/relemmatize` | Re-check the dictionary form of a word |
 
 **Language lemma cache** (`lemma_index.py`, SQLite table `language_lemmas(language, surface, lemma)` in
 `session.db`, keyed by `(language code, NFC surface)`, not by deck). Every paid lemmatize call
-(`lemma_index.lemmatize` for the comprehensibility route and `/lemmatize-batch`; the opt-in deck index build) writes
+(`lemma_index.lemmatize` for the comprehensibility route; the opt-in deck index build) writes
 it and every path reads it first, so a surface is paid for once per language. The old per-deck `lemma_cache` table
 is converted to it once on first use and dropped.
 
@@ -455,6 +454,12 @@ AI call. All constants live in `services/routes/_limits.py`.
 | `POST /api/photo/cloze-extract`                                          | `transcription` at most 20,000 characters                               |
 | `POST /api/pdf/scout`                                                    | at most 500 sections and 400,000 characters of section JSON             |
 | `POST /api/pdf/extract`                                                  | primary text and joined supporting text each at most 100,000 characters |
+| `POST /api/anki/comprehensibility`                                       | at most 5,000 unique `forms` (see below for the paid part)              |
+
+The comprehensibility check pays only for surfaces missing from the language lemma cache
+(studied, deck and cached words are free). `lemma_index.lemmatize` sends those in chunks of 150, several
+chunks under one declared work plan, at most 5 calls (750 new surfaces) per check; more is an `error`
+event (`PassageTooLarge`: "split it into shorter parts") before any AI call.
 
 `POST /api/photo/generate` stops starting new chunks as soon as one chunk's worker raises.
 `ai.lemmatize_batch` raises `ValueError` when the model's reply is unusable even after healing

@@ -82,24 +82,11 @@ export interface NeedsConfirmationResponse {
   estimatedCalls: number;
 }
 
-// Batch lemmatization for Reader comprehensibility check.
-export const MAX_LEMMA_BATCH_FORMS = 150;
-
+// A passage word for the Reader comprehensibility check.
 export interface LemmaForm {
   surface: string;
   /** Optional containing sentence — used by the AI for disambiguation. */
   sentence?: string;
-}
-
-export interface LemmatizeBatchRequest {
-  forms: LemmaForm[];
-  deck?: string;
-}
-
-export interface LemmatizeBatchResponse {
-  /** Map surface form → lemma. Every input surface is present. */
-  lemmas: Record<string, string>;
-  usage?: TokenUsage;
 }
 
 // --- Graded reader (stories from known vocabulary) ---

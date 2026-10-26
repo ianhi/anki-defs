@@ -18,13 +18,10 @@ from ..headwords import normalize_word
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
 from ._helpers import format_http_error, sse_event, sse_stream
-from ._limits import MAX_TEMPLATE_CHARS, too_large
+from ._limits import MAX_COMPREHENSIBILITY_FORMS, MAX_TEMPLATE_CHARS, too_large
 from ._protocol import AnkiBackend, WordCacheBackend
-from .chat import MAX_LEMMA_BATCH
 
 log = logging.getLogger(__name__)
-
-MAX_COMPREHENSIBILITY_FORMS = MAX_LEMMA_BATCH
 
 
 def register(
