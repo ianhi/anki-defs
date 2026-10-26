@@ -10,6 +10,7 @@ the languages normalization and the startup migrations.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Any, Protocol
 
 from . import settings_base, settings_migration
 from .settings_base import SECRET_FIELDS, get_secrets, keyring_available
+
+log = logging.getLogger(__name__)
 
 _CONSENT_FIELD = "_insecureStorageConsent"
 
@@ -69,11 +72,46 @@ class SettingsService:
         self._store.write(data)
 
     def _stored_without_secrets(self) -> dict[str, Any]:
+        """The store minus each secret the keyring holds with the same value.
+
+        A secret saved in the store while no keyring existed stays there until it has been
+        copied into the keyring (:meth:`move_store_secrets_to_keyring`). Dropping it any
+        earlier lost it: a settings save right after the keyring appeared wiped the add-on's
+        OpenRouter key (2026-10-26).
+        """
         data = self._store.read()
-        if keyring_available():
-            for field in SECRET_FIELDS:  # leaked into the store before the keyring existed
-                data.pop(field, None)
+        for field in SECRET_FIELDS:
+            if data.get(field) and settings_base.keyring_value(field) == data[field]:
+                data.pop(field)
         return data
+
+    def move_store_secrets_to_keyring(self) -> list[str]:
+        """Copy secrets kept in the store into the keyring, then drop the store copies.
+
+        A store copy is dropped only once the keyring reads back the same value. When the
+        keyring already holds a different value (it wins on read) the store copy is kept, so
+        nothing is ever lost. Returns the fields moved.
+        """
+        if not keyring_available():
+            return []
+        stored = self._store.read()
+        moved = [
+            field
+            for field in SECRET_FIELDS
+            if stored.get(field)
+            and settings_base.keyring_value(field) is None
+            and self._copy_to_keyring(field, str(stored[field]))
+        ]
+        if moved:
+            self._store.write(self._stored_without_secrets())
+        return moved
+
+    def _copy_to_keyring(self, field: str, value: str) -> bool:
+        def keep_in_store(_field: str, _value: str) -> None:
+            pass  # the store already holds it
+
+        settings_base.write_secret(field, value, keep_in_store)
+        return settings_base.keyring_value(field) == value
 
     def has_insecure_consent(self) -> bool:
         """Whether the user agreed to plain-text secret storage."""
@@ -97,6 +135,10 @@ class SettingsService:
             if field in updates:
                 settings_base.write_secret(field, updates[field], self._fallback_write)
         data = self._stored_without_secrets()
+        for field in SECRET_FIELDS:  # an older store copy of a secret just saved elsewhere
+            if field in updates and data.get(field) != updates[field]:
+                if not updates[field] or settings_base.keyring_value(field) == updates[field]:
+                    data.pop(field, None)
         data.update({k: v for k, v in updates.items() if k not in SECRET_FIELDS})
         data["languages"] = settings_base.normalize_languages({**self._store.defaults(), **data})
         self._store.write(data)
@@ -104,7 +146,10 @@ class SettingsService:
 
     def run_startup_migrations(self) -> bool:
         """Once-per-start data migrations (see ``settings_migration``)."""
-        return settings_migration.run_startup_migrations(
+        moved = self.move_store_secrets_to_keyring()
+        if moved:
+            log.info("Moved %s from the settings store into the keyring", ", ".join(moved))
+        return bool(moved) | settings_migration.run_startup_migrations(
             defaults=self._store.defaults(),
             read_stored=self._store.read,
             write_stored=self._store.write,

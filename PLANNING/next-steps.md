@@ -19,19 +19,16 @@ Open, in order:
    (`Bangla::beginners bangla::Vocab`) and ঝোলা (`Bangla::Immersion::shera-satyjit`) with deck
    `Bangla::Immersion`: both must show "already in Anki". Also run a >150-word passage through
    "Highlight unknown".
-3. **Keyring secrets**. The add-on had no keyring because its `_vendor/` was built with the
-   shell's Python 3.12 while Anki runs 3.13: `_cffi_backend` failed to import, so
-   `secretstorage` did too and keyring picked its fail backend (the web app showed "No system
-   keyring detected"). Fixed 2026-10-26: `scripts/vendor-addon-deps.sh` (used by
-   `install-dev.sh` and `build-addon.sh`) builds for Anki's interpreter, and the probe now logs
-   why no backend loaded. **Restart Anki** to pick it up. Secrets today (presence checked, values
-   never printed): the add-on's `meta.json` config holds the OpenRouter key, API token and
-   Google TTS key in plain text, and these are the ones in use (`read_secret` falls back to the
-   store when the keyring has nothing); `~/.config/anki-defs/settings.json` holds an API token
-   (the keyring has a different one, which wins) and the KurdishTTS key; the standalone server
-   has no OpenRouter key at all. After the restart, move them into the keyring and delete the
-   plain copies (ask Ian first). Open: a `.ankiaddon` built on Linux only carries Linux wheels
-   for one Python version; macOS/Windows keyring deps (e.g. `pywin32-ctypes`) are not bundled.
+3. **Keyring secrets — key lost 2026-10-26, fixed.** Once the keyring loaded in Anki (the
+   `_vendor/` Python-version fix), the next settings save (a model change) went through
+   `_stored_without_secrets`, which dropped every secret kept in the store whether or not the
+   keyring had it: the add-on lost its OpenRouter key, API token and Google TTS key (no backup
+   held the OpenRouter key; Ian re-enters it). Now a store secret is dropped only once the
+   keyring reads back the same value, and startup moves store secrets into the keyring
+   (`SettingsService.move_store_secrets_to_keyring`). A different keyring value wins on read
+   and the store copy is kept. Still open: `~/.config/anki-defs/settings.json` holds the
+   KurdishTTS key and an older API token (moved or kept by the next python-server start). A
+   `.ankiaddon` built on Linux only carries Linux wheels for one Python version.
 4. **Add-on `_services/` per-file symlinks** are themselves a manual-sync point: a new shared
    module needs `install-dev.sh` (or a test run, whose conftest re-links) before the installed
    add-on can import it. Consider one directory symlink, which needs `settings.py` to stop being

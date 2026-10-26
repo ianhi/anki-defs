@@ -251,6 +251,17 @@ def read_secret(field: str, fallback_read: Callable[[str], str]) -> str:
     return fallback_read(field)
 
 
+def keyring_value(field: str) -> str | None:
+    """The keyring's value for ``field`` alone (no fallback); None when absent or unreadable."""
+    if not _keyring_available:
+        return None
+    try:
+        return keyring.get_password(KEYRING_SERVICE, field) or None
+    except keyring.errors.KeyringError:
+        log.debug("Keyring read failed for %s", field)
+        return None
+
+
 def write_secret(field: str, value: str, fallback_write: Callable[[str, str], None]) -> None:
     """Write a secret to keyring, falling back to platform storage.
 

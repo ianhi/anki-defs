@@ -49,9 +49,7 @@ def test_legacy_renames_run_through_the_shared_startup_path() -> None:
     from anki_defs.services.settings import run_startup_migrations
 
     config.SETTINGS_FILE.write_text(
-        json.dumps(
-            {"englishToBanglaPrefix": "bn:", "fieldMapping": {}, "openRouterModel": "x/y"}
-        ),
+        json.dumps({"englishToBanglaPrefix": "bn:", "fieldMapping": {}, "openRouterModel": "x/y"}),
         encoding="utf-8",
     )
     run_startup_migrations()
@@ -75,7 +73,9 @@ class TestSaveNormalizesLanguages:
         save_settings(
             {
                 "ttsProviderConfig": {"openrouter": {"model": eleven}},
-                "languages": [{"code": "bn-IN", "tts": {"provider": "openrouter", "voices": [pick]}}],  # noqa: E501
+                "languages": [
+                    {"code": "bn-IN", "tts": {"provider": "openrouter", "voices": [pick]}}
+                ],  # noqa: E501
             }
         )
         assert get_settings()["languages"][0]["tts"]["voices"] == [pick]
@@ -111,3 +111,59 @@ def test_file_permissions():
     mode = os.stat(config.SETTINGS_FILE).st_mode
     assert mode & stat.S_IRWXG == 0  # No group access
     assert mode & stat.S_IRWXO == 0  # No other access
+
+
+class _MemoryStore:
+    def __init__(self, data: dict) -> None:
+        self.data = dict(data)
+
+    def read(self) -> dict:
+        return dict(self.data)
+
+    def write(self, data: dict) -> None:
+        self.data = dict(data)
+
+    def defaults(self) -> dict:
+        return {}
+
+
+def test_save_keeps_a_store_secret_the_keyring_lacks():
+    """A secret saved while no keyring existed must survive a save once one appears."""
+    from anki_defs.services.settings_core import SettingsService
+
+    store = _MemoryStore({"openRouterApiKey": "sk-plain", "_insecureStorageConsent": True})
+    service = SettingsService(store)
+    service.save_settings({"openRouterModel": "google/gemini-3.8-flash"})
+    assert store.data["openRouterApiKey"] == "sk-plain"
+    assert service.get_settings()["openRouterApiKey"] == "sk-plain"
+
+
+def test_startup_moves_store_secrets_into_the_keyring():
+    import keyring
+
+    from anki_defs.services.settings_base import KEYRING_SERVICE
+    from anki_defs.services.settings_core import SettingsService
+
+    keyring.set_password(KEYRING_SERVICE, "apiToken", "token-in-keyring")
+    store = _MemoryStore({"openRouterApiKey": "sk-plain", "apiToken": "older-token"})
+    service = SettingsService(store)
+    assert service.move_store_secrets_to_keyring() == ["openRouterApiKey"]
+    assert keyring.get_password(KEYRING_SERVICE, "openRouterApiKey") == "sk-plain"
+    assert "openRouterApiKey" not in store.data
+    # The keyring already held a different token (it wins on read): the store copy is kept.
+    assert store.data["apiToken"] == "older-token"
+    assert service.get_settings()["apiToken"] == "token-in-keyring"
+
+
+def test_saving_a_new_secret_drops_the_older_store_copy():
+    import keyring
+
+    from anki_defs.services.settings_base import KEYRING_SERVICE
+    from anki_defs.services.settings_core import SettingsService
+
+    keyring.set_password(KEYRING_SERVICE, "apiToken", "token-in-keyring")
+    store = _MemoryStore({"kurdishttsApiKey": "old"})
+    service = SettingsService(store)
+    service.save_settings({"kurdishttsApiKey": "new"})
+    assert keyring.get_password(KEYRING_SERVICE, "kurdishttsApiKey") == "new"
+    assert "kurdishttsApiKey" not in store.data
