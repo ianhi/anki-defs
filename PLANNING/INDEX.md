@@ -37,6 +37,12 @@ Other open items are in [next-steps.md](next-steps.md).
 
 ### Recently shipped (needs QA)
 
+- **One implementation for both servers (2026-10-25)**: `AnkiEngine` over thin transports
+  (fixes "already in Anki" missing words from sibling decks/subdecks and `<root deck>`-named
+  fields in the add-on), one Bottle app, one `SettingsService`. Phone header shows today's
+  spend. Comprehensibility handles long passages (chunked, ≤750 new words per check). Needs:
+  `scripts/install-dev.sh`, restart Anki, tap আর / ঝোলা in the Reader.
+
 0. **Settings cleanup (2026-10-15)**:
    - a "Languages I study" list, where each language has its decks, locale and audio
      (provider → model → voices limited to that model);
@@ -91,6 +97,7 @@ Other open items are in [next-steps.md](next-steps.md).
 | [addon-testing-session.md](addon-testing-session.md)                     | Full log of addon e2e test session                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [settings-cleanup.md](settings-cleanup.md)                               | Settings simplification. **Shipped 2026-10-15, needs QA**                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [app-modes.md](app-modes.md)                                             | Three peer modes: Chat, Reader, Bulk (photo + PDF). **Phase 1 done on a branch** (segmented header, three Bulk tiles, confirm before leaving Bulk with unsaved results); phases 2-4 remain                                                                                                                                                                                                                                                                |
+| [reader-sources-and-books.md](reader-sources-and-books.md)               | Usage notes 2026-10-25: books (page photos saved over time), Reader input from a link or PDF, phone swipe + gloss pop-ups. **Design, questions for Ian**                                                                                                                                                                                                                                                                                                  |
 | [graded-reader.md](graded-reader.md)                                     | Graded reader: generated stories from known vocabulary. **Known/new decided by code: built (2026-10-17, not merged)**; next: Ian's 3-vs-3 story comparison (old sample vs full list)                                                                                                                                                                                                                                                                      |
 | [cleanup-audit-2026-10.md](cleanup-audit-2026-10.md)                     | Prioritized cleanups outside settings (audit 2026-10-15)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [next-steps.md](next-steps.md)                                           | Full feature list with details                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -114,6 +121,7 @@ Other open items are in [next-steps.md](next-steps.md).
 
 - Read this file first, then the relevant plan doc for your task.
 - Update docs in the same commit as code changes.
-- Both python-server and anki-addon use Bottle (WSGI). Route handlers should
-  be nearly identical — only the Anki adapter import differs.
+- Both servers run ONE implementation: `web_app.build_app` (the app), `anki_engine.AnkiEngine`
+  (Anki logic) and `settings_core.SettingsService` (settings). Platform code is I/O only
+  (`AnkiTransport`, `SettingsStore`); `test_thin_adapters.py` enforces it.
 - Subproject plans: `client/PLANNING/`, `shared/PLANNING/`
