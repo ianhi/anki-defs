@@ -11,8 +11,8 @@ chunks (≤750 new words per check); dead `/api/chat/lemmatize-batch` removed.
 
 Open, in order:
 
-1. **Phone reading controls** — "Hold" translation mode + swipe in parallel mode. Designed in
-   detail, nothing applied (Ian tried swiping: not built yet). See
+1. **Phone reading controls** — built 2026-10-26 ("Hold" mode + swipe in parallel mode,
+   reading position kept). Needs Ian to try both on the phone. See
    [reader-sources-and-books.md](reader-sources-and-books.md) §1.
 2. **Verify in real Anki** (needs Ian): `scripts/install-dev.sh` from the repo root (rebuilds
    `anki-addon/web/`, which is stale), restart Anki, then in the Reader tap আর

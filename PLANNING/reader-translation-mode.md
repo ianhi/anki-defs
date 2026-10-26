@@ -6,6 +6,11 @@ depends-on: reader-mode.md
 
 # Reader Translation Mode (side-by-side natural English)
 
+**Modes shipped (2026-10-26):** Off, Below (`inline`), Hold (`hidden`: Below, but each line is
+a muted bar until pressed and held — a self-test), Side (`parallel`; on phones one side at a
+time, swipe or toggle to switch, reading position kept). See
+[reader-sources-and-books.md](reader-sources-and-books.md) §1.
+
 ## Goal
 
 When reading a Bangla (or other target-language) passage in Reader, let

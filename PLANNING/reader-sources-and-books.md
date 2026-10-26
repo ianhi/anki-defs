@@ -1,12 +1,11 @@
 # Reader: more sources, books, and phone reading controls
 
-Status: **decided, not built** (usage notes 2026-10-25; Ian answered the open questions the same
+Status: **§1 built (2026-10-26, needs a real-phone try-out); §2–3 decided, not built** (usage notes 2026-10-25; Ian answered the open questions the same
 day). Build order: (1) phone controls, (2) books, (3) link import, then PDF import.
 
-## 1. Phone reading controls — NEXT (client only, no API change)
+## 1. Phone reading controls — BUILT 2026-10-26 (client only, no API change)
 
-Nothing below is applied yet (the first edit attempt was blocked by a tool failure; the tree was
-clean at `dab677f`).
+Built as designed below; vitest covers Hold and swipe. Not yet tried on a real phone.
 
 ### 1a. "Hold" translation mode (Ian: "the below holds its space, but the English isn't always visible; I have to hold down on it to reveal it")
 

@@ -5,8 +5,8 @@
 ### Ready now
 
 - **START HERE (handoff 2026-10-26):** the ordered list under "Handoff" at the top of
-  [next-steps.md](next-steps.md). First up: phone "Hold" translation mode + parallel-mode swipe,
-  fully designed in [reader-sources-and-books.md](reader-sources-and-books.md) §1, not built.
+  [next-steps.md](next-steps.md). Phone "Hold" translation mode + parallel-mode swipe built
+  2026-10-26 ([reader-sources-and-books.md](reader-sources-and-books.md) §1), needs a phone try-out.
 
 - **Cost-safety audits 1 and 2: done (2026-10-17).** Client effect brakes, plain-route bounds,
   TTS length cap + character budget, breaker survives restarts, no paid work on the status poll,

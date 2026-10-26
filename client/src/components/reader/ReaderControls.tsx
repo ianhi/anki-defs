@@ -1,5 +1,14 @@
 import type { ReactNode } from 'react';
-import { Loader2, AlertTriangle, Languages, Rows3, Columns2, EyeOff, Brain } from 'lucide-react';
+import {
+  Loader2,
+  AlertTriangle,
+  Languages,
+  Rows3,
+  Columns2,
+  EyeOff,
+  Brain,
+  Hand,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { KnownShare } from '@/lib/knownShare';
 import type { ComprehensibilityProgress } from './useComprehensibility';
@@ -95,6 +104,12 @@ export function TranslationModeToggle({ mode, isLoading, onChange }: Translation
       icon: Rows3,
       short: 'Below',
       long: 'English under each sentence',
+    },
+    {
+      value: 'hidden',
+      icon: Hand,
+      short: 'Hold',
+      long: 'English under each sentence, hidden until you press and hold it',
     },
     {
       value: 'parallel',

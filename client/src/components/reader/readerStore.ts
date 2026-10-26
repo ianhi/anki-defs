@@ -6,7 +6,11 @@ import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 /** Which Reader screen is showing while not reading: the home (three options) or one option. */
 export type ReaderView = 'home' | 'paste' | 'photo' | 'story';
 
-export type TranslationMode = 'off' | 'inline' | 'parallel';
+/**
+ * How the English shows: not at all, under each sentence, under each sentence but concealed
+ * until pressed and held (self-test), or in a parallel column.
+ */
+export type TranslationMode = 'off' | 'inline' | 'hidden' | 'parallel';
 
 interface TranslationCache {
   passage: string;

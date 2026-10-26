@@ -20,7 +20,7 @@
   - `useComprehensibility.ts` -- paid auto-run deck-knowledge check (`comprehensibilityAttemptRef`, persisted marker, `useStreamingFetch`); never auto-confirms an index build. Sends the story's `glosses` (read through a ref, not a dependency) and caches the reply's `newWords`. The result is the server's code-decided known/new (studied cards only, suffix rules, lemma cache). `readerStore` persists at version 1 (v0 caches get `newWords` from their surfaces).
   - `useReaderLookup.ts` -- tap-to-define streaming, per-passage result cache, history, abort on new tap/close/unmount.
   - `ReaderPanel.tsx` -- definition side panel / bottom sheet (always mounted, no layout shift).
-  - `SentenceView.tsx` -- tokens, sentence prose, inline/parallel translation view.
+  - `SentenceView.tsx` -- tokens, sentence prose, inline/hold/parallel translation view. Hold conceals each English line (keeps its space) until pressed and held; on phones parallel mode swipes between sides, keeping the reading position (`data-row`/`data-side` cells). `SentenceView.test.tsx` covers both.
   - `ReaderControls.tsx` -- translation-mode and highlight-unknown toggles (the % comes from `lib/knownShare.ts`), script-mismatch banner.
   - `ReaderHome.tsx` -- Reader entry: three equal options (Paste text / Photo of a page / Write me a story) + the story library; its Back exits to chat.
   - `PassageEditor.tsx` -- "Paste text" sub-view (also where a photo transcription is reviewed).
