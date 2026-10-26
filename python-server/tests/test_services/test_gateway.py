@@ -8,7 +8,16 @@ from typing import Any
 
 import pytest
 
-from anki_defs.services import ai, ai_circuit, gateway, providers, session, tts, tts_providers
+from anki_defs.services import (
+    ai,
+    ai_circuit,
+    gateway,
+    models,
+    providers,
+    session,
+    tts,
+    tts_providers,
+)
 from anki_defs.services._utils import UsageAccumulator
 from anki_defs.services.ai_circuit import AICircuitTripped
 from anki_defs.services.tts_providers import TtsProvider, kurdishtts
@@ -287,3 +296,13 @@ def test_gateway_seeds_breaker_from_usage_log_and_manual_reset_is_not_undone(
     ai_circuit.reset()
     ai.get_json_completion("s", "u")
     assert len(fake.calls) == 1
+
+
+def test_model_override_must_be_a_registry_model(fake: FakeProviders) -> None:
+    # A request may pick a model, but never one outside the registry (unknown price).
+    ai.get_json_completion("s", "u", model="google/gemini-2.5-flash")
+    assert fake.calls == ["google/gemini-2.5-flash"]
+    with pytest.raises(models.ModelCapabilityError):
+        ai.get_json_completion("s", "u", model="someone/expensive-model")
+    assert fake.calls == ["google/gemini-2.5-flash"]
+    assert len(_rows()) == 1

@@ -36,6 +36,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
         highlighted_words: list[str] | None = body.get("highlightedWords")
         user_context: str | None = body.get("userContext")
         mode: str | None = body.get("mode")
+        # Optional per-request model (registry models only; the gateway enforces it).
+        model: str | None = body.get("model") or None
 
         if not new_message:
             response.status = 400
@@ -71,11 +73,13 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
                 if selection.mode == "sentence-translate":
                     _sentence_translate(
-                        q, selection.system_prompt, selection.user_message, cancel
+                        q, selection.system_prompt, selection.user_message, cancel, model
                     )
                     return
 
-                _json_pipeline(q, anki, selection, target_deck, highlighted_words, cancel)
+                _json_pipeline(
+                    q, anki, selection, target_deck, highlighted_words, cancel, model
+                )
             except (RuntimeError, ValueError, OSError) as e:
                 log.error("Stream worker error: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
@@ -151,10 +155,15 @@ def _sentence_translate(
     system_prompt: str,
     user_message: str,
     cancel: threading.Event,
+    model: str | None,
 ) -> None:
     try:
         result = ai.get_text_completion(
-            system_prompt, user_message, purpose="sentence-translate", cancel=cancel
+            system_prompt,
+            user_message,
+            purpose="sentence-translate",
+            cancel=cancel,
+            model=model,
         )
         usage = result.get("usage")
         if usage:
@@ -176,6 +185,7 @@ def _json_pipeline(
     target_deck: str,
     highlighted_words: list[str] | None,
     cancel: threading.Event,
+    model: str | None,
 ) -> None:
     is_english_to_target = selection.mode.startswith("english-to-target")
     has_highlighted = bool(highlighted_words and len(highlighted_words) > 0)
@@ -196,6 +206,7 @@ def _json_pipeline(
             selection.user_message,
             purpose="chat-cards",
             cancel=cancel,
+            model=model,
         )
         raw_response = result.get("text", "")
         usage = result.get("usage")

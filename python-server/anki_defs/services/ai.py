@@ -32,10 +32,14 @@ def get_json_completion(
     purpose: str = "json",
     cancel: threading.Event | None = None,
     plan: ai_circuit.Plan | None = None,
+    model: str | None = None,
 ) -> dict[str, Any]:
-    """Metered JSON completion -> ``{"text", "usage"}`` (usage already recorded)."""
+    """Metered JSON completion -> ``{"text", "usage"}`` (usage already recorded).
+
+    ``model`` overrides the model setting for this call (registry models only).
+    """
     spec = gateway.CallSpec(
-        "json", system_prompt, user_message, purpose, max_tokens=max_output_tokens
+        "json", system_prompt, user_message, purpose, max_tokens=max_output_tokens, model=model
     )
     return gateway.call(spec, cancel, plan).as_dict()
 
@@ -46,9 +50,13 @@ def get_text_completion(
     *,
     purpose: str = "text",
     cancel: threading.Event | None = None,
+    model: str | None = None,
 ) -> dict[str, Any]:
-    """Metered plain-text completion -> ``{"text", "usage"}`` (usage already recorded)."""
-    spec = gateway.CallSpec("text", system_prompt, user_message, purpose)
+    """Metered plain-text completion -> ``{"text", "usage"}`` (usage already recorded).
+
+    ``model`` overrides the model setting for this call (registry models only).
+    """
+    spec = gateway.CallSpec("text", system_prompt, user_message, purpose, model=model)
     return gateway.call(spec, cancel).as_dict()
 
 

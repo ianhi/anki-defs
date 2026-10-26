@@ -558,6 +558,11 @@ words, the word still bolded, built from the sentence's own words) and `shortene
 `exampleSentence`/`sentenceTranslation` stay the full original. The server drops a shortened
 sentence that lost the bold word or is not shorter. Same single AI call, no extra spend.
 
+**Model override**: `POST /api/chat/stream` takes an optional `model` (a registry id from
+`shared/data/models.json`) that replaces the model setting for that one request; the gateway
+rejects an id outside the registry with a 400 before any paid call (`CallSpec.model`). No client
+sends it yet; it serves experiments and a later per-request model choice.
+
 **Prompt caching**: every request marks its system prompt with a `cache_control` breakpoint.
 Gemini via OpenRouter caches only with it, and only above the model's minimum (4,096 tokens on
 Gemini 3.8 Flash); a cached prefix bills at a tenth of the input price. Usage carries

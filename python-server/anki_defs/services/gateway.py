@@ -74,6 +74,8 @@ class CallSpec:
     purpose: str
     max_tokens: int | None = None
     images: tuple[ImageInput, ...] = ()
+    # Overrides the model setting for this one call; must be a registry model.
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -230,7 +232,14 @@ def call(
     ``ai_circuit.declare_plan``); without it the call is storm-metered.
     """
     _check_cancel(cancel)
-    model, setting = resolve_model(spec.capability)
+    if spec.model:
+        model, setting = spec.model, "model override"
+        if models.get_model(model) is None:
+            raise models.ModelCapabilityError(
+                f"The model override '{model}' is not in the model registry."
+            )
+    else:
+        model, setting = resolve_model(spec.capability)
     _check_model(spec.capability, model, setting)  # 400-class: no breaker hit, no spend
     log.debug("gateway.call %s via openrouter:%s (%s)", spec.purpose, model, spec.capability)
     _ensure_seeded()
