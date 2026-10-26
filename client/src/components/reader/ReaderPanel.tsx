@@ -60,7 +60,7 @@ export function ReaderPanel({
           onTouchEnd={(e) => {
             if (swipedBy(e) < -SHEET_SWIPE_PX / 2) onRestore();
           }}
-          className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 max-w-[80vw] rounded-full border border-border bg-card px-4 py-2 text-sm shadow-lg"
+          className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 max-w-[80vw] rounded-full border border-border bg-card px-4 py-2 text-sm shadow-lg touch-none"
           aria-label="Show the definition"
         >
           <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -93,7 +93,9 @@ export function ReaderPanel({
             if (swipedBy(e) > SHEET_SWIPE_PX) onMinimize();
           }}
           className={cn(
-            'flex items-center justify-between px-3 py-2 border-b border-border flex-shrink-0',
+            // touch-none: a downward swipe here minimizes the sheet instead of the browser's
+            // pull-to-refresh (the page is at the top while the sheet is open).
+            'flex items-center justify-between px-3 py-2 border-b border-border flex-shrink-0 touch-none',
             leftHanded ? 'flex-row-reverse' : 'flex-row',
             !lookup && 'hidden md:flex'
           )}
