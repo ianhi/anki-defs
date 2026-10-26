@@ -1,4 +1,4 @@
-"""Routes and app-level behaviour every backend shares.
+"""Routes and app-level behavior every backend shares.
 
 Registered once per backend (``common.register(app, platform)``) so the
 platform routes and the cost-breaker mapping are written exactly once:

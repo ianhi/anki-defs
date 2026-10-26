@@ -19,7 +19,7 @@ breaking one.
   home. From the mode's home, Back goes to Chat. Back never jumps sideways into another mode,
   and never skips a level.
 - **Back is always in the same place** on every screen (bottom-left of the content, a ghost
-  `Button` labelled "Back").
+  `Button` labeled "Back").
 - **The app remembers where you were.** Reloading, or leaving a mode and returning, restores the
   same mode, sub-view and content (as the Reader does with `readerStore`). If a screen can't be
   restored, it opens at its mode's home, never in a different mode.
@@ -60,7 +60,7 @@ breaking one.
 Track them here until fixed:
 
 - **Bulk drops results when you leave (now asks first).** Switching modes or pressing Back to the
-  Bulk home asks with a `window.confirm` while a job runs or results are unsaved, and cancelling
+  Bulk home asks with a `window.confirm` while a job runs or results are unsaved, and canceling
   stays put. The results still live only in component state; persisting them is phase 2 of
   `PLANNING/app-modes.md`.
 - **PDF scout and extract start on open.** `PdfScoutStep` and `PdfExtractStep` start paid calls

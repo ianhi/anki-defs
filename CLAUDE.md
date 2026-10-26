@@ -77,7 +77,7 @@ files outside your stated scope.
 - Never add a second copy of this logic to a server — adapt the shared guard.
 - Never use Bottle's `request.remote_addr` for a trust decision — it believes a
   client-supplied `X-Forwarded-For`. Use the socket peer (`REMOTE_ADDR`) through
-  `request_guard.effective_peer`, which honours the header only from a loopback proxy (Vite dev).
+  `request_guard.effective_peer`, which honors the header only from a loopback proxy (Vite dev).
 - The API token is managed at `/api/auth/token` (Settings → Preferences, or
   `python -m anki_defs token [--rotate]`); it answers loopback peers only.
 - `ANKI_DEFS_BIND` overrides the bind host. Secret files are forced to owner-only at startup
@@ -177,7 +177,7 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   `test_thin_adapters.py` fails if a server builds a `Bottle` or adds hooks/routes.
 - `services/settings_core.py` — `SettingsService`, the ONE settings implementation (merge
   order defaults < stored < secrets < env, keyring secrets with consented fallback, languages
-  normalisation, startup migrations). `services/settings.py` (JSON file) and the add-on's
+  normalization, startup migrations). `services/settings.py` (JSON file) and the add-on's
   `settings_service.py` (Anki add-on config) only define a `_…Store` with `read`/`write`/`defaults`.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
@@ -252,7 +252,7 @@ work on a dirty tree — uncommitted changes cause confusion and merge conflicts
 priorities. Read the relevant plan doc for your task.
 
 **Prove code is live before reasoning about it**: Before you describe a code path as a
-behaviour, a bug, a trap, a "known violation" or a question for Ian, find what drives it: the
+behavior, a bug, a trap, a "known violation" or a question for Ian, find what drives it: the
 `dispatchEvent` for a listener, the caller of a function, the route a client calls, the reader
 of a storage key or setting. Grep the whole repo, not one directory. If nothing drives it, it
 is dead code: delete it (no shims, see Cross-Cutting Rules) instead of planning around it. The

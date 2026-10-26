@@ -10,7 +10,7 @@
 ## Components (`src/components/`)
 
 - `Chat.tsx` -- Primary chat interface, passes draft persistence to MessageInput
-- `ModeSwitch.tsx` -- the labelled `Chat | Reader | Bulk` segmented control (`Button`s, `aria-pressed`); tapping the active non-Chat segment returns to Chat. Takes a `className`: on phones `App.tsx` puts it on its own full-width second header row (deck + icons on the first).
+- `ModeSwitch.tsx` -- the labeled `Chat | Reader | Bulk` segmented control (`Button`s, `aria-pressed`); tapping the active non-Chat segment returns to Chat. Takes a `className`: on phones `App.tsx` puts it on its own full-width second header row (deck + icons on the first).
 - `BulkHome.tsx` -- Bulk entry: three `OptionTiles` (Word list photo / Exercise photo / PDF); Back (bottom-left ghost button) goes to Chat. The tile picks `PhotoCapture`'s `mode`.
 - `ui/OptionTiles.tsx` -- equal-weight choice tiles shared by `ReaderHome` and `BulkHome`.
 - `Reader.tsx` -- Thin composer (~215 lines) for Reader mode; logic lives in `reader/` (below). Reader mode v1 (tap-to-define). Paste a passage; renders tappable tokens via `lib/tokenize.ts` (`Intl.Segmenter`, BCP-47 locale from `resolveDeckLanguage`). Definition panel is always mounted (no layout shift) — bottom sheet on mobile, right sidebar on desktop. Streaming text + multi-card stack + error block + retry-with-context, abort-on-new-tap. Persists passage + reading state via Zustand `persist` (`READER_STORAGE_KEY`), plus `failedAttempts`: keys of paid auto-runs (translate, comprehensibility) that started without caching a result; a marked key never auto-runs on reload, the error box shows a Retry button instead. Added-word dotted underline derived from `useSessionCards`.

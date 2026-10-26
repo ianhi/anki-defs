@@ -174,7 +174,7 @@ characters without whitespace (400 otherwise). Response type: `ApiTokenResponse`
 voice instead of the seeded pick; it must be one of the provider's voices for its configured model, else
 400 before any provider call. `language` is the deck's language code;
 `seedText` is the note's first audio text (the word, or the cloze sentence) so the
-preview gets the voice the note will get. `text` is normalised by `tts.spoken_text`
+preview gets the voice the note will get. `text` is normalized by `tts.spoken_text`
 (bold markers and cloze blanks removed), max 500 chars. 400 = TTS off / no provider for
 the language / bad body (client falls back to browser speech); 429 = breaker tripped
 (`{error, notice}`); 502 = provider HTTP error. Clips are cached on disk under
@@ -260,7 +260,7 @@ Cost-safety surface. None of these make AI calls.
 Every paid call (AI completion or TTS synthesis) goes through the metered
 gateway (`services/gateway.py`), the only module allowed to reach provider
 network code (enforced by `tests/test_services/test_gateway_enforcement.py`).
-In order it: honours the caller's cancel event (aborted SSE streams make no
+In order it: honors the caller's cancel event (aborted SSE streams make no
 further paid calls), consults the circuit breaker, calls the provider,
 normalizes usage and cost once, and records exactly one `usage_log` row per
 provider call. Routes never record usage themselves. `usage` objects in

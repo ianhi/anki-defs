@@ -4,7 +4,7 @@ python-server keeps its settings in ``~/.config/anki-defs/settings.json``; the a
 Anki's add-on config. That storage is all that differs, so each platform provides only a
 :class:`SettingsStore` (read the stored dict, write it, its defaults, a backup) and every
 rule lives here: the merge order, secrets in the keyring (or, with consent, in the store),
-the languages normalisation and the startup migrations.
+the languages normalization and the startup migrations.
 """
 
 from __future__ import annotations

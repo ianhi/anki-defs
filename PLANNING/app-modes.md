@@ -74,7 +74,7 @@ confirmation (photo extract, PDF scout/extract with estimates, reader transcribe
 
 ## Questions for Ian
 
-1. ~~Header~~: **answered: a labelled segmented control**, `Chat | Reader | Bulk`. The labels
+1. ~~Header~~: **answered: a labeled segmented control**, `Chat | Reader | Bulk`. The labels
    use the names from the interaction guidelines' wording rule ("Reader", not "Read").
 2. ~~Bulk tiles~~: **answered: three tiles**, Word list photo / Exercise photo / PDF.
 3. ~~Back at a mode's home~~: **answered: Chat is home.** Back at a mode's home goes to Chat.

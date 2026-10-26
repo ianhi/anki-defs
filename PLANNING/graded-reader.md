@@ -182,7 +182,7 @@ saved "A Day at the Zoo" story (see the table below). Not measured: story qualit
 | 5   | Lemma cache by language | Done   | New table `language_lemmas(language, surface, lemma)`; replaces the per-deck `lemma_cache` table and the in-memory per-deck index (one cache, not two). The deck-index build (opt-in) now fills the same table. `lemma_index.lemmatize` is the only paid path for passages and `/api/chat/lemmatize-batch`. The old table is converted once and dropped.                                |
 | 6   | Full list, sorted       | Done   | `graded_story.prompt_words` (all headwords + forms, NFC, sorted, cap `MAX_PROMPT_WORDS` = 4000). The system prompt no longer varies with the level; the level descriptor moved after the list. `sample_known_words` deleted. **The 3-vs-3 comparison is still to do (Ian).**                                                                                                            |
 
-Behaviour to know about:
+Behavior to know about:
 
 - A story token with no cached dictionary form counts as new in the story's saved list (a lemmatize would be paid).
   The Reader's comprehensibility check, which Ian already triggers, resolves it with the existing single call.

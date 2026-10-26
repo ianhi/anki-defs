@@ -32,7 +32,7 @@ logical chunks.
   - `useSettingsStore`: `setDeckLanguage()`, `resolveDeckLanguage()` domain methods
   - Onboarding step 2 now includes language picker
   - Settings "Default Language" removed → per-deck only with subdeck inheritance
-  - Runtime prompt cancelled on dropdown reopen (rapid-change bug fix)
+  - Runtime prompt canceled on dropdown reopen (rapid-change bug fix)
 - **Language-reactive TTS**: `tts.ts` rewritten with per-language voice cache +
   localStorage overrides. CardPreview and TtsVoicePicker updated.
 - **Audio fields on note types**: WordAudio, ExampleAudio, FullSentenceAudio,

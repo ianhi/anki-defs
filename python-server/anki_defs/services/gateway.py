@@ -100,7 +100,7 @@ def _ensure_seeded() -> None:
 
 def _check_cancel(cancel: threading.Event | None) -> None:
     if cancel is not None and cancel.is_set():
-        raise AICancelled("call cancelled before it started")
+        raise AICancelled("call canceled before it started")
 
 
 DEFAULT_TEXT_MAX_TOKENS = 4096

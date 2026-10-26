@@ -23,7 +23,7 @@ def test_idle_stream_heartbeats_and_closing_it_sets_cancel(
     def silent_worker(_q: queue.Queue[str | None], cancel: threading.Event) -> None:
         seen["cancel"] = cancel
         started.set()
-        cancel.wait(5)  # a long silent AI call that only stops when cancelled
+        cancel.wait(5)  # a long silent AI call that only stops when canceled
 
     response: Any = SimpleNamespace(set_header=lambda *a: None)
     stream = cast(Generator[str], _helpers.sse_stream(response, silent_worker))

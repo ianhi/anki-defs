@@ -366,7 +366,7 @@ before "fixing" them:
   doesn't edit them. Worth adding if scout gets pairings wrong often.
 - **No `pdf-cloze-extract.json` prompt.** That's the other agent's
   territory. Server returns 400 for `contentType: "exercise"` until the
-  file lands. UI doesn't grey-out exercise rows — they just fail at
+  file lands. UI doesn't gray-out exercise rows — they just fail at
   extract time. Worth adding a UI warning once we know the cloze agent's
   timeline.
 

@@ -63,7 +63,7 @@ function SpellingSuggestions({
       <p>
         {'\u201c'}
         {suggestion.misspelled}
-        {'\u201d'} isn{"'"}t a recognised word. Did you mean:
+        {'\u201d'} isn{"'"}t a recognized word. Did you mean:
       </p>
       <div className="mt-1 flex flex-wrap gap-2">
         {suggestion.candidates.map((c) => (

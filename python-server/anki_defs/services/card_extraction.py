@@ -12,7 +12,7 @@ MAX_SPELLING_CANDIDATES = 3
 
 
 def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
-    """Normalise the model's ``spellingCandidates`` into ``[{word, meaning}]`` (max 3).
+    """Normalize the model's ``spellingCandidates`` into ``[{word, meaning}]`` (max 3).
 
     Fewer than two usable candidates means the model was not actually unsure, so
     the result is empty and the card is handled as usual.
@@ -87,7 +87,7 @@ def split_not_found(
             notices.append(
                 {
                     "word": word,
-                    "message": f"\u201c{misspelled}\u201d isn't a recognised word.",
+                    "message": f"\u201c{misspelled}\u201d isn't a recognized word.",
                     "spellingSuggestion": {"misspelled": misspelled, "candidates": candidates},
                 }
             )

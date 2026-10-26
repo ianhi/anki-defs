@@ -53,7 +53,7 @@ what they actually need, then refactor with two real callers.
 ## 3. Unify `AVAILABLE` and `NotImplementedError` once stubs go away
 
 **Current state.** Each stub provider has both `AVAILABLE = False`
-(consumed by the UI to grey out the option) and a `synthesize()` that
+(consumed by the UI to gray out the option) and a `synthesize()` that
 raises `NotImplementedError` (runtime guard for any caller that bypasses
 `AVAILABLE`). Two gates for the same condition.
 
@@ -108,7 +108,7 @@ supports — Kurmanji being the immediate driver.
 
 Implemented per the official API spec. Supports v3/v4 model selection,
 per-language voice pools (random selection across the pool — see §6),
-configurable speed (0.25–4.0). Endpoint returns WAV; we honour that via
+configurable speed (0.25–4.0). Endpoint returns WAV; we honor that via
 the per-provider `OUTPUT_EXT` field (Anki plays WAV directly, no
 ffmpeg dependency needed).
 
@@ -173,7 +173,7 @@ The speaker buttons in `CardPreview` call `POST /api/tts/speak` when `ttsEnabled
 provider is set for the deck language (browser speech otherwise, or for one click after
 a non-breaker error). Clips are cached in `<config dir>/tts-cache` under the card-media
 filename (200 MB cap, oldest-used eviction) and `make_audio_generator` reuses them, so
-preview then add costs one synthesis. Audio text is normalised by `tts.spoken_text`, so a
+preview then add costs one synthesis. Audio text is normalized by `tts.spoken_text`, so a
 vocab example and the matching cloze sentence share one file; the voice seed goes through
 `tts.note_voice` for both preview and card creation.
 

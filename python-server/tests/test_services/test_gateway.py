@@ -1,4 +1,4 @@
-"""Gateway behaviour. Every provider is mocked: no network, no keys, no spend."""
+"""Gateway behavior. Every provider is mocked: no network, no keys, no spend."""
 
 from __future__ import annotations
 

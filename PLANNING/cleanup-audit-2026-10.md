@@ -14,7 +14,7 @@ rewrite also changes, so do them after it merges.
    (`model_names`, `field_names`, `read_model`, `create_model`, `add_fields`,
    `write_templates_and_css`) plus its own `_ensured_models` cache, and keeps only I/O. The add-on
    calls the shared functions only from inside its `@main_thread` functions.
-   - One behaviour change: `update_model_templates` on an unknown model now raises `ValueError`
+   - One behavior change: `update_model_templates` on an unknown model now raises `ValueError`
      (HTTP 400) in both engines; the AnkiConnect engine used to surface a `RuntimeError` (500).
    - Left alone because they genuinely differ: `create_note`/`addNote` (collection vs
      AnkiConnect, add-on-only `fields_check`), search/get/delete, sync/status, word cache.

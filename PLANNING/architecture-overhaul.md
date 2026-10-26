@@ -51,7 +51,7 @@ Not built: there is no Usage dashboard in the client that renders
 `/api/usage/series`, so TTS rows are not shown separately yet. Known follow-ups: there are no
 streaming completions today, so an in-flight call is never interrupted (only
 the next one is prevented). **Needs a real key:** whether
-each endpoint honours `json_object`, real vision responses, whether Gemini
+each endpoint honors `json_object`, real vision responses, whether Gemini
 thinking tokens eat the 16384 vision budget, real `usage.cost`.
 
 - **OpenRouter-only transport.** `providers/openrouter.py` absorbs the roles of
@@ -80,7 +80,7 @@ thinking tokens eat the 16384 vision budget, real `usage.cost`.
   network functions. Root `CLAUDE.md` "Cost Safety" is rewritten to name the
   gateway as the mandatory path (coordinator, same merge).
 
-Tests: gateway honors breaker before network (mock transport); cancelled spec
+Tests: gateway honors breaker before network (mock transport); canceled spec
 makes zero calls; usage recorded exactly once for primary+heal; `priced:false`
 path; TTS meter inclusion; the AST bypass guard above.
 
@@ -459,7 +459,7 @@ model `google/gemini-3.8-flash`, spelling chips, and add-on dev hot reload.
 - Test suite was pruned 2026-10-11 (python-server 250 → 248 after adding
   Phase 1 tests; guard 73 → 48 cases; `test_ai` 39 → 14, `test_tts` 30 → 17,
   `test_routes` 29 → 17). Rule going forward: one test per audit finding or
-  user-visible behaviour, never the same case at two layers.
+  user-visible behavior, never the same case at two layers.
 
 - Pick the recommended vision-capable default for photo OCR (values in P2);
   finalize at implementation with a quick side-by-side on 10+ real pages.

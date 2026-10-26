@@ -14,7 +14,7 @@ Checks, in order (for ``/api/*`` requests):
   4. Bearer token for peers that are neither loopback nor Tailscale CGNAT.
 
 The peer is the TCP socket address (``REMOTE_ADDR``), never Bottle's
-``request.remote_addr``, which blindly honours the left-most
+``request.remote_addr``, which blindly honors the left-most
 ``X-Forwarded-For`` entry and so lets any remote client claim to be loopback.
 See :func:`effective_peer` for the one case where the header is believed.
 """

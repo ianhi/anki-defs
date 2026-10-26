@@ -10,7 +10,7 @@ const MODES: ReadonlyArray<{ key: Mode; label: string }> = [
 ];
 
 /**
- * The app's mode switch: a labelled segmented control. Tapping the active non-Chat mode
+ * The app's mode switch: a labeled segmented control. Tapping the active non-Chat mode
  * returns to Chat (Chat is home). The active segment is filled; sizes don't change with it,
  * so nothing shifts.
  */
