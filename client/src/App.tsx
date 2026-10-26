@@ -1,7 +1,8 @@
 import { MAIN_VIEW_STORAGE_KEY } from './lib/storage-keys';
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Chat } from './components/Chat';
-import { Settings } from './components/Settings';
+import { Settings, type SettingsTab } from './components/Settings';
+import { MissingKeyBanner } from './components/MissingKeyBanner';
 import { OnboardingModal } from './components/OnboardingModal';
 import { HelpPage } from './components/HelpPage';
 import { PhotoCapture } from './components/photo/PhotoCapture';
@@ -77,6 +78,7 @@ function MainApp() {
   useEffect(() => initSessionCards(), []);
 
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('languages');
   const [showHistory, setShowHistory] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -123,6 +125,12 @@ function MainApp() {
       <div ref={mainRef} className="flex-1 flex flex-col min-w-0">
         <UnauthorizedBanner />
         <CircuitBreakerBanner />
+        <MissingKeyBanner
+          onOpenSettings={() => {
+            setSettingsTab('ai');
+            setShowSettings(true);
+          }}
+        />
         {/* Phones: deck + icons on the first row, the mode switch full width below (one row
             cannot fit a deck name, three modes and the icons at 360px). The two rows slide away
             while reading down and come back on a quick upward swipe (useAutoHideHeader); the
@@ -181,7 +189,14 @@ function MainApp() {
               <Button variant="ghost" size="icon" onClick={() => setShowHelp(true)} title="Help">
                 <HelpCircle className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => setShowSettings(!showSettings)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setSettingsTab('languages');
+                  setShowSettings(!showSettings);
+                }}
+              >
                 {showSettings ? <X className="h-5 w-5" /> : <SettingsIcon className="h-5 w-5" />}
               </Button>
             </div>
@@ -244,7 +259,7 @@ function MainApp() {
                 <X className="h-4 w-4" />
               </Button>
             </div>
-            <Settings />
+            <Settings initialTab={settingsTab} />
           </div>
         </div>
       )}

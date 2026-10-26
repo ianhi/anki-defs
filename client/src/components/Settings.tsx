@@ -14,7 +14,7 @@ import { LanguagesTab } from './settings/LanguagesTab';
 import { PreferencesTab } from './settings/PreferencesTab';
 import type { SettingsUpdate } from './settings/types';
 
-type SettingsTab = 'languages' | 'ai' | 'anki' | 'preferences' | 'debug';
+export type SettingsTab = 'languages' | 'ai' | 'anki' | 'preferences' | 'debug';
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'languages', label: 'Languages' },
@@ -28,14 +28,14 @@ const TABS: { id: SettingsTab; label: string }[] = [
  * Settings modal shell: owns the draft, the loaded baseline and Save. Each tab lives in
  * `components/settings/`. Save sends only the keys that differ from the baseline.
  */
-export function Settings() {
+export function Settings({ initialTab = 'languages' }: { initialTab?: SettingsTab }) {
   const queryClient = useQueryClient();
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const [baseline, setBaseline] = useState<SettingsType | null>(null);
   const [draft, setDraft] = useState<SettingsType | null>(null);
   const [keyringAvailable, setKeyringAvailable] = useState(true);
   const [showInsecureWarning, setShowInsecureWarning] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>('languages');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
   // Another device may have changed settings: fetch on every open and when this tab comes
   // back (a free GET); a draft in progress is three-way merged by `rebaseDraft`.

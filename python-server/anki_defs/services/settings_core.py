@@ -149,13 +149,16 @@ class SettingsService:
         moved = self.move_store_secrets_to_keyring()
         if moved:
             log.info("Moved %s from the settings store into the keyring", ", ".join(moved))
-        return bool(moved) | settings_migration.run_startup_migrations(
+        changed = bool(moved) | settings_migration.run_startup_migrations(
             defaults=self._store.defaults(),
             read_stored=self._store.read,
             write_stored=self._store.write,
             fallback_read=self._fallback_read,
             snapshot_settings=settings_migration.dump_settings_dict(self._store.read),
         )
+        if not self.get_settings().get("openRouterApiKey"):
+            log.warning("No OpenRouter API key: AI features fail until one is added in Settings")
+        return changed
 
 
 def json_defaults(path: Path | str, extra: dict[str, Any] | None = None) -> Callable[[], dict]:
