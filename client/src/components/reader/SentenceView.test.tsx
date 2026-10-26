@@ -8,27 +8,9 @@ vi.mock('@/hooks/useSessionCards', () => ({
 
 import { tokenizePassage } from '@/lib/tokenize';
 import { SentenceView } from './SentenceView';
-import { TranslationModeToggle } from './ReaderControls';
-import { useReaderStore } from './readerStore';
-import type { TranslationMode } from './readerStore';
 
 const passage = 'One cat. Two dogs.';
 const translations = ['Ek biral.', 'Dui kukur.'];
-
-function renderView(translationMode: TranslationMode) {
-  return render(
-    <SentenceView
-      passage={passage}
-      tokenized={tokenizePassage(passage, 'en')}
-      activeTokenStart={null}
-      onTokenTap={() => {}}
-      translationMode={translationMode}
-      translations={translations}
-      isTranslating={false}
-      unknownSurfaceSet={null}
-    />
-  );
-}
 
 const pager = (container: HTMLElement) => container.querySelector('[data-side-shown]')!;
 const visibleSide = (container: HTMLElement) => pager(container).getAttribute('data-side-shown');
@@ -42,7 +24,9 @@ const swipe = (el: Element, from: [number, number], to: [number, number]) => {
 
 afterEach(cleanup);
 
-describe('Hold translation mode', () => {
+// Gestures on the passage must never start a paid lookup by accident: only a plain tap on a
+// word does (CLAUDE.md Cost Safety). Layout and animation are checked on a real phone.
+describe('Reader gestures vs paid word lookups', () => {
   it('holding anywhere reveals every English line; release hides them', () => {
     vi.useFakeTimers();
     try {
@@ -98,41 +82,6 @@ describe('Hold translation mode', () => {
     }
   });
 
-  it('is selectable from the English toggle', () => {
-    const onChange = vi.fn();
-    render(<TranslationModeToggle mode="inline" isLoading={false} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: /hidden until you press and hold/ }));
-    expect(onChange).toHaveBeenCalledWith('hidden');
-  });
-});
-
-describe('Parallel mode swipe (phone)', () => {
-  it('a left swipe shows the English, a right swipe the target', () => {
-    const { container } = renderView('parallel');
-    const root = pager(container);
-    expect(visibleSide(container)).toBe('source');
-    swipe(root, [300, 100], [150, 110]);
-    expect(visibleSide(container)).toBe('translation');
-    swipe(root, [100, 100], [250, 90]);
-    expect(visibleSide(container)).toBe('source');
-  });
-
-  it('ignores a mostly vertical gesture and a short one', () => {
-    const { container } = renderView('parallel');
-    const root = pager(container);
-    swipe(root, [300, 100], [200, 300]);
-    swipe(root, [300, 100], [280, 100]);
-    expect(visibleSide(container)).toBe('source');
-  });
-
-  it('puts each sentence and its English in one grid row, so both sides keep their height', () => {
-    const { container } = renderView('parallel');
-    const cells = [...container.querySelectorAll('[data-row]')].map(
-      (c) => `${c.getAttribute('data-row')}:${c.getAttribute('data-side')}`
-    );
-    expect(cells).toEqual(['0:source', '0:translation', '1:source', '1:translation']);
-  });
-
   it('a tap after a swipe does not count as a word tap', () => {
     const onTokenTap = vi.fn();
     const { container } = render(
@@ -154,29 +103,5 @@ describe('Parallel mode swipe (phone)', () => {
     fireEvent.click(token);
     expect(onTokenTap).toHaveBeenCalledTimes(1);
     expect(visibleSide(container)).toBe('translation');
-  });
-});
-
-describe('Pinch to resize the reading text', () => {
-  const touches = (d: number) => [
-    { clientX: 100, clientY: 100 },
-    { clientX: 100 + d, clientY: 100 },
-  ];
-
-  it('two fingers spreading enlarge the text and the size is remembered; one finger is not a pinch', () => {
-    useReaderStore.getState().setTextScale(1);
-    const { container } = renderView('inline');
-    const root = container.firstElementChild as HTMLElement;
-    fireEvent.touchStart(root, { touches: touches(100) });
-    fireEvent.touchMove(root, { touches: touches(150) });
-    expect(root.style.fontSize).toBe('1.5rem');
-    fireEvent.touchEnd(root, { touches: [] });
-    expect(useReaderStore.getState().textScale).toBe(1.5);
-
-    fireEvent.touchStart(root, { touches: touches(100).slice(0, 1) });
-    fireEvent.touchMove(root, { touches: [{ clientX: 300, clientY: 100 }] });
-    fireEvent.touchEnd(root, { touches: [] });
-    expect(useReaderStore.getState().textScale).toBe(1.5);
-    useReaderStore.getState().setTextScale(1);
   });
 });

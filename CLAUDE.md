@@ -121,6 +121,22 @@ files outside your stated scope.
   it contains private helpers that should be shared. Extract them into a shared module _first_,
   then import from both the old and new code. Never copy-paste private functions between files.
 
+## Tests: where they earn their keep
+
+Tests are for what a person can't see by using the app. Spend effort there, not on UI.
+
+- **Write a test for**: anything that can spend money (a paid call only on a tap, once; no
+  automatic retry; the breaker; bulk confirm), anything that can lose or leak data (settings
+  merges, secrets, deletion guards, the leave guard), and pure logic with many cases
+  (tokenizing, script detection, routing rules). One test per rule, failing on the bug it
+  guards.
+- **Don't write tests for** layout, styling, animation, gestures as such, which element or
+  class renders, or component structure. A UI change is checked by using it: Ian tries it on
+  the phone, or render it at phone width. If a gesture could start a paid call (a hold or a
+  swipe ending in a word tap), test only that.
+- **Before writing one, ask**: what bug would this catch that using the app wouldn't? If the
+  answer is "none", skip it. Delete tests that only restate the markup.
+
 ## Cost Safety (paid AI calls)
 
 Every paid AI request costs real money. A single runaway loop once produced thousands of

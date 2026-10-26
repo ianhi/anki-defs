@@ -8,6 +8,9 @@
   a text gets a shorter target-language version for the card, from the same lookup call, plus
   a manual trim. Idea and pointers: [card-sentence-trim.md](card-sentence-trim.md).
 
+- **Idea: reading statistics** (Ian, 2026-10-26): words looked up, words read, time read,
+  over time. [reading-stats.md](reading-stats.md).
+
 - **START HERE (handoff 2026-10-26):** the ordered list under "Handoff" at the top of
   [next-steps.md](next-steps.md). Phone "Hold" translation mode + parallel-mode swipe built
   2026-10-26 ([reader-sources-and-books.md](reader-sources-and-books.md) §1), needs a phone try-out.

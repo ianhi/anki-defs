@@ -14,6 +14,9 @@ Open, in order:
 0. **Trim long example sentences for cards** (Ian, 2026-10-26, high priority): the card's
    lookup returns a shortened target-language sentence when the source sentence is long, plus
    a manual trim in `CardPreview`. See [card-sentence-trim.md](card-sentence-trim.md).
+0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
+   reading or "Mark as read", not just scrolling), time read, over time. See
+   [reading-stats.md](reading-stats.md).
 1. **Phone reading controls** — built 2026-10-26 ("Hold" mode + swipe in parallel mode,
    reading position kept). Needs Ian to try both on the phone. See
    [reader-sources-and-books.md](reader-sources-and-books.md) §1.
