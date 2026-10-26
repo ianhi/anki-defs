@@ -100,6 +100,24 @@ _keyring_available: bool = False
 _KEYRING_PROBE_TIMEOUT = float(os.environ.get("ANKI_DEFS_KEYRING_PROBE_TIMEOUT", "2.0"))
 
 
+def _log_missing_backend() -> None:
+    """Say why keyring found no backend. On Linux it is usually secretstorage failing to
+    import, e.g. a compiled dependency (cffi) built for another Python version."""
+    if sys.platform != "linux":
+        log.warning("keyring found no usable backend")
+        return
+    try:
+        import secretstorage  # noqa: F401  # pyright: ignore[reportMissingImports]
+    except ImportError as e:
+        log.warning(
+            "keyring found no usable backend: secretstorage cannot import (%s) on Python %s",
+            e,
+            sys.version.split()[0],
+        )
+    else:
+        log.warning("keyring found no usable backend (secretstorage imports fine)")
+
+
 def _probe_keyring() -> bool:
     """Test whether a usable keyring backend exists by doing a real read.
 
@@ -110,7 +128,8 @@ def _probe_keyring() -> bool:
     import threading
 
     backend = keyring.get_keyring()
-    if type(backend).__name__.startswith("Fail"):
+    if type(backend).__module__ == "keyring.backends.fail":
+        _log_missing_backend()
         return False
 
     result: dict[str, bool] = {"ok": False}
@@ -193,7 +212,8 @@ def normalize_languages(settings: dict[str, Any]) -> list[dict[str, Any]]:
                 if len(kept) != len(voices):
                     log.info(
                         "Dropped %d voice(s) of %s that its configured model does not offer",
-                        len(voices) - len(kept), code,
+                        len(voices) - len(kept),
+                        code,
                     )
                 voices = kept
         entry["tts"] = {"provider": provider_id, "voices": voices}
@@ -231,9 +251,7 @@ def read_secret(field: str, fallback_read: Callable[[str], str]) -> str:
     return fallback_read(field)
 
 
-def write_secret(
-    field: str, value: str, fallback_write: Callable[[str, str], None]
-) -> None:
+def write_secret(field: str, value: str, fallback_write: Callable[[str, str], None]) -> None:
     """Write a secret to keyring, falling back to platform storage.
 
     Args:
@@ -316,9 +334,7 @@ def normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
 
 def has_new_secrets(updates: dict[str, Any]) -> bool:
     """Check if updates contain non-empty API key values."""
-    return any(
-        key in updates and updates[key] for key in VISIBLE_SECRET_FIELDS
-    )
+    return any(key in updates and updates[key] for key in VISIBLE_SECRET_FIELDS)
 
 
 def strip_masked_keys(updates: dict[str, Any]) -> dict[str, Any]:

@@ -19,14 +19,19 @@ Open, in order:
    (`Bangla::beginners bangla::Vocab`) and ঝোলা (`Bangla::Immersion::shera-satyjit`) with deck
    `Bangla::Immersion`: both must show "already in Anki". Also run a >150-word passage through
    "Highlight unknown".
-3. **Keyring secrets**: the keyring works in Ian's session (SecretService, probe `True`,
-   checked 2026-10-26), but `~/.config/anki-defs/settings.json` still holds the API token and
-   the KurdishTTS key in plain text (saved via the consented fallback while the keyring was
-   unavailable; a stale `"_keyringAvailable": false` is in the file). With the keyring
-   available, `SettingsService` strips those fields from the store, so they may no longer be
-   read. Check whether the keyring has them; if not, move them in and delete the plain-text
-   copies (ask Ian first; never print the values). Check the add-on log for
-   `Keyring backend:` too.
+3. **Keyring secrets**. The add-on had no keyring because its `_vendor/` was built with the
+   shell's Python 3.12 while Anki runs 3.13: `_cffi_backend` failed to import, so
+   `secretstorage` did too and keyring picked its fail backend (the web app showed "No system
+   keyring detected"). Fixed 2026-10-26: `scripts/vendor-addon-deps.sh` (used by
+   `install-dev.sh` and `build-addon.sh`) builds for Anki's interpreter, and the probe now logs
+   why no backend loaded. **Restart Anki** to pick it up. Secrets today (presence checked, values
+   never printed): the add-on's `meta.json` config holds the OpenRouter key, API token and
+   Google TTS key in plain text, and these are the ones in use (`read_secret` falls back to the
+   store when the keyring has nothing); `~/.config/anki-defs/settings.json` holds an API token
+   (the keyring has a different one, which wins) and the KurdishTTS key; the standalone server
+   has no OpenRouter key at all. After the restart, move them into the keyring and delete the
+   plain copies (ask Ian first). Open: a `.ankiaddon` built on Linux only carries Linux wheels
+   for one Python version; macOS/Windows keyring deps (e.g. `pywin32-ctypes`) are not bundled.
 4. **Add-on `_services/` per-file symlinks** are themselves a manual-sync point: a new shared
    module needs `install-dev.sh` (or a test run, whose conftest re-links) before the installed
    add-on can import it. Consider one directory symlink, which needs `settings.py` to stop being

@@ -6,7 +6,7 @@
 #   2. Copy client/dist/* into anki-addon/web/
 #   3. Copy shared/ data (prompts, defaults) into anki-addon/_shared/
 #   4. Copy python-server shared services into anki-addon/_services/
-#   5. Bundle httpx, keyring, bottle + deps into anki-addon/_vendor/
+#   5. Bundle httpx, keyring, bottle + deps into anki-addon/_vendor/ for Anki's Python
 #   6. Zip into anki-defs.ankiaddon (excluding dev files and user data), then verify
 #      the archive holds no meta.json / user_files/ and does contain Bottle
 #
@@ -48,9 +48,7 @@ find "$ADDON_DIR/_services" -name '*.py' -exec \
 
 echo "==> Bundling httpx, keyring, bottle, and dependencies..."
 rm -rf "$ADDON_DIR/_vendor"
-pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet --no-cache-dir 2>/dev/null || \
-    uv pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet 2>/dev/null || \
-    python3 -m pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet --no-cache-dir
+"$ROOT/scripts/vendor-addon-deps.sh" "$ADDON_DIR/_vendor"
 # Clean up unnecessary files from vendor
 find "$ADDON_DIR/_vendor" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
 find "$ADDON_DIR/_vendor" -name '*.dist-info' -exec rm -rf {} + 2>/dev/null || true

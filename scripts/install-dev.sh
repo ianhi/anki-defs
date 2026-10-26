@@ -5,7 +5,7 @@
 #   1. Build the React frontend
 #   2. Copy client/dist/* into anki-addon/web/
 #   3. Copy shared services from python-server into anki-addon/_services/
-#   4. Install httpx into anki-addon/_vendor/
+#   4. Install httpx, keyring, bottle into anki-addon/_vendor/ for Anki's Python
 #   5. Symlink anki-addon/ into ~/.local/share/Anki2/addons21/anki_defs
 #
 # After running, restart Anki to load the add-on. Python file edits in
@@ -98,9 +98,7 @@ cp "$ADDON_DIR/_services_settings_wrapper.py" "$ADDON_DIR/_services/settings.py"
 
 echo "==> Installing httpx, keyring, and bottle into _vendor/..."
 force_rm "$ADDON_DIR/_vendor"
-pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet --no-cache-dir 2>/dev/null || \
-    uv pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet 2>/dev/null || \
-    python3 -m pip install httpx keyring bottle --target "$ADDON_DIR/_vendor" --quiet --no-cache-dir
+"$ROOT/scripts/vendor-addon-deps.sh" "$ADDON_DIR/_vendor"
 find "$ADDON_DIR/_vendor" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
 
 # Fix ownership: generated dirs should be owned by the repo owner so the dev
