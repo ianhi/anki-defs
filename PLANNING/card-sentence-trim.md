@@ -25,6 +25,27 @@ still makes sense on its own and recalls the original context, with the target w
    original, the trimmed one, or edit by hand). Its translation must follow: the trimmed
    sentence needs its own translation (from the same call), or the card's English is wrong.
 
+## Budget for experiments
+
+Ian allows **up to $0.05 (5 cents) of AI calls** for experimenting with the shortener (prompt
+wording, thresholds, comparing models). Route every experiment through `services/gateway.py`
+so it shows in Usage (ad-hoc scripts calling OpenRouter directly are not counted; see
+next-steps "Cost-tracking gap"), and check `/api/usage/series` before and after to stay
+under the cap. Real Bangla sentences from the story library or a Reader passage make good
+test input.
+
+## UI requirements (Ian)
+
+- **Clear, user-friendly signal** when a card's sentence has been shortened, and when it has
+  not: the user should never wonder whether the card text is the original.
+- **The whole original sentence stays visible** next to the shortened one, so the user can
+  read and understand the real context before adding the card (the card itself gets the
+  short one).
+- The user picks which goes on the card (shortened, original, or a hand edit); the choice
+  must be obvious at a glance. Design it for the phone first (CardPreview in the Reader's
+  bottom sheet) and follow `client/DOCS/interaction-guidelines.md` (no layout shift, one
+  name per thing).
+
 ## Notes for whoever builds it
 
 - Prompts live in `shared/prompts/*.json`; builders in `services/prompt_builder.py`; card
