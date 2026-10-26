@@ -183,6 +183,7 @@ def normalize_usage(
     """Provider usage -> (usage dict, cost, priced). The single costing site."""
     raw = raw or {}
     in_tok = int(raw.get("inputTokens", 0) or 0)
+    cached_tok = int(raw.get("cachedInputTokens", 0) or 0)
     out_tok = int(raw.get("outputTokens", 0) or 0)
     model = str(raw.get("model", "") or "")
     prov = str(raw.get("provider", "") or provider)
@@ -199,6 +200,7 @@ def normalize_usage(
         log.warning("Unpriced AI call (provider=%s model=%r): cost unknown", prov, model)
     usage: dict[str, Any] = {
         "inputTokens": in_tok,
+        "cachedInputTokens": cached_tok,
         "outputTokens": out_tok,
         "provider": prov,
         "model": model,
@@ -269,6 +271,7 @@ def synthesize_speech(
     cost = info["cost"]
     usage = {
         "inputTokens": 0,
+        "cachedInputTokens": 0,
         "outputTokens": 0,
         "provider": provider.PROVIDER_ID,
         "model": info["model"],

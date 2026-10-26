@@ -39,6 +39,10 @@ export interface CardPreview extends CardContent {
   alreadyExists: boolean; // Whether word already exists in Anki deck
   existingCard?: CardContent; // The existing card's content (for comparison)
   spellingCorrection?: string; // If input was a typo: "বাজারে → বাজার"
+  /** Flashcard-length version of a long `exampleSentence` (word still bolded); absent when the sentence is short. */
+  shortenedSentence?: string;
+  /** English translation of `shortenedSentence`. */
+  shortenedTranslation?: string;
   tags?: string[]; // Tags applied when the user adds this card (PDF scout flow)
 }
 
@@ -237,6 +241,8 @@ export interface UsageBucket {
   bucketStart: number;
   requestCount: number;
   inputTokens: number;
+  /** Part of inputTokens served from the provider's prompt cache. */
+  cachedInputTokens: number;
   outputTokens: number;
   cost: number;
   /** Calls in the bucket with no known price (their cost is not in `cost`). */
@@ -250,6 +256,8 @@ export interface UsageBreakdownRow {
   model: string;
   requestCount: number;
   inputTokens: number;
+  /** Part of inputTokens served from the provider's prompt cache. */
+  cachedInputTokens: number;
   outputTokens: number;
   cost: number;
   unpricedCount: number;
@@ -268,6 +276,7 @@ export interface UsageSeriesResponse {
   totals: {
     requestCount: number;
     inputTokens: number;
+    cachedInputTokens: number;
     outputTokens: number;
     cost: number;
     unpricedCount: number;
@@ -471,6 +480,8 @@ export interface TtsEffective {
 // Header usage totals (GET /api/session/usage). AI and TTS together.
 export interface UsageTotals {
   totalInputTokens: number;
+  /** Part of totalInputTokens served from the provider's prompt cache. */
+  totalCachedInputTokens: number;
   totalOutputTokens: number;
   totalCost: number;
   requestCount: number;
@@ -686,6 +697,8 @@ export interface CreateNoteRequest {
 // Token usage tracking
 export interface TokenUsage {
   inputTokens: number;
+  /** Part of inputTokens served from the provider's prompt cache. */
+  cachedInputTokens?: number;
   outputTokens: number;
   provider: string;
   model?: string;

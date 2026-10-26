@@ -48,6 +48,7 @@ class UsageAccumulator:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._input = 0
+        self._cached = 0
         self._output = 0
         self._cost = 0.0
         self._priced = True
@@ -60,6 +61,7 @@ class UsageAccumulator:
             return
         with self._lock:
             self._input += int(usage.get("inputTokens", 0) or 0)
+            self._cached += int(usage.get("cachedInputTokens", 0) or 0)
             self._output += int(usage.get("outputTokens", 0) or 0)
             cost = usage.get("cost")
             if usage.get("priced", cost is not None) and cost is not None:
@@ -78,6 +80,7 @@ class UsageAccumulator:
                 return None
             return {
                 "inputTokens": self._input,
+                "cachedInputTokens": self._cached,
                 "outputTokens": self._output,
                 "provider": self._provider,
                 "model": self._model,

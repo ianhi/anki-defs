@@ -32,6 +32,25 @@ class TestValidateCardResponses:
         with pytest.raises(ValueError, match="expected object"):
             validate_card_responses("not an object")
 
+    @pytest.mark.parametrize(
+        ("short", "kept"),
+        [
+            ("তার মনে এক গোপন **স্মৃতি** জেগে উঠল।", True),
+            ("তার মনে এক গোপন স্মৃতি জেগে উঠল।", False),  # lost the bold word
+            ("কিন্তু সেটি দেখে তার মনে ছেলেবেলার এক গোপন **স্মৃতি** জেগে উঠল।", False),  # not shorter
+        ],
+    )
+    def test_shortened_sentence_needs_bold_word_and_fewer_words(self, short, kept):
+        (card,) = validate_card_responses(
+            {
+                "word": "স্মৃতি",
+                "exampleSentence": "কিন্তু সেটি দেখে তার মনে ছেলেবেলার এক গোপন **স্মৃতি** জেগে উঠল।",
+                "shortenedSentence": short,
+                "shortenedTranslation": "A secret memory awoke in his mind.",
+            }
+        )
+        assert ("shortenedSentence" in card) is kept
+
     def test_missing_fields_default_to_empty(self):
         cards = validate_card_responses({"word": "test"})
         assert cards[0]["definition"] == ""

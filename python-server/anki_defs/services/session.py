@@ -116,11 +116,13 @@ def _init_tables(db: sqlite3.Connection) -> None:
             if "duplicate column" not in str(e):
                 raise
 
-    # Migration: usage_log gains `priced` (0 = cost unknown, never a real $0)
-    # and `meter` ('ai' completions vs 'tts' synthesis).
+    # Migration: usage_log gains `priced` (0 = cost unknown, never a real $0),
+    # `meter` ('ai' completions vs 'tts' synthesis) and `cachedInputTokens`
+    # (the part of inputTokens served from the provider's prompt cache).
     for ddl in (
         "ALTER TABLE usage_log ADD COLUMN priced INTEGER NOT NULL DEFAULT 1",
         "ALTER TABLE usage_log ADD COLUMN meter TEXT NOT NULL DEFAULT 'ai'",
+        "ALTER TABLE usage_log ADD COLUMN cachedInputTokens INTEGER NOT NULL DEFAULT 0",
     ):
         try:
             db.execute(ddl)
@@ -265,10 +267,12 @@ def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai"
         db = _get_db()
         db.execute(
             """INSERT INTO usage_log
-                   (inputTokens, outputTokens, provider, model, cost, priced, meter, createdAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (inputTokens, cachedInputTokens, outputTokens, provider, model, cost,
+                    priced, meter, createdAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 usage.get("inputTokens", 0),
+                usage.get("cachedInputTokens", 0),
                 usage.get("outputTokens", 0),
                 usage.get("provider", ""),
                 usage.get("model", ""),
@@ -322,6 +326,7 @@ def _local_midnight_ms(now: float | None = None) -> int:
 def _usage_sum(since_ms: int) -> dict[str, Any]:
     row = _get_db().execute(
         """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
+                  COALESCE(SUM(cachedInputTokens), 0) as totalCachedInputTokens,
                   COALESCE(SUM(outputTokens), 0) as totalOutputTokens,
                   COALESCE(SUM(cost), 0) as totalCost,
                   COUNT(*) as requestCount,
@@ -353,6 +358,7 @@ def get_usage_series(bucket_ms: int, since_ms: int) -> list[dict[str, Any]]:
         """SELECT (createdAt / ?) * ? AS bucketStart,
                   COUNT(*) AS requestCount,
                   COALESCE(SUM(inputTokens), 0) AS inputTokens,
+                  COALESCE(SUM(cachedInputTokens), 0) AS cachedInputTokens,
                   COALESCE(SUM(outputTokens), 0) AS outputTokens,
                   COALESCE(SUM(cost), 0) AS cost,
                   COALESCE(SUM(1 - priced), 0) AS unpricedCount
@@ -372,6 +378,7 @@ def get_usage_breakdown(since_ms: int) -> list[dict[str, Any]]:
         """SELECT meter, provider, model,
                   COUNT(*) AS requestCount,
                   COALESCE(SUM(inputTokens), 0) AS inputTokens,
+                  COALESCE(SUM(cachedInputTokens), 0) AS cachedInputTokens,
                   COALESCE(SUM(outputTokens), 0) AS outputTokens,
                   COALESCE(SUM(cost), 0) AS cost,
                   COALESCE(SUM(1 - priced), 0) AS unpricedCount

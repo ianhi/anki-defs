@@ -10,6 +10,7 @@ const log = createLogger('Usage');
 
 const EMPTY: UsageTotals = {
   totalInputTokens: 0,
+  totalCachedInputTokens: 0,
   totalOutputTokens: 0,
   totalCost: 0,
   requestCount: 0,
@@ -30,6 +31,7 @@ interface TokenUsageState {
 function add(totals: UsageTotals, usage: TokenUsage): UsageTotals {
   return {
     totalInputTokens: totals.totalInputTokens + usage.inputTokens,
+    totalCachedInputTokens: totals.totalCachedInputTokens + (usage.cachedInputTokens ?? 0),
     totalOutputTokens: totals.totalOutputTokens + usage.outputTokens,
     totalCost: totals.totalCost + computeCost(usage),
     unpricedCount: totals.unpricedCount + (isUnpriced(usage) ? 1 : 0),

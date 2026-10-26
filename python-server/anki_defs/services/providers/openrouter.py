@@ -119,7 +119,15 @@ def build_payload(
     payload: dict[str, Any] = {
         "model": model,
         "messages": [
-            {"role": "system", "content": system_prompt},
+            # The system prompt is the stable prefix. Gemini via OpenRouter caches only with
+            # this explicit breakpoint, and only past the model's minimum (4,096 tokens on
+            # Gemini 3.8 Flash); below it the marker is ignored at no cost.
+            {
+                "role": "system",
+                "content": [
+                    {"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}
+                ],
+            },
             {"role": "user", "content": user_content},
         ],
         "max_tokens": max_tokens,
@@ -143,8 +151,11 @@ def parse_response(result: dict[str, Any], model: str) -> dict[str, Any]:
     usage: dict[str, Any] | None = None
     usage_data = result.get("usage")
     if usage_data:
+        details = usage_data.get("prompt_tokens_details") or {}
         usage = {
             "inputTokens": usage_data.get("prompt_tokens", 0),
+            # Part of inputTokens served from the provider's prompt cache (billed cheaper).
+            "cachedInputTokens": details.get("cached_tokens", 0) or 0,
             "outputTokens": usage_data.get("completion_tokens", 0),
             "provider": "openrouter",
             "model": model,

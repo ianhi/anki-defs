@@ -33,10 +33,19 @@ Open, in order:
 
 0. **Trim long example sentences for cards** (Ian, 2026-10-26, high priority): the card's
    lookup returns a shortened target-language sentence when the source sentence is long, plus
-   a manual trim in `CardPreview`. Up to $0.05 of AI calls allowed for experiments; the UI
+   a manual trim in `CardPreview`. Up to $0.20 of AI calls allowed for experiments; the UI
    must show clearly when a sentence was shortened and keep the full original visible
-   (Ian: maybe two cards, swipe between them on a phone). See
+   (Ian: maybe two cards, swipe between them on a phone). **Server side done 2026-10-26**
+   (`shortenedSentence` on `card_preview`); the CardPreview UI is next. See
    [card-sentence-trim.md](card-sentence-trim.md).
+0a. **Prompt caching** (2026-10-26): nothing ever cached before. Gemini 3.8 Flash caches only
+   above 4,096 prompt tokens, and through OpenRouter only with an explicit `cache_control`
+   breakpoint (now on every system prompt; `cachedInputTokens` is recorded per call and shown
+   in the header popover). Measured: a 5.5k-token lookup prompt cost $0.0047 uncached vs
+   $0.0010-0.0012 cached; today's 1.7k-token lookup ($0.00185) is below the minimum. Open:
+   grow the shared lookup rules past 4,096 tokens with useful content (cheaper only while the
+   cache is warm; its lifetime is undocumented), or a cheaper lookup model (Gemini 2.5 Flash
+   input is $0.30/M vs $0.825/M); compare on real lookups.
 0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
    reading or "Mark as read", not just scrolling), time read, over time. See
    [reading-stats.md](reading-stats.md).

@@ -1,6 +1,25 @@
 # Trim long example sentences for cards
 
-Status: **idea, not started** (Ian, 2026-10-26). High priority.
+Status: **server side built (2026-10-26); CardPreview UI next.** High priority (Ian, 2026-10-26).
+
+## Done (server)
+
+- `focused-words` (Reader taps, chat with highlighted words) returns `shortenedSentence` +
+  `shortenedTranslation` per card. Code decides "long": more than 12 words
+  (`prompt_builder.SHORTEN_MIN_WORDS`); only then does the user message ask for it, so the
+  system prompt stays identical (cacheable) and short sentences cost nothing extra.
+- `card_extraction._shortened` drops a shortened sentence without the bolded word or not
+  shorter than the original; `build_card_previews` applies `spellingCorrection` to it too.
+- Tried on 4 long sentences from the B2 story "পুরোনো চাবির রহস্য" (17-24 words) + an 11-word
+  control. All four shortened well, e.g. "তার মনে ছেলেবেলার এক গোপন **স্মৃতি** জেগে উঠল।" (A secret
+  childhood memory awoke in his mind.); the control was left alone. Output tokens rose ~30-50
+  per lookup (~$0.0002).
+
+## Remaining
+
+- CardPreview UI (below). The card must use the chosen sentence and its translation; cloze
+  cards too.
+- Other flows that pass a long source sentence (photo/PDF extraction) do not shorten yet.
 
 ## Problem
 
@@ -27,7 +46,8 @@ still makes sense on its own and recalls the original context, with the target w
 
 ## Budget for experiments
 
-Ian allows **up to $0.05 (5 cents) of AI calls** for experimenting with the shortener (prompt
+Ian allows **up to $0.20 of AI calls** in total (5 cents, raised by 15 cents on 2026-10-26
+after the caching work; cheaper models are fine for bulk tests) for experimenting with the shortener (prompt
 wording, thresholds, comparing models). Route every experiment through `services/gateway.py`
 so it shows in Usage (ad-hoc scripts calling OpenRouter directly are not counted; see
 next-steps "Cost-tracking gap"), and check `/api/usage/series` before and after to stay

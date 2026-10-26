@@ -99,6 +99,14 @@ class TestSelectPrompt:
         assert message in sel.user_message
 
 
+@pytest.mark.parametrize(("words", "asks"), [(12, False), (13, True)])
+def test_only_a_long_sentence_asks_for_a_shortened_one(words: int, asks: bool):
+    sentence = " ".join(["শব্দ"] * words)
+    sel = select_prompt(get_system_prompts(False), sentence, highlighted_words=["শব্দ"])
+    assert ("shortenedSentence" in sel.user_message) is asks
+    assert "{{" not in sel.user_message
+
+
 class TestRelemmatize:
     def test_word_and_context_are_substituted(self):
         prompt = get_relemmatize_prompt("বাজারে", "সে বাজারে গেল")

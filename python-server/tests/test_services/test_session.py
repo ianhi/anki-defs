@@ -7,6 +7,8 @@ import time
 
 import pytest
 
+from anki_defs.services import gateway
+from anki_defs.services.providers import openrouter
 from anki_defs.services.session import (
     add_card,
     add_pending,
@@ -123,6 +125,25 @@ def test_usage_tracking():
     assert totals["totalOutputTokens"] == 50
     assert totals["requestCount"] == 2
     assert totals["totalCost"] == pytest.approx(0.0012)
+
+
+def test_cached_input_tokens_reach_the_totals():
+    """OpenRouter's cached-token count survives parsing, costing and the usage log."""
+    raw = {
+        "choices": [{"message": {"content": "{}"}}],
+        "usage": {
+            "prompt_tokens": 1500,
+            "completion_tokens": 40,
+            "prompt_tokens_details": {"cached_tokens": 1200},
+            "cost": 0.0003,
+        },
+    }
+    parsed = openrouter.parse_response(raw, "google/gemini-3.8-flash")
+    usage, cost, _ = gateway.normalize_usage(parsed["usage"])
+    record_usage(usage, cost)
+    totals = get_usage_totals()["lifetime"]
+    assert totals["totalInputTokens"] == 1500
+    assert totals["totalCachedInputTokens"] == 1200
 
 
 def test_clear_usage():

@@ -156,7 +156,21 @@ def render_user_template(
         result = result.replace("{{userContext}}", "")
     result = result.replace("{{sentence}}", variables.get("sentence", ""))
     result = result.replace("{{highlightedWords}}", variables.get("highlightedWords", ""))
+    result = result.replace("{{shortenRequest}}", variables.get("shortenRequest", ""))
     return result
+
+
+# A sentence longer than this many words gets a shortened version on each card.
+SHORTEN_MIN_WORDS = 12
+
+
+def _shorten_request(sentence: str) -> str:
+    """The user-message line asking for shortened sentences, or "" for a short sentence."""
+    count = len(sentence.split())
+    if count <= SHORTEN_MIN_WORDS:
+        return ""
+    template = _prompt_templates["focusedWords"].get("shorten_request", "")
+    return template.replace("{{wordCount}}", str(count))
 
 
 class PromptSelection:
@@ -216,7 +230,11 @@ def select_prompt(
         assert highlighted_words is not None
         rendered = render_user_template(
             "focusedWords",
-            {"sentence": new_message, "highlightedWords": ", ".join(highlighted_words)},
+            {
+                "sentence": new_message,
+                "highlightedWords": ", ".join(highlighted_words),
+                "shortenRequest": _shorten_request(new_message),
+            },
         )
         return PromptSelection(
             mode="focused-words",

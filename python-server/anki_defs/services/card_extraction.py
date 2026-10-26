@@ -30,6 +30,22 @@ def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
     return out[:MAX_SPELLING_CANDIDATES] if len(out) >= 2 else []
 
 
+def _shortened(item: dict[str, Any]) -> tuple[str, str] | None:
+    """The model's ``(shortenedSentence, shortenedTranslation)`` when usable, else ``None``.
+
+    Usable means both are present, the shortened sentence still bolds the word,
+    and it has fewer words than the full ``exampleSentence``.
+    """
+    short = str(item.get("shortenedSentence") or "").strip()
+    translation = str(item.get("shortenedTranslation") or "").strip()
+    full = str(item.get("exampleSentence") or "")
+    if not short or not translation or "**" not in short:
+        return None
+    if len(short.split()) >= len(full.split()):
+        return None
+    return short, translation
+
+
 def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
     """Validate and coerce a parsed AI response into card dicts. Raises if unrecoverable."""
     items = parsed if isinstance(parsed, list) else [parsed]
@@ -59,6 +75,9 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
         spelling = item.get("spellingCorrection")
         if spelling:
             card["spellingCorrection"] = str(spelling)
+        shortened = _shortened(item)
+        if shortened:
+            card["shortenedSentence"], card["shortenedTranslation"] = shortened
         cards.append(card)
     return cards
 
@@ -199,6 +218,12 @@ def build_card_previews(
         }
         if spelling_correction:
             preview["spellingCorrection"] = spelling_correction
+        shortened = card.get("shortenedSentence")
+        if shortened:
+            if spelling_correction:
+                shortened = apply_spelling_correction(shortened, spelling_correction)
+            preview["shortenedSentence"] = shortened
+            preview["shortenedTranslation"] = card.get("shortenedTranslation", "")
         if existing_card:
             preview["existingCard"] = existing_card
 

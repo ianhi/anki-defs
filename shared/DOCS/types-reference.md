@@ -6,7 +6,7 @@ All types are defined in `types.ts`. This is the API contract source of truth.
 
 - `Message` -- Chat message (user/assistant, with optional card previews, token usage, refinements)
 - `CardContent` -- Base flashcard data: word, definition, nativeDefinition, exampleSentence, sentenceTranslation
-- `CardPreview` -- Extends CardContent with: alreadyExists, existingCard?, spellingCorrection?, tags? (PDF extract path)
+- `CardPreview` -- Extends CardContent with: alreadyExists, existingCard?, spellingCorrection?, tags? (PDF extract path), shortenedSentence? + shortenedTranslation? (flashcard-length version of a long `exampleSentence`)
 
 ## Session & Anki Types
 
@@ -52,9 +52,9 @@ exhaustive `switch`es.
 - `MODEL_PRICING` -- `Record<string, { input, output }>` per-million-token USD pricing, derived from the registry (the bundled fallback; the client shows `pricingFor`, which prefers the server's live prices)
 - `ModelPricesResponse` -- `GET /api/models/prices`: `{ prices: Record<id, { input, output }>, updatedAt: number | null }`
 - `computeCost(usage)` -- USD cost from TokenUsage: server-reported `cost` when present, else registry pricing (0 if unknown)
-- `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day)
+- `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day); `totalCachedInputTokens` is the cached part of `totalInputTokens`
 - `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, voiceCount, source, locale, sample
-- `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
+- `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount` and `cachedInputTokens`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
 
 ## Graded Reader
 
@@ -92,5 +92,5 @@ Two-stage pipeline for creating cloze cards from textbook exercise photos.
 
 ## Other
 
-- `TokenUsage` -- Token counts (inputTokens, outputTokens) + provider + model. Server-produced usage (from the metered gateway) also carries optional `cost` (USD, `null` when unpriced) and `priced` (`false` = model not in pricing data and provider reported no cost; clients show "—", never $0).
+- `TokenUsage` -- Token counts (inputTokens, optional cachedInputTokens, outputTokens) + provider + model. Server-produced usage (from the metered gateway) also carries optional `cost` (USD, `null` when unpriced) and `priced` (`false` = model not in pricing data and provider reported no cost; clients show "—", never $0).
 - `ApiTokenResponse` -- `{ token }`, from `/api/auth/token` (loopback peers only)

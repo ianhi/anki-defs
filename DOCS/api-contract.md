@@ -313,9 +313,10 @@ is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the reque
 only this backoff and never the >5-call size gate, which needs `confirmIndexBuild`); the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;
 series buckets, breakdown rows and `totals` include `unpricedCount` (calls with unknown
-cost) and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns
+cost) and `cachedInputTokens` (the part of `inputTokens` served from the provider's prompt
+cache), and breakdown rows include `meter` (`ai` | `tts`). `GET /api/session/usage` returns
 `{ today: UsageTotals, lifetime: UsageTotals }` over all meters (AI and TTS), each
-`{totalInputTokens, totalOutputTokens, totalCost, requestCount, unpricedCount}`. `today` is
+`{totalInputTokens, totalCachedInputTokens, totalOutputTokens, totalCost, requestCount, unpricedCount}`. `today` is
 since 00:00 in the server's local timezone; `lifetime` is everything since the last reset
 (`POST /usage/reset` clears both). The header shows today's cost, lifetime in the
 tooltip/popover. The client refetches it after note creation and `/api/tts/speak`, which spend
@@ -549,6 +550,18 @@ first) plus `misspelledWord` and no card. The server emits `not_found` with
 `data.spellingSuggestion = { misspelled, candidates }`. The client shows chips; tapping one sends a
 fresh `chat/stream` request with the corrected text (one AI call per tap, never automatic).
 Unambiguous typos are still fixed silently via `spellingCorrection`.
+
+**Shortened sentences**: when a `focused-words` sentence has more than 12 words
+(`prompt_builder.SHORTEN_MIN_WORDS`, counted by code), the user message asks the model for a
+flashcard-length version per card. The `card_preview` then carries `shortenedSentence` (≤10
+words, the word still bolded, built from the sentence's own words) and `shortenedTranslation`;
+`exampleSentence`/`sentenceTranslation` stay the full original. The server drops a shortened
+sentence that lost the bold word or is not shorter. Same single AI call, no extra spend.
+
+**Prompt caching**: every request marks its system prompt with a `cache_control` breakpoint.
+Gemini via OpenRouter caches only with it, and only above the model's minimum (4,096 tokens on
+Gemini 3.8 Flash); a cached prefix bills at a tenth of the input price. Usage carries
+`cachedInputTokens` per call.
 
 ## Settings Storage
 

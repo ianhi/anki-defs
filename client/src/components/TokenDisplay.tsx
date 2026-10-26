@@ -9,6 +9,10 @@ function costLabel(t: UsageTotals): string {
 
 function UsageBlock({ title, totals }: { title: string; totals: UsageTotals }) {
   const tokens = totals.totalInputTokens + totals.totalOutputTokens;
+  const cachedPct =
+    totals.totalInputTokens > 0
+      ? Math.round((100 * totals.totalCachedInputTokens) / totals.totalInputTokens)
+      : 0;
   return (
     <div className="space-y-1">
       <div className="flex justify-between font-medium">
@@ -18,6 +22,12 @@ function UsageBlock({ title, totals }: { title: string; totals: UsageTotals }) {
       <div className="flex justify-between text-muted-foreground">
         <span>Input</span>
         <span>{totals.totalInputTokens.toLocaleString()}</span>
+      </div>
+      <div className="flex justify-between text-muted-foreground">
+        <span>Input (cached)</span>
+        <span>
+          {totals.totalCachedInputTokens.toLocaleString()} ({cachedPct}%)
+        </span>
       </div>
       <div className="flex justify-between text-muted-foreground">
         <span>Output</span>
