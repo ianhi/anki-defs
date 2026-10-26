@@ -51,7 +51,7 @@ describe('Reader gestures vs paid word lookups', () => {
       // Hold on a word: everything shows, and the release is not a word tap.
       const word = screen.getByText('cat');
       fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
-      act(() => vi.advanceTimersByTime(250));
+      act(() => vi.advanceTimersByTime(450));
       expect(concealed()).toEqual([false, false]);
       fireEvent.pointerUp(word);
       fireEvent.click(word);
@@ -62,14 +62,14 @@ describe('Reader gestures vs paid word lookups', () => {
       fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
       fireEvent.pointerUp(word);
       fireEvent.click(word);
-      act(() => vi.advanceTimersByTime(250));
+      act(() => vi.advanceTimersByTime(450));
       expect(concealed()).toEqual([true, true]);
       expect(onTokenTap).toHaveBeenCalledTimes(1);
 
       // Moving (a scroll) before the delay cancels the hold.
       fireEvent.pointerDown(word, { clientX: 10, clientY: 10 });
       fireEvent.pointerMove(word, { clientX: 10, clientY: 40 });
-      act(() => vi.advanceTimersByTime(250));
+      act(() => vi.advanceTimersByTime(450));
       expect(concealed()).toEqual([true, true]);
 
       // Keyboard: Space held on a line.
@@ -82,7 +82,7 @@ describe('Reader gestures vs paid word lookups', () => {
     }
   });
 
-  it('a tap after a swipe does not count as a word tap', () => {
+  it('the release of a swipe is not a word tap, but the next real tap is', async () => {
     const onTokenTap = vi.fn();
     const { container } = render(
       <SentenceView
@@ -100,8 +100,15 @@ describe('Reader gestures vs paid word lookups', () => {
     swipe(token, [300, 100], [150, 100]);
     fireEvent.click(token);
     expect(onTokenTap).not.toHaveBeenCalled();
+    // Browsers often send no click after a drag; the guard must not eat the next tap.
+    await new Promise((r) => setTimeout(r, 400));
     fireEvent.click(token);
     expect(onTokenTap).toHaveBeenCalledTimes(1);
-    expect(visibleSide(container)).toBe('translation');
+    // A swipe with no click at all must not eat the next tap either.
+    swipe(token, [150, 100], [300, 100]);
+    await new Promise((r) => setTimeout(r, 400));
+    fireEvent.click(token);
+    expect(onTokenTap).toHaveBeenCalledTimes(2);
+    expect(visibleSide(container)).toBe('source');
   });
 });

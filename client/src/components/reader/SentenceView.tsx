@@ -61,7 +61,8 @@ const Token = memo(function Token({
         }
       }}
       className={cn(
-        'reader-token rounded px-0.5 transition-colors cursor-pointer',
+        // Vertical padding widens the tap target without changing the line height.
+        'reader-token rounded px-0.5 py-1 transition-colors cursor-pointer',
         'hover:bg-yellow-100 dark:hover:bg-yellow-500/20',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
@@ -204,7 +205,9 @@ function ParallelView({
   const [dragPx, setDragPx] = useState<number | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
-  const suppressClickRef = useRef(false);
+  // A swipe's release can produce a click; swallow clicks for a moment after one, and only
+  // then (a browser often sends no click after a drag, and the next real tap must count).
+  const suppressClicksUntilRef = useRef(0);
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
@@ -244,7 +247,7 @@ function ParallelView({
     const t = e.changedTouches[0];
     setDragPx(null);
     if (!g || !t || g.axis !== 'x') return;
-    suppressClickRef.current = true;
+    suppressClicksUntilRef.current = e.timeStamp + SWIPE_CLICK_GUARD_MS;
     const dx = t.clientX - g.x;
     const width = viewportRef.current?.clientWidth ?? 0;
     const flick = Math.abs(dx) > FLICK_MIN_PX && e.timeStamp - g.time < FLICK_MAX_MS;
@@ -269,9 +272,7 @@ function ParallelView({
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         onClickCapture={(e) => {
-          if (!suppressClickRef.current) return;
-          suppressClickRef.current = false;
-          e.stopPropagation();
+          if (e.timeStamp < suppressClicksUntilRef.current) e.stopPropagation();
         }}
       >
         <div
@@ -312,8 +313,10 @@ function ParallelView({
 }
 
 const MD_UP = '(min-width: 768px)';
-const AXIS_LOCK_PX = 8;
+// A finger wobbles several px during a plain tap; only past this is it a swipe.
+const AXIS_LOCK_PX = 14;
 const SWIPE_MIN_PX = 60;
+const SWIPE_CLICK_GUARD_MS = 350;
 const SWIPE_MIN_SHARE = 0.2;
 const FLICK_MIN_PX = 30;
 const FLICK_MAX_MS = 250;
@@ -436,8 +439,9 @@ function PinchTextSize({ children }: { children: ReactNode }) {
   );
 }
 
-const HOLD_DELAY_MS = 200;
-const HOLD_SLOP_PX = 10;
+// Longer than a slow tap (taps run up to ~300ms), shorter than the system long-press.
+const HOLD_DELAY_MS = 400;
+const HOLD_SLOP_PX = 14;
 
 /**
  * Hold mode: pressing and holding anywhere in the passage reveals every English line until
