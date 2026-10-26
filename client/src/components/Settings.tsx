@@ -37,9 +37,13 @@ export function Settings() {
   const [showInsecureWarning, setShowInsecureWarning] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('languages');
 
+  // Another device may have changed settings: fetch on every open and when this tab comes
+  // back (a free GET); a draft in progress is three-way merged by `rebaseDraft`.
   const { data: serverSettings, isLoading } = useQuery({
     queryKey: ['settings'],
     queryFn: settingsApi.get,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {

@@ -87,5 +87,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 }));
 
-// Fetch settings from server on startup
+// Fetch settings from server on startup, and again whenever the tab comes back into view: a
+// phone tab left open would otherwise keep settings another device has since changed.
 useSettingsStore.getState().fetchSettings();
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void useSettingsStore.getState().fetchSettings();
+  });
+}

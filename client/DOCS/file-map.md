@@ -64,7 +64,7 @@
 
 - `useChat.ts` -- Chat state + SSE streaming + input draft persistence (Zustand + persist). Streaming is tracked per assistant message: non-persisted `streamingIds` in the store plus one `AbortController` per message id (`stopMessage(id)` aborts one stream; a retry on the same message replaces its stream). `MessageList` shows the loading dots for messages in `streamingIds`.
 - `useAnki.ts` -- TanStack Query hooks for Anki API calls (sync invalidates all queries), `useLanguages()` for language list
-- `useSettings.ts` -- Zustand settings store; `resolveActiveLanguage` = deck language, else `primaryLanguage`
+- `useSettings.ts` -- Zustand settings store; `resolveActiveLanguage` = deck language, else `primaryLanguage`. Fetched at startup and again whenever the tab becomes visible (another device may have changed settings); the Settings modal refetches on open and focus (`staleTime: 0`).
 - `useTtsProviders.ts` -- cached `/api/tts/providers` registry
 - `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
 - `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` refetches
