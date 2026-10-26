@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import sqlite3
 import stat
 import time
@@ -69,20 +68,8 @@ def backup_user_data(snapshot_settings: Callable[[Path], None], name: str) -> Pa
     return dest
 
 
-def copy_settings_file(src: Path) -> Callable[[Path], None]:
-    """Snapshot callback for platforms whose settings are a JSON file."""
-
-    def _snapshot(dest: Path) -> None:
-        if src.exists():
-            shutil.copy2(src, dest)
-        else:
-            dest.write_text("{}", encoding="utf-8")
-
-    return _snapshot
-
-
 def dump_settings_dict(read_stored: Callable[[], dict[str, Any]]) -> Callable[[Path], None]:
-    """Snapshot callback for platforms whose settings live in a config store."""
+    """Snapshot callback: the stored settings dict as JSON."""
 
     def _snapshot(dest: Path) -> None:
         dest.write_text(json.dumps(read_stored(), indent=2), encoding="utf-8")

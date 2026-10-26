@@ -1,10 +1,14 @@
-"""Both Anki engines run ``anki_engine.AnkiEngine``; their transports hold no decisions.
+"""Per-platform code is thin I/O; every rule has exactly one shared implementation.
 
-The add-on once searched only the selected deck while the standalone server searched the
-root deck, because each engine built its own duplicate-check query. Every decision now
-lives in ``anki_engine`` (and the modules it calls), so this test fails if a transport grows
-logic again: each engine module may define only its ``_Transport`` (with exactly the
-``AnkiTransport`` methods) plus private I/O helpers, and may not build Anki search syntax.
+Both servers once kept parallel copies that drifted: the duplicate-check query (the add-on
+searched only the selected deck), the Bottle app (CORS/auth hooks, errors, SPA, route
+list), and settings (merge order, secret handling). Now:
+
+- Anki: ``anki_engine.AnkiEngine`` over a ``_Transport`` with exactly the ``AnkiTransport``
+  methods, and no Anki search syntax in a transport.
+- App: ``web_app.build_app``; no server entry module builds a ``Bottle`` or adds routes/hooks.
+- Settings: ``settings_core.SettingsService`` over a private store class.
+
 Pure AST over the source files; nothing is imported from the add-on.
 """
 
@@ -19,9 +23,11 @@ from anki_defs.services import anki_engine, note_type_sync
 
 PKG_ROOT = Path(anki_defs.__file__).parent
 REPO = PKG_ROOT.parent.parent
+ADDON = REPO / "anki-addon"
+
 ENGINES = (
     PKG_ROOT / "services" / "anki_connect.py",
-    REPO / "anki-addon" / "services" / "anki_service.py",
+    ADDON / "services" / "anki_service.py",
 )
 
 # Anki search syntax belongs in headwords.py (word_search_query, deck_scope, known_query).
@@ -81,3 +87,47 @@ def test_engines_build_no_anki_search_syntax() -> None:
                 hits = [s for s in _SEARCH_SYNTAX if s in node.value]
                 where = f"{path.name}:{node.lineno}"
                 assert not hits, f"{where} builds a search ({hits}); use headwords"
+
+
+SERVER_MODULES = (
+    PKG_ROOT / "main.py",
+    ADDON / "__init__.py",
+    ADDON / "server" / "app.py",
+)
+_FORBIDDEN_ATTRS = {"hook", "error", "register", "route", "get", "post", "delete", "put"}
+
+
+def test_servers_only_call_build_app() -> None:
+    for path in SERVER_MODULES:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if isinstance(func, ast.Name) and func.id == "Bottle":
+                raise AssertionError(f"{path.name}:{node.lineno} builds a Bottle; use build_app")
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr in _FORBIDDEN_ATTRS
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "app"
+            ):
+                where = f"{path.name}:{node.lineno}"
+                raise AssertionError(f"{where} adds app.{func.attr}; put it in web_app.py")
+
+
+SETTINGS_ADAPTERS = (
+    PKG_ROOT / "services" / "settings.py",
+    ADDON / "services" / "settings_service.py",
+)
+
+
+def test_settings_adapters_define_only_a_private_store() -> None:
+    for path in SETTINGS_ADAPTERS:
+        defs = [
+            node.name
+            for node in _tree(path).body
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+        ]
+        assert len(defs) == 1 and defs[0].startswith("_") and defs[0].endswith("Store"), (
+            f"{path.name}: settings rules belong in settings_core.py, found {defs}"
+        )

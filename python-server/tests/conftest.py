@@ -40,9 +40,7 @@ def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lemma_index_mod._loaded = False
 
     # Reset settings caches so tests don't bleed
-    settings_mod._defaults = None
-    settings_mod._cached_file_settings = None
-    settings_mod._cached_mtime = 0
+    settings_mod._store.reset()
 
     # Mock keyring with an in-memory store so tests don't need a real backend
     _store: dict[str, dict[str, str]] = {}

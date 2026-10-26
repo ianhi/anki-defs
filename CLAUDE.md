@@ -52,8 +52,10 @@ cd docs && npm install && npm run dev  # Local dev server
   uses `from anki_defs.config import ...` (absolute). Code within `services/`, `server/`
   uses relative imports (they're within the same package).
 - **Secrets in keyring**: API keys and tokens are stored via the `keyring` library, never
-  in JSON files. The `_SECRET_FIELDS` list in settings modules defines which fields are
-  secrets.
+  in JSON files. `settings_base.SECRET_FIELDS` defines which fields are secrets.
+- **Shared fundamentals, thin adapters**: anything both backends do has ONE implementation in
+  `python-server/anki_defs/services/`; platform code supplies only I/O behind a small protocol
+  (`AnkiTransport`, `NoteTypeStore`, `SettingsStore`). Never keep two copies in sync by hand.
 
 ## Team Coordination
 
@@ -167,12 +169,16 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   servers run it over a thin `AnkiTransport` (`anki_connect._Transport` over AnkiConnect,
   `anki_service._Transport` over `mw.col`, each method `@main_thread`). Transports only read and
   write; every decision (duplicate-check query, known words, delete guard, card building, word
-  cache) is in the engine. `tests/test_services/test_engine_transports.py` fails if a transport
+  cache) is in the engine. `tests/test_services/test_thin_adapters.py` fails if a transport
   grows a public function, an extra method or Anki search syntax. Never add logic to a transport.
 - `services/web_app.py` — `build_app(engine, word_cache, platform, web_dir)`: the ONE Bottle app
   (request guard + CORS hooks, JSON errors, every route module, SPA last) and
   `make_threaded_server`. `main.py` and the add-on's `server/app.py` only call it;
-  `tests/test_services/test_one_app.py` fails if a server builds a `Bottle` or adds hooks/routes.
+  `test_thin_adapters.py` fails if a server builds a `Bottle` or adds hooks/routes.
+- `services/settings_core.py` — `SettingsService`, the ONE settings implementation (merge
+  order defaults < stored < secrets < env, keyring secrets with consented fallback, languages
+  normalisation, startup migrations). `services/settings.py` (JSON file) and the add-on's
+  `settings_service.py` (Anki add-on config) only define a `_…Store` with `read`/`write`/`defaults`.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
   add-on does not ship it and fails to import (guarded by
