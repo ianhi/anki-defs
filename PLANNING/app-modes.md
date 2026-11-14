@@ -1,18 +1,9 @@
-# App modes: Chat, Reader, Bulk
+# App modes: Chat and Reader
 
-Status: **phase 1 done on a feature branch, awaiting merge** (2026-10-17): the `Chat | Reader | Bulk`
-segmented header, the three-tile Bulk home, and a confirm before leaving Bulk with unsaved
-results. Phases 2-4 remain, and the shared-text question is still open.
-
-**Phase 1 as built:** `ModeSwitch` replaces the camera, PDF and reader header buttons; `BulkHome` has
-three `OptionTiles` (Word list photo, Exercise photo, PDF); `PhotoCapture` takes a `mode` prop
-(no internal vocab/cloze toggle); Back is a bottom-left ghost button on every Bulk screen. Only
-the mode is persisted (stored `photo`/`pdf` load as the Bulk home). Leaving Bulk mid-job or with
-unadded results asks via `window.confirm` (`lib/leaveGuard.ts`); the results are still not
-persisted and the mode is not kept mounted, so nothing remounts into a paid call. The PDF
-scout/extract start-on-mount trap remains for phase 2. The guard is coarse: PDF warns on the scout and extract
-steps and the exercise flow warns on its transcribe and review steps even if everything was already
-added, because the parent cannot see the children's added state.
+Status: **planned, not started** (2026-11-14). Decided by Ian: Bulk stops being a mode. Photo and
+PDF become sources in the Reader, and after picking a source you choose to read it or make cards
+from it. This replaces the `Chat | Reader | Bulk` design of 2026-10-17 (phase 1 of that design
+shipped and is what this plan reworks).
 
 ## Idea
 
@@ -20,133 +11,134 @@ added, because the parent cannot see the children's added state.
 The standing rules are in `client/DOCS/interaction-guidelines.md`. This plan applies them to the
 modes, and every change here must follow them.
 
-Ian (2026-10-17): photo and PDF "are really two versions of automated bulk flashcard creation,
-separate from the reader mode and the chat mode". The app has three peer modes:
+Ian (2026-11-14), on PDF living only in Bulk and photo living in both: "shouldn't that and
+pictures just be an input into the same mode? seems like these should not really be separate
+things". The old split was by input (Reader had paste/photo/story, Bulk had photo/PDF), so a PDF
+could not be read and a page could not be read and then turned into cards. The new split is by
+**what you want to do** with a source:
 
-| Mode       | What it is for                               | Cards made                          | Inputs                                                       |
-| ---------- | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| **Chat**   | Look up a word or sentence you met somewhere | One at a time, you review each      | Typed text                                                   |
-| **Reader** | Read a text and tap the words you don't know | One per tapped word                 | Paste text, photo of a page, generated story (+ library)     |
-| **Bulk**   | Turn a whole source into many cards at once  | Many, picked from an extracted list | Photo (word list or textbook exercises), PDF (book chapters) |
+| Mode       | What it is for                                       | Sources                                              |
+| ---------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| **Chat**   | Look up a word or sentence you met somewhere         | Typed text                                           |
+| **Reader** | Work with a text: read it, or make cards from it all | Paste text, Photo, PDF, Write me a story (+ library) |
 
-Rule of thumb: Reader inputs produce **text to read**, and Bulk inputs produce **a list of cards**.
-A photo can feed either one. In the Reader it's a page you want to read; in Bulk it's a
-vocabulary list or exercise sheet you want turned into cards.
+After a source is picked, two actions:
 
-## Where things stand
+- **Read it**: tap-to-define, one card per tapped word (today's Reader).
+- **Make cards from it**: today's Bulk flows. A photo becomes cards from a word list or from
+  exercises (cloze); a PDF chapter becomes cards from its vocabulary (scout, then extract).
 
-- Done: the header buttons are mutually exclusive (`4f6f164`). Previously the Reader always rendered
-  on top, so the camera button did nothing while the Reader was open.
-- Done: the Reader home with three equal options and Back to the Reader home (merged 2026-10-17).
-- Done (merged; the `sketch/bulk-mode` branch is deleted):
-  - One header "Bulk" button opens a Bulk home with two tiles, Photo and PDF.
-  - Back from Photo or PDF returns to the Bulk home, and Back from the Bulk home returns to Chat.
-  - The tile layout is extracted into `components/ui/OptionTiles.tsx` and shared with the Reader
-    home.
-- Today's header: deck selector, history, camera, PDF, reader, help, settings. Chat has no button;
-  it is where you land when no other mode is on.
+Not every source offers both. Paste text and a story are read only (no bulk flow takes plain text
+today; "make cards from pasted text" is a later idea, not in this plan).
 
 ## Proposal
 
-1. **Header: three mode buttons, Chat, Reader and Bulk**, as one segmented control or three
-   icons. Each mode is a peer, including Chat. History, help and settings stay as utility icons.
-2. **Each mode has a home.** Reader home (built) and Bulk home (sketched). Chat's home is the chat.
-   Inside a mode, Back goes up one level to that mode's home. Switching modes uses the header,
-   not Back.
-3. **Bulk home tiles: three tiles** (decided), "Word list photo", "Exercise photo" and "PDF".
-   This removes PhotoCapture's internal "vocab / cloze" toggle, so each tile is one flow. The
-   sketch has two tiles (Photo + PDF) and needs this change.
-4. **Remember the place per mode.** Leaving the Reader mid-story and coming back returns to the
-   story. Bulk does the same for a half-finished extraction, if its state can be persisted cheaply.
-   Otherwise it returns to the Bulk home.
-5. **Shared pieces, no copies.**
-   - `OptionTiles` for every mode home.
-   - One image picker plus compression (`lib/imageCompression.ts`, already shared) for both the
-     Reader photo and the Bulk photo.
-   - The two OCR prompts stay separate on purpose: `photo-cloze-transcribe` keeps blanks and
-     headings, `reader-transcribe` keeps running text.
-6. **Help page and docs**: describe the three modes in these words.
+1. **Header: `Chat | Reader`.** The segmented `ModeSwitch` keeps its look with two segments.
+   History, help and settings stay as utility icons.
+2. **Reader home: four tiles plus the library.** "Paste text", "Photo", "PDF", "Write me a story",
+   then the saved stories. Tiles use `OptionTiles` at fixed height.
+3. **Photo** (`/reader/photo`): pick or take a photo (free, compressed on the device), then three
+   buttons with their cost:
+   - "Read this page": 1 vision call (`reader-transcribe`), opens it in the reader.
+   - "Cards from a word list": today's vocab extract (`photo-extract`), then the generate step.
+   - "Cards from exercises": today's cloze flow (`photo-cloze-transcribe`, then review).
+     The two OCR prompts stay separate on purpose: reading keeps running text, exercises keep blanks
+     and headings. The button picks the prompt, so the user never sees two kinds of photo.
+4. **PDF** (`/reader/pdf`): pick a PDF, then pick a chapter (text pulled out on the device with
+   pdfjs, free). Then two buttons:
+   - "Read this chapter": free for a PDF with real text. Opens the chapter's text in the reader
+     one section at a time (see the length trap below), with next/previous section.
+   - "Make cards": today's scout → pick sections → extract, with its estimate and confirm.
+5. **Back goes up one level** through the new chain: Reader home ← source (photo/PDF picked) ←
+   the action's screens. The URL paths change (see Handoff); the old `/bulk/*` paths are deleted,
+   not redirected (no shims), and an unknown stored path already lands on Chat.
+6. **One image picker.** `PhotoPassage` and `PhotoCapture`'s `UploadStep` each pick and compress
+   an image today; the shared photo screen uses one picker (`useImageInput` +
+   `lib/imageCompression.ts`). This absorbs the old phase 3.
+7. **Help page, file map, interaction guidelines and docs site** describe two modes and the
+   source → action shape, in these words.
 
 ## Cost
 
-Navigation only: no new paid paths. Every paid call stays behind its existing button and
-confirmation (photo extract, PDF scout/extract with estimates, reader transcribe, story).
+No new paid paths. Every paid call stays behind its existing button and estimate (reader
+transcribe, photo extract, cloze transcribe, PDF scout and extract, story). Reading a text PDF is
+free to open; the Reader's existing paid runs (comprehensibility, translation when on) then apply
+to the section shown, exactly as for pasted text.
 
 ## Questions for Ian
 
-1. ~~Header~~: **answered: a labeled segmented control**, `Chat | Reader | Bulk`. The labels
-   use the names from the interaction guidelines' wording rule ("Reader", not "Read").
-2. ~~Bulk tiles~~: **answered: three tiles**, Word list photo / Exercise photo / PDF.
-3. ~~Back at a mode's home~~: **answered: Chat is home.** Back at a mode's home goes to Chat.
-4. ~~Shared text~~: **withdrawn, not a real question.** The `sharedText` listener in `Chat.tsx`
-   had no sender (a leftover from the old Android app), so no share could arrive. It was
-   deleted on 2026-10-17. Lesson recorded in `PLANNING/team-workflow.md`.
-5. **Later idea, not now:** should a PDF chapter also be a Reader source ("read this chapter")?
+1. **Are your PDFs real text or scans?** (Try selecting a word in a PDF viewer.) Real text works
+   with this plan as written. Scans need a page → image → `reader-transcribe` step, 1 vision call
+   per page with an estimate first; that is extra work and is left out unless you need it.
+2. Settled: Bulk goes; two modes, `Chat | Reader`; a source first, then Read or Make cards.
 
 ## Phases
 
-1. ~~Rework the bulk-mode sketch to three tiles and land it together with the segmented-control
-   header.~~ **Done** (see Status).
-2. Persist per-mode place (Reader already does this; Bulk if cheap). First fix the
-   start-on-open trap below, or restoring a step will start paid calls again.
-3. Shared image picker component for the Reader photo and the Bulk photo.
-4. ~~Help page and `client/DOCS/file-map.md`~~ (done with phase 1). Still to do: the docs site.
+1. **PDF steps start paid work only from a tap** (prerequisite). `PdfScoutStep` starts its scout
+   from a mount effect, and `PdfExtractStep` starts the estimate and then the extract from a mount
+   effect. Give each a Start button with its cost (scout: 1 call; extract: the estimate, then a
+   confirm), so re-opening a step never spends. Keep the abort-on-unmount cleanups.
+2. **Sources in the Reader.** Two-segment header; Reader home with four tiles; the shared photo
+   screen with its three buttons; the PDF screen with chapter picker and Read / Make cards; delete
+   `BulkHome`, the `/bulk*` routes and the Bulk name everywhere.
+3. **Read a PDF chapter.** Section-at-a-time reading with next/previous; the reader passage
+   remembers which PDF section it came from only in memory (a reload opens the Reader home's PDF
+   tile, like Bulk work today).
+4. **Docs**: help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
+
+Phases 1-2 can be one agent; 3 can follow in the same branch if small.
 
 ## Handoff notes (for the implementing agent)
 
 **Start here**
 
 - Worktrees branch from a stale `origin/main` (main is unpushed). Before anything else run
-  `git reset --hard <current local main sha>` and confirm `client/src/components/reader/ReaderHome.tsx`
-  exists.
-- The bulk-mode sketch was merged (phase 1) and its branch deleted; build on `main`.
-- Ownership: `client/` only. No server or contract change is needed.
+  `git reset --hard <current local main sha>` and confirm `client/src/lib/router.ts` exists.
+- Ownership: `client/` only. No server or contract change is needed: every route used here exists.
 
-**Where things live**
+**Where things live** (checked at `2b17f62`)
 
-- Modes: `client/src/App.tsx` holds one `mainView` state (`'chat' | 'reader' | 'photo' | 'pdf'` on main;
-  the sketch adds `'bulk'`). It is persisted under `MAIN_VIEW_STORAGE_KEY` in
-  `lib/storage-keys.ts`; `readMainView()` falls back to `'chat'`. The header buttons are in the
-  same file.
-- Reader:
-  - `components/Reader.tsx` (composer).
-  - `components/reader/ReaderHome.tsx`, `PassageEditor.tsx`, `PhotoPassage.tsx`, `StoryPanel.tsx`.
-  - The sub-view is `readerStore.view` (`'home' | 'paste' | 'photo' | 'story'`), persisted.
-- Bulk photo: `components/photo/PhotoCapture.tsx`.
-  - Internal `mode` is `'vocab' | 'cloze'`; `Step` is upload → extract → generate, or
-    cloze-transcribe → cloze-review.
-  - Its state is plain `useState`, not persisted.
-- Bulk PDF: `components/pdf/PdfPage.tsx` with the upload, chapter, scout and extract steps. Its
-  state is not persisted either.
-- Shared already: `lib/imageCompression.ts` (`compressImage`), and `postForm` in `lib/api/core.ts`
-  for multipart uploads.
+- Screens are URL paths in `lib/router.ts` (`KNOWN_PATHS`, `normalizePath`, `parentOf`); the
+  history always holds the parent chain, so Back is one level. Today: `/`, `/reader`,
+  `/reader/{paste,photo,story,read}`, `/bulk`, `/bulk/{words,exercises,pdf}`. `normalizePath`
+  sends `/bulk/*` to `/bulk` on reload because Bulk work lives only in memory; keep that rule
+  for the new photo-cards and PDF screens (reload → their source screen or the Reader home).
+- `App.tsx` picks the screen from the path (`modeOf(path)`; `/bulk/*` branches render `PdfPage`,
+  `PhotoCapture mode=…`, `BulkHome`). `components/ModeSwitch.tsx` is the segmented header.
+- Reader: `components/Reader.tsx`, `reader/ReaderHome.tsx` (tiles), `reader/PhotoPassage.tsx`
+  (pick photo → "Read this page" → `readerApi.transcribe` → `loadTranscription` → `/reader/paste`),
+  `reader/readerStore.ts` (persisted passage; the view is in the URL).
+- Photo cards: `components/photo/PhotoCapture.tsx` (`mode: 'vocab' | 'cloze'`), steps `UploadStep`,
+  `ExtractStep`, `GenerateStep`, `ClozeTranscribeStep`, `ClozeReviewStep`; `useImageInput.ts`.
+- PDF: `components/pdf/PdfPage.tsx` (`Step = 'upload' | 'chapters' | 'scout' | 'extract'`),
+  `PdfUploadStep`, `PdfChapterStep`, `PdfScoutStep`, `PdfExtractStep`; text extraction in
+  `lib/pdf.ts` (`loadPdf`, `extractOutline`, `getSectionText`).
+- Leave guard: `lib/leaveGuard.ts` (`useLeaveWarning`, `confirmLeave`); `router.navigate` asks
+  through it.
 
 **Traps**
 
-- **Leaving Bulk mid-job loses paid work.** PhotoCapture and PdfPage keep their results in
-  component state, so switching modes unmounts them and drops results the user already paid for.
-  PhotoCapture aborts its stream through `abortRef`; check that PdfExtractStep aborts on unmount
-  too, so nothing keeps spending after the user leaves. Pick one fix: confirm before leaving
-  while a job is running or has unsaved results, keep the mode mounted (hidden), or persist the
-  results.
-- **PDF steps start paid calls on open, not on a tap.** `PdfScoutStep` (scout) and
-  `PdfExtractStep` (estimate, then extract) fire from a mount `useEffect`. Today that is safe
-  because the previous step's button is the tap that opens them. It breaks as soon as a step can
-  be re-opened without that tap: persisting Bulk's place (phase 2) or keeping the mode mounted
-  and remounting it. Before either, make these steps show saved results (or a Start button with
-  its cost) when opened, and start paid work only from a button. Both already abort on unmount
-  (`PdfScoutStep.tsx` cleanup effect, `PdfExtractStep.tsx` effect cleanup), so leaving doesn't
-  keep spending; it only drops results.
-- **Two OCR prompts, on purpose.** Don't merge `photo-cloze-transcribe` and `reader-transcribe`;
-  see Proposal item 5.
+- **PDF steps start paid calls on open** (phase 1 above). Fix before anything else moves.
+- **A whole chapter is too long to read in one go.** The Reader runs comprehensibility on the
+  passage (`reader/useComprehensibility.ts`, braked auto-run) and the server refuses a text with
+  more than `CONFIRM_ABOVE_CALLS` (5) lemmatize chunks of 150 new words
+  (`lemma_index.lemmatize`); translation is capped at 40,000 characters
+  (`MAX_TRANSLATE_CHARS`). So "Read this chapter" shows one section (from `getSectionText`) at a
+  time, never the whole chapter as one passage. Verify against a real chapter's sizes.
+- **Leaving with unsaved cards asks first.** Keep the existing `useLeaveWarning` behavior on the
+  photo-cards and PDF-cards screens when they move.
+- **Two OCR prompts, on purpose.** Don't merge `photo-cloze-transcribe` and `reader-transcribe`.
 
 **Constraints**
 
 - Phone first, and no layout shift (Ian strongly dislikes it). Reserve space for status lines and
-  keep tile heights fixed.
-- No new paid paths. Every existing paid call stays behind its button and estimate.
-- Tests: few and useful. `components/Reader.navigation.test.tsx` is the pattern; add one
-  navigation test for Bulk (tile → source → Back → Bulk home; header switches modes).
+  keep tile and button heights fixed.
+- No new paid paths. Every paid button shows its cost.
+- Tests: few and useful (root CLAUDE.md "Tests"). Worth one each: re-opening a PDF step makes no
+  paid call until its button is tapped; the router's parent chain for the new paths (Back is one
+  level; `/bulk*` paths land on Chat). Delete tests for screens that no longer exist. No tests of
+  layout or markup.
 - Run `npm run check` and `cd client && npx vitest run`.
-- Docs in the same commit: `client/DOCS/file-map.md`, this plan's status, `PLANNING/INDEX.md`.
-  Also `components/HelpPage.tsx`, which doesn't describe the modes yet.
+- Docs in the same commit: this plan's status, `PLANNING/INDEX.md`, `client/DOCS/file-map.md`,
+  `client/DOCS/interaction-guidelines.md` (two modes; the known violation about PDF steps goes when
+  fixed), `components/HelpPage.tsx`.
