@@ -105,6 +105,11 @@ language file's, else the code).
 Note creation uses `allowDuplicate: true` so users can add multiple cards for
 the same word with different definitions.
 
+**Names** (`PUT /api/reader/names`, free, no AI): body `SetNameRequest {deck, surface, isName}`; sets or clears one
+surface in the per-language name list (`language_names`, keyed by the deck's language and `normalize_word`).
+Returns `SetNameResponse {surface, isName}`. 400 for a missing deck or surface, a non-boolean `isName`, or an
+over-long value.
+
 **Known/new is decided by code** (`POST /api/anki/comprehensibility`, SSE; `known_check.py`). Request
 `ComprehensibilityRequest`: `forms: [{surface, sentence?}]`, `deck?`, `confirmIndexBuild?`, `retryIndexBuild?`,
 `glosses?: [{word, gloss}]` (a story's glosses; they only fill the `gloss` of the reply's `newWords`). A form is
@@ -115,10 +120,13 @@ word plus an inflectional suffix (`knownSuffixes`, forward only), or a studied w
 either direction (`derivedSuffixes`, Bangla `তা`: সতর্ক / সতর্কতা). The stem must have at least 2 grapheme
 clusters, no space, and not end in a virama (a derived-suffix stem must also end in a letter); matched against the
 studied set only; (3) its dictionary form is cached in the
-language lemma cache and passes 1 or 2. A form that is in the whole-deck set (duplicate detection) but not studied
+language lemma cache and passes 1 or 2. A **name** is neither known nor new: a surface the lemmatizer flagged as a
+proper name (the same `lemmatize-batch` call returns `{"lemmas": {...}, "names": [...]}`) or one the learner marked
+(`PUT /api/reader/names`) is set aside before any lemma lookup, so it is never highlighted, never sent to the AI and
+left out of `total` / `knownCount`; it is listed in `nameSurfaces`. A form that is in the whole-deck set (duplicate detection) but not studied
 is new, with no AI call. Everything else is lemmatized in one call and written to the cache. All comparisons are
 Unicode NFC. Events: `cache_check` (`cacheKnown` = forms resolved without AI, `needingAi`), then `done` with
-`{ total, knownCount, unknownSurfaces[] (highlights), newWords: [{word, gloss}] (one per dictionary form, passage
+`{ total, knownCount, unknownSurfaces[] (highlights), nameSurfaces[], newWords: [{word, gloss}] (one per dictionary form, passage
 order; the header count and chips), lemmas, usage? }`. A passage whose forms are all cached or studied makes zero
 AI calls.
 

@@ -64,7 +64,7 @@ def test_lemma_is_paid_for_once_then_read_from_the_cache(monkeypatch: pytest.Mon
 
     def fake_batch(forms, language, cancel=None, plan=None):  # noqa: ANN001, ANN202
         calls.append(len(forms))
-        return {f["surface"]: f["surface"] + "_l" for f in forms}, {"inputTokens": 1}
+        return {f["surface"]: f["surface"] + "_l" for f in forms}, set(), {"inputTokens": 1}
 
     monkeypatch.setattr(ai, "lemmatize_batch", fake_batch)
     forms = [{"surface": "বাজারে", "sentence": ""}, {"surface": "যাচ্ছি", "sentence": ""}]
@@ -88,7 +88,7 @@ def test_a_long_passage_is_lemmatized_in_chunks_under_one_plan(
 
     def fake_batch(forms, language, cancel=None, plan=None):  # noqa: ANN001, ANN202
         calls.append((len(forms), plan))
-        return {f["surface"]: f["surface"] + "_l" for f in forms}, {"inputTokens": 1}
+        return {f["surface"]: f["surface"] + "_l" for f in forms}, set(), {"inputTokens": 1}
 
     monkeypatch.setattr(ai, "lemmatize_batch", fake_batch)
     forms = [{"surface": f"w{i}", "sentence": ""} for i in range(199)]
@@ -160,3 +160,30 @@ class TestComprehensibilityRoute:
         assert done["unknownSurfaces"] == ["ভিড়"]
         assert done["newWords"] == [{"word": "ভিড়", "gloss": "crowd"}]
         assert done["knownCount"] == 1
+
+
+def test_names_and_ignored_words_are_neither_known_nor_new_nor_sent_to_the_ai() -> None:
+    m = _matcher("বাদাম")
+    cached = {"বাজার": "বাজার"}
+
+    result = known_check.classify(
+        ["বাদাম", "ফটিকদা", "বাজার", "অজানা"],
+        m,
+        cached.get,
+        lambda s: s == "ফটিকদা",  # never lemmatized, yet not pending
+    )
+
+    assert result.names == ["ফটিকদা"]
+    assert result.pending == ["অজানা"]
+    assert set(result.known) == {"বাদাম"}
+    assert set(result.unknown) == {"বাজার"}
+
+
+def test_lemmatize_reply_keeps_names_that_were_asked_about() -> None:
+    reply = json.loads(
+        '{"lemmas": {"ফটিকদা": "ফটিকদা", "বাজারে": "বাজার"},'
+        ' "names": ["ফটিকদা", "ঢাকা", 7]}'
+    )
+
+    assert ai.parse_names(reply, ["ফটিকদা", "বাজারে"]) == {"ফটিকদা"}
+    assert ai.parse_names({"lemmas": {}}, ["ফটিকদা"]) == set()

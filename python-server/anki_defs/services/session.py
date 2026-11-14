@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from ..config import CONFIG_DIR, DB_FILE
@@ -77,6 +78,12 @@ def _init_tables(db: sqlite3.Connection) -> None:
             language TEXT NOT NULL,
             surface TEXT NOT NULL,
             lemma TEXT NOT NULL,
+            PRIMARY KEY (language, surface)
+        );
+
+        CREATE TABLE IF NOT EXISTS language_names (
+            language TEXT NOT NULL,
+            surface TEXT NOT NULL,
             PRIMARY KEY (language, surface)
         );
 
@@ -824,6 +831,32 @@ def add_lemmas_to_db_cache(language: str, mapping: dict[str, str]) -> None:
         "INSERT OR REPLACE INTO language_lemmas (language, surface, lemma) VALUES (?, ?, ?)",
         [(language, s, lem) for s, lem in mapping.items()],
     )
+    db.commit()
+
+
+def load_names() -> dict[str, set[str]]:
+    """Surfaces that are not words to learn (names, ignored words), grouped by language code."""
+    db = _get_db()
+    names: dict[str, set[str]] = {}
+    for row in db.execute("SELECT language, surface FROM language_names").fetchall():
+        names.setdefault(row["language"], set()).add(row["surface"])
+    return names
+
+
+def add_names(language: str, surfaces: Iterable[str]) -> None:
+    """Mark ``surfaces`` as names for a language (already-marked ones are kept)."""
+    rows = [(language, s) for s in surfaces]
+    if not rows:
+        return
+    db = _get_db()
+    db.executemany("INSERT OR IGNORE INTO language_names (language, surface) VALUES (?, ?)", rows)
+    db.commit()
+
+
+def remove_name(language: str, surface: str) -> None:
+    """Unmark one surface for a language."""
+    db = _get_db()
+    db.execute("DELETE FROM language_names WHERE language = ? AND surface = ?", (language, surface))
     db.commit()
 
 

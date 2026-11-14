@@ -27,6 +27,7 @@ MAX_PDF_FILE_BYTES = 15_000_000  # POST /api/reader/texts: a PDF kept on the ser
 MAX_TEXT_PAGES = 2_000  # POST /api/reader/texts: pages of one PDF
 MAX_TEXT_PAGE_CHARS = 100_000  # one page's content (create, edit)
 MAX_TEXT_TITLE_CHARS = 200  # a Text's title
+MAX_NAME_SURFACE_CHARS = 100  # PUT /api/reader/names surface
 MAX_TRANSCRIBE_BATCH_PAGES = 10  # POST .../transcribe-all: page images per request
 # POST /api/anki/comprehensibility: unique passage words. Most are free (studied, deck or
 # cached); the paid lookups are bounded separately by lemma_index.lemmatize (chunks, plan).

@@ -54,6 +54,7 @@ def build_app() -> Any:
             auth,
             chat,
             common,
+            names,
             pdf,
             photo,
             prompts,
@@ -75,7 +76,7 @@ def build_app() -> Any:
     common.register(app, "web")
     for module in (anki, chat, pdf, photo, story):
         module.register(app, stub)
-    for module in (auth, prompts, session, settings, texts, translate, usage):
+    for module in (auth, names, prompts, session, settings, texts, translate, usage):
         module.register(app)
     return app
 

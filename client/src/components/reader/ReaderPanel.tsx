@@ -19,6 +19,8 @@ interface ReaderPanelProps {
   onClose: () => void;
   onHistoryTap: (tokenStart: number) => void;
   onRetryWithContext: (assistantMsgId: string, context: string) => void;
+  /** The "Name" toggle for the open word; null when the check is not showing. */
+  nameState: { isName: boolean; onToggle: () => void } | null;
 }
 
 export function ReaderPanel({
@@ -33,6 +35,7 @@ export function ReaderPanel({
   onClose,
   onHistoryTap,
   onRetryWithContext,
+  nameState,
 }: ReaderPanelProps) {
   // Phones: nothing until the first lookup (the hint is a line above the passage); then the
   // Recent strip, and while a word is open its header and definition (~h-[50vh]).
@@ -111,9 +114,28 @@ export function ReaderPanel({
             )}
           </div>
           {lookup && (
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} title="Close">
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {nameState && (
+                <Button
+                  variant={nameState.isName ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  aria-pressed={nameState.isName}
+                  onClick={nameState.onToggle}
+                >
+                  Name
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={onClose}
+                title="Close"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           )}
         </div>
 

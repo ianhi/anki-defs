@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComprehensibilityEvent, StoryNewWord } from 'shared';
 import { assertNever } from 'shared';
 import { ankiApi } from '@/lib/api/anki';
+import { namesApi } from '@/lib/api/names';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { useRefreshCircuit } from '@/hooks/useCircuitStatus';
 import { createLogger } from '@/lib/logger';
@@ -84,6 +85,26 @@ export function useComprehensibility({
     return new Set(comprehensibility.unknownSurfaces.map((s) => s.toLowerCase()));
   }, [comprehensibility]);
 
+  const nameSurfaceSet = useMemo(() => {
+    if (!comprehensibility) return null;
+    return new Set(comprehensibility.nameSurfaces.map((s) => s.toLowerCase()));
+  }, [comprehensibility]);
+
+  const setSurfaceIsName = useReaderStore((s) => s.setSurfaceIsName);
+  // One user tap: the underline changes at once, the server list follows (free route), and a
+  // failed save puts the underline back. Never starts an AI call.
+  const markName = useCallback(
+    (surface: string, isName: boolean) => {
+      if (!defaultDeck) return;
+      setSurfaceIsName(surface, isName);
+      namesApi.set({ deck: defaultDeck, surface, isName }).catch((err: unknown) => {
+        log.error('Saving the name failed', err);
+        setSurfaceIsName(surface, !isName);
+      });
+    },
+    [defaultDeck, setSurfaceIsName]
+  );
+
   // Runs one comprehensibility check. `confirmIndexBuild` is true only when the user tapped
   // the 'build deck index' button; `retryIndexBuild` only for the Retry click. The auto-run
   // effect sets neither.
@@ -132,6 +153,7 @@ export function useComprehensibility({
                   total: event.data.total,
                   knownCount: event.data.knownCount,
                   unknownSurfaces: event.data.unknownSurfaces,
+                  nameSurfaces: event.data.nameSurfaces,
                   newWords: event.data.newWords,
                 });
                 break;
@@ -239,6 +261,8 @@ export function useComprehensibility({
     enabled: showComprehensibility,
     result: comprehensibility,
     unknownSurfaceSet,
+    nameSurfaceSet,
+    markName,
     isChecking,
     progress,
     pendingIndexCalls,

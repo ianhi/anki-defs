@@ -98,7 +98,7 @@ def test_status_poll_never_calls_the_ai_but_comprehensibility_refresh_does(monke
 
     def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
         ai_calls.append(len(forms))
-        return {f["surface"]: f["surface"] for f in forms}, None
+        return {f["surface"]: f["surface"] for f in forms}, set(), None
 
     monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
 

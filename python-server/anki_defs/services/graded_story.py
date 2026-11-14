@@ -66,7 +66,12 @@ def code_new_words(
     for paragraph in paragraphs:
         for token in tokenize(paragraph):
             seen.setdefault(token, token)
-    result = classify(seen, matcher, lambda s: lemma_index.cached_lemma(language_code, s))
+    result = classify(
+        seen,
+        matcher,
+        lambda s: lemma_index.cached_lemma(language_code, s),
+        lambda s: lemma_index.is_name(language_code, s),
+    )
     new_surfaces = [t for t in seen if t in result.unknown or t in result.pending]
     lemmas = {t: result.unknown.get(t, t) for t in new_surfaces}
     return new_words(new_surfaces, lemmas, glosses)[:MAX_NEW_WORDS]

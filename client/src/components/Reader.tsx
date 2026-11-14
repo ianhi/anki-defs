@@ -122,9 +122,13 @@ export function Reader() {
   const knownShare = useMemo(
     () =>
       comprehension.unknownSurfaceSet
-        ? runningKnownShare(tokenized.tokens, comprehension.unknownSurfaceSet)
+        ? runningKnownShare(
+            tokenized.tokens,
+            comprehension.unknownSurfaceSet,
+            comprehension.nameSurfaceSet ?? undefined
+          )
         : null,
-    [tokenized.tokens, comprehension.unknownSurfaceSet]
+    [tokenized.tokens, comprehension.unknownSurfaceSet, comprehension.nameSurfaceSet]
   );
 
   const lookupTokenTap = lookup.handleTokenTap;
@@ -304,6 +308,21 @@ export function Reader() {
         onClose={lookup.close}
         onHistoryTap={lookup.handleTokenTap}
         onRetryWithContext={lookup.handleRetryWithContext}
+        nameState={
+          comprehension.enabled && comprehension.nameSurfaceSet && lookup.lookup
+            ? {
+                isName: comprehension.nameSurfaceSet.has(lookup.lookup.word.toLowerCase()),
+                onToggle: () => {
+                  const word = lookup.lookup?.word;
+                  if (word)
+                    comprehension.markName(
+                      word,
+                      !comprehension.nameSurfaceSet?.has(word.toLowerCase())
+                    );
+                },
+              }
+            : null
+        }
       />
     </div>
   );

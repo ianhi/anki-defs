@@ -68,6 +68,7 @@ exhaustive `switch`es.
 - `TextSummary` -- `{ id, language, title, source, pageCount, readPages, position, level? (story), createdAt, updatedAt }`, the library row (`GET /api/reader/texts` -> `TextsListResponse { texts }`)
 - `TextResponse` -- `{ text: TextWithPages, usage? }` (get / create / patch); `CreatePasteRequest` (JSON create; photo and PDF create are multipart, see `DOCS/api-contract.md`); `UpdateTextRequest` -- `{ title?, position?, content? }`
 - `TranscribePageResponse` -- `{ text, usage?, cached? }`; `TranscribeAllEstimate` -- `{ plannedCalls }`; `TRANSCRIBE_BATCH_PAGES` (10) -- page images per `transcribe-all` request
+- `ComprehensibilityResponse` gained `nameSurfaces: string[]` (names and user-marked words: neither known nor new; `total` / `knownCount` exclude them). New `SetNameRequest` / `SetNameResponse` for `PUT /api/reader/names`.
 - `ComprehensibilityRequest` gained `glosses?: StoryNewWord[]` (a story's glosses); `ComprehensibilityResponse` gained `newWords: StoryNewWord[]` (the code-decided new words, one per dictionary form; the story header count and chips read it) and `unknownSurfaces` now means "surfaces not studied" (highlights). Language files (`shared/languages/*.json`) gained `knownSuffixes: string[]` (inflectional, forward only) and `derivedSuffixes: string[]` (both directions); see `DOCS/api-contract.md`; both `[]` for es-MX, ta-IN, kmr.
 
 ## Request Types

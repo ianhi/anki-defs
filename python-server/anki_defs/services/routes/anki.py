@@ -382,7 +382,11 @@ def register(
                     return cached
 
                 by_surface = {entry["surface"]: entry for entry in forms}
-                result = known_check.classify(by_surface, matcher, lemma_for)
+
+                def name_for(surface: str) -> bool:
+                    return lemma_index.is_name(code, surface)
+
+                result = known_check.classify(by_surface, matcher, lemma_for, name_for)
                 forms_needing_ai = [by_surface[s] for s in result.pending]
 
                 if cancel.is_set():
@@ -403,6 +407,7 @@ def register(
                 }))
 
                 known, unknown = dict(result.known), dict(result.unknown)
+                names = list(result.names)
                 usage: dict[str, Any] | None = None
                 if forms_needing_ai and not cancel.is_set():
                     # Reads the language's lemma cache first (already done above, so these
@@ -410,18 +415,22 @@ def register(
                     ai_lemmas, usage = lemma_index.lemmatize(forms_needing_ai, language, cancel)
                     if cancel.is_set():
                         return
-                    resolved = known_check.classify(result.pending, matcher, ai_lemmas.get)
+                    resolved = known_check.classify(
+                        result.pending, matcher, ai_lemmas.get, name_for
+                    )
                     known.update(resolved.known)
                     unknown.update(resolved.unknown)
+                    names = [*names, *resolved.names]
 
                 unknown_surfaces = [s for s in by_surface if s in unknown]
                 lemmas = {**known, **unknown}
                 q.put(sse_event({
                     "type": "done",
                     "data": {
-                        "total": total,
-                        "knownCount": total - len(unknown_surfaces),
+                        "total": total - len(names),
+                        "knownCount": total - len(names) - len(unknown_surfaces),
                         "unknownSurfaces": unknown_surfaces,
+                        "nameSurfaces": [s for s in by_surface if s in names],
                         "newWords": known_check.new_words(unknown_surfaces, lemmas, glosses),
                         "lemmas": lemmas,
                         "usage": usage,

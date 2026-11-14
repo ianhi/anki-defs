@@ -8,18 +8,21 @@ export interface KnownShare {
 /**
  * Share of the passage's RUNNING words (repeats count each time) that are known: a token is
  * unknown when its surface, lowercased, is in `unknownSurfaces` (the comprehensibility check
- * works on unique forms). This is the same measure as a story's target %. Null for no words.
+ * works on unique forms). Name tokens (`nameSurfaces`) are left out of both counts. This is
+ * the same measure as a story's target %. Null for no words.
  */
 export function runningKnownShare(
   tokens: ReadonlyArray<{ text: string }>,
-  unknownSurfaces: ReadonlySet<string>
+  unknownSurfaces: ReadonlySet<string>,
+  nameSurfaces: ReadonlySet<string> = new Set()
 ): KnownShare | null {
-  if (tokens.length === 0) return null;
-  const unknownTokens = tokens.filter((t) => unknownSurfaces.has(t.text.toLowerCase())).length;
-  const knownTokens = tokens.length - unknownTokens;
+  const counted = tokens.filter((t) => !nameSurfaces.has(t.text.toLowerCase()));
+  if (counted.length === 0) return null;
+  const unknownTokens = counted.filter((t) => unknownSurfaces.has(t.text.toLowerCase())).length;
+  const knownTokens = counted.length - unknownTokens;
   return {
-    pct: Math.round((knownTokens / tokens.length) * 100),
+    pct: Math.round((knownTokens / counted.length) * 100),
     knownTokens,
-    totalTokens: tokens.length,
+    totalTokens: counted.length,
   };
 }

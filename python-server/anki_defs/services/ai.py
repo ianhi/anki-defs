@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Iterable
 from typing import Any
 
 from . import ai_circuit, gateway, prompt_builder, tts_providers
@@ -70,10 +71,11 @@ def lemmatize_batch(
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
     plan: ai_circuit.Plan | None = None,
-) -> tuple[dict[str, str], dict[str, Any] | None]:
+) -> tuple[dict[str, str], set[str], dict[str, Any] | None]:
     """Lemmatize a batch of (surface, sentence?) forms via one AI call.
 
-    Returns ``(lemmas, usage)`` mapping surface → lemma; ``usage`` sums the
+    Returns ``(lemmas, names, usage)``: ``lemmas`` maps surface → lemma, ``names`` is the
+    input surfaces the model flagged as proper names; ``usage`` sums the
     primary call and any heal retry. Surfaces the AI drops fall back to
     themselves. Recording is done by the gateway.
     """
@@ -106,7 +108,16 @@ def lemmatize_batch(
         if not surface:
             continue
         lemmas[surface] = ai_lemmas.get(surface) or surface
-    return lemmas, acc.total()
+    return lemmas, parse_names(parsed, lemmas), acc.total()
+
+
+def parse_names(parsed: Any, surfaces: Iterable[str]) -> set[str]:
+    """The ``names`` list of a lemmatize reply, limited to the input ``surfaces``."""
+    raw = parsed.get("names") if isinstance(parsed, dict) else None
+    if not isinstance(raw, list):
+        return set()
+    wanted = set(surfaces)
+    return {n for n in raw if isinstance(n, str) and n in wanted}
 
 
 def generate_graded_story(

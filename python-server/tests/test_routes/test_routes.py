@@ -242,7 +242,7 @@ class TestLemmaIndex:
 
         def fake_lemmatize_batch(forms, language, cancel=None, plan=None):
             # Map each surface to surface + "_l" so we can tell apart.
-            return {f["surface"]: f["surface"] + "_l" for f in forms}, None
+            return {f["surface"]: f["surface"] + "_l" for f in forms}, set(), None
 
         monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
 
@@ -272,7 +272,7 @@ class TestLemmaIndex:
             calls["n"] += 1
             if calls["n"] == 2:
                 raise RuntimeError("simulated chunk failure")
-            return {f["surface"]: f["surface"] for f in forms}, None
+            return {f["surface"]: f["surface"] for f in forms}, set(), None
 
         monkeypatch.setattr(ai, "lemmatize_batch", fake_lemmatize_batch)
         # Force 3 chunks of 150.

@@ -280,18 +280,35 @@ export interface ComprehensibilityRequest {
 }
 
 export interface ComprehensibilityResponse {
+  /** Unique forms checked, not counting `nameSurfaces`. */
   total: number;
   /** `total` minus the new surfaces. */
   knownCount: number;
   /** Surface forms the learner has not studied (and no suffix rule or cached dictionary form
    *  makes known). The Reader highlights these. */
   unknownSurfaces: string[];
+  /** Surface forms that are names (flagged by the lemmatizer) or that the learner marked
+   *  "Name": neither known nor new, never highlighted, left out of the known share. */
+  nameSurfaces: string[];
   /** The same new words by dictionary form (one per word, passage order), glossed from the
    *  request's `glosses` (empty gloss when none). The header count and chips read this. */
   newWords: StoryNewWord[];
   /** Surface → lemma map for client-side cache priming. */
   lemmas: Record<string, string>;
   usage?: TokenUsage;
+}
+
+/** PUT /api/reader/names: mark (or unmark) a passage word as a name / not a word to learn,
+ *  for the deck's language. Free; no AI call. */
+export interface SetNameRequest {
+  deck: string;
+  surface: string;
+  isName: boolean;
+}
+
+export interface SetNameResponse {
+  surface: string;
+  isName: boolean;
 }
 
 // --- Cost circuit breaker ---

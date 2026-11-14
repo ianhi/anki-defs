@@ -6,7 +6,10 @@ Free and deterministic (no AI call). A token is known when
    sentence forms from those notes), or
 2. it is a studied word plus an inflectional suffix (``বাদামগুলো`` from ``বাদাম``), or
    a studied word plus a derivational suffix in either direction (``সতর্ক`` <-> ``সতর্কতা``), or
-3. its dictionary form (from the lemma cache, ``lemma_index``) satisfies 1 or 2.
+3. it is a name: a proper name the lemmatizer flagged, or a word the user marked "Name"
+   (``lemma_index.is_name``). A name is neither known nor new: never highlighted and left
+   out of the known share;
+4. its dictionary form (from the lemma cache, ``lemma_index``) satisfies 1 or 2.
 
 Suffix matching runs only against the studied set, never the whole deck, and the stem left
 after removing the suffix must be at least ``MIN_STEM_GRAPHEMES`` grapheme clusters, contain
@@ -155,27 +158,34 @@ class Classified(NamedTuple):
     known: dict[str, str]  # surface -> dictionary form
     unknown: dict[str, str]  # surface -> dictionary form, for resolved words that are new
     pending: list[str]  # surfaces with no cached dictionary form: a lemmatize would decide
+    names: list[str]  # surfaces that are names or ignored: neither known nor new
 
 
 def classify(
     surfaces: Iterable[str],
     matcher: Matcher,
     lemma_for: Callable[[str], str | None],
+    is_name: Callable[[str], bool] = lambda _s: False,
 ) -> Classified:
-    """Sort ``surfaces`` into known / new / needs-lemmatize without any AI.
+    """Sort ``surfaces`` into known / new / name / needs-lemmatize without any AI.
 
-    A surface the matcher knows is its own dictionary form. Otherwise ``lemma_for(surface)``
+    A surface the matcher knows is its own dictionary form. A name (``is_name``) is set aside
+    before any lemma lookup, so it never becomes pending. Otherwise ``lemma_for(surface)``
     (the lemma cache; ``None`` when never lemmatized) is checked the same way; a surface with
     no lemma is ``pending``.
     """
     known: dict[str, str] = {}
     unknown: dict[str, str] = {}
     pending: list[str] = []
+    names: list[str] = []
     for surface in surfaces:
         hit = matcher.match(surface)
         if hit is not None:
             # An inflected surface maps to the studied stem it was built from.
             known[surface] = hit[1] if hit[0] == "suffix" else surface
+            continue
+        if is_name(surface):
+            names.append(surface)
             continue
         lemma = lemma_for(surface)
         if lemma is None:
@@ -184,7 +194,7 @@ def classify(
             known[surface] = lemma
         else:
             unknown[surface] = lemma
-    return Classified(known, unknown, pending)
+    return Classified(known, unknown, pending, names)
 
 
 def _related(a: str, b: str) -> bool:

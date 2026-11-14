@@ -206,6 +206,7 @@ describe('story new words', () => {
                 total: 10,
                 knownCount: 9,
                 unknownSurfaces: ['bazaare'],
+                nameSurfaces: [],
                 newWords: [{ word: 'bazaar', gloss: 'bazaar (shop)' }],
               }
             : null

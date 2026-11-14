@@ -34,6 +34,7 @@ from .routes import (
     auth,
     chat,
     common,
+    names,
     pdf,
     photo,
     prompts,
@@ -158,6 +159,7 @@ def build_app(
     anki.register(app, engine, word_cache)
     auth.register(app)
     chat.register(app, engine)
+    names.register(app)
     pdf.register(app, engine)
     photo.register(app, engine)
     prompts.register(app)

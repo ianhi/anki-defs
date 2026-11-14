@@ -25,6 +25,8 @@ export interface ComprehensibilityCache {
   total: number;
   knownCount: number;
   unknownSurfaces: string[];
+  /** Names and words marked "Name": neither known nor new, never highlighted. */
+  nameSurfaces: string[];
   /** The new words by dictionary form, glossed; the header count and chips read this. */
   newWords: StoryNewWord[];
 }
@@ -66,6 +68,8 @@ interface ReaderStore extends ReaderPersistedState {
   setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
   setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
+  /** Move one surface between new and names in the cached check (free, local). */
+  setSurfaceIsName: (surface: string, isName: boolean) => void;
   markAttemptStarted: (key: string) => void;
   clearAttempt: (key: string) => void;
   setLookupHintSeen: () => void;
@@ -119,6 +123,38 @@ export const useReaderStore = create<ReaderStore>()(
       setTranslationCache: (translationCache) => set({ translationCache }),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
       setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
+      setSurfaceIsName: (surface, isName) =>
+        set((s) => {
+          const cache = s.comprehensibilityCache;
+          if (!cache) return s;
+          const key = surface.toLowerCase();
+          const other = (w: string) => w.toLowerCase() !== key;
+          const unknownSurfaces = cache.unknownSurfaces.filter(other);
+          const nameSurfaces = cache.nameSurfaces.filter(other);
+          const wasUnknown = unknownSurfaces.length !== cache.unknownSurfaces.length;
+          const wasName = nameSurfaces.length !== cache.nameSurfaces.length;
+          if (isName) {
+            if (wasName && !wasUnknown) return s;
+            nameSurfaces.push(surface);
+            return {
+              comprehensibilityCache: {
+                ...cache,
+                unknownSurfaces,
+                nameSurfaces,
+                newWords: cache.newWords.filter((n) => other(n.word)),
+              },
+            };
+          }
+          if (!wasName) return s;
+          return {
+            comprehensibilityCache: {
+              ...cache,
+              unknownSurfaces: [...unknownSurfaces, surface],
+              nameSurfaces,
+              newWords: [...cache.newWords, { word: surface, gloss: '' }],
+            },
+          };
+        }),
       markAttemptStarted: (key) =>
         set((s) => ({
           failedAttempts: [...s.failedAttempts.filter((k) => k !== key), key].slice(
@@ -151,7 +187,8 @@ export const useReaderStore = create<ReaderStore>()(
       // v1: the cached check gained `newWords`. A v0 cache gets them from its surfaces, free.
       // v2: `view`/`isReading` moved to the URL (lib/router.ts); the stored ones are dropped.
       // v3: the free-floating `passage` / `currentStory` became the open Text (`textId`, `page`).
-      version: 3,
+      // v4: the cached check gained `nameSurfaces` (none for an older cache).
+      version: 4,
       migrate: (persisted, version) => {
         const state = persisted as ReaderPersistedState;
         if (version < 1 && state.comprehensibilityCache) {
@@ -177,6 +214,9 @@ export const useReaderStore = create<ReaderStore>()(
           state.page = 0;
           state.draft = '';
           state.editing = false;
+        }
+        if (version < 4 && state.comprehensibilityCache) {
+          state.comprehensibilityCache.nameSurfaces = [];
         }
         return state;
       },

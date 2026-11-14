@@ -145,6 +145,9 @@ surface is mapped once, then cached for good.
    - else the cached dictionary form (item 5) → check again;
    - else unknown.
 
+   - a name (flagged by the lemmatizer, or marked "Name" by the learner) → neither known nor
+     new: no underline, no chip, left out of "N% known", never sent to the AI.
+
    The new-word chips, highlights, "N% known" and the header count all come from this one
    result. Model `newWords` only supplies glosses for words code already marked new; a code-new
    word with no gloss is still listed.
@@ -168,6 +171,15 @@ surface is mapped once, then cached for good.
    list may lower story quality. **Measure, don't assume:** run 3 stories with the old sample and
    3 with the full list (same settings), compare the code-computed % known, and let Ian read
    them. Estimated cost ~$0.03–0.05; record the actual spend.
+
+### Names are neither known nor new (2026-11-14, Ian: "phatik-da should not be red")
+
+The `lemmatize-batch` reply also lists the surfaces that are proper names (`"names": [...]`), at no extra
+call. They are stored per language in `language_names` next to the lemma cache and treated like the
+learner's "Name" marks (Reader word panel, `PUT /api/reader/names`, free): `known_check.classify` sets them
+aside before the lemma lookup. Surfaces already in the lemma cache were lemmatized before names existed, so
+they are not flagged until marked by hand. Undoing a mark puts the surface back as new in the cached check
+(a re-check resolves it by its lemma).
 
 ### Implementation status (2026-10-17, branch `worktree-agent-a55e8c4e703a6b4d2`)
 

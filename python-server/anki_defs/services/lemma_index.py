@@ -32,8 +32,11 @@ from .gateway import AICancelled
 from .headwords import normalize_word
 from .session import (
     add_lemmas_to_db_cache,
+    add_names,
     drop_legacy_deck_lemmas,
     load_lemma_cache,
+    load_names,
+    remove_name,
     take_legacy_deck_lemmas,
 )
 
@@ -45,6 +48,9 @@ _LEMMATIZE_CHUNK = 150
 # Persisted surface→lemma per language code, loaded on first use (not at import: a
 # destructive one-shot migration must not run while a test or a tool merely imports us).
 _index: dict[str, dict[str, str]] = {}
+# Surfaces per language code that are not words to learn: names the lemmatizer flagged and
+# words the user marked. Neither known nor new (see known_check.classify).
+_names: dict[str, set[str]] = {}
 _loaded = False
 _load_lock = threading.Lock()
 
@@ -71,6 +77,8 @@ def _ensure_loaded() -> None:
             return
         for code, mapping in load_lemma_cache().items():
             _index.setdefault(code, {}).update(mapping)
+        for code, surfaces in load_names().items():
+            _names.setdefault(code, set()).update(surfaces)
         # One-shot: lemmas from before the cache was keyed by language, keyed by deck.
         legacy = take_legacy_deck_lemmas()
         converted: dict[str, dict[str, str]] = {}
@@ -89,8 +97,12 @@ def language_code(language: dict[str, Any] | None) -> str:
     return (language or language_resolver.get_default_language())["code"]
 
 
-def _store(code: str, mapping: dict[str, str]) -> None:
-    """Persist ``mapping`` (surface -> lemma) and update the in-memory cache."""
+def _store(code: str, mapping: dict[str, str], names: Iterable[str] = ()) -> None:
+    """Persist ``mapping`` (surface -> lemma) and the flagged ``names``; update the cache."""
+    flagged = {normalize_word(n) for n in names if n}
+    if flagged:
+        add_names(code, flagged)
+        _names.setdefault(code, set()).update(flagged)
     normalized = {normalize_word(s): lemma for s, lemma in mapping.items() if s and lemma}
     if not normalized:
         return
@@ -104,6 +116,26 @@ def cached_lemma(code: str, surface: str) -> str | None:
     """The cached dictionary form of ``surface``, or ``None`` when it was never lemmatized."""
     _ensure_loaded()
     return _index.get(code, {}).get(normalize_word(surface))
+
+
+def is_name(code: str, surface: str) -> bool:
+    """Whether ``surface`` is a name or an ignored word in this language (never new)."""
+    _ensure_loaded()
+    return normalize_word(surface) in _names.get(code, ())
+
+
+def set_name(code: str, surface: str, flag: bool) -> None:
+    """Mark (or unmark) ``surface`` as a name for the language. Free; no AI."""
+    _ensure_loaded()
+    key = normalize_word(surface)
+    if not key:
+        return
+    if flag:
+        add_names(code, [key])
+        _names.setdefault(code, set()).add(key)
+    else:
+        remove_name(code, key)
+        _names.get(code, set()).discard(key)
 
 
 def lemmas_of(code: str, surfaces: Iterable[str]) -> set[str]:
@@ -150,8 +182,8 @@ def lemmatize(
         )
     acc = UsageAccumulator()
     if len(chunks) == 1:
-        fresh, usage = ai.lemmatize_batch(chunks[0], language, cancel)
-        _store(code, fresh)
+        fresh, names, usage = ai.lemmatize_batch(chunks[0], language, cancel)
+        _store(code, fresh, names)
         acc.add(usage)
     elif chunks:
         with ai_circuit.work_plan(ai_circuit.padded(len(chunks)), "Lemmatizing a passage") as plan:
@@ -180,11 +212,11 @@ def _lemmatize_chunks_into(
         error: BaseException | None = None
         for f in futures:
             try:
-                fresh, usage = f.result()
+                fresh, names, usage = f.result()
             except (httpx.HTTPError, RuntimeError, ValueError, AICancelled) as e:
                 error = error or e
                 continue
-            _store(code, fresh)
+            _store(code, fresh, names)
             acc.add(usage)
     if error is not None:
         raise error
@@ -256,7 +288,7 @@ def lemmatize_new_surfaces(
 
     try:
         with ai_circuit.work_plan(ai_circuit.padded(calls), f"Indexing deck {deck}") as plan:
-            new_lemmas, partial = _lemmatize_in_chunks(new, language, cancel, plan)
+            new_lemmas, new_names, partial = _lemmatize_in_chunks(new, language, cancel, plan)
     except AICancelled:
         raise
     except (httpx.HTTPError, RuntimeError, ValueError, OSError) as e:
@@ -265,7 +297,7 @@ def lemmatize_new_surfaces(
         _degraded.add(deck)
         return {}
 
-    _store(code, new_lemmas)
+    _store(code, new_lemmas, new_names)
 
     if partial:
         _failed_at[deck] = time.monotonic()
@@ -286,15 +318,16 @@ def _lemmatize_in_chunks(
     language: dict[str, Any] | None,
     cancel: threading.Event | None = None,
     plan: ai_circuit.Plan | None = None,
-) -> tuple[dict[str, str], bool]:
-    """Run ``ai.lemmatize_batch`` over chunks, returning (mapping, partial)."""
+) -> tuple[dict[str, str], set[str], bool]:
+    """Run ``ai.lemmatize_batch`` over chunks, returning (mapping, names, partial)."""
     result: dict[str, str] = {}
+    names: set[str] = set()
     chunks = [
         [{"surface": s, "sentence": ""} for s in surfaces[i : i + _LEMMATIZE_CHUNK]]
         for i in range(0, len(surfaces), _LEMMATIZE_CHUNK)
     ]
     if not chunks:
-        return result, False
+        return result, names, False
     partial = False
     max_workers = min(ai_circuit.BULK_WORKERS, len(chunks))
     fn: Callable[..., Any] = ai.lemmatize_batch
@@ -302,11 +335,12 @@ def _lemmatize_in_chunks(
         futures = [pool.submit(fn, chunk, language, cancel, plan) for chunk in chunks]
         for f in futures:
             try:
-                chunk_map, _ = f.result()
+                chunk_map, chunk_names, _ = f.result()
                 result.update(chunk_map)
+                names.update(chunk_names)
             except AICancelled:
                 raise
             except (httpx.HTTPError, RuntimeError, ValueError) as e:
                 log.warning("Lemma chunk failed: %s", e)
                 partial = True
-    return result, partial
+    return result, names, partial
