@@ -142,6 +142,15 @@ export function Reader() {
   }
   if (path === '/reader/pdf/cards') return <PdfPage />;
 
+  // The home fills the screen: tiles on top, the library takes the rest and scrolls itself.
+  if (!onReadScreen && (view === 'home' || view === 'read')) {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden px-2 pt-3 sm:p-6">
+        <ReaderHome />
+      </div>
+    );
+  }
+
   if (!onReadScreen) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -160,7 +169,6 @@ export function Reader() {
               <StoryPanel generator={storyGenerator} />
             </div>
           )}
-          {(view === 'home' || view === 'read') && <ReaderHome />}
         </div>
       </div>
     );

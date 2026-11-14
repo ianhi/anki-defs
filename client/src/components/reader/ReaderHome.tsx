@@ -18,13 +18,14 @@ const OPTIONS: ReadonlyArray<OptionTile<Exclude<ReaderView, 'home'>>> = [
 ];
 
 /**
- * The Reader's entry: four equal options, then the saved stories. Fixed layout (the
- * library box has a fixed height), so nothing moves while the library loads.
+ * The Reader's entry: four equal options, then the library, which fills the rest of the
+ * screen and scrolls on its own. Its size comes from the screen, not the list, so nothing
+ * moves while the library loads.
  */
 export function ReaderHome() {
   const navigate = useRouter((s) => s.navigate);
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 sm:gap-4">
       <OptionTiles
         options={OPTIONS}
         onSelect={(view) => {

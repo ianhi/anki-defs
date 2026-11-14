@@ -19,8 +19,8 @@ function textDetail(t: TextSummary): string {
 
 /**
  * Every saved Text, most recently updated first. The list is a free local GET (fetched once
- * on mount, no polling); open and delete are explicit taps. The scroll box has a fixed height
- * so the list arriving later does not move the page.
+ * on mount, no polling); open and delete are explicit taps. It fills the height its parent
+ * gives it and scrolls inside, so the list arriving later does not move the page.
  */
 export function TextLibrary() {
   const queryClient = useQueryClient();
@@ -70,23 +70,26 @@ export function TextLibrary() {
     (isLoading ? 'Loading…' : data && data.length === 0 ? 'Nothing saved yet' : null);
 
   return (
-    <section className="space-y-2 rounded-md border border-border bg-card p-3" aria-label="Library">
-      <div className="flex items-center gap-2 text-sm font-medium">
+    <section
+      className="flex min-h-0 flex-1 flex-col gap-1 sm:rounded-md sm:border sm:border-border sm:bg-card sm:p-3"
+      aria-label="Library"
+    >
+      <div className="flex items-center gap-2 px-1 text-sm font-medium sm:px-0">
         <Library className="h-4 w-4 text-muted-foreground" />
         Library
       </div>
-      <div className="h-40 overflow-y-auto">
-        {message && <p className="text-xs text-muted-foreground">{message}</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {message && <p className="px-1 py-2 text-xs text-muted-foreground sm:px-0">{message}</p>}
         <ul className="divide-y divide-border">
           {(data ?? []).map((s) => (
-            <li key={s.id} className="flex items-center gap-2 py-1.5">
+            <li key={s.id} className="flex items-center gap-2 px-1 py-2.5 sm:px-0">
               <button
                 type="button"
                 disabled={busyId !== null}
                 onClick={() => void open(s.id)}
                 className="min-w-0 flex-1 text-left disabled:opacity-60"
               >
-                <span className="block truncate text-sm">{s.title}</span>
+                <span className="block truncate text-base sm:text-sm">{s.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {textDetail(s)} · {new Date(s.updatedAt).toLocaleDateString()}
                 </span>
