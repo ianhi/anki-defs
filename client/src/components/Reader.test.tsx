@@ -44,7 +44,13 @@ vi.mock('@/lib/api/texts', () => ({
 vi.mock('@/lib/api/anki', () => ({ ankiApi: {} }));
 vi.mock('@/hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) =>
-    sel({ settings: { defaultDeck: 'D', leftHanded: false }, resolveActiveLanguage: () => 'en' }),
+    sel({
+      settings: {
+        languages: [{ code: 'en', chatDeck: 'D' }],
+        activeLanguage: 'en',
+        leftHanded: false,
+      },
+    }),
 }));
 vi.mock('@/hooks/useSessionCards', () => ({
   useSessionCards: () => ({ cards: [], pendingQueue: [], getWordsByLemma: () => new Map() }),

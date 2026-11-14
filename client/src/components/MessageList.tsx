@@ -10,6 +10,8 @@ import { useSettingsStore } from '@/hooks/useSettings';
 import { useSessionCards } from '@/hooks/useSessionCards';
 import { Eye, MessageSquare, Plus, Loader2 } from 'lucide-react';
 import Markdown from 'react-markdown';
+import { useCardDestination } from '@/hooks/useCardDestination';
+import { noteTags } from '@/lib/cardDestination';
 
 const log = createLogger('MessageList');
 
@@ -102,7 +104,7 @@ function CardPreviewList({
   const [showDismissed, setShowDismissed] = useState(false);
   const [addingAll, setAddingAll] = useState(false);
 
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const destination = useCardDestination();
   const vocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
   const sessionCards = useSessionCards();
   const { data: ankiConnected } = useAnkiStatus();
@@ -121,14 +123,14 @@ function CardPreviewList({
 
   const handleAddAll = async () => {
     if (addingAll) return;
-    const targetDeck = defaultDeck;
-    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    const targetDeck = destination.deck;
+    const { settings } = useSettingsStore.getState();
     if (
       ankiConnected &&
       !confirmBulkAdd(
-        unadded.map(() => ({ deck: targetDeck, cardType: 'vocab' as const })),
+        unadded.map(() => ({ cardType: 'vocab' as const })),
         settings,
-        resolveActiveLanguage
+        destination.language
       )
     ) {
       return;
@@ -150,7 +152,7 @@ function CardPreviewList({
           example: preview.exampleSentence,
           translation: preview.sentenceTranslation,
           vocabTemplates: vocabCardTemplates,
-          tags: ['auto-generated'],
+          tags: noteTags(destination.tags),
         });
         sessionCards.addCard(preview, targetDeck, result.modelName, result.noteId);
       } catch (error) {

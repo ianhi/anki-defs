@@ -4,7 +4,9 @@ import { STORY_LEVELS } from 'shared';
 import type { StoryLength, StoryLevel, StoryRequest } from 'shared';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
-import { rootDeck } from '@/lib/languages';
+import { languageLabel } from '@/lib/languages';
+import { useCardDestination } from '@/hooks/useCardDestination';
+import { useLanguages } from '@/hooks/useAnki';
 import { Button } from '../ui/Button';
 import { Label } from '../ui/Label';
 import { Input } from '../ui/Input';
@@ -86,7 +88,9 @@ interface StoryPanelProps {
  */
 export function StoryPanel({ generator }: StoryPanelProps) {
   const { generate, isGenerating, error, lastRequest } = generator;
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { deck: defaultDeck, language } = useCardDestination();
+  const entries = useSettingsStore((s) => s.settings.languages);
+  const { data: files } = useLanguages();
   const settingPct = useSettingsStore((s) => s.settings.storyTargetKnownPct);
   const settingLevel = useSettingsStore((s) => s.settings.storyLevel);
   const [length, setLength] = useState<StoryLength>(lastRequest?.lengthWords ?? 150);
@@ -95,9 +99,8 @@ export function StoryPanel({ generator }: StoryPanelProps) {
   const [topic, setTopic] = useState(lastRequest?.topic ?? '');
   const [wordsText, setWordsText] = useState(lastRequest?.targetWords?.join(', ') ?? '');
 
-  // The story draws on every studied word in the language deck; new cards keep going to
-  // `defaultDeck` (the server takes the root itself).
-  const sourceDeck = rootDeck(defaultDeck);
+  // The story draws on every studied word of the language; new cards go to its Reader deck.
+  const languageName = languageLabel(language, files, entries);
   const effectivePct = pct ?? settingPct;
   const effectiveLevel = level ?? settingLevel ?? 'A2';
   const pctChoices = PCT_CHOICES.includes(effectivePct)
@@ -125,8 +128,9 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         Write me a story
       </div>
       <p className="text-xs text-muted-foreground">
-        Uses the words you&apos;ve studied in <span className="text-foreground">{sourceDeck}</span>.
-        New cards go to <span className="text-foreground">{defaultDeck}</span>.
+        Uses the words you&apos;ve studied in{' '}
+        <span className="text-foreground">{languageName}</span>. New cards go to{' '}
+        <span className="text-foreground">{defaultDeck}</span>.
       </p>
       <div className="space-y-1">
         <Label>Level</Label>

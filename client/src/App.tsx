@@ -8,7 +8,7 @@ import { ModeSwitch, type Mode } from './components/ModeSwitch';
 import { useRouter, initRouter } from './lib/router';
 import { ScreenBar } from './components/ScreenBar';
 import { Reader } from './components/Reader';
-import { HeaderDeckSelector } from './components/HeaderDeckSelector';
+import { HeaderLanguageSelector } from './components/HeaderLanguageSelector';
 import { HistoryPanel } from './components/HistoryPanel';
 import { NoteTypeHealth } from './components/NoteTypeHealth';
 import { TokenDisplay } from './components/TokenDisplay';
@@ -130,13 +130,13 @@ function MainApp() {
           <UnauthorizedBanner />
           <CircuitBreakerBanner />
           <MissingKeyBanner onOpenSettings={() => openSettings('ai')} />
-          {/* Phones: deck + icons on the first row, the mode switch full width below (one row
-            cannot fit a deck name, two modes and the icons at 360px). */}
+          {/* Phones: language + icons on the first row, the mode switch full width below (one row
+            cannot fit a language name, two modes and the icons at 360px). */}
           <div className="flex-shrink-0">
             <header className="min-h-0 overflow-hidden sm:overflow-visible flex flex-wrap sm:flex-nowrap items-center justify-between px-3 py-2 sm:py-0 sm:h-14 border-b border-border bg-background gap-2 flex-shrink-0">
               <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 sm:flex-initial">
-                <span className="text-xs text-muted-foreground hidden sm:inline">Deck</span>
-                <HeaderDeckSelector />
+                <span className="text-xs text-muted-foreground hidden sm:inline">Language</span>
+                <HeaderLanguageSelector />
               </div>
               <ModeSwitch
                 mode={modeOf(path)}

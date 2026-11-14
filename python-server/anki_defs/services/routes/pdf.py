@@ -81,7 +81,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         try:
             settings = get_settings()
-            target_deck = deck or settings.get("defaultDeck", "")
+            target_deck = deck or language_resolver.chat_deck(settings)
             language = language_resolver.get_language_for_deck(target_deck)
 
             system_prompt, user_message = prompt_builder.build_pdf_scout_prompt(sections, language)
@@ -201,7 +201,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     prompt_builder.reload_prompts()
                 settings = get_settings()
-                target_deck = deck or settings.get("defaultDeck", "")
+                target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)
                 transliteration = settings.get("showTransliteration", False)
 

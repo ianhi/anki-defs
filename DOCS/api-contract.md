@@ -21,8 +21,9 @@ errors, every route module, the SPA), so every route exists in both, including
 (the engine's `word_cache.WordCache`, over AnkiConnect or `mw.col`). Passing none would make that route
 answer 501. In both, the status poll does the free word-cache refresh and only the comprehensibility
 route may start the paid lemma-index build, which keeps all its gates. The duplicate check
-(`alreadyExists`) searches the whole top-level deck of the target deck, in the `Word`, `Front` and
-`<root deck name>` fields (`headwords.word_search_query`).
+(`alreadyExists`) searches the top-level deck of every deck mapped to the target deck's language
+(`language_resolver.language_root_decks`), in the `Word`, `Front` and `<root deck name>` fields
+(`headwords.word_search_query`).
 A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ## Endpoints
@@ -409,9 +410,9 @@ Returns `PhotoClozeExtractResponse`:
 
 Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, level?: 'A1'..'C2', topic?, targetWords?: string[] }`;
 `targetKnownPct` defaults to the `storyTargetKnownPct` setting and `level` to the `storyLevel` setting (default `A2`).
-The level governs grammar/style; `targetKnownPct` only how many unknown words appear. `deck` is where the user files new
-cards (the client sends `defaultDeck`, e.g. `Bangla::Immersion`); known words and the language come from
-its top-level deck (`Bangla`), and the saved Text names the language of that deck (`language`). Order of work:
+The level governs grammar/style; `targetKnownPct` only how many unknown words appear. `deck` is a deck of the language
+(the client sends its Reader deck, e.g. `Bangla::Immersion`); the language is that deck's `deckLanguages` language and
+the known words come from every deck mapped to it, and the saved Text names the language (`language`). Order of work:
 
 1. Validate. Any failure is HTTP **400** with a single SSE `error` event (`data` is the message), no AI call.
    Limits (`_limits.py`): `deck` non-empty, at most 200 chars; `topic` at most 200 chars; `targetWords` at most
@@ -458,12 +459,12 @@ for the web server and the add-on's `user_files/`); the file is deleted with its
 | POST   | `/api/reader/texts/<id>/pages/<index>/transcribe` | multipart `image` -> `TranscribePageResponse`; one vision call, saved; a page already read returns `{ text, cached: true }` with no call         |
 | POST   | `/api/reader/texts/<id>/transcribe-all`           | multipart bulk job (SSE, below)                                                                                                                  |
 
-`POST /api/reader/texts`: JSON `{ source: "paste", deck, content, title? }` (free); multipart
-`source=photo` + `deck` + `image` (**one paid vision call**, then saved as a one-page Text; empty text is
-422 `No text found` and nothing is saved); multipart `source=pdf` + `deck` + `file` + `fileName` + `pages`
+`POST /api/reader/texts`: JSON `{ source: "paste", language, content, title? }` (free); multipart
+`source=photo` + `language` + `image` (**one paid vision call**, then saved as a one-page Text; empty text is
+422 `No text found` and nothing is saved); multipart `source=pdf` + `language` + `file` + `fileName` + `pages`
 (JSON list: each page's embedded text or null) + `textLayer` (free). A PDF whose SHA-256 and language
 match an existing Text returns that Text instead of a duplicate (and attaches the file to one migrated
-without it). `deck` is validated (non-empty, at most 200 chars) and only its language is stored. Limits: PDF at
+without it). `language` is a language code, validated (non-empty, at most 32 chars, a known language; else 400); a Text has a language, never a deck. Limits: PDF at
 most 15,000,000 bytes and 2,000 pages, a page's content at most 100,000 characters, a title at most 200.
 
 `transcribe-all` (multipart form: `page-<index>` image files, `confirmedCalls`, `estimateOnly`): reads the
@@ -662,9 +663,30 @@ override (hyphen form; effective locale = `ttsLocale` ?? language file `ttsLocal
 **Save-time normalization** (`settings_base.normalize_languages`, run by both backends on every save):
 `deckLanguages` values missing from `languages` are appended (provider = `ttsDefaultProvider`); duplicate
 codes collapse; `ttsLocale` `_` becomes `-`; voices are filtered as described under TTS routes.
-**Primary language** (replaces `targetLanguage`): the language of `defaultDeck`, else `languages[0].code`,
-else `bn-IN` (`ai.primary_language_code`). `_settingsSchema: 2` is a server-owned marker (never returned
-or accepted by `/api/settings`).
+**Primary language** (replaces `targetLanguage`): `activeLanguage` when it is a listed language, else
+`languages[0].code`, else `bn-IN` (`language_resolver.primary_language_code`). `_settingsSchema` is a server-owned
+marker (never returned or accepted by `/api/settings`).
+
+**Decks per language.** Each `languages[]` entry has optional `chatDeck` (where cards made in Chat go) and
+`readerDeck` (every Reader card; unset = `chatDeck`), trimmed and dropped when empty at save. A saved
+`chatDeck`/`readerDeck` is added to `deckLanguages` for that language when it is not mapped yet
+(`settings_base.map_language_decks`; an existing mapping wins). `activeLanguage` is the header's choice (the
+client's language selector). `defaultDeck` and the `DEFAULT_DECK` env var no longer exist; routes fall back to the
+primary language's Chat deck (`language_resolver.chat_deck`) when a request names no deck. **Known words and duplicate
+check are per language**: the top-level deck of every `deckLanguages` entry of the language
+(`language_resolver.language_root_decks`), so cards studied in `Immersion` count as known in the Reader; the word
+cache keeps one entry per top-level deck and the studied set one per language. Only `refresh_for` may start the paid
+lemma-index build (one per top-level deck, unchanged gates).
+
+**Settings schema v3 migration** (`settings_migration.migrate_settings_v3`, after v2). Skipped when
+`_settingsSchema >= 3` or the store has neither `defaultDeck` nor `deckLanguages`. Backs up to
+`backups/pre-settings-v3-<timestamp>/` (skipped if that fails), then per language without a `chatDeck`: the old
+`defaultDeck` (a store that never set it counted as `Bangla`) when it maps to the language, else the first deck
+mapped to it; `readerDeck` stays unset; `activeLanguage` = the language of `defaultDeck`; `defaultDeck` is dropped.
+
+**Reader card tags** (client): cards made in the Reader carry `reader` and, when a Text is open, `text::<slug of its
+title>` (letters, marks and digits kept in their script, lowercased; other runs become `-`; at most 60
+characters; e.g. `text::শিবু-আর-রাক্ষসের-কথা`). The old PDF `pdf:<file>` source tag is replaced by it.
 
 **Settings schema v2 migration** (`settings_migration.migrate_settings_v2`, part of the shared startup
 path in `settings_migration.run_startup_migrations`, which both backends' `run_startup_migrations` call;

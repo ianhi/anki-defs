@@ -23,6 +23,7 @@ MAX_STORY_TOPIC_CHARS = 200  # POST /api/reader/story topic
 MAX_STORY_TARGET_WORDS = 10  # POST /api/reader/story targetWords (count)
 MAX_STORY_TARGET_WORD_CHARS = 60  # POST /api/reader/story, each target word
 MAX_DECK_NAME_CHARS = 200  # POST /api/reader/story deck
+MAX_LANGUAGE_CODE_CHARS = 32  # POST /api/reader/texts language
 MAX_PDF_FILE_BYTES = 15_000_000  # POST /api/reader/texts: a PDF kept on the server
 MAX_TEXT_PAGES = 2_000  # POST /api/reader/texts: pages of one PDF
 MAX_TEXT_PAGE_CHARS = 100_000  # one page's content (create, edit)

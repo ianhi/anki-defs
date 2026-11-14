@@ -21,8 +21,13 @@ vi.mock('@/lib/api/anki', () => ({ ankiApi: {} }));
 vi.mock('@/hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) =>
     sel({
-      settings: { defaultDeck: 'D', leftHanded: false, storyTargetKnownPct: 90, storyLevel: 'A2' },
-      resolveActiveLanguage: () => 'en',
+      settings: {
+        languages: [{ code: 'en', chatDeck: 'D' }],
+        activeLanguage: 'en',
+        leftHanded: false,
+        storyTargetKnownPct: 90,
+        storyLevel: 'A2',
+      },
     }),
 }));
 vi.mock('@/hooks/useSessionCards', () => ({
@@ -91,7 +96,7 @@ describe('Photo screen', () => {
     fireEvent.click(read);
     await waitFor(() => expect(useRouter.getState().path).toBe('/reader/read'));
     expect(createPhotoMock).toHaveBeenCalledTimes(1);
-    expect(createPhotoMock.mock.calls[0]![1]).toBe('D');
+    expect(createPhotoMock.mock.calls[0]![1]).toBe('en');
     expect(useReaderStore.getState().textId).toBe('t1');
   });
 

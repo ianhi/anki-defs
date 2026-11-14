@@ -5,6 +5,7 @@ import { chatApi } from '@/lib/api/chat';
 import { generateId } from '@/lib/utils';
 import { parseHighlightedWords, getCleanText } from '@/lib/focus';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { chatDeck } from '@/lib/languages';
 import type { Message, NotFoundData } from 'shared';
 import { assertNever } from 'shared';
 import { useTokenUsage } from './useTokenUsage';
@@ -294,7 +295,7 @@ export function useChat() {
       try {
         for await (const event of chatApi.stream(
           originalQuery,
-          settings.defaultDeck,
+          chatDeck(settings),
           retryHighlightedWords,
           userContext,
           undefined,
@@ -382,7 +383,7 @@ export function useChat() {
         .find((m) => m.role === 'user');
       if (!userMsg || !userMsg.content.includes(misspelled)) return;
       const corrected = userMsg.content.replace(misspelled, () => replacement);
-      return sendMessage(corrected, useSettingsStore.getState().settings.defaultDeck);
+      return sendMessage(corrected, chatDeck(useSettingsStore.getState().settings));
     },
     [sendMessage]
   );

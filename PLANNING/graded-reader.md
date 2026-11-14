@@ -89,8 +89,8 @@ word cache until the next refresh (python-server's `create_card` calls `word_cac
 ## First real use (2026-10-17)
 
 - **Deck scope fixed:** the panel had a deck picker, so a story could draw only on the immersion
-  subdeck. Known words now always come from the top-level deck of `defaultDeck` (all of `Bangla`);
-  cards added while reading still go to `defaultDeck`.
+  subdeck. Known words now come from every deck mapped to the language (`PLANNING/card-decks.md`);
+  cards added while reading go to the language's Reader deck.
 - **তার defined as সে:** the Bangla lemmatization rule "strip genitive -র" turned the pronoun's case
   form into another pronoun. `bn-IN.json` now keeps pronoun case forms as their own headwords
   (both the card rule and the lemmatizer rule). Lemma-cache rows already written as তার→সে stay

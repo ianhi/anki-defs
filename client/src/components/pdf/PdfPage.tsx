@@ -13,7 +13,6 @@ export function PdfPage() {
   const chapterIds = usePdfSource((s) => s.chapterIds);
   const [step, setStep] = useState<Step>('scout');
   const [scouted, setScouted] = useState<ScoutedSection[]>([]);
-  const [sourceTag, setSourceTag] = useState(pdf?.sourceTag ?? '');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Filter sections to only those belonging to selected chapters.
@@ -39,8 +38,6 @@ export function PdfPage() {
         {step === 'scout' && (
           <PdfScoutStep
             sectionsToScout={sectionsForScout}
-            sourceTag={sourceTag}
-            onSourceTagChange={setSourceTag}
             onScouted={(list, picked) => {
               setScouted(list);
               setSelectedIds(picked);
@@ -54,7 +51,6 @@ export function PdfPage() {
             outline={pdf.outline}
             scouted={scouted}
             selectedIds={selectedIds}
-            sourceTag={sourceTag}
             onBack={() => setStep('scout')}
             onRestart={() => {
               setScouted([]);

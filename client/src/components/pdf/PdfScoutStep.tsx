@@ -2,14 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PdfContentType, PdfSection, ScoutedSection } from 'shared';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
 import { pdfApi } from '@/lib/api/pdf';
-import { useSettingsStore } from '@/hooks/useSettings';
+import { useCardDestination } from '@/hooks/useCardDestination';
 
 interface Props {
   sectionsToScout: PdfSection[];
-  sourceTag: string;
-  onSourceTagChange: (s: string) => void;
   onScouted: (sections: ScoutedSection[], picked: Set<string>) => void;
 }
 
@@ -21,8 +18,8 @@ const TYPE_STYLE: Record<PdfContentType, { color: string; label: string }> = {
   prose: { color: 'bg-muted text-muted-foreground', label: 'Grammar / prose' },
 };
 
-export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, onScouted }: Props) {
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+export function PdfScoutStep({ sectionsToScout, onScouted }: Props) {
+  const { deck: defaultDeck } = useCardDestination();
   const [started, setStarted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,11 +138,6 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
             </span>
           );
         })}
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Source tag (applied to every card)</label>
-        <Input value={sourceTag} onChange={(e) => onSourceTagChange(e.target.value)} />
       </div>
 
       <div className="border border-border rounded-md divide-y divide-border">

@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { ClozeItem, PhotoClozeExtractResponse, TokenUsage } from 'shared';
 import { Button } from '../ui/Button';
 import { photoApi } from '@/lib/api/photo';
-import { useSettingsStore } from '@/hooks/useSettings';
 import { formatCost } from '@/lib/utils';
+import { useCardDestination } from '@/hooks/useCardDestination';
 
 interface Props {
   imageUrl: string;
@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function ClozeTranscribeStep({ imageUrl, imageBlob, onExtracted }: Props) {
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { deck } = useCardDestination();
   const [transcription, setTranscription] = useState<string | null>(null);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
@@ -38,10 +38,7 @@ export function ClozeTranscribeStep({ imageUrl, imageBlob, onExtracted }: Props)
     setIsExtracting(true);
     setError(null);
     try {
-      const result: PhotoClozeExtractResponse = await photoApi.clozeExtract(
-        transcription,
-        defaultDeck
-      );
+      const result: PhotoClozeExtractResponse = await photoApi.clozeExtract(transcription, deck);
       if (result.usage) {
         setUsage((prev) =>
           prev

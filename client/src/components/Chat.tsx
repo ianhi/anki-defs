@@ -1,5 +1,5 @@
 import { useChat } from '@/hooks/useChat';
-import { useSettingsStore } from '@/hooks/useSettings';
+import { useCardDestination } from '@/hooks/useCardDestination';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 
@@ -14,10 +14,10 @@ export function Chat() {
     retryWithContext,
     chooseSpelling,
   } = useChat();
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { deck } = useCardDestination();
 
   const handleSend = (content: string, mode?: 'english-to-target') => {
-    sendMessage(content, defaultDeck, undefined, mode);
+    sendMessage(content, deck, undefined, mode);
   };
 
   return (

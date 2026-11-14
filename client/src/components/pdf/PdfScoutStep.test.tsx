@@ -5,8 +5,8 @@ import type { PdfSection } from 'shared';
 
 const scout = vi.fn();
 vi.mock('@/lib/api/pdf', () => ({ pdfApi: { scout: (...a: unknown[]) => scout(...a) } }));
-vi.mock('@/hooks/useSettings', () => ({
-  useSettingsStore: (sel: (s: unknown) => unknown) => sel({ settings: { defaultDeck: 'D' } }),
+vi.mock('@/hooks/useCardDestination', () => ({
+  useCardDestination: () => ({ deck: 'D', language: 'en', tags: [] }),
 }));
 
 import { PdfScoutStep } from './PdfScoutStep';
@@ -19,14 +19,7 @@ afterEach(() => {
 describe('PdfScoutStep', () => {
   it('makes no request on open; Start makes exactly one', async () => {
     scout.mockResolvedValue({ sections: [] });
-    render(
-      <PdfScoutStep
-        sectionsToScout={[{ id: 'a' } as PdfSection]}
-        sourceTag=""
-        onSourceTagChange={() => {}}
-        onScouted={() => {}}
-      />
-    );
+    render(<PdfScoutStep sectionsToScout={[{ id: 'a' } as PdfSection]} onScouted={() => {}} />);
     await new Promise((r) => setTimeout(r, 10));
     expect(scout).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText(/Start scout/));

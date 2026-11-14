@@ -5,6 +5,7 @@ import { getVoicesForLanguage, setVoiceByName, getCurrentVoiceName, speak } from
 import { Select } from '../ui/Select';
 import { Label } from '../ui/Label';
 import { Button } from '../ui/Button';
+import { primaryLanguage } from '@/lib/languages';
 
 /** Picks the BROWSER (SpeechSynthesis) voice used when no cloud provider applies. */
 const TTS_PREVIEW_TEXT_BY_PREFIX: Record<string, string> = {
@@ -25,7 +26,7 @@ function previewTextFor(lang: string): string {
 }
 
 export function BrowserVoicePicker() {
-  const activeLang = useSettingsStore((s) => s.resolveActiveLanguage(s.settings.defaultDeck));
+  const activeLang = useSettingsStore((s) => primaryLanguage(s.settings));
   const voices = getVoicesForLanguage(activeLang);
   const [selectedVoice, setSelectedVoice] = useState(getCurrentVoiceName(activeLang) ?? '');
   const previewText = previewTextFor(activeLang);

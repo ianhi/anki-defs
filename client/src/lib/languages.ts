@@ -14,38 +14,29 @@ export interface LanguageFile {
 /** Last-resort primary language (matches the server's fallback). */
 const FALLBACK_LANGUAGE = 'bn-IN';
 
-/** Deck -> language code, walking `::` ancestors. `undefined` when no ancestor is mapped. */
-export function resolveDeckLanguage(
-  deckLanguages: Record<string, string>,
-  deck: string
-): string | undefined {
-  const parts = deck.split('::');
-  while (parts.length > 0) {
-    const code = deckLanguages[parts.join('::')];
-    if (code) return code;
-    parts.pop();
-  }
-  return undefined;
-}
-
-/** Top-level deck (`Bangla::Immersion` -> `Bangla`). Mirrors the server's `get_root_deck`. */
-export function rootDeck(deck: string): string {
-  const sep = deck.indexOf('::');
-  return sep === -1 ? deck : deck.slice(0, sep);
-}
-
 /**
- * The primary language (replaces the old `targetLanguage`): the language of
- * `defaultDeck`, else `languages[0]`, else `bn-IN`. Mirrors the server helper.
+ * The active language: `activeLanguage` (the header's choice) when it is a listed language,
+ * else `languages[0]`, else `bn-IN`. Mirrors the server helper.
  */
-export function primaryLanguage(
-  settings: Pick<Settings, 'defaultDeck' | 'deckLanguages' | 'languages'>
-): string {
-  return (
-    resolveDeckLanguage(settings.deckLanguages, settings.defaultDeck) ??
-    settings.languages[0]?.code ??
-    FALLBACK_LANGUAGE
-  );
+export function primaryLanguage(settings: Pick<Settings, 'activeLanguage' | 'languages'>): string {
+  const codes = settings.languages.map((l) => l.code);
+  if (codes.includes(settings.activeLanguage)) return settings.activeLanguage;
+  return codes[0] || FALLBACK_LANGUAGE;
+}
+
+type DeckSettings = Pick<Settings, 'activeLanguage' | 'languages'>;
+
+/** The deck Chat adds cards to for a language (default: the active one); '' when unset. */
+export function chatDeck(settings: DeckSettings, code?: string): string {
+  const target = code ?? primaryLanguage(settings);
+  return settings.languages.find((l) => l.code === target)?.chatDeck ?? '';
+}
+
+/** The deck every Reader card of a language goes to: its Reader deck, else its Chat deck. */
+export function readerDeck(settings: DeckSettings, code?: string): string {
+  const target = code ?? primaryLanguage(settings);
+  const entry = settings.languages.find((l) => l.code === target);
+  return entry?.readerDeck || chatDeck(settings, target);
 }
 
 /** A new list entry; its provider starts as `ttsDefaultProvider` (null when none). */

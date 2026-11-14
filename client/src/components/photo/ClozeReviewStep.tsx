@@ -9,6 +9,8 @@ import { confirmBulkAdd, isBreakerTrip } from '@/lib/bulkAdd';
 import { parseTags } from '@/lib/utils';
 import { useCreateNote } from '@/hooks/useAnki';
 import { useSessionCards } from '@/hooks/useSessionCards';
+import { useCardDestination } from '@/hooks/useCardDestination';
+import { noteTags } from '@/lib/cardDestination';
 
 interface Props {
   items: ClozeItem[];
@@ -116,7 +118,8 @@ export function ClozeReviewStep({
   const [discarded, setDiscarded] = useState<Set<number>>(new Set());
   const [addingAll, setAddingAll] = useState(false);
   const [addResult, setAddResult] = useState<{ added: number } | null>(null);
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const destination = useCardDestination();
+  const deck = destination.deck;
   const createNote = useCreateNote();
   const { addCard, addToPendingQueue } = useSessionCards();
 
@@ -155,13 +158,13 @@ export function ClozeReviewStep({
 
   const handleAddAll = useCallback(async () => {
     if (addingAll) return;
-    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    const { settings } = useSettingsStore.getState();
     const toAdd = items.filter((_, i) => !discarded.has(i));
     if (
       !confirmBulkAdd(
-        toAdd.map(() => ({ deck: defaultDeck, cardType: 'cloze' as const })),
+        toAdd.map(() => ({ cardType: 'cloze' as const })),
         settings,
-        resolveActiveLanguage
+        destination.language
       )
     ) {
       return;
@@ -169,7 +172,7 @@ export function ClozeReviewStep({
     setAddingAll(true);
     setAddResult(null);
     let added = 0;
-    const tags = ['auto-generated', 'photo-cloze', ...parseTags(extraTag)];
+    const tags = noteTags(destination.tags, ['photo-cloze', ...parseTags(extraTag)]);
 
     for (let i = 0; i < items.length; i++) {
       if (discarded.has(i)) continue;
@@ -179,7 +182,7 @@ export function ClozeReviewStep({
 
       try {
         const result = await createNote.mutateAsync({
-          deck: defaultDeck,
+          deck,
           cardType: 'cloze',
           word: clozeText,
           definition: '',
@@ -196,7 +199,7 @@ export function ClozeReviewStep({
             exampleSentence: fullSentence,
             sentenceTranslation: item.translation,
           },
-          defaultDeck,
+          deck,
           result.modelName,
           result.noteId
         );
@@ -212,7 +215,7 @@ export function ClozeReviewStep({
             exampleSentence: fullSentence,
             sentenceTranslation: item.translation,
           },
-          defaultDeck,
+          deck,
           ''
         );
         added++;
@@ -221,7 +224,17 @@ export function ClozeReviewStep({
 
     setAddingAll(false);
     setAddResult({ added });
-  }, [addingAll, items, discarded, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [
+    addingAll,
+    items,
+    discarded,
+    deck,
+    destination,
+    createNote,
+    addCard,
+    addToPendingQueue,
+    extraTag,
+  ]);
 
   return (
     <div className="p-4 space-y-4">

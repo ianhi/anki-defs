@@ -31,8 +31,6 @@ from bottle import request, response, static_file
 
 from .. import ai, ai_circuit, language_resolver, text_files
 from .. import session as session_service
-from ..headwords import get_root_deck
-from ..settings import get_settings
 from ._helpers import (
     format_http_error,
     read_image_upload,
@@ -41,7 +39,7 @@ from ._helpers import (
     sse_stream,
 )
 from ._limits import (
-    MAX_DECK_NAME_CHARS,
+    MAX_LANGUAGE_CODE_CHARS,
     MAX_PDF_FILE_BYTES,
     MAX_TEXT_PAGE_CHARS,
     MAX_TEXT_PAGES,
@@ -71,13 +69,11 @@ def _fail(status: int, message: str) -> dict[str, str]:
     return {"error": message}
 
 
-def _language_for_deck(deck: str) -> dict[str, Any]:
-    return language_resolver.get_language_for_deck(deck or get_settings().get("defaultDeck", ""))
-
-
 def _language_of(text: dict[str, Any]) -> dict[str, Any]:
     """The language definition of a Text (its code, else the default language)."""
-    return language_resolver.get_language_by_code(text["language"]) or _language_for_deck("")
+    return language_resolver.get_language_by_code(text["language"]) or (
+        language_resolver.get_default_language()
+    )
 
 
 def _form(name: str) -> str:
@@ -85,14 +81,14 @@ def _form(name: str) -> str:
 
 
 def _parse_language(raw: Any) -> dict[str, Any] | dict[str, str]:
-    """The language of the deck a create request names (the current deck; it is not stored),
-    or the 400 body."""
+    """The language a create request names (a language code), or the 400 body."""
     if not isinstance(raw, str) or not raw.strip():
-        return _fail(400, "deck is required")
-    deck = raw.strip()
-    if len(deck) > MAX_DECK_NAME_CHARS:
-        return _fail(400, too_large("deck name", len(deck), MAX_DECK_NAME_CHARS)["error"])
-    return _language_for_deck(get_root_deck(deck))
+        return _fail(400, "language is required")
+    code = raw.strip()
+    if len(code) > MAX_LANGUAGE_CODE_CHARS:
+        return _fail(400, too_large("language", len(code), MAX_LANGUAGE_CODE_CHARS)["error"])
+    language = language_resolver.get_language_by_code(code)
+    return language or _fail(400, f"unknown language: {code}")
 
 
 def _parse_title(raw: Any, fallback: str) -> str | dict[str, str]:
@@ -175,9 +171,9 @@ def register(app: Any) -> None:
     def create_text() -> dict[str, Any]:
         """Create a Text.
 
-        JSON ``{source: "paste", deck, content, title?}``: free. Multipart ``source=photo``
-        (``deck``, ``image``): ONE vision call, then the Text is saved with that page. Multipart
-        ``source=pdf`` (``deck``, ``file``, ``fileName``, ``pages`` = JSON list of each page's
+        JSON ``{source: "paste", language, content, title?}``: free. Multipart ``source=photo``
+        (``language``, ``image``): ONE vision call, then the Text is saved with that page. Multipart
+        ``source=pdf`` (``language``, ``file``, ``fileName``, ``pages`` = JSON list of each page's
         embedded text or null, ``textLayer``): free; a Text of the same file in the same language
         is returned instead of a duplicate.
         """
@@ -201,7 +197,7 @@ def register(app: Any) -> None:
         body = request.json
         if not isinstance(body, dict) or body.get("source") != "paste":
             return _fail(400, "source must be paste, photo or pdf")
-        language = _parse_language(body.get("deck"))
+        language = _parse_language(body.get("language"))
         if "error" in language:
             return language
         content = _parse_content(body.get("content"))
@@ -215,7 +211,7 @@ def register(app: Any) -> None:
         return {"text": _saved(text["id"])}
 
     def _create_photo() -> dict[str, Any]:
-        language = _parse_language(_form("deck"))
+        language = _parse_language(_form("language"))
         if "error" in language:
             return language
         image = read_image_upload()
@@ -236,7 +232,7 @@ def register(app: Any) -> None:
         return {"text": _saved(text["id"]), "usage": result["usage"]}
 
     def _create_pdf() -> dict[str, Any]:
-        language = _parse_language(_form("deck"))
+        language = _parse_language(_form("language"))
         if "error" in language:
             return language
         upload = request.files.get("file")  # type: ignore[attr-defined]

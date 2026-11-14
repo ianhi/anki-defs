@@ -16,12 +16,12 @@ from typing import Any, Protocol
 
 import httpx
 
-from . import note_type_sync
+from . import language_resolver, note_type_sync
 from .ai_circuit import AICircuitTripped
 from .headwords import (
     KnownWords,
     deck_scope,
-    get_root_deck,
+    deck_skips_ascii,
     known_query,
     known_vocabulary,
     word_search_query,
@@ -111,32 +111,37 @@ class AnkiEngine:
         return notes[0] if notes else None
 
     def search_word(self, word: str, deck_name: str) -> dict[str, Any] | None:
-        """The first note under ``deck_name``'s root whose headword field is ``word``.
+        """The first note whose headword field is ``word``, in any deck of ``deck_name``'s
+        language (the top-level deck of every deck mapped to it).
 
         With Anki unreachable, falls back to the word cache and returns a stub note
         (``noteId`` 0) so duplicate detection still works offline.
         """
         try:
-            notes = self.search_notes(word_search_query(word, deck_name))
+            notes = self.search_notes(
+                word_search_query(word, language_resolver.language_root_decks(deck_name))
+            )
             return notes[0] if notes else None
         except (httpx.HTTPError, RuntimeError):
-            if word.lower() in self.word_cache.cached_words(get_root_deck(deck_name)):
+            if word.lower() in self.word_cache.cached_words(deck_name):
                 return {"noteId": 0, "modelName": "", "tags": [], "fields": {}}
             return None
 
     def known_words(self, deck: str, recent_first: bool = True) -> KnownWords:
-        """Headwords of ``deck`` (and subdecks) whose cards have left the new queue.
+        """Headwords of ``deck``'s language whose cards have left the new queue: every deck
+        mapped to the language (``language_root_decks``), with subdecks.
 
         Recently reviewed (``rated:7``) first when ``recent_first``; deduplicated; plus the
         most frequent words that appear only in sentences (``headwords.known_vocabulary``).
         Free (no AI).
         """
-        ids = self._t.find_notes(known_query(deck, recent_only=True)) if recent_first else []
+        roots = language_resolver.language_root_decks(deck)
+        ids = self._t.find_notes(known_query(roots, recent_only=True)) if recent_first else []
         seen = set(ids)
-        ids = ids + [i for i in self._t.find_notes(known_query(deck)) if i not in seen]
+        ids = ids + [i for i in self._t.find_notes(known_query(roots)) if i not in seen]
         if not ids:
             return KnownWords([], [])
-        return known_vocabulary(self._t.notes_info(ids), deck)
+        return known_vocabulary(self._t.notes_info(ids), roots, deck_skips_ascii(deck))
 
     def _deck_notes(self, root_deck: str) -> list[dict[str, Any]]:
         """Notes of ``root_deck`` and all its descendants (the ``WordCache`` fetcher)."""

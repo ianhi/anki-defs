@@ -11,8 +11,8 @@ vi.mock('@/lib/api/pdf', () => ({
     extract: (...a: unknown[]) => extract(...a),
   },
 }));
-vi.mock('@/hooks/useSettings', () => ({
-  useSettingsStore: (sel: (s: unknown) => unknown) => sel({ settings: { defaultDeck: 'D' } }),
+vi.mock('@/hooks/useCardDestination', () => ({
+  useCardDestination: () => ({ deck: 'D', language: 'en', tags: [] }),
 }));
 vi.mock('@/lib/pdf', () => ({ getSectionText: () => 'text' }));
 
@@ -32,7 +32,6 @@ const renderStep = () =>
       outline={{} as never}
       scouted={[section]}
       selectedIds={new Set(['s1'])}
-      sourceTag=""
       onBack={() => {}}
       onRestart={() => {}}
     />

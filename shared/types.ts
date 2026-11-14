@@ -126,7 +126,8 @@ export const STORY_LEVELS: readonly StoryLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'
 
 /** POST /api/reader/story (SSE). Validated (400) before any AI call. One paid call. */
 export interface StoryRequest {
-  /** The deck new cards go to (`defaultDeck`). Known words come from its top-level deck. */
+  /** A deck of the language the story is for (its Reader deck). Known words come from every
+   *  deck mapped to that language. */
   deck: string;
   lengthWords: StoryLength;
   /** Share of running words the user should already know (70–98). Defaults to the
@@ -233,12 +234,12 @@ export interface TextResponse {
 }
 
 /** POST /api/reader/texts as JSON: a pasted text (free). Photo and PDF are multipart:
- *  `source`, `deck`, then `image` (photo; ONE vision call) or `file`, `fileName`, `pages` (a
- *  JSON list of each page's embedded text or null) and `textLayer` (PDF; free). The `deck` is
- *  the one in use; only its language is stored. */
+ *  `source`, `language`, then `image` (photo; ONE vision call) or `file`, `fileName`, `pages` (a
+ *  JSON list of each page's embedded text or null) and `textLayer` (PDF; free). `language` is
+ *  a language code (a Text has a language, never a deck). */
 export interface CreatePasteRequest {
   source: 'paste';
-  deck: string;
+  language: string;
   content: string;
   title?: string;
 }
@@ -480,6 +481,10 @@ export interface LanguageEntry {
    * ttsLocale ?? languageFile.ttsLocale ?? code. Drives Anki's {{tts}} tag and voice lists.
    */
   ttsLocale?: string;
+  /** Where cards made in Chat go. Choosing a deck maps it to this language (`deckLanguages`). */
+  chatDeck?: string;
+  /** Where every Reader card goes (tapped word, photo, PDF, story). Unset = `chatDeck`. */
+  readerDeck?: string;
   tts: {
     /** null = browser voice only. What this language uses is exactly this (no runtime fallback). */
     provider: TtsProviderId | null;
@@ -505,7 +510,9 @@ export interface Settings {
   openRouterVisionModel: string;
   showTransliteration: boolean;
   leftHanded: boolean;
-  defaultDeck: string;
+  /** The language the header has selected (a `languages[].code`); `''` or an unlisted code
+   *  means the first language. Decks come from that language's `chatDeck` / `readerDeck`. */
+  activeLanguage: string;
   ankiConnectUrl: string;
   translationPrefix: string;
   autoDetectEnglish: boolean;

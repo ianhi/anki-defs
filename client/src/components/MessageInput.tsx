@@ -12,6 +12,7 @@ import {
 } from '../lib/focus';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
+import { primaryLanguage } from '@/lib/languages';
 
 interface MessageInputProps {
   onSend: (message: string, mode?: 'english-to-target') => void;
@@ -46,13 +47,11 @@ export function MessageInput({
   );
   const [cursorPos, setCursorPos] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const translationPrefix = useSettingsStore((s) => s.settings.translationPrefix);
   const autoDetectEnglish = useSettingsStore((s) => s.settings.autoDetectEnglish);
-  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
+  const activeLangCode = useSettingsStore((s) => primaryLanguage(s.settings));
   const { data: languages } = useLanguages();
 
-  const activeLangCode = resolveActiveLanguage(defaultDeck);
   const activeLang = languages?.find((l) => l.code === activeLangCode);
   const targetLanguageLabel = activeLang?.nativeName || activeLang?.name || activeLangCode;
   const effectivePlaceholder = placeholder ?? `${targetLanguageLabel} word or sentence...`;

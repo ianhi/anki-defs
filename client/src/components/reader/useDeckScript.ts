@@ -1,11 +1,9 @@
-import { useSettingsStore } from '@/hooks/useSettings';
+import { useCardDestination } from '@/hooks/useCardDestination';
 import { useLanguages } from '@/hooks/useAnki';
 
-/** The current deck and the script its language is written in (for the text-layer check). */
-export function useDeckScript(): { deck: string; script: string | undefined } {
-  const deck = useSettingsStore((s) => s.settings.defaultDeck);
-  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
+/** The active language and the script it is written in (for the text-layer check). */
+export function useDeckScript(): { language: string; script: string | undefined } {
+  const { language } = useCardDestination();
   const { data: languages } = useLanguages();
-  const code = resolveActiveLanguage(deck);
-  return { deck, script: languages?.find((l) => l.code === code)?.script };
+  return { language, script: languages?.find((l) => l.code === language)?.script };
 }

@@ -348,7 +348,7 @@ def register(
 
         cache_backend = word_cache  # narrowed for the worker closure
         settings = get_settings()
-        target_deck = rq_deck or settings["defaultDeck"]
+        target_deck = rq_deck or language_resolver.chat_deck(settings)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:

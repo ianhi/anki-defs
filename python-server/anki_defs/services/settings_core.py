@@ -28,7 +28,6 @@ _ENV_OVERRIDES = {
     "OPENROUTER_API_KEY": "openRouterApiKey",
     "OPENROUTER_MODEL": "openRouterModel",
     "OPENROUTER_VISION_MODEL": "openRouterVisionModel",
-    "DEFAULT_DECK": "defaultDeck",
 }
 
 
@@ -140,6 +139,7 @@ class SettingsService:
                     data.pop(field, None)
         data.update({k: v for k, v in updates.items() if k not in SECRET_FIELDS})
         data["languages"] = settings_base.normalize_languages({**self._store.defaults(), **data})
+        data["deckLanguages"] = settings_base.map_language_decks({**data})
         self._store.write(data)
         return self.get_settings()
 

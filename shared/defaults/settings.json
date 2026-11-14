@@ -4,7 +4,7 @@
   "openRouterApiKey": "",
   "openRouterModel": "google/gemini-3.8-flash",
   "openRouterVisionModel": "google/gemini-3.8-flash",
-  "defaultDeck": "Bangla",
+  "activeLanguage": "",
   "ankiConnectUrl": "http://localhost:8765",
   "apiToken": "",
   "translationPrefix": "bn:",

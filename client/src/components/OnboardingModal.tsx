@@ -35,7 +35,6 @@ interface OnboardingModalProps {
 }
 
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
-  const initialDefaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const initialTargetLanguage = useSettingsStore((s) => primaryLanguage(s.settings));
   const deckLanguages = useSettingsStore((s) => s.settings.deckLanguages);
   const existingLanguages = useSettingsStore((s) => s.settings.languages);
@@ -48,7 +47,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('');
-  const [deck, setDeck] = useState(initialDefaultDeck);
+  const [deck, setDeck] = useState('');
   const [deckLanguage, setDeckLanguageInput] = useState(initialTargetLanguage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -82,12 +81,13 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const buildUpdates = (withConsent = false) => {
     const updates: Partial<Settings> & { _insecureStorageConsent?: boolean } = {
       openRouterApiKey: apiKey,
-      defaultDeck: deck,
-      // The first `languages` entry: the language chosen for the deck (kept if already listed).
-      languages: existingLanguages.some((l) => l.code === deckLanguage)
+      activeLanguage: deckLanguage,
+      // The language chosen for the deck (added if not listed yet), with the deck as its Chat deck.
+      languages: (existingLanguages.some((l) => l.code === deckLanguage)
         ? existingLanguages
-        : [...existingLanguages, newLanguageEntry(deckLanguage, ttsDefaultProvider)],
-      deckLanguages: { ...deckLanguages, [deck]: deckLanguage },
+        : [...existingLanguages, newLanguageEntry(deckLanguage, ttsDefaultProvider)]
+      ).map((l) => (l.code === deckLanguage && deck ? { ...l, chatDeck: deck } : l)),
+      deckLanguages: deck ? { ...deckLanguages, [deck]: deckLanguage } : deckLanguages,
     };
 
     if (withConsent) updates._insecureStorageConsent = true;
@@ -125,7 +125,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           <p className="text-sm text-muted-foreground mt-1">
             {step === 1 &&
               'This app uses AI to generate Anki flashcards from vocabulary words and sentences. Connect OpenRouter to get started.'}
-            {step === 2 && 'Pick the Anki deck where new cards will be added.'}
+            {step === 2 && 'Pick the Anki deck where cards made in Chat will be added.'}
             {step === 3 && 'A few tips to get the most out of the app.'}
           </p>
         </div>
@@ -199,13 +199,14 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           {step === 2 && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="ob-deck">Default Deck</Label>
+                <Label htmlFor="ob-deck">Chat deck</Label>
                 <Select
                   id="ob-deck"
                   value={deck}
                   onChange={(e: ChangeEvent<HTMLSelectElement>) => setDeck(e.target.value)}
                   disabled={!decks || decks.length === 0}
                 >
+                  <option value="">Select deck...</option>
                   {decks?.map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -213,7 +214,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   )) ?? <option>No decks available</option>}
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  You can change this anytime from the header or in Settings.
+                  Each language has a Chat deck and a Reader deck; change them anytime in Settings.
                 </p>
               </div>
               <div className="space-y-2">
@@ -226,8 +227,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   onChange={setDeckLanguageInput}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Cards created in this deck will be generated in this language. You&apos;ll be
-                  asked again when you switch to a different deck for the first time.
+                  Cards created in this deck will be generated in this language.
                 </p>
               </div>
             </div>

@@ -10,15 +10,15 @@ import type { useComprehensibility } from './useComprehensibility';
 interface PassageEditorProps {
   comprehension: ReturnType<typeof useComprehensibility>;
   mismatchMessage: string | null;
-  /** The deck in use; only its language is stored with a new text. */
-  deck: string;
+  /** The language a new text is stored with. */
+  language: string;
 }
 
 /**
  * "Paste text" screen. Read saves the box as a pasted Text (free) and opens it; when the box
  * holds an open pasted or photographed text (Edit), Read updates that text in place instead.
  */
-export function PassageEditor({ comprehension, mismatchMessage, deck }: PassageEditorProps) {
+export function PassageEditor({ comprehension, mismatchMessage, language }: PassageEditorProps) {
   const queryClient = useQueryClient();
   const draft = useReaderStore((s) => s.draft);
   const setDraft = useReaderStore((s) => s.setDraft);
@@ -27,7 +27,7 @@ export function PassageEditor({ comprehension, mismatchMessage, deck }: PassageE
   const [error, setError] = useState<string | null>(null);
 
   const onRead = async () => {
-    if (busyRef.current || !draft.trim() || !deck) return;
+    if (busyRef.current || !draft.trim()) return;
     busyRef.current = true;
     setError(null);
     try {
@@ -35,7 +35,7 @@ export function PassageEditor({ comprehension, mismatchMessage, deck }: PassageE
       const text =
         editing && openId
           ? await textsApi.update(openId, { content: draft })
-          : await textsApi.createPaste(deck, draft);
+          : await textsApi.createPaste(language, draft);
       useReaderStore.setState({ draft: '', editing: false });
       showText(queryClient, text, 0);
     } catch (err) {
@@ -83,7 +83,7 @@ export function PassageEditor({ comprehension, mismatchMessage, deck }: PassageE
               Clear
             </Button>
           )}
-          <Button onClick={() => void onRead()} disabled={!draft.trim() || !deck} size="sm">
+          <Button onClick={() => void onRead()} disabled={!draft.trim()} size="sm">
             Read
           </Button>
         </div>

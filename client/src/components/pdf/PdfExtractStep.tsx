@@ -4,14 +4,13 @@ import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import { Button } from '../ui/Button';
 import { CardPreview } from '../CardPreview';
 import { pdfApi } from '@/lib/api/pdf';
-import { useSettingsStore } from '@/hooks/useSettings';
+import { useCardDestination } from '@/hooks/useCardDestination';
 import { getSectionText, type ExtractedOutline } from '@/lib/pdf';
 
 interface Props {
   outline: ExtractedOutline;
   scouted: ScoutedSection[];
   selectedIds: Set<string>;
-  sourceTag: string;
   onBack: () => void;
   onRestart: () => void;
 }
@@ -45,15 +44,8 @@ function buildRequest(
   };
 }
 
-export function PdfExtractStep({
-  outline,
-  scouted,
-  selectedIds,
-  sourceTag,
-  onBack,
-  onRestart,
-}: Props) {
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+export function PdfExtractStep({ outline, scouted, selectedIds, onBack, onRestart }: Props) {
+  const { deck: defaultDeck } = useCardDestination();
   const [status, setStatus] = useState<string>('');
   const [errors, setErrors] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -64,8 +56,8 @@ export function PdfExtractStep({
   const abortRef = useRef<AbortController | null>(null);
   // Set synchronously on the first tap, so a double tap cannot start a second extract.
   const startedRef = useRef(false);
-  const inputRef = useRef({ outline, scouted, selectedIds, sourceTag, defaultDeck });
-  inputRef.current = { outline, scouted, selectedIds, sourceTag, defaultDeck };
+  const inputRef = useRef({ outline, scouted, selectedIds, defaultDeck });
+  inputRef.current = { outline, scouted, selectedIds, defaultDeck };
 
   // Estimating is free: the server counts the AI calls without making any. It runs on open to
   // show the cost; the extract itself runs only from the Start button.
@@ -106,7 +98,7 @@ export function PdfExtractStep({
     setStarted(true);
     const controller = new AbortController();
     abortRef.current = controller;
-    const { outline, scouted, selectedIds, sourceTag, defaultDeck } = inputRef.current;
+    const { outline, scouted, selectedIds, defaultDeck } = inputRef.current;
     const selected = scouted.filter((s) => selectedIds.has(s.id));
     const byId = new Map(scouted.map((s) => [s.id, s]));
     const collected: CardPreviewType[] = [];
@@ -116,7 +108,7 @@ export function PdfExtractStep({
       if (controller.signal.aborted) return;
       const section = selected[i]!;
       setStatus(`Extracting section ${i + 1}/${selected.length}: ${section.heading}`);
-      const tags = [sourceTag, ...section.suggestedTags].filter(Boolean);
+      const tags = section.suggestedTags;
       const req = {
         ...buildRequest(section, byId, outline, tags, defaultDeck),
         confirmedCalls: planned,

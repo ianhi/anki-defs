@@ -60,7 +60,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     prompt_builder.reload_prompts()
                 settings = get_settings()
-                target_deck = deck or settings["defaultDeck"]
+                target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)
                 prompts = prompt_builder.get_system_prompts(
                     settings.get("showTransliteration", False), language
@@ -111,7 +111,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 response.status = 400
                 return too_large(name, len(value), MAX_SHORTEN_NOTE_CHARS)
 
-        target_deck = body.get("deck") or get_settings()["defaultDeck"]
+        target_deck = body.get("deck") or language_resolver.chat_deck(get_settings())
         language = language_resolver.get_language_for_deck(target_deck)
         system, user = prompt_builder.get_shorten_prompt(
             sentence, word, previous=previous, note=note, language=language
@@ -157,7 +157,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             return {"error": "word, sentence, and definition are required"}
 
         try:
-            target_deck = rq_deck or get_settings()["defaultDeck"]
+            target_deck = rq_deck or language_resolver.chat_deck(get_settings())
             distractors = ai.generate_distractors(
                 word, sentence, definition, language_resolver.get_language_for_deck(target_deck)
             )
@@ -184,7 +184,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         try:
             settings = get_settings()
-            target_deck = rq_deck or settings["defaultDeck"]
+            target_deck = rq_deck or language_resolver.chat_deck(settings)
             language = language_resolver.get_language_for_deck(target_deck)
             prompt = prompt_builder.get_relemmatize_prompt(word, sentence, language)
             resp = ai.get_text_completion(prompt, word, purpose="relemmatize")["text"]

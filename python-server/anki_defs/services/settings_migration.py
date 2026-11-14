@@ -5,6 +5,7 @@ here, so the web server and the add-on run identical steps, in this order:
 
 1. :func:`migrate_legacy_renames` -- old setting names and dead fields.
 2. :func:`migrate_settings_v2` -- the ``languages[]`` shape.
+3. :func:`migrate_settings_v3` -- ``defaultDeck`` becomes each language's Chat deck.
 
 A migration that rewrites settings first backs up the settings and the session DB
 to ``<config dir>/backups/<name>-<timestamp>/`` (:func:`backup_user_data`); if the
@@ -220,7 +221,7 @@ def _seed_languages(
     overrides: dict[str, Any] = stored.get("ankiTtsLocaleByLanguage") or {}
 
     deck_code = ""
-    parts = str(merged.get("defaultDeck") or "").split("::")
+    parts = str(merged.get("defaultDeck") or LEGACY_DEFAULT_DECK).split("::")
     while parts and not deck_code:
         deck_code = deck_langs.get("::".join(parts)) or ""
         parts.pop()
@@ -296,6 +297,92 @@ def migrate_settings_v2(
     return True
 
 
+# ---------------------------------------------------------------------------
+# Settings schema v3: a Chat deck per language
+# ---------------------------------------------------------------------------
+
+V3_SCHEMA_VERSION = 3
+V3_BACKUP_NAME = "pre-settings-v3"
+# What ``defaultDeck`` was when a store never set it.
+LEGACY_DEFAULT_DECK = "Bangla"
+
+
+def _deck_language(deck: str, deck_languages: dict[str, Any]) -> str | None:
+    """The ``deckLanguages`` code of *deck*, walking up its ``::`` ancestors."""
+    parts = deck.split("::")
+    while parts:
+        code = deck_languages.get("::".join(parts))
+        if code:
+            return str(code)
+        parts.pop()
+    return None
+
+
+def convert_to_v3(stored: dict[str, Any]) -> dict[str, Any]:
+    """The v3 form of *stored* (pure): ``defaultDeck`` replaced by per-language decks.
+
+    Each language without a ``chatDeck`` gets the old default deck when that deck maps to
+    it, else the first deck mapped to it. ``readerDeck`` stays unset (= the Chat deck).
+    ``activeLanguage`` becomes the default deck's language. Existing choices are kept.
+    """
+    deck_languages: dict[str, Any] = stored.get("deckLanguages") or {}
+    default_deck = str(stored.get("defaultDeck") or LEGACY_DEFAULT_DECK)
+    active = _deck_language(default_deck, deck_languages)
+    entries: list[dict[str, Any]] = []
+    for raw in stored.get("languages") or []:
+        entry = dict(raw)
+        code = entry.get("code")
+        if not entry.get("chatDeck"):
+            if code == active:
+                entry["chatDeck"] = default_deck
+            else:
+                first = next((d for d, c in deck_languages.items() if c == code), None)
+                if first:
+                    entry["chatDeck"] = first
+        entries.append(entry)
+    result = {k: v for k, v in stored.items() if k != "defaultDeck"}
+    result["languages"] = entries
+    if active and not result.get("activeLanguage"):
+        result["activeLanguage"] = active
+    result[SCHEMA_KEY] = V3_SCHEMA_VERSION
+    return result
+
+
+def migrate_settings_v3(
+    *,
+    read_stored: Callable[[], dict[str, Any]],
+    write_stored: Callable[[dict[str, Any]], None],
+    snapshot_settings: Callable[[Path], None],
+) -> bool:
+    """Move stored settings to schema v3; return True if it changed anything.
+
+    Skipped when ``_settingsSchema >= 3`` and when the store has neither a ``defaultDeck``
+    nor ``deckLanguages`` (a fresh install). Otherwise the settings and session DB are backed
+    up first (``pre-settings-v3-<timestamp>``); if the backup fails nothing is changed and
+    the migration retries on the next start.
+    """
+    stored = read_stored()
+    if int(stored.get(SCHEMA_KEY) or 0) >= V3_SCHEMA_VERSION:
+        return False
+    if "defaultDeck" not in stored and not stored.get("deckLanguages"):
+        return False
+
+    try:
+        backup_dir = backup_user_data(snapshot_settings, V3_BACKUP_NAME)
+    except (OSError, sqlite3.Error):
+        log.error(
+            "Settings v3 migration skipped: could not back up settings/session DB "
+            "(nothing was changed; will retry next start)",
+            exc_info=True,
+        )
+        return False
+    log.info("Backed up settings and session DB to %s before migrating", backup_dir)
+
+    write_stored(convert_to_v3(stored))
+    log.info("Migrated settings to schema v3 (Chat deck per language)")
+    return True
+
+
 def run_startup_migrations(
     *,
     defaults: dict[str, Any],
@@ -311,6 +398,11 @@ def run_startup_migrations(
         read_stored=read_stored,
         write_stored=write_stored,
         fallback_read=fallback_read,
+        snapshot_settings=snapshot_settings,
+    )
+    changed |= migrate_settings_v3(
+        read_stored=read_stored,
+        write_stored=write_stored,
         snapshot_settings=snapshot_settings,
     )
     return changed

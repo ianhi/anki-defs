@@ -7,15 +7,11 @@ const base = (over: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...o
 const entry = (code: string) => newLanguageEntry(code, 'openrouter');
 
 describe('primaryLanguage', () => {
-  it('prefers the defaultDeck language (walking ancestors), then languages[0], then bn-IN', () => {
-    const s = base({
-      defaultDeck: 'Spanish::Verbs',
-      deckLanguages: { Spanish: 'es-MX' },
-      languages: [entry('ta-IN'), entry('es-MX')],
-    });
+  it('prefers the listed activeLanguage, then languages[0], then bn-IN', () => {
+    const s = base({ activeLanguage: 'es-MX', languages: [entry('ta-IN'), entry('es-MX')] });
     expect(primaryLanguage(s)).toBe('es-MX');
-    expect(primaryLanguage({ ...s, defaultDeck: 'Other' })).toBe('ta-IN');
-    expect(primaryLanguage({ ...s, defaultDeck: 'Other', languages: [] })).toBe('bn-IN');
+    expect(primaryLanguage({ ...s, activeLanguage: 'xx' })).toBe('ta-IN');
+    expect(primaryLanguage({ ...s, activeLanguage: 'xx', languages: [] })).toBe('bn-IN');
   });
 });
 

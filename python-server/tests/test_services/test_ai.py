@@ -147,10 +147,13 @@ class TestLanguageForDeck:
                 "fr",
             ),
             ("Unmapped", {"deckLanguages": {}, "languages": [{"code": "bn"}]}, "bn"),
-            # defaultDeck's own language beats the first listed language
+            # the active language beats the first listed language
             (
                 "Unmapped",
-                {"defaultDeck": "Es", "deckLanguages": {"Es": "es"}, "languages": [{"code": "bn"}]},
+                {
+                    "activeLanguage": "es",
+                    "languages": [{"code": "bn"}, {"code": "es"}],
+                },
                 "es",
             ),
             ("Some", {}, "bn-IN"),

@@ -9,6 +9,8 @@ import { useCreateNote, useAnkiStatus } from '@/hooks/useAnki';
 import { MigrationRequiredError } from '@/lib/api/anki';
 import type { MigrationInfo } from '@/lib/api/anki';
 import { useSettingsStore } from '@/hooks/useSettings';
+import { useCardDestination } from '@/hooks/useCardDestination';
+import { noteTags } from '@/lib/cardDestination';
 
 interface UseAddCardArgs {
   preview: CardPreviewType;
@@ -45,7 +47,7 @@ export function useAddCard({
   const [addError, setAddError] = useState<string | null>(null);
   const [generatingMC, setGeneratingMC] = useState(false);
 
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const destination = useCardDestination();
   const defaultCardTypes = useSettingsStore((s) => s.settings.defaultCardTypes);
   const settingsVocabCardTemplates = useSettingsStore((s) => s.settings.vocabCardTemplates);
   const [selectedTypes, setSelectedTypes] = useState<Set<CardType>>(
@@ -79,7 +81,7 @@ export function useAddCard({
       return;
     }
 
-    const targetDeck = defaultDeck;
+    const targetDeck = destination.deck;
     const cardPreview = {
       ...preview,
       word: currentWord,
@@ -111,7 +113,7 @@ export function useAddCard({
           example: currentSentence,
           translation: currentTranslation,
           vocabTemplates,
-          tags: ['auto-generated', ...(extraTags || [])],
+          tags: noteTags(destination.tags, extraTags),
           ...(approveMigration && { approveMigration: true }),
         });
         firstNoteId = result.noteId;
@@ -128,7 +130,7 @@ export function useAddCard({
           nativeDefinition: preview.nativeDefinition,
           example: currentSentence,
           translation: currentTranslation,
-          tags: ['auto-generated', ...(extraTags || [])],
+          tags: noteTags(destination.tags, extraTags),
           ...(approveMigration && { approveMigration: true }),
         });
         if (!firstNoteId) {
@@ -149,7 +151,7 @@ export function useAddCard({
             nativeDefinition: preview.nativeDefinition,
             example: currentSentence,
             translation: currentTranslation,
-            tags: ['auto-generated', ...(extraTags || [])],
+            tags: noteTags(destination.tags, extraTags),
             ...(approveMigration && { approveMigration: true }),
           });
           if (!firstNoteId) {

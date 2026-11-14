@@ -179,4 +179,37 @@ class TestKnownWords:
         assert words.headwords == ["casa", "perro", "gato"]
         assert all("-is:new" in q for q in queries)
         assert queries[0].endswith("rated:7")
-        assert '"deck:Spanish::Verbs::*"' in queries[0]
+        assert '"deck:Spanish::*"' in queries[0]  # the language's top-level deck
+
+    def test_known_words_merge_across_every_deck_of_the_language(self):
+        # Spanish is studied in two top-level decks; a card made from the Reader deck sees both.
+        settings = {
+            "deckLanguages": {"Spanish": "es-MX", "Immersion": "es-MX", "Bangla": "bn-IN"},
+            "languages": [{"code": "es-MX"}, {"code": "bn-IN"}],
+        }
+        notes = {
+            1: {"fields": {"Word": {"value": "casa"}}},  # studied in Spanish
+            2: {"fields": {"Word": {"value": "perro"}}},  # studied in Immersion
+        }
+        queries: list[str] = []
+
+        def invoke(action: str, **params: Any) -> Any:
+            if action == "findNotes":
+                queries.append(params["query"])
+                return [1, 2]
+            if action == "notesInfo":
+                return [
+                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]}
+                    for n in params["notes"]
+                ]
+            raise AssertionError(action)
+
+        with (
+            patch.object(anki_connect, "_invoke", side_effect=invoke),
+            patch("anki_defs.services.language_resolver.get_settings", return_value=settings),
+        ):
+            words = anki_connect.engine.known_words("Immersion::Reading", recent_first=False)
+
+        assert words.headwords == ["casa", "perro"]
+        assert '"deck:Spanish::*"' in queries[0] and '"deck:Immersion::*"' in queries[0]
+        assert "Bangla" not in queries[0]  # another language's deck is not known vocabulary

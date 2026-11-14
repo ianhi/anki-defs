@@ -14,6 +14,8 @@ import { ExtractStep } from './ExtractStep';
 import { GenerateStep } from './GenerateStep';
 import { ClozeTranscribeStep } from './ClozeTranscribeStep';
 import { ClozeReviewStep } from './ClozeReviewStep';
+import { useCardDestination } from '@/hooks/useCardDestination';
+import { noteTags } from '@/lib/cardDestination';
 
 /** `vocab`: a word list. `cloze`: textbook exercises. The Photo screen's buttons pick it. */
 export type PhotoMode = 'vocab' | 'cloze';
@@ -35,7 +37,8 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
   const [addingAll, setAddingAll] = useState(false);
   const [addAllResult, setAddAllResult] = useState<{ added: number } | null>(null);
   const [selectedCount, setSelectedCount] = useState(0);
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const destination = useCardDestination();
+  const deck = destination.deck;
   const visionModel = useSettingsStore((s) => s.settings.openRouterVisionModel);
   const createNote = useCreateNote();
   const { addCard, addToPendingQueue } = useSessionCards();
@@ -74,7 +77,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
       setIsExtracting(true);
       setError(null);
       try {
-        const result = await photoApi.extract(blob, defaultDeck, instructions);
+        const result = await photoApi.extract(blob, deck, instructions);
         if (result.usage) {
           setExtractUsage((prev) =>
             prev
@@ -95,7 +98,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
         setIsExtracting(false);
       }
     },
-    [defaultDeck]
+    [deck]
   );
 
   const handleGenerate = useCallback(
@@ -106,7 +109,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
       // refuses the real request unless it carries that count back as `confirmedCalls`.
       let confirmedCalls: number;
       try {
-        const { plannedCalls } = await photoApi.estimateGenerate(pairs, defaultDeck);
+        const { plannedCalls } = await photoApi.estimateGenerate(pairs, deck);
         confirmedCalls = plannedCalls;
         if (
           plannedCalls > CONFIRM_ABOVE_CALLS &&
@@ -134,7 +137,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
       try {
         for await (const event of photoApi.generate(
           pairs,
-          defaultDeck,
+          deck,
           controller.signal,
           confirmedCalls
         )) {
@@ -162,7 +165,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
         setIsGenerating(false);
       }
     },
-    [defaultDeck]
+    [deck]
   );
 
   const handleAddAll = useCallback(async () => {
@@ -170,12 +173,12 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
     if (nonDuplicates.length === 0) return;
 
     if (addingAll) return;
-    const { settings, resolveActiveLanguage } = useSettingsStore.getState();
+    const { settings } = useSettingsStore.getState();
     if (
       !confirmBulkAdd(
-        nonDuplicates.map(() => ({ deck: defaultDeck, cardType: 'vocab' as const })),
+        nonDuplicates.map(() => ({ cardType: 'vocab' as const })),
         settings,
-        resolveActiveLanguage
+        destination.language
       )
     ) {
       return;
@@ -188,28 +191,37 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
     for (const preview of nonDuplicates) {
       try {
         const result = await createNote.mutateAsync({
-          deck: defaultDeck,
+          deck,
           cardType: 'vocab',
           word: preview.word,
           definition: preview.definition,
           nativeDefinition: preview.nativeDefinition,
           example: preview.exampleSentence,
           translation: preview.sentenceTranslation,
-          tags: ['auto-generated', ...parseTags(extraTag)],
+          tags: noteTags(destination.tags, parseTags(extraTag)),
         });
-        addCard(preview, defaultDeck, result.modelName, result.noteId);
+        addCard(preview, deck, result.modelName, result.noteId);
         added++;
       } catch (err) {
         // Breaker tripped: stop spending; the remaining previews stay un-added.
         if (isBreakerTrip(err)) break;
-        addToPendingQueue(preview, defaultDeck, '');
+        addToPendingQueue(preview, deck, '');
         added++;
       }
     }
 
     setAddingAll(false);
     setAddAllResult({ added });
-  }, [addingAll, cardPreviews, defaultDeck, createNote, addCard, addToPendingQueue, extraTag]);
+  }, [
+    addingAll,
+    cardPreviews,
+    deck,
+    destination,
+    createNote,
+    addCard,
+    addToPendingQueue,
+    extraTag,
+  ]);
 
   const handleReset = useCallback(() => {
     abortRef.current?.abort();

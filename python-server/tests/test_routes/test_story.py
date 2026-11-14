@@ -127,16 +127,6 @@ def test_story_is_one_call_saved_and_split_to_fit_tts(calls: _Calls) -> None:
     assert client.get(f"/api/reader/texts/{saved['id']}").json["text"] == saved
 
 
-def test_known_words_come_from_the_whole_language_deck(calls: _Calls) -> None:
-    # New cards go to a subdeck; the story still draws on everything studied in the language.
-    anki = FakeAnki(KNOWN)
-    client = _client(KNOWN, anki)
-    client.post_json("/api/reader/story", {**VALID, "deck": "Spanish::immersion"})
-
-    assert anki.decks == ["Spanish"]
-    assert anki.decks == ["Spanish"]
-
-
 def test_tripped_breaker_is_circuit_open_and_saves_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1,36 +1,14 @@
-import type { ChangeEvent } from 'react';
 import type { CardType, Settings as SettingsType, VocabCardTemplates } from 'shared';
-import { useDecks } from '@/hooks/useAnki';
-import { Select } from '../ui/Select';
 import { Label } from '../ui/Label';
 import { NoteTypeRepairButton } from './NoteTypeRepairButton';
 import type { SettingsTabProps } from './types';
 
 export function AnkiTab({ draft: localSettings, update }: SettingsTabProps) {
-  const { data: decks } = useDecks();
   const handleChange = <K extends keyof SettingsType>(key: K, value: SettingsType[K]) =>
     update({ [key]: value } as Partial<SettingsType>);
 
   return (
     <>
-      <div className="space-y-2">
-        <Label htmlFor="default-deck">Default Deck</Label>
-        <Select
-          id="default-deck"
-          value={localSettings.defaultDeck}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            handleChange('defaultDeck', e.target.value)
-          }
-          disabled={!decks || decks.length === 0}
-        >
-          {decks?.map((deck) => (
-            <option key={deck} value={deck}>
-              {deck}
-            </option>
-          )) ?? <option>No decks available</option>}
-        </Select>
-      </div>
-
       {/* Default Card Types */}
       <div className="space-y-2">
         <Label>Default Card Types</Label>

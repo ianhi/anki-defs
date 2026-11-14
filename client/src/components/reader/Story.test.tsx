@@ -26,14 +26,20 @@ vi.mock('@/hooks/useSettings', () => ({
   useSettingsStore: (sel: (s: unknown) => unknown) =>
     sel({
       settings: {
-        defaultDeck: 'D',
+        languages: [],
         storyTargetKnownPct: 90,
         ttsEnabled: true,
         _ttsEffective: { 'bn-IN': { provider: 'openrouter' } },
       },
     }),
 }));
-vi.mock('@/hooks/useAnki', () => ({ useDecks: () => ({ data: ['D', 'E'] }) }));
+vi.mock('@/hooks/useAnki', () => ({
+  useDecks: () => ({ data: ['D', 'E'] }),
+  useLanguages: () => ({ data: [] }),
+}));
+vi.mock('@/hooks/useCardDestination', () => ({
+  useCardDestination: () => ({ deck: 'D', language: 'bn-IN', tags: [] }),
+}));
 
 import { useReaderStore } from './readerStore';
 import { textQueryKey } from '@/lib/api/texts';

@@ -167,6 +167,25 @@ else:
 # ---------------------------------------------------------------------------
 
 
+# Per-language deck choices: where Chat cards go, and where Reader cards go (unset = Chat's).
+DECK_CHOICES = ("chatDeck", "readerDeck")
+
+
+def map_language_decks(settings: dict[str, Any]) -> dict[str, str]:
+    """``deckLanguages`` plus each language's Chat/Reader deck mapped to that language.
+
+    A deck already mapped keeps its mapping (the user's explicit choice wins), so a deck
+    chosen for a language is always one of its decks, whose words count as known.
+    """
+    mapped: dict[str, str] = dict(settings.get("deckLanguages") or {})
+    for entry in settings.get("languages") or []:
+        for key in DECK_CHOICES:
+            deck = entry.get(key)
+            if deck and entry.get("code"):
+                mapped.setdefault(deck, entry["code"])
+    return mapped
+
+
 def normalize_languages(settings: dict[str, Any]) -> list[dict[str, Any]]:
     """The ``languages`` list in its canonical form, for the post-save *settings*.
 
@@ -174,6 +193,7 @@ def normalize_languages(settings: dict[str, Any]) -> list[dict[str, Any]]:
 
     - entries without a code are dropped and duplicate codes collapse (first wins);
     - ``ttsLocale`` is stored in hyphen form (``es_US`` -> ``es-US``);
+    - ``chatDeck`` / ``readerDeck`` are trimmed and dropped when empty;
     - every ``deckLanguages`` value missing from the list is appended, with
       ``tts.provider = ttsDefaultProvider`` (or ``None``);
     - each ``tts.voices`` is filtered to what the language's provider accepts under
@@ -193,8 +213,14 @@ def normalize_languages(settings: dict[str, Any]) -> list[dict[str, Any]]:
             log.info("Dropping duplicate language entry %s", code)
             return
         seen.add(code)
-        entry: dict[str, Any] = {k: v for k, v in raw.items() if k not in ("tts", "ttsLocale")}
+        entry: dict[str, Any] = {
+            k: v for k, v in raw.items() if k not in ("tts", "ttsLocale", *DECK_CHOICES)
+        }
         entry["code"] = code
+        for key in DECK_CHOICES:
+            deck = raw.get(key)
+            if isinstance(deck, str) and deck.strip():
+                entry[key] = deck.strip()
         locale = str(raw.get("ttsLocale") or "").strip().replace("_", "-")
         if locale:
             entry["ttsLocale"] = locale

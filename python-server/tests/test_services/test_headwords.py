@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from anki_defs.services import headwords
 
 
@@ -57,11 +55,7 @@ def test_skip_ascii_drops_english_glosses_for_non_latin_decks() -> None:
     assert headwords.sentence_forms(notes, skip_ascii=True) == ["বই"]
 
 
-def test_known_vocabulary_excludes_headwords_from_forms(monkeypatch: pytest.MonkeyPatch) -> None:
-    def skips(_deck: str) -> bool:
-        return True
-
-    monkeypatch.setattr(headwords, "deck_skips_ascii", skips)
+def test_known_vocabulary_excludes_headwords_from_forms() -> None:
     notes: list[Any] = [
         _note(Word="বই", Definition="book"),
         _note(Word="চারখানা বই", Definition="four books"),
@@ -69,17 +63,18 @@ def test_known_vocabulary_excludes_headwords_from_forms(monkeypatch: pytest.Monk
         _note(Word="কলম", Example="তার কলম"),
     ]
 
-    known = headwords.known_vocabulary(notes, "Bangla")
+    known = headwords.known_vocabulary(notes, ["Bangla"], skip_ascii=True)
 
     assert known.headwords == ["বই", "চারখানা বই", "তার", "কলম"]
     assert known.forms == []  # বই, তার are headwords already
 
 
-def test_word_search_query_spans_the_root_deck_and_every_headword_field() -> None:
-    # The duplicate check from Bangla::Immersion must find a word studied in a sibling deck
-    # (Bangla::Vocab) or a child (Bangla::Immersion::book), stored in a field named "Bangla".
-    query = headwords.word_search_query('ঝো"লা', "Bangla::Immersion")
-    assert query.startswith('("deck:Bangla" OR "deck:Bangla::*") (')
+def test_word_search_query_spans_every_deck_of_the_language_and_every_headword_field() -> None:
+    # The duplicate check must find a word studied in any top-level deck of the language
+    # (Bangla, Immersion), stored in a field named after that deck.
+    query = headwords.word_search_query('ঝো"লা', ["Bangla", "Immersion"])
+    assert query.startswith('(("deck:Bangla" OR "deck:Bangla::*") OR ("deck:Immersion"')
     assert '"Word:ঝো\\"লা"' in query
     assert '"Front:ঝো\\"লা"' in query
     assert '"Bangla:ঝো\\"লা"' in query
+    assert '"Immersion:ঝো\\"লা"' in query

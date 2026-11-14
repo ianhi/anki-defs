@@ -46,12 +46,12 @@ def vision(monkeypatch: pytest.MonkeyPatch) -> _Vision:
     return fake
 
 
-def _create_pdf(client: Any, pages: list[str | None], deck: str = "Spanish") -> dict[str, Any]:
+def _create_pdf(client: Any, pages: list[str | None], language: str = "es-MX") -> dict[str, Any]:
     resp = client.post(
         "/api/reader/texts",
         {
             "source": "pdf",
-            "deck": deck,
+            "language": language,
             "fileName": "book.pdf",
             "textLayer": "false",
             "pages": json.dumps(pages),
@@ -72,7 +72,7 @@ def _events(resp: Any) -> list[dict[str, Any]]:
 def test_photo_is_one_vision_call_and_saved_as_a_text(vision: _Vision) -> None:
     client = _client()
     resp = client.post(
-        "/api/reader/texts", {"source": "photo", "deck": "Spanish"}, upload_files=[IMAGE]
+        "/api/reader/texts", {"source": "photo", "language": "es-MX"}, upload_files=[IMAGE]
     )
 
     text = resp.json["text"]
@@ -123,7 +123,7 @@ def test_transcribe_breaker_trip_is_429(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(ai_circuit, "record_and_check", _trip)
     resp = _client().post(
         "/api/reader/texts",
-        {"source": "photo", "deck": "Spanish"},
+        {"source": "photo", "language": "es-MX"},
         upload_files=[IMAGE],
         expect_errors=True,
     )

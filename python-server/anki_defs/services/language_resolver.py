@@ -114,16 +114,53 @@ def _code_for_deck(deck: str, settings: dict[str, Any]) -> str | None:
 def primary_language_code(settings: dict[str, Any]) -> str:
     """The language used when no deck says otherwise.
 
-    The language of ``defaultDeck``, else the first of ``languages``, else
-    ``bn-IN``. (The client has the same rule in ``lib/languages.ts``.)
+    ``activeLanguage`` (the header's choice) when it is a listed language, else the first
+    of ``languages``, else ``bn-IN``. (The client has the same rule in ``lib/languages.ts``.)
     """
-    from_deck = _code_for_deck(settings.get("defaultDeck") or "", settings)
-    if from_deck:
-        return from_deck
+    codes = [e["code"] for e in settings.get("languages") or [] if e.get("code")]
+    active = settings.get("activeLanguage") or ""
+    if active in codes:
+        return str(active)
+    return codes[0] if codes else DEFAULT_LANGUAGE_CODE
+
+
+def _entry(settings: dict[str, Any], code: str) -> dict[str, Any]:
     for entry in settings.get("languages") or []:
-        if entry.get("code"):
-            return entry["code"]
-    return DEFAULT_LANGUAGE_CODE
+        if entry.get("code") == code:
+            return entry
+    return {}
+
+
+def chat_deck(settings: dict[str, Any], code: str | None = None) -> str:
+    """The deck Chat adds cards to for language *code* (default: the primary language).
+
+    ``""`` when the language has none set.
+    """
+    return str(_entry(settings, code or primary_language_code(settings)).get("chatDeck") or "")
+
+
+def reader_deck(settings: dict[str, Any], code: str | None = None) -> str:
+    """The deck Reader cards go to for language *code*: its Reader deck, else its Chat deck."""
+    code = code or primary_language_code(settings)
+    return str(_entry(settings, code).get("readerDeck") or "") or chat_deck(settings, code)
+
+
+def language_root_decks(deck: str) -> list[str]:
+    """Top-level decks that hold the language of *deck*, *deck*'s own root first.
+
+    The language is the one *deck* is mapped to (``deckLanguages``, walking ``::`` ancestors;
+    the primary language when unmapped). Every deck mapped to that language contributes its
+    top-level deck, so cards studied in any of them are known and count as duplicates.
+    """
+    settings = get_settings()
+    code = _code_for_deck(deck, settings) or primary_language_code(settings)
+    own = deck.split("::", 1)[0]
+    roots = [own] if own else []
+    for mapped, mapped_code in (settings.get("deckLanguages") or {}).items():
+        root = mapped.split("::", 1)[0]
+        if mapped_code == code and root and root not in roots:
+            roots.append(root)
+    return roots
 
 
 def get_default_language() -> dict[str, Any]:

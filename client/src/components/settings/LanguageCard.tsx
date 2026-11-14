@@ -8,6 +8,7 @@ import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Label } from '../ui/Label';
 import { LanguageAudio } from './LanguageAudio';
+import { Select } from '../ui/Select';
 
 /** One studied language: name, its decks, locale, and audio. */
 export function LanguageCard({
@@ -15,6 +16,8 @@ export function LanguageCard({
   index,
   settings,
   files,
+  decks,
+  onDeckChange,
   providers,
   dirty,
   onChange,
@@ -25,13 +28,15 @@ export function LanguageCard({
   index: number;
   settings: Settings;
   files: LanguageFile[] | undefined;
+  decks: string[] | undefined;
+  onDeckChange: (key: 'chatDeck' | 'readerDeck', deck: string) => void;
   providers: TtsProviderInfo[] | undefined;
   dirty: boolean;
   onChange: (next: LanguageEntry) => void;
   onMoveUp: () => void;
   onRemove: () => void;
 }) {
-  const decks = Object.entries(settings.deckLanguages)
+  const mappedDecks = Object.entries(settings.deckLanguages)
     .filter(([, code]) => code === entry.code)
     .map(([deck]) => deck);
   const localeId = `lang-locale-${entry.code}`;
@@ -47,7 +52,7 @@ export function LanguageCard({
           <p className="text-xs text-muted-foreground truncate">
             {entry.code}
             {entry.custom ? ' · custom (generic prompts)' : ''}
-            {index === 0 ? ' · first (fallback when the default deck has no language)' : ''}
+            {index === 0 ? ' · first (used when none is selected)' : ''}
           </p>
         </div>
         {index > 0 && (
@@ -72,8 +77,24 @@ export function LanguageCard({
         </Button>
       </div>
 
+      <DeckSelect
+        id={`lang-chat-${entry.code}`}
+        label="Chat deck"
+        value={entry.chatDeck ?? ''}
+        decks={decks}
+        emptyLabel="None"
+        onChange={(deck) => onDeckChange('chatDeck', deck)}
+      />
+      <DeckSelect
+        id={`lang-reader-${entry.code}`}
+        label="Reader deck"
+        value={entry.readerDeck ?? ''}
+        decks={decks}
+        emptyLabel="Same as Chat deck"
+        onChange={(deck) => onDeckChange('readerDeck', deck)}
+      />
       <p className="text-xs text-muted-foreground">
-        Decks: {decks.length > 0 ? decks.join(', ') : 'none yet (map one below)'}
+        Decks: {mappedDecks.length > 0 ? mappedDecks.join(', ') : 'none yet'}
       </p>
 
       <div className="space-y-1">
@@ -102,5 +123,42 @@ export function LanguageCard({
         onChange={(tts) => onChange({ ...entry, tts })}
       />
     </Card>
+  );
+}
+
+/** One deck choice of a language; a saved deck Anki no longer lists stays selectable. */
+function DeckSelect({
+  id,
+  label,
+  value,
+  decks,
+  emptyLabel,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  decks: string[] | undefined;
+  emptyLabel: string;
+  onChange: (deck: string) => void;
+}) {
+  const listed = decks ?? [];
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        id={id}
+        value={value}
+        onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
+      >
+        <option value="">{emptyLabel}</option>
+        {value && !listed.includes(value) && <option value={value}>{value}</option>}
+        {listed.map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
+        ))}
+      </Select>
+    </div>
   );
 }

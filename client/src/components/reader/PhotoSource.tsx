@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils';
 import { useRouter } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import { textsApi } from '@/lib/api/texts';
-import { useSettingsStore } from '@/hooks/useSettings';
 import { Button } from '../ui/Button';
 import { UploadStep } from '../photo/UploadStep';
 import { showText } from './openText';
 import { usePhotoSource } from './sourceStore';
+import { useCardDestination } from '@/hooks/useCardDestination';
 
 /**
  * `/reader/photo`: one picker (free, compressed on the device), then what to do with the
@@ -18,7 +18,7 @@ import { usePhotoSource } from './sourceStore';
  * fixed height so nothing shifts.
  */
 export function PhotoSource() {
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { language } = useCardDestination();
   const queryClient = useQueryClient();
   const navigate = useRouter((s) => s.navigate);
   const blob = usePhotoSource((s) => s.blob);
@@ -39,12 +39,12 @@ export function PhotoSource() {
   }, [blob]);
 
   const onRead = async () => {
-    if (!blob || !defaultDeck || busyRef.current) return;
+    if (!blob || !language || busyRef.current) return;
     busyRef.current = true;
     setIsBusy(true);
     setError(null);
     try {
-      showText(queryClient, await textsApi.createPhoto(blob, defaultDeck), 0);
+      showText(queryClient, await textsApi.createPhoto(blob, language), 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -78,7 +78,7 @@ export function PhotoSource() {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={!defaultDeck || isBusy} onClick={() => void onRead()}>
+        <Button size="sm" disabled={!language || isBusy} onClick={() => void onRead()}>
           {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Read this page (1 AI call)
         </Button>

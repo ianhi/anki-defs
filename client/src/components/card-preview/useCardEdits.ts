@@ -4,6 +4,7 @@ import { useSettingsStore } from '@/hooks/useSettings';
 import { createLogger } from '@/lib/logger';
 import { chatApi } from '@/lib/api/chat';
 import { estimateCostLabel } from '@/lib/models';
+import { useCardDestination } from '@/hooks/useCardDestination';
 
 const log = createLogger('CardPreview');
 
@@ -25,7 +26,7 @@ export function useCardEdits(preview: CardPreviewType) {
   const [remade, setRemade] = useState<{ sentence: string; translation: string } | null>(null);
   const [isShortening, setIsShortening] = useState(false);
   const [shortenError, setShortenError] = useState<string | null>(null);
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { deck } = useCardDestination();
   const model = useSettingsStore((s) => s.settings.openRouterModel) || DEFAULT_TEXT_MODEL;
 
   const currentWord = editedWord ?? preview.word;
@@ -65,7 +66,7 @@ export function useCardEdits(preview: CardPreviewType) {
         word: currentWord,
         previous: shortSentence || undefined,
         note: note || undefined,
-        deck: defaultDeck,
+        deck,
       });
       setRemade({ sentence: result.shortenedSentence, translation: result.shortenedTranslation });
       setUseShortened(true);

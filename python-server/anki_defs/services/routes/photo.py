@@ -47,7 +47,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             prompt_builder.reload_prompts()
 
         language = language_resolver.get_language_for_deck(
-            deck or get_settings()["defaultDeck"]
+            deck or language_resolver.chat_deck(get_settings())
         )
         try:
             result = ai.get_vision_extraction(
@@ -140,7 +140,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             prompt_builder.reload_prompts()
 
         settings = get_settings()
-        target_deck = deck or settings["defaultDeck"]
+        target_deck = deck or language_resolver.chat_deck(settings)
         language = language_resolver.get_language_for_deck(target_deck)
         transliteration = settings.get("showTransliteration", False)
 
@@ -271,7 +271,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 if os.environ.get("ANKI_DEFS_DEV"):
                     prompt_builder.reload_prompts()
                 settings = get_settings()
-                target_deck = deck or settings["defaultDeck"]
+                target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)
                 transliteration = settings.get(
                     "showTransliteration", False

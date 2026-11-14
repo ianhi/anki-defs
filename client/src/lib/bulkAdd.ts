@@ -9,7 +9,6 @@ const CLIPS_PER_NOTE: Record<CardType, number> = { vocab: 2, cloze: 1, mcCloze: 
 const AI_CALLS_PER_NOTE: Record<CardType, number> = { vocab: 0, cloze: 0, mcCloze: 1 };
 
 export interface BulkNote {
-  deck: string;
   cardType: CardType;
 }
 
@@ -18,16 +17,16 @@ interface BulkEstimate {
   aiCalls: number;
 }
 
-/** Paid work a bulk add will cause. Audio only counts for decks whose language has server TTS. */
+/** Paid work a bulk add will cause. Audio only counts when the language has server TTS. */
 function estimateBulkAdd(
   notes: BulkNote[],
   settings: SpeechSettings,
-  languageForDeck: (deck: string) => string
+  language: string
 ): BulkEstimate {
   let clips = 0;
   let aiCalls = 0;
+  if (!hasServerTts(settings, language)) return { clips, aiCalls };
   for (const n of notes) {
-    if (!hasServerTts(settings, languageForDeck(n.deck))) continue;
     clips += CLIPS_PER_NOTE[n.cardType];
     aiCalls += AI_CALLS_PER_NOTE[n.cardType];
   }
@@ -41,9 +40,9 @@ function estimateBulkAdd(
 export function confirmBulkAdd(
   notes: BulkNote[],
   settings: SpeechSettings,
-  languageForDeck: (deck: string) => string
+  language: string
 ): boolean {
-  const { clips, aiCalls } = estimateBulkAdd(notes, settings, languageForDeck);
+  const { clips, aiCalls } = estimateBulkAdd(notes, settings, language);
   if (clips + aiCalls <= CONFIRM_ABOVE_CALLS) return true;
   const extra = aiCalls > 0 ? ` and ${aiCalls} AI calls` : '';
   return window.confirm(

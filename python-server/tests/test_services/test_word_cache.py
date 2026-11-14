@@ -45,7 +45,7 @@ class TestDeckLemmatizationGating:
         monkeypatch.setattr(word_cache.lemma_index, "lemmatize_new_surfaces", fake_lemmatize)
         monkeypatch.setattr(word_cache.lemma_index, "lemmas_of", lambda code, words: set())
         monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
-        cache._do_refresh_locked("Bangla", index_build=True)
+        cache._do_refresh_locked("Bangla", BN_LANG, index_build=True)
         return called["count"]
 
     def test_off_skips_ai_lemmatization(self, monkeypatch):
@@ -149,7 +149,7 @@ def test_sentence_forms_are_known_but_never_sent_to_the_paid_index(monkeypatch):
     monkeypatch.setattr(word_cache.lemma_index, "lemmas_of", lambda code, words: set())
     monkeypatch.setattr(word_cache, "replace_deck_cache", lambda deck, words: None)
 
-    cache._do_refresh_locked("Bangla", index_build=True)
+    cache._do_refresh_locked("Bangla", {"script": "bengali", "code": "bn-IN"}, index_build=True)
 
     words = cache.cached_words("Bangla")
     assert "তার" in words  # only ever inside sentences

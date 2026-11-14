@@ -28,7 +28,6 @@ export interface PdfSource {
   outline: ExtractedOutline;
   /** False for a scan: pdfjs found no embedded text. */
   textLayer: boolean;
-  sourceTag: string;
 }
 
 interface PdfSourceState {

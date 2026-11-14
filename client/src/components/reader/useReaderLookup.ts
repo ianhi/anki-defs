@@ -26,14 +26,14 @@ interface Options {
   tokenized: TokenizeResult;
   passage: string;
   language: string;
-  defaultDeck: string;
+  deck: string;
 }
 
 /**
  * Tap-to-define. Each lookup is one user tap (never an effect), aborts the previous one, and
  * is aborted on close / edit / unmount. The only effects here clear state and abort.
  */
-export function useReaderLookup({ tokenized, passage, language, defaultDeck }: Options) {
+export function useReaderLookup({ tokenized, passage, language, deck }: Options) {
   const [lookup, setLookup] = useState<LookupState | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const cacheRef = useRef<Map<number, LookupState>>(new Map());
@@ -98,7 +98,7 @@ export function useReaderLookup({ tokenized, passage, language, defaultDeck }: O
       try {
         for await (const event of chatApi.stream(
           sentence,
-          defaultDeck,
+          deck,
           [word],
           userContext,
           undefined,
@@ -165,7 +165,7 @@ export function useReaderLookup({ tokenized, passage, language, defaultDeck }: O
         }
       }
     },
-    [defaultDeck, pushHistory]
+    [deck, pushHistory]
   );
 
   const handleTokenTap = useCallback(

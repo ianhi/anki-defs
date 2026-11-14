@@ -20,7 +20,6 @@ from bottle import request, response
 
 from .. import ai, graded_story, known_check, language_resolver, lemma_index
 from .. import session as session_service
-from ..headwords import get_root_deck
 from ..settings import get_settings
 from ..settings_base import (
     STORY_LEVELS,
@@ -135,12 +134,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if isinstance(parsed, str):
             return _error_stream(400, parsed)
         rq = parsed
-        # Known words come from the whole language deck (``Bangla``), wherever the user files
-        # new cards (``Bangla::Immersion``) -- same scope as the word cache.
-        source_deck = get_root_deck(rq.deck)
+        # Known words come from every deck mapped to the deck's language, wherever the user
+        # files new cards -- same scope as the word cache.
+        language = language_resolver.get_language_for_deck(rq.deck)
 
         try:
-            known = anki.known_words(source_deck)
+            known = anki.known_words(rq.deck)
         except httpx.HTTPError as e:
             log.error("story: known words fetch failed: %s", e)
             return _error_stream(502, format_http_error(e))
@@ -151,12 +150,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if studied < graded_story.MIN_KNOWN_WORDS:
             return _error_stream(
                 400,
-                f'"{source_deck}" has {studied} studied words; a story needs at least '
+                f'{language["name"]} has {studied} studied words; a story needs at least '
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",
             )
 
         words = graded_story.prompt_words(known)
-        language = language_resolver.get_language_for_deck(source_deck)
         lemma_code = str(language.get("code", ""))
         matcher = known_check.matcher_for(known_check.studied_set(known, language), language)
 

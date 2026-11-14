@@ -1,4 +1,4 @@
-"""Startup settings migrations (schema v2 and legacy renames).
+"""Startup settings migrations (schema v2, v3 and legacy renames).
 
 Everything runs in temp dirs against the in-memory fake keyring from
 ``conftest.py``; the real ``~/.config/anki-defs`` and system keyring are never
@@ -90,7 +90,7 @@ def test_v2_migration_builds_languages_from_the_old_shape() -> None:
     assert run_startup_migrations() is True
 
     stored = _stored()
-    assert stored["_settingsSchema"] == 2
+    assert stored["_settingsSchema"] == 3
     for gone in settings_migration.V2_REMOVED_SETTINGS:
         assert gone not in stored
     by_code = {e["code"]: e for e in stored["languages"]}
@@ -105,4 +105,41 @@ def test_v2_migration_builds_languages_from_the_old_shape() -> None:
     backups = [b for b in _backups() if b.name.startswith("pre-settings-v2-")]
     assert len(backups) == 1
     assert "ttsOpenaiApiKey" in (backups[0] / "settings.json").read_text(encoding="utf-8")
+    assert run_startup_migrations() is False  # once
+
+
+# ---------------------------------------------------------------------------
+# Settings schema v3: a Chat deck per language
+# ---------------------------------------------------------------------------
+
+
+def test_v3_migration_turns_the_default_deck_into_per_language_chat_decks() -> None:
+    config.SETTINGS_FILE.write_text(
+        json.dumps(
+            {
+                "_settingsSchema": 2,
+                "defaultDeck": "Spanish::Verbs",  # maps to es-MX through its parent
+                "deckLanguages": {
+                    "Spanish": "es-MX",
+                    "Immersion": "es-MX",
+                    "Bangla::Vocab": "bn-IN",
+                },
+                "languages": [{"code": "bn-IN"}, {"code": "es-MX", "readerDeck": "Immersion"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    _make_db()
+
+    assert run_startup_migrations() is True
+
+    stored = _stored()
+    by_code = {e["code"]: e for e in stored["languages"]}
+    assert stored["_settingsSchema"] == 3 and "defaultDeck" not in stored
+    assert stored["activeLanguage"] == "es-MX"
+    assert by_code["es-MX"]["chatDeck"] == "Spanish::Verbs"  # the old default deck
+    assert by_code["es-MX"]["readerDeck"] == "Immersion"  # kept as set
+    assert by_code["bn-IN"]["chatDeck"] == "Bangla::Vocab"  # first deck mapped to it
+    assert "readerDeck" not in by_code["bn-IN"]  # unset = the Chat deck
+    assert len([b for b in _backups() if b.name.startswith("pre-settings-v3-")]) == 1
     assert run_startup_migrations() is False  # once

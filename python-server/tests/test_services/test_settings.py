@@ -17,7 +17,7 @@ def test_save_and_load(tmp_path, monkeypatch):
     settings = get_settings()
     assert settings["openRouterModel"] == "google/gemma-4-31b-it"
     # Defaults still present
-    assert settings["defaultDeck"] == "Bangla"
+    assert settings["activeLanguage"] == ""
 
 
 def test_env_overrides_file_settings(monkeypatch):

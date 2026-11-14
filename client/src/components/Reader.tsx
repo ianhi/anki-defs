@@ -5,6 +5,7 @@ import { textQueryKey, textsApi } from '@/lib/api/texts';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
 import { tokenizePassage } from '@/lib/tokenize';
+import { primaryLanguage, readerDeck } from '@/lib/languages';
 import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
 import { Button } from './ui/Button';
@@ -62,13 +63,13 @@ export function Reader() {
 
   const storyGenerator = useStoryGenerator();
 
-  // Known words, cards and lookups use the deck in use; the text only names its language.
-  const activeDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
-  const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
+  // The text names its language; known words, cards and lookups use that language's Reader deck.
+  const settings = useSettingsStore((s) => s.settings);
+  const leftHanded = settings.leftHanded;
   const { data: languages } = useLanguages();
 
-  const language = text && onReadScreen ? text.language : resolveActiveLanguage(activeDeck);
+  const language = text && onReadScreen ? text.language : primaryLanguage(settings);
+  const activeDeck = readerDeck(settings, language);
   const activeLang = languages?.find((l) => l.code === language);
   const expectedScript = activeLang?.script;
 
@@ -85,12 +86,12 @@ export function Reader() {
   });
   const comprehension = useComprehensibility({
     passage,
-    defaultDeck: activeDeck,
+    deck: activeDeck,
     isReading,
     tokenized,
     glosses: text?.story?.newWords,
   });
-  const lookup = useReaderLookup({ tokenized, passage, language, defaultDeck: activeDeck });
+  const lookup = useReaderLookup({ tokenized, passage, language, deck: activeDeck });
 
   const checked = view === 'paste' ? draft : passage;
   const mismatchWarning = useMemo(
@@ -163,7 +164,7 @@ export function Reader() {
             <PassageEditor
               comprehension={comprehension}
               mismatchMessage={mismatchWarning?.message ?? null}
-              deck={activeDeck}
+              language={language}
             />
           )}
           {path === '/reader/photo' && <PhotoSource />}

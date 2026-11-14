@@ -18,7 +18,7 @@ const log = createLogger('Reader');
 
 interface Options {
   passage: string;
-  defaultDeck: string;
+  deck: string;
   isReading: boolean;
   tokenized: TokenizeResult;
   /** A story's glosses, sent so the reply's new words carry them (none for a pasted passage). */
@@ -39,13 +39,7 @@ export interface ComprehensibilityProgress {
  * index build is never auto-confirmed. Effect deps are stable values only; `useStreamingFetch`
  * returns a memoized object, and only its stable `run` is a dependency.
  */
-export function useComprehensibility({
-  passage,
-  defaultDeck,
-  isReading,
-  tokenized,
-  glosses,
-}: Options) {
+export function useComprehensibility({ passage, deck, isReading, tokenized, glosses }: Options) {
   const showComprehensibility = useReaderStore((s) => s.showComprehensibility);
   const setShowComprehensibility = useReaderStore((s) => s.setShowComprehensibility);
   const comprehensibilityCache = useReaderStore((s) => s.comprehensibilityCache);
@@ -76,9 +70,9 @@ export function useComprehensibility({
   const comprehensibility = useMemo(() => {
     if (!comprehensibilityCache) return null;
     if (comprehensibilityCache.passage !== passage) return null;
-    if (comprehensibilityCache.deck !== defaultDeck) return null;
+    if (comprehensibilityCache.deck !== deck) return null;
     return comprehensibilityCache;
-  }, [comprehensibilityCache, passage, defaultDeck]);
+  }, [comprehensibilityCache, passage, deck]);
 
   const unknownSurfaceSet = useMemo(() => {
     if (!comprehensibility) return null;
@@ -95,14 +89,14 @@ export function useComprehensibility({
   // failed save puts the underline back. Never starts an AI call.
   const markName = useCallback(
     (surface: string, isName: boolean) => {
-      if (!defaultDeck) return;
+      if (!deck) return;
       setSurfaceIsName(surface, isName);
-      namesApi.set({ deck: defaultDeck, surface, isName }).catch((err: unknown) => {
+      namesApi.set({ deck, surface, isName }).catch((err: unknown) => {
         log.error('Saving the name failed', err);
         setSurfaceIsName(surface, !isName);
       });
     },
-    [defaultDeck, setSurfaceIsName]
+    [deck, setSurfaceIsName]
   );
 
   // Runs one comprehensibility check. `confirmIndexBuild` is true only when the user tapped
@@ -110,7 +104,7 @@ export function useComprehensibility({
   // effect sets neither.
   const startCheck = useCallback(
     (confirmIndexBuild: boolean, retryIndexBuild = false) => {
-      if (!defaultDeck) return;
+      if (!deck) return;
       // Dedupe surface forms (case-insensitive) and attach the sentence each
       // form first appeared in for AI disambiguation.
       const seen = new Map<string, { surface: string; sentence: string }>();
@@ -132,7 +126,7 @@ export function useComprehensibility({
             {
               forms,
               ...(glossesRef.current?.length ? { glosses: glossesRef.current } : {}),
-              deck: defaultDeck,
+              deck,
               ...(confirmIndexBuild ? { confirmIndexBuild: true } : {}),
               ...(retryIndexBuild ? { retryIndexBuild: true } : {}),
             },
@@ -146,10 +140,10 @@ export function useComprehensibility({
                 setPendingIndexCalls(pendingIndexBuildCalls(event.data.indexBuildCalls));
                 break;
               case 'done':
-                clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
+                clearAttempt(comprehensibilityAttemptKey(deck, passage));
                 setComprehensibilityCache({
                   passage,
-                  deck: defaultDeck,
+                  deck,
                   total: event.data.total,
                   knownCount: event.data.knownCount,
                   unknownSurfaces: event.data.unknownSurfaces,
@@ -182,7 +176,7 @@ export function useComprehensibility({
       tokenized.tokens,
       tokenized.sentences,
       passage,
-      defaultDeck,
+      deck,
       setComprehensibilityCache,
       runComprehensibility,
       refreshCircuit,
@@ -194,21 +188,23 @@ export function useComprehensibility({
     if (!showComprehensibility) {
       // Re-enabling after a disable is a fresh, user-initiated attempt.
       comprehensibilityAttemptRef.current = null;
-      clearAttempt(comprehensibilityAttemptKey(defaultDeck, passage));
+      clearAttempt(comprehensibilityAttemptKey(deck, passage));
       return;
     }
     if (comprehensibility !== null) return;
     if (!isReading) return;
     if (tokenized.tokens.length === 0) return;
-    if (!defaultDeck) {
-      setComprehensibilityError('No deck selected; pick one before enabling this.');
+    if (!deck) {
+      setComprehensibilityError(
+        'No deck set for this language; choose one in Settings, Languages.'
+      );
       return;
     }
 
     // One attempt per passage+deck. An error does NOT auto-retry — the user
     // re-triggers by toggling off/on. This is the brake the original loop
     // lacked; the circuit breaker is the server-side backstop.
-    const attemptKey = comprehensibilityAttemptKey(defaultDeck, passage);
+    const attemptKey = comprehensibilityAttemptKey(deck, passage);
     if (comprehensibilityAttemptRef.current === attemptKey) return;
     // Persisted marker: failed, or the page reloaded mid-request. Only Retry re-runs it.
     if (failedAttempts.includes(attemptKey)) return;
@@ -223,7 +219,7 @@ export function useComprehensibility({
     tokenized.tokens,
     tokenized.sentences,
     passage,
-    defaultDeck,
+    deck,
     startCheck,
     failedAttempts,
     markAttemptStarted,
@@ -235,7 +231,7 @@ export function useComprehensibility({
     (showComprehensibility &&
     comprehensibility === null &&
     !isChecking &&
-    failedAttempts.includes(comprehensibilityAttemptKey(defaultDeck, passage))
+    failedAttempts.includes(comprehensibilityAttemptKey(deck, passage))
       ? COMPREHENSIBILITY_FAILED_MESSAGE
       : null);
 
@@ -249,7 +245,7 @@ export function useComprehensibility({
   // itself, with the same attempt ref and persisted marker as the auto-run, so the effect
   // does not fire a second request; the automatic path never passes the confirmation.
   const retry = () => {
-    const attemptKey = comprehensibilityAttemptKey(defaultDeck, passage);
+    const attemptKey = comprehensibilityAttemptKey(deck, passage);
     setComprehensibilityError(null);
     setComprehensibilityCache(null);
     comprehensibilityAttemptRef.current = attemptKey;

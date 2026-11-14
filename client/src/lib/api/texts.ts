@@ -32,18 +32,18 @@ export const textsApi = {
     ),
 
   /** Free. */
-  createPaste: (deck: string, content: string): Promise<TextWithPages> => {
-    const body: CreatePasteRequest = { source: 'paste', deck, content };
+  createPaste: (language: string, content: string): Promise<TextWithPages> => {
+    const body: CreatePasteRequest = { source: 'paste', language, content };
     return fetchJson<TextResponse>('/reader/texts', {
       method: 'POST',
       body: JSON.stringify(body),
     }).then((r) => r.text);
   },
   /** ONE paid vision call. Call only from an explicit click; never retried. */
-  createPhoto: (blob: Blob, deck: string): Promise<TextWithPages> => {
+  createPhoto: (blob: Blob, language: string): Promise<TextWithPages> => {
     const form = new FormData();
     form.append('source', 'photo');
-    form.append('deck', deck);
+    form.append('language', language);
     form.append('image', blob, 'page.jpg');
     return postForm<TextResponse>('/reader/texts', form).then((r) => r.text);
   },
@@ -51,13 +51,13 @@ export const textsApi = {
    *  language returns its existing Text. */
   createPdf: (
     file: File,
-    deck: string,
+    language: string,
     pages: Array<string | null>,
     textLayer: boolean
   ): Promise<TextWithPages> => {
     const form = new FormData();
     form.append('source', 'pdf');
-    form.append('deck', deck);
+    form.append('language', language);
     form.append('file', file, file.name);
     form.append('fileName', file.name);
     form.append('pages', JSON.stringify(pages));

@@ -16,6 +16,15 @@ export function LanguagesTab({ draft, update, dirty }: SettingsTabProps) {
 
   const setEntries = (languages: LanguageEntry[]) => update({ languages });
 
+  // A chosen deck becomes one of the language's decks, so its words count as known.
+  const setDeck = (code: string, key: 'chatDeck' | 'readerDeck', deck: string) =>
+    update((prev) => ({
+      languages: prev.languages.map((e) =>
+        e.code === code ? { ...e, [key]: deck || undefined } : e
+      ),
+      deckLanguages: deck ? { ...prev.deckLanguages, [deck]: code } : prev.deckLanguages,
+    }));
+
   const remove = (entry: LanguageEntry) => {
     const mapped = Object.entries(draft.deckLanguages)
       .filter(([, code]) => code === entry.code)
@@ -36,8 +45,8 @@ export function LanguagesTab({ draft, update, dirty }: SettingsTabProps) {
   return (
     <>
       <p className="text-xs text-muted-foreground">
-        The languages you study. Each has its own locale and spoken-audio choice; decks are mapped
-        to one of them.
+        The languages you study. Each has its own decks (where its cards go), locale and
+        spoken-audio choice.
       </p>
 
       {entries.length === 0 && (
@@ -51,6 +60,8 @@ export function LanguagesTab({ draft, update, dirty }: SettingsTabProps) {
           index={index}
           settings={draft}
           files={files}
+          decks={decks}
+          onDeckChange={(key, deck) => setDeck(entry.code, key, deck)}
           providers={providers}
           dirty={dirty}
           onChange={(next) => setEntries(entries.map((e) => (e.code === entry.code ? next : e)))}

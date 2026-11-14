@@ -11,7 +11,9 @@ vi.mock('./components/Chat', () => ({ Chat: stub('chat screen') }));
 vi.mock('./components/Settings', () => ({ Settings: stub('settings') }));
 vi.mock('./components/OnboardingModal', () => ({ OnboardingModal: stub('onboarding') }));
 vi.mock('./components/HelpPage', () => ({ HelpPage: stub('help') }));
-vi.mock('./components/HeaderDeckSelector', () => ({ HeaderDeckSelector: stub('decks') }));
+vi.mock('./components/HeaderLanguageSelector', () => ({
+  HeaderLanguageSelector: stub('languages'),
+}));
 vi.mock('./components/HistoryPanel', () => ({ HistoryPanel: stub('history') }));
 vi.mock('./components/NoteTypeHealth', () => ({ NoteTypeHealth: () => null }));
 vi.mock('./components/TokenDisplay', () => ({ TokenDisplay: () => null }));

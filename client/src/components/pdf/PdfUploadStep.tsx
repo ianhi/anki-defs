@@ -7,19 +7,10 @@ import { useDeckScript } from '../reader/useDeckScript';
 import { usePdfSource } from '../reader/sourceStore';
 import { embeddedPages } from './embeddedPages';
 
-function filenameSlug(name: string): string {
-  return name
-    .replace(/\.pdf$/i, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40);
-}
-
 /** Picking a PDF is free: the text and the outline come from the device, and the server
  *  keeps the file and its pages as a Text (the same file again finds that Text). */
 export function PdfUploadStep() {
-  const { deck, script } = useDeckScript();
+  const { language, script } = useDeckScript();
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +29,7 @@ export function PdfUploadStep() {
       setProgress('Saving…');
       const text = await textsApi.createPdf(
         file,
-        deck,
+        language,
         embeddedPages(outline, loaded.numPages, script),
         textLayer
       );
@@ -51,7 +42,6 @@ export function PdfUploadStep() {
         numPages: loaded.numPages,
         outline,
         textLayer,
-        sourceTag: `pdf:${filenameSlug(file.name)}`,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load PDF');
@@ -74,7 +64,7 @@ export function PdfUploadStep() {
           if (f) void handleFile(f);
         }}
       />
-      <Button onClick={() => inputRef.current?.click()} disabled={loading || !deck}>
+      <Button onClick={() => inputRef.current?.click()} disabled={loading}>
         {loading ? 'Working…' : 'Choose PDF'}
       </Button>
       <div className="min-h-10">

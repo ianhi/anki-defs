@@ -1,10 +1,13 @@
-"""Per-deck word cache + lemma-index refresh (python-server only).
+"""Per-language word cache + lemma-index refresh.
 
-Offline duplicate detection and the comprehensibility route read from here. The cache
-holds both the original Anki surface forms AND their AI-resolved lemmas, so a lookup by
-either form hits. It is SQLite-backed (``session``) and refreshed from Anki through an
-injected ``fetch_notes`` callable, which keeps this module free of any AnkiConnect
-import (the engine owns the single ``WordCache`` instance).
+A language's words are the union over its top-level decks (every deck mapped to it in
+``deckLanguages``, see ``language_resolver.language_root_decks``); each top-level deck keeps
+its own cache entry, refresh stamp and lemma index. Offline duplicate detection and the
+comprehensibility route read from here. The cache holds both the original Anki surface
+forms AND their AI-resolved lemmas, so a lookup by either form hits. It is SQLite-backed
+(``session``) and refreshed from Anki through an injected ``fetch_notes`` callable, which
+keeps this module free of any AnkiConnect import (the engine owns the single ``WordCache``
+instance).
 
 Cost safety: the lemma-index build is paid AI work. ``refresh`` is free by default;
 only ``refresh_for`` (the comprehensibility route) passes ``index_build=True``. The
@@ -26,7 +29,6 @@ from . import language_resolver, lemma_index
 from .gateway import AICancelled
 from .headwords import (
     KnownWords,
-    deck_skips_ascii,
     get_root_deck,
     headword,
     sentence_forms,
@@ -44,12 +46,13 @@ class WordCache:
     """The word cache for one Anki engine.
 
     ``fetch_notes(root_deck)`` returns the notes-info dicts for the deck and all its
-    descendants (empty list if none). ``fetch_known(root_deck)`` returns the studied
-    vocabulary (notes with a card out of the new queue, ``AnkiBackend.known_words``).
+    descendants (empty list if none). ``fetch_known(deck)`` returns the studied vocabulary of
+    ``deck``'s whole language (notes with a card out of the new queue,
+    ``AnkiBackend.known_words``).
 
-    Two separate sets, on purpose: ``cached_words`` is every note in the deck (duplicate
-    detection: "is this card already made?"); ``studied_words`` is what the learner has
-    actually studied (the Reader's known/new decision).
+    Two separate sets, on purpose: ``cached_words`` is every note of the language's decks
+    (duplicate detection: "is this card already made?"); ``studied_words`` is what the
+    learner has actually studied (the Reader's known/new decision).
     """
 
     def __init__(
@@ -64,7 +67,7 @@ class WordCache:
         self._words_loaded: dict[str, set[str]] | None = None
         self._words_lock = threading.Lock()
 
-        self._studied: dict[str, tuple[int, frozenset[str]]] = {}  # root deck -> (stamp ms, set)
+        self._studied: dict[str, tuple[int, frozenset[str]]] = {}  # language code -> (stamp, set)
         self._studied_lock = threading.Lock()
         self._last_refresh_per_deck: dict[str, int] = {}
         # Root decks whose lemma-index build was already considered this process (see refresh).
@@ -96,7 +99,8 @@ class WordCache:
         index_build: bool = False,
         retry_index: bool = False,
     ) -> None:
-        """Refresh the word cache for ``deck_name`` (or the default deck).
+        """Refresh the word cache of ``deck_name``'s language (or the primary language's
+        Chat deck), one top-level deck at a time.
 
         ``index_build`` allows the (paid) lemma-index build; only the comprehensibility route
         asks for it. The default is a free refresh, which is all the status poll gets.
@@ -106,12 +110,25 @@ class WordCache:
         comprehensibility request — the user wants accurate counts).
         """
         if deck_name is None:
-            settings = get_settings()
-            deck_name = settings.get("defaultDeck", "")
+            deck_name = language_resolver.chat_deck(get_settings())
         if not deck_name:
             return
+        language = language_resolver.get_language_for_deck(deck_name)
+        for root_deck in language_resolver.language_root_decks(deck_name):
+            self._refresh_root(
+                root_deck, language, force, cancel, confirm_index, index_build, retry_index
+            )
 
-        root_deck = get_root_deck(deck_name)
+    def _refresh_root(
+        self,
+        root_deck: str,
+        language: dict[str, Any],
+        force: bool,
+        cancel: threading.Event | None,
+        confirm_index: bool,
+        index_build: bool,
+        retry_index: bool,
+    ) -> None:
         with self._refresh_locks[root_deck]:
             # Re-check the TTL after taking the lock: a sibling thread may
             # have just finished refreshing this deck while we waited.
@@ -135,7 +152,9 @@ class WordCache:
                 force,
                 "first-call" if last == 0 else f"{age_ms}ms",
             )
-            self._do_refresh_locked(root_deck, cancel, confirm_index, index_build, retry_index)
+            self._do_refresh_locked(
+                root_deck, language, cancel, confirm_index, index_build, retry_index
+            )
             if index_build:
                 self._index_attempted.add(root_deck)
             # Stamp only after a successful refresh: a failed one (AnkiConnect
@@ -147,6 +166,7 @@ class WordCache:
     def _do_refresh_locked(
         self,
         root_deck: str,
+        language: dict[str, Any],
         cancel: threading.Event | None = None,
         confirm_index: bool = False,
         index_build: bool = False,
@@ -169,13 +189,14 @@ class WordCache:
             # heuristic below misses a non-standard note model.
             for fname in fields:
                 field_name_counts[fname] = field_name_counts.get(fname, 0) + 1
-            value = headword(note, root_deck)
+            value = headword(note, [root_deck])
             if value:
                 words.add(value.lower())
 
         # Words studied only inside sentences/phrases ("চারখানা বই" teaches বই). Free (no AI).
         # Kept apart from ``words`` so the paid deck-side index below sees headwords only.
-        forms = set(sentence_forms(notes_info, skip_ascii=deck_skips_ascii(root_deck)))
+        skip_ascii = language.get("script", "latin") != "latin"
+        forms = set(sentence_forms(notes_info, skip_ascii=skip_ascii))
 
         replace_deck_cache(root_deck, words | forms)
 
@@ -186,7 +207,6 @@ class WordCache:
         # cached from a previous run (already paid for), but make no new AI calls.
         # Passage words are lemmatized regardless, in the comprehensibility route.
         if index_build and get_settings().get("aiDeckLemmatization"):
-            language = language_resolver.get_language_for_deck(root_deck)
             new_lemmas = lemma_index.lemmatize_new_surfaces(
                 root_deck,
                 words,
@@ -198,7 +218,7 @@ class WordCache:
         else:
             new_lemmas = {}
 
-        code = language_resolver.get_language_for_deck(root_deck)["code"]
+        code = language["code"]
         final_cache = words | forms | lemma_index.lemmas_of(code, words)
         self._words[root_deck] = final_cache
 
@@ -223,38 +243,46 @@ class WordCache:
             )
 
     def cached_words(self, deck_name: str) -> set[str]:
-        """Return the lowercased word-cache set for a deck's root.
-
-        Walks to the root deck (so sub-decks share their parent's cache).
-        Returns an empty set if the deck has no cache yet.
-        """
-        return self._words.get(get_root_deck(deck_name), set())
+        """The lowercased word-cache set of ``deck_name``'s language: the union over its
+        top-level decks. Empty if none has a cache yet."""
+        words: set[str] = set()
+        for root_deck in language_resolver.language_root_decks(deck_name):
+            words |= self._words.get(root_deck, set())
+        return words
 
     def studied_words(self, deck_name: str, force: bool = False) -> frozenset[str]:
-        """Normalized words the learner has studied in ``deck_name``'s root deck. Free (no AI).
+        """Normalized words the learner has studied in ``deck_name``'s language (every deck
+        mapped to it). Free (no AI).
 
         Headwords of notes with a card out of the new queue, sentence forms from those notes
         (definition fields excluded), and the dictionary forms already cached for those
-        headwords. Cached for the TTL, like the whole-deck set.
+        headwords. Cached per language for the TTL, like the whole-deck set.
         """
-        root_deck = get_root_deck(deck_name)
+        language = language_resolver.get_language_for_deck(deck_name)
+        key = str(language.get("code", ""))
         with self._studied_lock:
             now = int(time.time() * 1000)
-            entry = self._studied.get(root_deck)
+            entry = self._studied.get(key)
             if entry is not None and not force and now - entry[0] < _CACHE_TTL_MS:
                 return entry[1]
-            known = self._fetch_known(root_deck)
-            words = studied_set(known, language_resolver.get_language_for_deck(root_deck))
-            self._studied[root_deck] = (now, words)
+            known = self._fetch_known(deck_name)
+            words = studied_set(known, language)
+            self._studied[key] = (now, words)
             return words
 
     def is_index_degraded(self, deck_name: str) -> bool:
-        """Whether the last lemma-indexing pass for ``deck_name`` was incomplete."""
-        return lemma_index.is_degraded(get_root_deck(deck_name))
+        """Whether the last lemma-indexing pass for any deck of the language was incomplete."""
+        return any(
+            lemma_index.is_degraded(root)
+            for root in language_resolver.language_root_decks(deck_name)
+        )
 
     def pending_index_calls(self, deck_name: str) -> int:
-        """AI calls a skipped (unconfirmed) lemma-index build for the deck would make."""
-        return lemma_index.pending_calls(get_root_deck(deck_name))
+        """AI calls the skipped (unconfirmed) lemma-index builds of the language would make."""
+        return sum(
+            lemma_index.pending_calls(root)
+            for root in language_resolver.language_root_decks(deck_name)
+        )
 
     def refresh_for(
         self,
@@ -269,8 +297,8 @@ class WordCache:
         ``retry_index`` (a user's explicit Retry) skips only the failure backoff of a small
         build; the size gate still needs ``confirm_index``.
 
-        The connection-time refresh only covers the *default* deck, and for free.
-        The comprehensibility route calls this to get a fresh count for any deck.
+        The connection-time refresh only covers the primary language's Chat deck, and for
+        free. The comprehensibility route calls this to get a fresh count for any language.
         """
         try:
             self.refresh(

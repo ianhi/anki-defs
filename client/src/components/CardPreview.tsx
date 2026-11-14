@@ -9,6 +9,7 @@ import { RetryWithContext } from './card-preview/RetryWithContext';
 import { useAddCard } from './card-preview/useAddCard';
 import { useCardEdits } from './card-preview/useCardEdits';
 import { useSessionStatus } from './card-preview/useSessionStatus';
+import { useCardDestination } from '@/hooks/useCardDestination';
 
 interface CardPreviewProps {
   preview: CardPreviewType;
@@ -32,10 +33,8 @@ export function CardPreview({
   const edits = useCardEdits(preview);
   const [showExisting, setShowExisting] = useState(true);
 
-  const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
-  const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
-  const cardLanguage = resolveActiveLanguage(defaultDeck);
+  const { language: cardLanguage } = useCardDestination();
 
   const { currentWord, currentDefinition, currentSentence, currentTranslation } = edits;
 
