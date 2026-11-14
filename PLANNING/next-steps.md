@@ -38,7 +38,7 @@ Open, in order:
    (Ian: maybe two cards, swipe between them on a phone). **Built 2026-10-26**: server
    shortening, the Original/Shortened boxes and "Shorten again"; needs Ian's phone try-out. See
    [card-sentence-trim.md](card-sentence-trim.md).
-0a. **Prompt caching** (2026-10-26): nothing ever cached before. Gemini 3.8 Flash caches only
+   0a. **Prompt caching** (2026-10-26): nothing ever cached before. Gemini 3.8 Flash caches only
    above 4,096 prompt tokens, and through OpenRouter only with an explicit `cache_control`
    breakpoint (now on every system prompt; `cachedInputTokens` is recorded per call and shown
    in the header popover). Measured on a 5.5k-token lookup prompt over 10 minutes: a cache
@@ -48,7 +48,7 @@ Open, in order:
    Bangla examples, the confusable spellings the "did you mean" chips need, shortening
    examples): ~40% cheaper per lookup, cold or warm. Ian judges the quality on real sentences
    (Ian, 2026-10-26: keep Gemini 3.8 Flash for quality, make it cheaper).
-0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
+   0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
    reading or "Mark as read", not just scrolling), time read, over time. See
    [reading-stats.md](reading-stats.md).
 1. **Bulk flow steps as routes**: the photo/PDF flows' inner steps (extract → review) still

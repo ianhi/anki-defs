@@ -11,7 +11,7 @@ Track reading activity so the app can report statistics over time, e.g. per day/
   through a whole page. Two options Ian mentioned:
   - detect active reading (time on a passage with plausible scroll pace, taps, visibility), or
   - count a passage when the user marks it as read ("Mark as read" button).
-  The explicit button is simpler and honest; active detection could add time-on-text.
+    The explicit button is simpler and honest; active detection could add time-on-text.
 - **Time spent reading** (active time only: tab visible, recent interaction).
 - Possibly cards added from the Reader, stories read, new words met.
 

@@ -30,12 +30,12 @@ A missing note is `404 {"error":"Note not found"}` on both backends.
 
 ### Health Check
 
-| Method | Endpoint              | Description                                                     |
-| ------ | --------------------- | --------------------------------------------------------------- |
-| GET    | `/api/health`         | Returns `{ status: 'ok' }`                                      |
-| GET    | `/api/platform`       | Returns `{ platform: '...'}`                                    |
+| Method | Endpoint              | Description                                                                                                                                                                                                                                  |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`         | Returns `{ status: 'ok' }`                                                                                                                                                                                                                   |
+| GET    | `/api/platform`       | Returns `{ platform: '...'}`                                                                                                                                                                                                                 |
 | GET    | `/api/models/prices`  | `ModelPricesResponse`: `{ prices: {id: {input, output}}, updatedAt }`, USD per million tokens for the registry and the chosen models. OpenRouter's current list price (the server refetches it when an hour old; free), else the registry's. |
-| GET    | `/api/anki/languages` | Returns `{ languages: [...] }` — available language definitions |
+| GET    | `/api/anki/languages` | Returns `{ languages: [...] }` — available language definitions                                                                                                                                                                              |
 
 ### Anki Routes (`/api/anki`)
 
