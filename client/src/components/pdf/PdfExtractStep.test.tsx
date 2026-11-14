@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react';
 import type { ScoutedSection } from 'shared';
 
 const estimateExtract = vi.fn();
@@ -26,14 +26,14 @@ const section = {
   suggestedTags: [],
 } as unknown as ScoutedSection;
 
-const renderStep = (onBack = () => {}) =>
+const renderStep = () =>
   render(
     <PdfExtractStep
       outline={{} as never}
       scouted={[section]}
       selectedIds={new Set(['s1'])}
       sourceTag=""
-      onBack={onBack}
+      onBack={() => {}}
       onRestart={() => {}}
     />
   );
@@ -45,23 +45,15 @@ afterEach(() => {
   extract.mockReset();
 });
 
-describe('PdfExtractStep estimate-and-confirm', () => {
-  it('sends the confirmed estimate with the extract request after the user agrees', async () => {
-    estimateExtract.mockResolvedValue({ plannedCalls: 9 });
+describe('PdfExtractStep', () => {
+  it('estimates on open but extracts only after Start, with the confirmed count', async () => {
+    estimateExtract.mockResolvedValue({ plannedCalls: 3 });
     extract.mockImplementation(async function* () {});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderStep();
-    await waitFor(() => expect(extract).toHaveBeenCalledTimes(1));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(extract.mock.calls[0]![0]).toMatchObject({ confirmedCalls: 9 });
-  });
-
-  it('makes no extract request when the user declines', async () => {
-    estimateExtract.mockResolvedValue({ plannedCalls: 9 });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const onBack = vi.fn();
-    renderStep(onBack);
-    await waitFor(() => expect(onBack).toHaveBeenCalled());
+    const start = await screen.findByText(/Start extract \(3 AI calls\)/);
     expect(extract).not.toHaveBeenCalled();
+    fireEvent.click(start);
+    await waitFor(() => expect(extract).toHaveBeenCalledTimes(1));
+    expect(extract.mock.calls[0]![0]).toMatchObject({ confirmedCalls: 3 });
   });
 });

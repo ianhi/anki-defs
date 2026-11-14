@@ -76,10 +76,10 @@ estimate for more than one page.
 
 ## Phases
 
-1. **PDF steps start paid work only from a tap** (prerequisite). `PdfScoutStep` starts its scout
-   from a mount effect, and `PdfExtractStep` starts the estimate and then the extract from a mount
-   effect. Give each a Start button with its cost (scout: its call count; extract: the estimate, then a
-   confirm), so re-opening a step never spends. Keep the abort-on-unmount cleanups.
+1. ~~PDF steps start paid work only from a tap~~ **Done (2026-11-14).** `PdfScoutStep` shows the
+   section count and "Start scout (1 AI call)"; `PdfExtractStep` counts the calls on open (free,
+   `estimateOnly`) and shows "Start extract (N AI calls)", confirming above 5. A ref guard stops a
+   double tap; leaving still aborts.
 2. **Sources in the Reader.** Two-segment header; Reader home with four tiles; the shared photo
    screen with its three buttons; the PDF screen with chapter picker and Read / Make cards; delete
    `BulkHome`, the `/bulk*` routes and the Bulk name everywhere.
@@ -142,7 +142,6 @@ watermark stamp over a few lines. Consequences:
 
 **Traps**
 
-- **PDF steps start paid calls on open** (phase 1 above). Fix before anything else moves.
 - **A whole chapter is too long to read in one go.** The Reader runs comprehensibility on the
   passage (`reader/useComprehensibility.ts`, braked auto-run) and the server refuses a text with
   more than `CONFIRM_ABOVE_CALLS` (5) lemmatize chunks of 150 new words

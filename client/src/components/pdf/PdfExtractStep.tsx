@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CardPreview as CardPreviewType, PdfExtractRequest, ScoutedSection } from 'shared';
 import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import { Button } from '../ui/Button';
@@ -59,97 +59,116 @@ export function PdfExtractStep({
   const [done, setDone] = useState(false);
   const [previews, setPreviews] = useState<CardPreviewType[]>([]);
 
+  const [planned, setPlanned] = useState<number | null>(null);
+  const [started, setStarted] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  // Set synchronously on the first tap, so a double tap cannot start a second extract.
+  const startedRef = useRef(false);
+  const inputRef = useRef({ outline, scouted, selectedIds, sourceTag, defaultDeck });
+  inputRef.current = { outline, scouted, selectedIds, sourceTag, defaultDeck };
+
+  // Estimating is free: the server counts the AI calls without making any. It runs on open to
+  // show the cost; the extract itself runs only from the Start button.
   useEffect(() => {
     const controller = new AbortController();
+    const { outline, scouted, selectedIds, defaultDeck } = inputRef.current;
+    const byId = new Map(scouted.map((s) => [s.id, s]));
+    (async () => {
+      try {
+        let total = 0;
+        for (const section of scouted.filter((s) => selectedIds.has(s.id))) {
+          const req = buildRequest(section, byId, outline, [], defaultDeck);
+          total += (await pdfApi.estimateExtract(req, controller.signal)).plannedCalls;
+        }
+        if (!controller.signal.aborted) setPlanned(total);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setErrors([e instanceof Error ? e.message : 'Could not estimate the AI calls needed']);
+        setDone(true);
+      }
+    })();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  // The paid extract. Each real request carries the agreed total as `confirmedCalls`.
+  const startExtract = async () => {
+    if (startedRef.current || planned === null) return;
+    startedRef.current = true;
+    if (
+      planned > CONFIRM_ABOVE_CALLS &&
+      !window.confirm(`Extracting these sections will make about ${planned} AI calls. Continue?`)
+    ) {
+      startedRef.current = false;
+      return;
+    }
+    setStarted(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { outline, scouted, selectedIds, sourceTag, defaultDeck } = inputRef.current;
     const selected = scouted.filter((s) => selectedIds.has(s.id));
     const byId = new Map(scouted.map((s) => [s.id, s]));
     const collected: CardPreviewType[] = [];
     let tripped = false;
 
-    (async () => {
-      // Estimate-and-confirm: the server counts the AI calls without making any, and
-      // refuses each real request unless it carries the agreed total as `confirmedCalls`.
-      let planned = 0;
+    for (let i = 0; i < selected.length; i++) {
+      if (controller.signal.aborted) return;
+      const section = selected[i]!;
+      setStatus(`Extracting section ${i + 1}/${selected.length}: ${section.heading}`);
+      const tags = [sourceTag, ...section.suggestedTags].filter(Boolean);
+      const req = {
+        ...buildRequest(section, byId, outline, tags, defaultDeck),
+        confirmedCalls: planned,
+      };
       try {
-        const requests = selected.map((section) =>
-          buildRequest(section, byId, outline, [], defaultDeck)
-        );
-        for (const req of requests) {
-          planned += (await pdfApi.estimateExtract(req, controller.signal)).plannedCalls;
+        for await (const event of pdfApi.extract(req, controller.signal)) {
+          switch (event.type) {
+            case 'card_preview':
+              collected.push(event.data);
+              setPreviews([...collected]);
+              break;
+            case 'error':
+              setErrors((prev) => [...prev, `${section.heading}: ${event.data}`]);
+              break;
+            case 'circuit_open':
+              // Breaker tripped: stop fanning out to the remaining sections.
+              tripped = true;
+              setErrors((prev) => [...prev, `${section.heading}: ${event.data.message}`]);
+              break;
+            case 'skipped': // informational
+            case 'usage':
+            case 'done':
+              break;
+            default:
+              assertNever(event);
+          }
         }
-        if (
-          planned > CONFIRM_ABOVE_CALLS &&
-          !controller.signal.aborted &&
-          !window.confirm(
-            `Extracting these sections will make about ${planned} AI calls. Continue?`
-          )
-        ) {
-          onBack();
-          return;
-        }
+        if (tripped) break;
       } catch (e) {
         if (controller.signal.aborted) return;
-        setErrors([e instanceof Error ? e.message : 'Could not estimate the AI calls needed']);
-        setDone(true);
-        return;
+        setErrors((prev) => [
+          ...prev,
+          `${section.heading}: ${e instanceof Error ? e.message : 'Extract failed'}`,
+        ]);
       }
-
-      for (let i = 0; i < selected.length; i++) {
-        if (controller.signal.aborted) return;
-        const section = selected[i]!;
-        setStatus(`Extracting section ${i + 1}/${selected.length}: ${section.heading}`);
-        const tags = [sourceTag, ...section.suggestedTags].filter(Boolean);
-        const req = {
-          ...buildRequest(section, byId, outline, tags, defaultDeck),
-          confirmedCalls: planned,
-        };
-        try {
-          for await (const event of pdfApi.extract(req, controller.signal)) {
-            switch (event.type) {
-              case 'card_preview':
-                collected.push(event.data);
-                setPreviews([...collected]);
-                break;
-              case 'error':
-                setErrors((prev) => [...prev, `${section.heading}: ${event.data}`]);
-                break;
-              case 'circuit_open':
-                // Breaker tripped: stop fanning out to the remaining sections.
-                tripped = true;
-                setErrors((prev) => [...prev, `${section.heading}: ${event.data.message}`]);
-                break;
-              case 'skipped': // informational
-              case 'usage':
-              case 'done':
-                break;
-              default:
-                assertNever(event);
-            }
-          }
-          if (tripped) break;
-        } catch (e) {
-          if (controller.signal.aborted) return;
-          setErrors((prev) => [
-            ...prev,
-            `${section.heading}: ${e instanceof Error ? e.message : 'Extract failed'}`,
-          ]);
-        }
-      }
-      setStatus('');
-      setDone(true);
-    })();
-
-    return () => {
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    }
+    setStatus('');
+    setDone(true);
+  };
 
   const selected = scouted.filter((s) => selectedIds.has(s.id));
 
   return (
     <div className="p-4 space-y-3 max-w-2xl mx-auto">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-h-8">
+        {!started && !done && (
+          <Button onClick={startExtract} disabled={planned === null}>
+            {planned === null
+              ? 'Counting AI calls…'
+              : `Start extract (${planned} AI call${planned === 1 ? '' : 's'})`}
+          </Button>
+        )}
         {!done && status && (
           <>
             <div className="h-4 w-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />

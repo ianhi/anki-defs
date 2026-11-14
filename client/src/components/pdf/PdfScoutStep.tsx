@@ -23,23 +23,27 @@ const TYPE_STYLE: Record<PdfContentType, { color: string; label: string }> = {
 
 export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, onScouted }: Props) {
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const [loading, setLoading] = useState(true);
+  const [started, setStarted] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sections, setSections] = useState<ScoutedSection[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  const scoutKey = `${defaultDeck}\u0000${sectionsToScout.map((s) => s.id).join(',')}`;
   const inputRef = useRef({ sections: sectionsToScout, deck: defaultDeck });
   inputRef.current = { sections: sectionsToScout, deck: defaultDeck };
   const abortRef = useRef<AbortController | null>(null);
-  const firedKeyRef = useRef<string | null>(null);
+  // True while a scout request runs, set synchronously so a double tap sends one request.
+  const busyRef = useRef(false);
 
-  // One paid scout call. Only the effect (once per key) and the Retry button call this.
-  const runScout = useCallback((key: string) => {
+  // One paid scout call (one request; the server heals bad JSON with at most one more). Only
+  // the Start and Retry buttons call this.
+  const runScout = useCallback(() => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    firedKeyRef.current = key;
+    setStarted(true);
     setLoading(true);
     setError(null);
     pdfApi
@@ -54,18 +58,11 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
         if (controller.signal.aborted) return; // aborted: silent
         setError(e instanceof Error ? e.message : 'Scout failed');
         setLoading(false);
+      })
+      .finally(() => {
+        busyRef.current = false;
       });
   }, []);
-
-  // Brake: firedKeyRef records the key once a request has started and is never cleared on
-  // error, so only the Retry button can re-run it. The start is deferred by a timer so
-  // StrictMode's synchronous mount -> unmount -> mount sends one request; a real unmount
-  // aborts the in-flight one.
-  useEffect(() => {
-    if (firedKeyRef.current === scoutKey) return;
-    const timer = setTimeout(() => runScout(scoutKey), 0);
-    return () => clearTimeout(timer);
-  }, [scoutKey, runScout]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -89,6 +86,16 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
     setPicked(next);
   };
 
+  if (!started)
+    return (
+      <div className="p-6 flex flex-col items-center gap-3 min-h-48">
+        <p className="text-sm text-muted-foreground">
+          {sectionsToScout.length} section{sectionsToScout.length === 1 ? '' : 's'} to scout. The
+          scout sorts them into vocab, passages and prose.
+        </p>
+        <Button onClick={runScout}>Start scout (1 AI call)</Button>
+      </div>
+    );
   if (loading)
     return (
       <div className="p-6 flex flex-col items-center gap-3">
@@ -108,7 +115,7 @@ export function PdfScoutStep({ sectionsToScout, sourceTag, onSourceTagChange, on
     return (
       <div className="p-6 max-w-lg mx-auto">
         <p className="text-sm text-destructive">{error}</p>
-        <Button className="mt-3" variant="outline" onClick={() => runScout(scoutKey)}>
+        <Button className="mt-3" variant="outline" onClick={runScout}>
           Retry
         </Button>
       </div>
