@@ -95,8 +95,22 @@ estimate for more than one page.
    both for reading and for "Make cards" (scout/extract take text, so no server change).
 5. **Docs**: help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
 
-Phase 1 is its own agent (small, safety). Phases 2-3 next; phase 4 after Ian has tried reading a
-real PDF.
+Phase 1 is its own agent (small, safety). Then phases 2-4 together: Ian's first real PDF
+needs phase 4 (see "Ian's test PDF").
+
+**Ian's test PDF (2026-11-14):** Satyajit Ray, "Shibu ar Rakkhosher Katha"
+(`https://jyotirjagat.wordpress.com/wp-content/uploads/2016/10/satyajit-ray-shibu-ar-rakkhosh-er-katha.pdf`).
+12 pages, "Microsoft: Print To PDF" of grayscale scans (~180 dpi, one image per page), **no text
+layer at all** (`pdftotext` returns nothing), and no outline. Clean print, some pages carry a
+watermark stamp over a few lines. Consequences:
+
+- The chapter picker has nothing to work with: a PDF without text offers **pages** (all, or a
+  range), not chapters.
+- Reading it means the page-image path: 12 vision calls for the whole story, estimated at about
+  $0.01 a page (≈$0.10-0.15 total, Gemini 3.8 Flash list price; unmeasured).
+- **Transcribed pages must be kept** (per PDF, keyed by a hash of the file, per page), so opening
+  the same PDF again never pays twice. Store them with the story library (server session DB), not
+  only in browser storage.
 
 ## Handoff notes (for the implementing agent)
 
