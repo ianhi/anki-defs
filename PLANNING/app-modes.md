@@ -31,6 +31,60 @@ After a source is picked, two actions:
 Not every source offers both. Paste text and a story are read only (no bulk flow takes plain text
 today; "make cards from pasted text" is a later idea, not in this plan).
 
+## One data type: Text (Ian, 2026-11-14)
+
+Ian: "pictures, pdfs, pasted text, AI writing are all sources for the same basic datatype ... with
+optional fields for different sources." So the Reader has **one** saved thing, a **Text**, and
+**one** library. No per-source tables, routes, stores or library sections.
+
+```ts
+interface Text {
+  id: string;
+  deck: string; // top-level deck (language, known words)
+  title: string;
+  source: 'paste' | 'photo' | 'pdf' | 'story';
+  pageCount: number;
+  position: number; // last page shown (0-based), so reopening resumes there
+  createdAt: number;
+  updatedAt: number;
+  // optional, per source
+  titleTranslation?: string; // story
+  story?: { lengthWords; targetKnownPct; level; topic?; targetWords?; newWords };
+  pdf?: { fileName: string; fileHash: string; textLayer: boolean }; // file kept on the server
+}
+interface TextPage {
+  index: number;
+  content: string | null;
+} // null = not read yet (a scan)
+```
+
+- **Pages are the one unit for every source.** Paste, photo and story are one page; a PDF has one
+  page per PDF page. A page is what the Reader shows, with Previous/Next when there is more than
+  one. This also settles the length trap: a page is always small enough for comprehensibility
+  and translation. Chapter-by-section reading goes away; for a text PDF the chapter list just
+  jumps to the chapter's first page.
+- **Content per source.** Paste: typed text. Photo: one transcribe call. Story: generated (its
+  paragraphs stay as `\n\n`-separated text so per-paragraph audio is unchanged). PDF with text:
+  the embedded page text, filled when the PDF is first opened (free). Scanned PDF: `null` until
+  read from the page image (1 call per page, on a tap, or "Read all (N AI calls)" as one bulk job).
+- **Saved when it exists.** A story is saved when generated (as today); a pasted or photographed
+  text when you tap Read; a PDF when you open it (with its file, so a scan can be reopened and its
+  unread pages rendered later without picking the file again).
+- **One library** on the Reader home: every Text, newest-updated first, row = title + a few words
+  ("Story · A2", "PDF · 3/12 pages", "Photo"). Tap reopens at `position`; delete removes the Text,
+  its pages and any file.
+- **Server:** tables `texts` (common columns + a `meta` JSON column for the optional fields) and
+  `text_pages (textId, idx, content)`; PDF files under the backend's data dir (`<dir>/files/<sha256>.pdf`).
+  One route family `/api/reader/texts` (list, get with pages, create, patch title/position,
+  delete, file download, page transcribe, transcribe-all). `POST /api/reader/story` creates a
+  Text. The `stories` and `pdf_pages` tables, `/api/reader/stories*`, `/api/reader/pdf-pages`
+  and the `pdfHash`/`page` fields on `/api/reader/transcribe` are migrated and deleted (no shims).
+  Migration runs once at startup, after a backup of `session.db`: each story becomes a story
+  Text; saved `pdf_pages` become a PDF Text per hash, titled "PDF" with no file (opening the same
+  file again finds it by hash and attaches the file).
+- **Client:** `readerStore` holds the open Text id and page, not a free-floating passage. One API
+  module, `lib/api/texts.ts`; `StoryLibrary` becomes the library of Texts.
+
 ## Proposal
 
 1. **Header: `Chat | Reader`.** The segmented `ModeSwitch` keeps its look with two segments.
