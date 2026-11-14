@@ -78,7 +78,7 @@ export function TextLibrary() {
         <Library className="h-4 w-4 text-muted-foreground" />
         Library
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div data-keep-header className="min-h-0 flex-1 overflow-y-auto">
         {message && <p className="px-1 py-2 text-xs text-muted-foreground sm:px-0">{message}</p>}
         <ul className="divide-y divide-border">
           {(data ?? []).map((s) => (

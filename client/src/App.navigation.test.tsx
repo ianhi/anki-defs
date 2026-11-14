@@ -46,7 +46,9 @@ vi.mock('./hooks/useTokenUsage', () => ({
 vi.mock('./hooks/useAnki', () => ({
   useAnkiSync: () => ({ mutate: () => {}, isPending: false }),
   useAnkiStatus: () => ({ data: false }),
+  useAuthDenied: () => false,
 }));
+vi.mock('./hooks/useCircuitStatus', () => ({ useCircuitStatus: () => ({ data: undefined }) }));
 
 import App from './App';
 import { useRouter } from './lib/router';

@@ -241,7 +241,7 @@ function HealthDetail({ issues, onClose }: { issues: NoteTypeIssue[]; onClose: (
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
+    <div data-keep-header className="fixed inset-0 z-50 bg-background overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background flex items-center gap-3 px-4 py-3 border-b border-border">
         <Button variant="ghost" size="icon" onClick={onClose}>

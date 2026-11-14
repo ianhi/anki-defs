@@ -226,19 +226,18 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-border flex-shrink-0">
-        <h2 className="font-medium text-sm">
-          {mode === 'cloze' ? 'Cards from exercises' : 'Cards from a word list'}
-        </h2>
-
-        <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">
-          Start over
-        </Button>
-      </div>
-
       {/* Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto max-sm:pt-[var(--header-h,0px)]">
+        {/* Header */}
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-border flex-shrink-0">
+          <h2 className="font-medium text-sm">
+            {mode === 'cloze' ? 'Cards from exercises' : 'Cards from a word list'}
+          </h2>
+
+          <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">
+            Start over
+          </Button>
+        </div>
         {error && (
           <div className="mx-4 mt-3 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
             {error}

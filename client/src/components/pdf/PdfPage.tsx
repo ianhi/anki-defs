@@ -35,7 +35,7 @@ export function PdfPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto max-sm:pt-[var(--header-h,0px)]">
         {step === 'scout' && (
           <PdfScoutStep
             sectionsToScout={sectionsForScout}

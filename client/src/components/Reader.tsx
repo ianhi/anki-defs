@@ -145,7 +145,7 @@ export function Reader() {
   // The home fills the screen: tiles on top, the library takes the rest and scrolls itself.
   if (!onReadScreen && (view === 'home' || view === 'read')) {
     return (
-      <div className="flex-1 flex flex-col overflow-hidden px-2 pt-3 sm:p-6">
+      <div className="flex-1 flex flex-col overflow-hidden px-2 pt-3 max-sm:pt-[calc(var(--header-h,0px)+0.75rem)] sm:p-6">
         <ReaderHome />
       </div>
     );
@@ -154,7 +154,7 @@ export function Reader() {
   if (!onReadScreen) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-4 max-sm:pt-[calc(var(--header-h,0px)+1rem)] sm:p-6">
           {view === 'paste' && (
             <PassageEditor
               comprehension={comprehension}
@@ -176,7 +176,7 @@ export function Reader() {
 
   if (!text) {
     return (
-      <div className="flex-1 p-4 sm:p-6">
+      <div className="flex-1 p-4 max-sm:pt-[calc(var(--header-h,0px)+1rem)] sm:p-6">
         <p
           className={cn(
             'min-h-5 text-center text-sm',
@@ -198,7 +198,7 @@ export function Reader() {
     <div className="flex-1 flex flex-col overflow-hidden relative">
       <div
         className={cn(
-          'flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6',
+          'flex-1 overflow-y-auto px-3 py-4 max-sm:pt-[calc(var(--header-h,0px)+1rem)] sm:px-6 sm:py-6',
           'md:pb-6 md:pr-[360px]',
           isPanelExpanded
             ? 'pb-[52vh]'
