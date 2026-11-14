@@ -60,23 +60,25 @@ today; "make cards from pasted text" is a later idea, not in this plan).
 
 ## Cost
 
-No new paid paths. Every paid call stays behind its existing button and estimate (reader
+No new paid routes. Every paid call stays behind its existing button and estimate (reader
 transcribe, photo extract, cloze transcribe, PDF scout and extract, story). Reading a text PDF is
 free to open; the Reader's existing paid runs (comprehensibility, translation when on) then apply
-to the section shown, exactly as for pasted text.
+to the section shown, exactly as for pasted text. The page-image fallback (phase 4) is the one
+new paid use of an existing route: `reader-transcribe`, 1 vision call per page, on a tap, with an
+estimate for more than one page.
 
 ## Questions for Ian
 
-1. **Are your PDFs real text or scans?** (Try selecting a word in a PDF viewer.) Real text works
-   with this plan as written. Scans need a page → image → `reader-transcribe` step, 1 vision call
-   per page with an estimate first; that is extra work and is left out unless you need it.
+1. ~~Real text or scans?~~ **Answered: a mix.** Some PDFs have real text; some are scans whose
+   embedded text layer exists but is often unreliable for Bangla (bad OCR, or legacy fonts mapped
+   to the wrong characters). Hence the page-image fallback, phase 4.
 2. Settled: Bulk goes; two modes, `Chat | Reader`; a source first, then Read or Make cards.
 
 ## Phases
 
 1. **PDF steps start paid work only from a tap** (prerequisite). `PdfScoutStep` starts its scout
    from a mount effect, and `PdfExtractStep` starts the estimate and then the extract from a mount
-   effect. Give each a Start button with its cost (scout: 1 call; extract: the estimate, then a
+   effect. Give each a Start button with its cost (scout: its call count; extract: the estimate, then a
    confirm), so re-opening a step never spends. Keep the abort-on-unmount cleanups.
 2. **Sources in the Reader.** Two-segment header; Reader home with four tiles; the shared photo
    screen with its three buttons; the PDF screen with chapter picker and Read / Make cards; delete
@@ -84,9 +86,17 @@ to the section shown, exactly as for pasted text.
 3. **Read a PDF chapter.** Section-at-a-time reading with next/previous; the reader passage
    remembers which PDF section it came from only in memory (a reload opens the Reader home's PDF
    tile, like Bulk work today).
-4. **Docs**: help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
+4. **Page-image fallback for PDFs.** A PDF page opens with its embedded text (free). "Read from
+   the page image" renders the page with pdfjs and sends it through the existing
+   `reader-transcribe` route: 1 vision call per page, on a tap; more than one page shows the
+   estimate and asks first (and declares a work plan). A free check flags text that looks wrong
+   (e.g. a Bangla deck's page with few Bangla letters, or mostly Latin letters in a Bangla
+   font) and points at the button; it never starts the call itself. The transcribed text is used
+   both for reading and for "Make cards" (scout/extract take text, so no server change).
+5. **Docs**: help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
 
-Phases 1-2 can be one agent; 3 can follow in the same branch if small.
+Phase 1 is its own agent (small, safety). Phases 2-3 next; phase 4 after Ian has tried reading a
+real PDF.
 
 ## Handoff notes (for the implementing agent)
 
