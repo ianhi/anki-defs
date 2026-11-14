@@ -16,12 +16,9 @@ import { usePdfSource } from '../reader/sourceStore';
 export function PdfPageStep({
   deck,
   expectedScript,
-  cardsReason,
 }: {
   deck: string;
   expectedScript: string | undefined;
-  /** Why "Make cards" is unavailable, shown next to the disabled button. */
-  cardsReason: string;
 }) {
   const pdf = usePdfSource((s) => s.pdf);
   const page = usePdfSource((s) => s.page);
@@ -57,7 +54,7 @@ export function PdfPageStep({
       const blob = await renderPageToBlob(pdf.doc, target);
       const { text } = await readerApi.transcribe(blob, deck, { hash: pdf.hash, page: target });
       if (!text.trim()) {
-        if (alive.current) setError(`No text found on page ${target}.`);
+        if (alive.current) setError('No text found');
         return;
       }
       usePdfSource.getState().addPageText(target, text);
@@ -71,11 +68,8 @@ export function PdfPageStep({
   };
 
   const status = busy
-    ? `Reading page ${page}, this takes a few seconds…`
-    : (error ??
-      (src.kind === 'suspect'
-        ? 'The text in this PDF looks wrong on this page (not the deck’s script).'
-        : ''));
+    ? `Reading page ${page}…`
+    : (error ?? (src.kind === 'suspect' ? 'Text looks garbled' : ''));
 
   return (
     <div className="max-w-3xl mx-auto space-y-3">
@@ -104,17 +98,11 @@ export function PdfPageStep({
       </div>
 
       <div className="h-56 overflow-y-auto rounded-md border border-border bg-card p-3 text-sm whitespace-pre-wrap">
-        {src.text ? (
-          src.text
-        ) : (
-          <span className="text-muted-foreground">
-            This page has not been read yet. Reading it makes 1 AI call, once, when you tap.
-          </span>
-        )}
+        {src.text ? src.text : <span className="text-muted-foreground">Not read yet</span>}
       </div>
 
       <p
-        className={cn('min-h-10 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
+        className={cn('min-h-5 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
         role={error ? 'alert' : undefined}
       >
         {status}
@@ -133,13 +121,6 @@ export function PdfPageStep({
               : `Read page ${page} (1 AI call)`}
           </Button>
         )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" disabled>
-          Make cards
-        </Button>
-        <span className="text-xs text-muted-foreground">{cardsReason}</span>
       </div>
     </div>
   );

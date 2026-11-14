@@ -114,7 +114,7 @@ export function PhotoSource() {
         className={cn('min-h-10 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
         role={error ? 'alert' : undefined}
       >
-        {error ?? (isBusy ? 'Reading the page, this takes a few seconds…' : '')}
+        {error ?? (isBusy ? 'Reading the page…' : '')}
       </p>
     </div>
   );

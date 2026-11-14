@@ -60,6 +60,10 @@ breaking one.
 
 - One name per thing across the header, the homes, the help page and the docs: Chat, Reader,
   Photo, PDF, "Write me a story".
+- **Labels, not sentences** (Ian, 2026-11-14: "i hate sentences in the UI"). Status lines,
+  placeholders and hints are a few words: "Not read yet", "Reading page 3…", "No text found".
+  No explanations of how the app works, no "this takes a few seconds". The cost goes on the
+  button ("1 AI call"), not in a sentence.
 - Buttons say what they do ("Read this page", "Write me a story"), not "Submit" or "OK".
 
 ## Known violations to fix

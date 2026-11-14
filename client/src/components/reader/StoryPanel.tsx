@@ -209,7 +209,7 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         className={cn('min-h-10 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
         role={error ? 'alert' : undefined}
       >
-        {error ?? (isGenerating ? 'Writing your story, this takes a few seconds…' : '')}
+        {error ?? (isGenerating ? 'Writing the story…' : '')}
       </p>
     </section>
   );

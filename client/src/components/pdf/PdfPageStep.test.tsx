@@ -34,7 +34,7 @@ describe('PdfPageStep', () => {
         { name: 'a.pdf', hash: 'h', numPages: 3, textLayer: false } as unknown as PdfSource,
         'pages'
       );
-    render(<PdfPageStep deck="D" expectedScript="bengali" cardsReason="no text" />);
+    render(<PdfPageStep deck="D" expectedScript="bengali" />);
 
     fireEvent.click(screen.getByText('Next'));
     await new Promise((r) => setTimeout(r, 10));

@@ -7,8 +7,6 @@ import { PdfUploadStep } from './PdfUploadStep';
 import { PdfChapterStep } from './PdfChapterStep';
 import { PdfPageStep } from './PdfPageStep';
 
-const NO_TEXT_REASON = 'This PDF has no text; cards from scanned PDFs come later.';
-
 /** `/reader/pdf`: pick a PDF, then read its chapters (text) or its pages (a scan). */
 export function PdfSource() {
   const pdf = usePdfSource((s) => s.pdf);
@@ -40,11 +38,7 @@ export function PdfSource() {
           onPages={() => usePdfSource.getState().setMode('pages')}
         />
       ) : (
-        <PdfPageStep
-          deck={deck}
-          expectedScript={script}
-          cardsReason={pdf.textLayer ? 'No chapters were found in this PDF.' : NO_TEXT_REASON}
-        />
+        <PdfPageStep deck={deck} expectedScript={script} />
       )}
     </div>
   );
