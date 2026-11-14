@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Chat } from './components/Chat';
 import { Settings, type SettingsTab } from './components/Settings';
 import { MissingKeyBanner } from './components/MissingKeyBanner';
@@ -17,11 +17,9 @@ import { UnauthorizedBanner } from './components/UnauthorizedBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SettingsIcon, X, RefreshCw, History, AlertTriangle, HelpCircle } from 'lucide-react';
 import { Button } from './components/ui/Button';
-import { cn } from './lib/utils';
 import { useSessionCards, initSessionCards } from './hooks/useSessionCards';
 import { useSettingsStore } from './hooks/useSettings';
 import { useTokenUsage } from './hooks/useTokenUsage';
-import { useAutoHideHeader } from './hooks/useAutoHideHeader';
 import { useModelPrices } from './hooks/useModelPrices';
 import { useAnkiSync, useAnkiStatus } from './hooks/useAnki';
 // Dev-only demo page. `PromptPreview` can fire dozens of parallel paid streams, so
@@ -102,26 +100,17 @@ function MainApp() {
     }
   }, [settingsLoaded, openRouterApiKey, onboardingComplete]);
 
-  const mainRef = useRef<HTMLDivElement>(null);
-  const headerHidden = useAutoHideHeader(mainRef, path);
-
   return (
     <div className="fixed inset-0 flex overflow-hidden h-dvh">
       {/* Main Chat Area */}
-      <div ref={mainRef} className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0">
         <UnauthorizedBanner />
         <CircuitBreakerBanner />
         <MissingKeyBanner onOpenSettings={() => openSettings('ai')} />
         {/* Phones: deck + icons on the first row, the mode switch full width below (one row
-            cannot fit a deck name, two modes and the icons at 360px). The two rows slide away
-            while reading down and come back on a quick upward swipe (useAutoHideHeader); the
-            0fr/1fr grid row animates the collapse. */}
-        <div
-          className={cn(
-            'grid flex-shrink-0 transition-[grid-template-rows] duration-200 ease-out',
-            headerHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'
-          )}
-        >
+            cannot fit a deck name, two modes and the icons at 360px). The header stays put, so the
+            scroll area below it never changes size during a swipe. */}
+        <div className="flex-shrink-0">
           <header className="min-h-0 overflow-hidden sm:overflow-visible flex flex-wrap sm:flex-nowrap items-center justify-between px-3 py-2 sm:py-0 sm:h-14 border-b border-border bg-background gap-2 flex-shrink-0">
             <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 sm:flex-initial">
               <span className="text-xs text-muted-foreground hidden sm:inline">Deck</span>
