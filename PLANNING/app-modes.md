@@ -1,6 +1,6 @@
 # App modes: Chat and Reader
 
-Status: **planned, not started** (2026-11-14). Decided by Ian: Bulk stops being a mode. Photo and
+Status: **phases 1-4 implemented (2026-11-14), needs QA on a phone; phase 5 docs done; see "Remaining"**. Decided by Ian: Bulk stops being a mode. Photo and
 PDF become sources in the Reader, and after picking a source you choose to read it or make cards
 from it. This replaces the `Chat | Reader | Bulk` design of 2026-10-17 (phase 1 of that design
 shipped and is what this plan reworks).
@@ -80,22 +80,25 @@ estimate for more than one page.
    section count and "Start scout (1 AI call)"; `PdfExtractStep` counts the calls on open (free,
    `estimateOnly`) and shows "Start extract (N AI calls)", confirming above 5. A ref guard stops a
    double tap; leaving still aborts.
-2. **Sources in the Reader.** Two-segment header; Reader home with four tiles; the shared photo
-   screen with its three buttons; the PDF screen with chapter picker and Read / Make cards; delete
-   `BulkHome`, the `/bulk*` routes and the Bulk name everywhere.
-3. **Read a PDF chapter.** Section-at-a-time reading with next/previous; the reader passage
-   remembers which PDF section it came from only in memory (a reload opens the Reader home's PDF
-   tile, like Bulk work today).
-4. **Page-image fallback for PDFs.** A PDF page opens with its embedded text (free). "Read from
-   the page image" renders the page with pdfjs and sends it through the existing
-   `reader-transcribe` route: 1 vision call per page, on a tap; more than one page shows the
-   estimate and asks first (and declares a work plan). A free check flags text that looks wrong
-   (e.g. a Bangla deck's page with few Bangla letters, or mostly Latin letters in a Bangla
-   font) and points at the button; it never starts the call itself. The transcribed text is used
-   both for reading and for "Make cards" (scout/extract take text, so no server change).
-5. **Docs**: help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
+2. ~~Sources in the Reader~~ **Done (2026-11-14).** Two-segment header `Chat | Reader`; Reader home
+   with four tiles (Paste text, Photo, PDF, Write me a story) + library; `/reader/photo` (one
+   picker; "Read this page (1 AI call)", "Cards from a word list", "Cards from exercises" at
+   `/reader/photo/{words,exercises}`); `/reader/pdf` (picker, chapters or pages; "Make cards" goes
+   to `/reader/pdf/cards`); `BulkHome`, the `/bulk*` paths and the Bulk name are gone (dev example
+   loader of the old upload step too). In-memory sources in `reader/sourceStore.ts`.
+3. ~~Read a PDF chapter~~ **Done (2026-11-14).** "Read this chapter" opens section 1 in the Reader;
+   `PdfReadingNav` moves a section at a time (free). The source is in memory only.
+4. ~~Page-image fallback for PDFs~~ **Done (2026-11-14), page by page instead of with an estimate.**
+   A PDF with no text layer (`hasTextLayer`: under half the pages carry 20+ characters) is read page by
+   page: "Read page N (1 AI call)" renders that page with pdfjs and sends it through
+   `/api/reader/transcribe` with `pdfHash` + `page`; the server saves it (`pdf_pages`), so a page is never
+   paid for twice. Opening or moving between pages never calls; there is no "read all". A text PDF can
+   also be read by page ("Read by page instead"); a page whose embedded text is in the wrong script for the
+   deck shows "Read page N from the image (1 AI call)". The checked test PDF has 0 characters on all 12
+   pages and no outline, so it opens in pages mode.
+5. ~~Docs~~ **Done (2026-11-14).** Help page, `client/DOCS/file-map.md`, interaction guidelines (two modes), docs site.
 
-Phase 1 is its own agent (small, safety). Then phases 2-4 together: Ian's first real PDF
+Phase 1 was its own agent (small, safety). Then phases 2-4 together: Ian's first real PDF
 needs phase 4 (see "Ian's test PDF").
 
 **Ian's test PDF (2026-11-14):** Satyajit Ray, "Shibu ar Rakkhosher Katha"
@@ -165,3 +168,14 @@ watermark stamp over a few lines. Consequences:
 - Docs in the same commit: this plan's status, `PLANNING/INDEX.md`, `client/DOCS/file-map.md`,
   `client/DOCS/interaction-guidelines.md` (two modes; the known violation about PDF steps goes when
   fixed), `components/HelpPage.tsx`.
+
+## Remaining
+
+- **Make cards from a scanned PDF**: the button is shown disabled ("This PDF has no text; cards from
+  scanned PDFs come later"). Scout/extract take text, so it needs the transcribed pages fed in as
+  sections, with the estimate and confirm.
+- **Card results are still in component state** (the leave guard asks first).
+- The photo exercise screen asks before leaving from the moment it opens (its results live in child steps).
+- Page rendering (`renderPageToBlob`) and the text-layer check were verified only by reasoning and a node
+  pdfjs text-extraction run on the test PDF; no page was transcribed (no paid calls were made).
+- The server's dev-only `/api/photo/examples` routes lost their client (the dev loader was removed).

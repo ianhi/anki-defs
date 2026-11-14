@@ -17,7 +17,11 @@ import { ReaderPanel } from './reader/ReaderPanel';
 import { StoryPanel } from './reader/StoryPanel';
 import { ReaderHome } from './reader/ReaderHome';
 import { PassageEditor } from './reader/PassageEditor';
-import { PhotoPassage } from './reader/PhotoPassage';
+import { PhotoSource } from './reader/PhotoSource';
+import { PdfReadingNav } from './reader/PdfReadingNav';
+import { PhotoCapture } from './photo/PhotoCapture';
+import { PdfSource } from './pdf/PdfSource';
+import { PdfPage } from './pdf/PdfPage';
 import { runningKnownShare } from '@/lib/knownShare';
 import { StoryReading } from './reader/StoryReading';
 import { useStoryGenerator } from './reader/useStoryGenerator';
@@ -27,7 +31,7 @@ import {
   TranslationModeToggle,
 } from './reader/ReaderControls';
 
-/** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,story}`,
+/** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,pdf,story}`,
  *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx). */
 export function Reader() {
   const passage = useReaderStore((s) => s.passage);
@@ -117,6 +121,12 @@ export function Reader() {
     [lookupTokenTap]
   );
 
+  // The card screens lay themselves out (their own header and scroll area).
+  if (path === '/reader/photo/words' || path === '/reader/photo/exercises') {
+    return <PhotoCapture mode={path === '/reader/photo/exercises' ? 'cloze' : 'vocab'} />;
+  }
+  if (path === '/reader/pdf/cards') return <PdfPage />;
+
   if (!isReading) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -128,7 +138,8 @@ export function Reader() {
               onRead={handleRead}
             />
           )}
-          {view === 'photo' && <PhotoPassage />}
+          {path === '/reader/photo' && <PhotoSource />}
+          {path === '/reader/pdf' && <PdfSource />}
           {view === 'story' && (
             <div className="max-w-3xl mx-auto space-y-4">
               <StoryPanel generator={storyGenerator} />
@@ -184,6 +195,7 @@ export function Reader() {
               />
             </div>
           </div>
+          <PdfReadingNav passage={passage} expectedScript={expectedScript} />
           {currentStory && (
             <StoryReading
               story={currentStory}

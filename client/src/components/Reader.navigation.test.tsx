@@ -32,6 +32,7 @@ vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
 import { useReaderStore } from './reader/readerStore';
+import { usePhotoSource } from './reader/sourceStore';
 import { initRouter, useRouter } from '@/lib/router';
 import { ROUTE_STORAGE_KEY } from '@/lib/storage-keys';
 
@@ -40,6 +41,7 @@ import { QueryWrapper } from './reader/testUtils';
 
 beforeEach(() => {
   useReaderStore.getState().reset();
+  usePhotoSource.getState().setBlob(null);
   localStorage.removeItem(ROUTE_STORAGE_KEY);
   window.history.replaceState(null, '', '/');
   stopRouter = initRouter();
@@ -55,8 +57,8 @@ afterEach(() => {
 });
 
 async function pickPhoto() {
-  fireEvent.click(screen.getByRole('button', { name: /photo of a page/i }));
-  const input = screen.getByLabelText('Photo of a page') as HTMLInputElement;
+  fireEvent.click(screen.getByRole('button', { name: /^photo/i }));
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, {
     target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
   });
@@ -67,7 +69,7 @@ async function pickPhoto() {
   return read;
 }
 
-describe('Photo of a page', () => {
+describe('Photo screen', () => {
   it('calls transcribe only on tap (once per tap), then opens the text for review', async () => {
     transcribeMock.mockResolvedValue({ text: 'Hello world' });
     render(<Reader />, { wrapper: QueryWrapper });

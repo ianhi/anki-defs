@@ -8,14 +8,12 @@
 // Semantic classification of sections (contentType, tags, relatedTo) lives in
 // the server scout prompt, not here.
 
-import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy, TextItem } from 'pdfjs-dist/types/src/display/api';
 import type { PdfChapter, PdfFontProfile, PdfSection } from '../../../shared/types';
 
 // Point pdfjs at its bundled worker. Vite's `?url` import resolves to a URL
 // the worker can be loaded from at runtime.
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export interface LoadedPdf {
   doc: PDFDocumentProxy;
@@ -23,6 +21,9 @@ export interface LoadedPdf {
 }
 
 export async function loadPdf(file: File): Promise<LoadedPdf> {
+  // Loaded on first use: pdfjs is large and needs browser APIs at import time.
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const data = await file.arrayBuffer();
   const doc = await pdfjs.getDocument({ data }).promise;
   return { doc, numPages: doc.numPages };
@@ -410,4 +411,52 @@ export function getSectionText(outline: ExtractedOutline, sectionId: string): st
   return sectionText(outline.pages, section.pageStart, section.pageEnd, outline.dropLines, {
     startY: outline.sectionStartY.get(sectionId) ?? null,
   });
+}
+
+/** SHA-256 of the file's bytes as lowercase hex: the key under which the server keeps a
+ *  PDF's transcribed pages. */
+export async function pdfFileHash(file: Blob): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Characters below this on a page count as "no embedded text" (page numbers, stray marks). */
+const MIN_PAGE_CHARS = 20;
+
+function pageChars(page: PageData): number {
+  return page.lines.reduce((n, l) => n + l.text.replace(/\s/g, '').length, 0);
+}
+
+/**
+ * Free check for a text layer: scanned PDFs (one image per page) have none, so pdfjs returns
+ * no text. True when at least half the pages carry real text.
+ */
+export function hasTextLayer(outline: ExtractedOutline): boolean {
+  const withText = outline.pages.filter((p) => pageChars(p) >= MIN_PAGE_CHARS).length;
+  return withText > 0 && withText >= outline.pages.length / 2;
+}
+
+/** The embedded text of one page (1-based), running headers and footers dropped. */
+export function getPageText(outline: ExtractedOutline, pageNo: number): string {
+  return sectionText(outline.pages, pageNo, pageNo, outline.dropLines);
+}
+
+/** The page's pixels as a JPEG for the vision model; the longest side is `maxSide`. */
+export async function renderPageToBlob(
+  doc: PDFDocumentProxy,
+  pageNo: number,
+  maxSide = 1600
+): Promise<Blob> {
+  const page = await doc.getPage(pageNo);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: maxSide / Math.max(base.width, base.height) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({ canvas, viewport }).promise;
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.85)
+  );
+  if (!blob) throw new Error('Could not render this page as an image');
+  return blob;
 }

@@ -12,8 +12,8 @@ import { ROUTE_STORAGE_KEY } from './storage-keys';
  * first steps back to the common ancestor, then pushes the rest. An overlay (Settings, Help,
  * History) is one more entry on top, so Back closes it.
  *
- * Screens: `/` (Chat), `/reader`, `/reader/{paste,photo,story,read}`, `/bulk`,
- * `/bulk/{words,exercises,pdf}`.
+ * Screens: `/` (Chat), `/reader`, `/reader/{paste,photo,pdf,story,read}`,
+ * `/reader/photo/{words,exercises}`, `/reader/pdf/cards`.
  */
 
 export type Overlay = 'settings' | 'help' | 'history';
@@ -30,18 +30,25 @@ const KNOWN_PATHS = new Set([
   '/reader/photo',
   '/reader/story',
   '/reader/read',
-  '/bulk',
-  '/bulk/words',
-  '/bulk/exercises',
-  '/bulk/pdf',
+  '/reader/pdf',
+  '/reader/photo/words',
+  '/reader/photo/exercises',
+  '/reader/pdf/cards',
 ]);
 
-/** Unknown paths land on Chat. Bulk sources keep their work only in memory, so a reload or a
- *  fresh start opens Bulk's home instead. */
+/** Screens whose work (a picked photo's card jobs, scouted PDF sections) lives only in memory:
+ *  a reload or a fresh start opens their source screen instead. */
+const IN_MEMORY_PATHS = new Set([
+  '/reader/photo/words',
+  '/reader/photo/exercises',
+  '/reader/pdf/cards',
+]);
+
+/** Unknown paths land on Chat; in-memory screens reduce to their source screen. */
 export function normalizePath(path: string): string {
   const clean = path.replace(/\/+$/, '') || '/';
   if (!KNOWN_PATHS.has(clean)) return '/';
-  return clean.startsWith('/bulk/') ? '/bulk' : clean;
+  return IN_MEMORY_PATHS.has(clean) ? (parentOf(clean) ?? '/') : clean;
 }
 
 export function parentOf(path: string): string | null {
@@ -147,7 +154,7 @@ export const useRouter = create<RouterState>()(() => ({
   },
 }));
 
-/** Like normalizePath, but a Bulk source stays a Bulk source while navigating in-app. */
+/** Like normalizePath, but an in-memory screen stays itself while navigating in-app. */
 function normalizePathKeepingSource(path: string): string {
   const clean = path.replace(/\/+$/, '') || '/';
   return KNOWN_PATHS.has(clean) ? clean : '/';

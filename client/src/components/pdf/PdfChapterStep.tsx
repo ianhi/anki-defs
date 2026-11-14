@@ -5,10 +5,15 @@ import type { ExtractedOutline } from '@/lib/pdf';
 
 interface Props {
   outline: ExtractedOutline;
-  onSelected: (chapterIds: string[]) => void;
+  /** Open one chapter in the Reader, a section at a time (free). */
+  onRead: (chapterId: string) => void;
+  /** Go on to scout and extract cards from these chapters (both ask for a tap and show cost). */
+  onCards: (chapterIds: string[]) => void;
+  /** Read by page instead, for a PDF whose embedded text is unreliable. */
+  onPages: () => void;
 }
 
-export function PdfChapterStep({ outline, onSelected }: Props) {
+export function PdfChapterStep({ outline, onRead, onCards, onPages }: Props) {
   const { chapters } = outline;
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
@@ -23,9 +28,9 @@ export function PdfChapterStep({ outline, onSelected }: Props) {
   const selectNone = () => setPicked(new Set());
 
   return (
-    <div className="p-4 space-y-4 max-w-2xl mx-auto">
+    <div className="space-y-4 max-w-2xl mx-auto">
       <p className="text-sm text-muted-foreground">
-        {chapters.length} chapters found. Pick which to scout for extractable content.
+        {chapters.length} chapters found. Pick one to read, or several to make cards from.
       </p>
 
       <div className="flex gap-2 text-xs">
@@ -37,7 +42,7 @@ export function PdfChapterStep({ outline, onSelected }: Props) {
         </button>
       </div>
 
-      <div className="border border-border rounded-md divide-y divide-border max-h-[60vh] overflow-auto">
+      <div className="border border-border rounded-md divide-y divide-border max-h-[50vh] overflow-auto">
         {chapters.map((ch) => (
           <ChapterRow
             key={ch.id}
@@ -48,9 +53,29 @@ export function PdfChapterStep({ outline, onSelected }: Props) {
         ))}
       </div>
 
-      <Button onClick={() => onSelected([...picked])} disabled={picked.size === 0}>
-        Scout {picked.size} chapter{picked.size === 1 ? '' : 's'}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={picked.size !== 1}
+          onClick={() => onRead([...picked][0] as string)}
+        >
+          Read this chapter
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={picked.size === 0}
+          onClick={() => onCards([...picked])}
+        >
+          Make cards from {picked.size} chapter{picked.size === 1 ? '' : 's'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onPages}>
+          Read by page instead
+        </Button>
+      </div>
+      <p className="min-h-5 text-xs text-muted-foreground">
+        {picked.size > 1 ? 'Reading takes one chapter at a time.' : ''}
+      </p>
     </div>
   );
 }

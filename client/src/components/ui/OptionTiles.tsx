@@ -20,7 +20,7 @@ export function OptionTiles<K extends string>({
 }) {
   return (
     <div
-      className={options.length === 2 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3 sm:grid-cols-3'}
+      className={options.length === 3 ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'}
     >
       {options.map(({ key, title, hint, icon: Icon }) => (
         <button

@@ -644,12 +644,21 @@ export interface PdfExtractRequest {
   confirmedCalls?: number;
 }
 
-/** POST /api/reader/transcribe (multipart: `image` file, `deck`). One paid vision call:
- *  a photo of a page -> its text in the deck's language, for the Reader. */
+/** POST /api/reader/transcribe (multipart: `image` file, `deck`, optional `pdfHash` + `page`).
+ *  One paid vision call: a photo of a page -> its text in the deck's language, for the Reader.
+ *  With `pdfHash` (SHA-256 hex of the PDF file) and `page` (1-based) the text is saved per
+ *  hash, page and language; a saved page returns `cached: true` with no AI call. */
 export interface ReaderTranscribeResponse {
   /** Paragraphs separated by a blank line; no commentary. Empty when the photo has no text. */
   text: string;
   usage?: TokenUsage;
+  /** True when a saved PDF page was returned and no AI call was made. */
+  cached?: boolean;
+}
+
+/** GET /api/reader/pdf-pages?hash=&deck= : the saved transcriptions of one PDF. */
+export interface ReaderPdfPagesResponse {
+  pages: Array<{ page: number; text: string }>;
 }
 
 // Photo-to-cloze types. Two-stage pipeline:

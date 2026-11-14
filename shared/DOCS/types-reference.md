@@ -84,7 +84,8 @@ exhaustive `switch`es.
 
 Two-stage pipeline for creating cloze cards from textbook exercise photos.
 
-- `ReaderTranscribeResponse` -- `{ text, usage? }` for `POST /api/reader/transcribe` (photo of a page -> Reader text)
+- `ReaderTranscribeResponse` -- `{ text, usage?, cached? }` for `POST /api/reader/transcribe` (photo of a page -> Reader text; with `pdfHash` + `page` the text is saved per PDF page and a saved page returns `cached: true`, no AI call)
+- `ReaderPdfPagesResponse` -- `{ pages: [{ page, text }] }` for `GET /api/reader/pdf-pages` (saved transcriptions of one PDF)
 - `PhotoClozeTranscribeResponse` -- `{ transcription, usage? }`. Vision model output: structured plain text of the exercise.
 - `ClozeBlankCategory` -- `'verb' | 'noun' | 'preposition' | 'article' | 'pronoun' | 'conjunction' | 'other'`
 - `ClozeBlank` -- `{ answer, hint, category }`. One blank in a cloze sentence. `hint` renders as `{{cN::answer::hint}}` in Anki when non-null.

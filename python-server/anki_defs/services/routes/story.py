@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import sqlite3
 import threading
 import uuid
@@ -58,6 +59,21 @@ class _Request:
         self.topic = topic
         self.target_words = target_words
         self.level = level
+
+
+_PDF_HASH = re.compile(r"[0-9a-f]{64}")
+_MAX_PDF_PAGE = 100_000
+
+
+def _parse_pdf_page(pdf_hash: str, page: str) -> tuple[str, int] | str | None:
+    """``(hash, page)`` for a PDF page, None when neither field is sent, else the 400 message."""
+    if not pdf_hash and not page:
+        return None
+    if not _PDF_HASH.fullmatch(pdf_hash):
+        return "pdfHash must be a SHA-256 hex digest"
+    if not page.isdigit() or not 1 <= int(page) <= _MAX_PDF_PAGE:
+        return "page must be a number from 1"
+    return pdf_hash, int(page)
 
 
 def _is_int(value: Any) -> bool:
@@ -218,7 +234,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
     def transcribe() -> dict[str, Any]:
         """Photo of a page -> plain text for the Reader (multipart ``image`` + ``deck``).
 
-        One paid vision call, made only after the upload passed validation (400 otherwise).
+        Optional ``pdfHash`` (SHA-256 hex of the PDF) and ``page`` (1-based) name a PDF page:
+        a page already saved for that hash and language returns its text with no AI call
+        (``cached: true``); a miss makes the call and saves the text. Otherwise one paid
+        vision call, made only after the upload passed validation (400 otherwise).
         ``AICircuitTripped`` and the capability error are left to the route plugin
         (429 / 400); nothing here retries.
         """
@@ -226,13 +245,30 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if len(deck) > MAX_DECK_NAME_CHARS:
             response.status = 400
             return too_large("deck name", len(deck), MAX_DECK_NAME_CHARS)
+        pdf_page = _parse_pdf_page(
+            str(request.forms.get("pdfHash", "")).strip().lower(),  # type: ignore[attr-defined]
+            str(request.forms.get("page", "")).strip(),  # type: ignore[attr-defined]
+        )
+        if isinstance(pdf_page, str):
+            response.status = 400
+            return {"error": pdf_page}
+        language = language_resolver.get_language_for_deck(
+            deck or get_settings().get("defaultDeck", "")
+        )
+        lang_code = str(language.get("code", ""))
+        if pdf_page is not None:
+            try:
+                saved = session_service.get_pdf_page(pdf_page[0], pdf_page[1], lang_code)
+            except sqlite3.Error as e:
+                log.error("Error reading saved PDF page: %s", e)
+                response.status = 500
+                return {"error": "Failed to read the saved page"}
+            if saved is not None:
+                return {"text": saved, "cached": True}
         image = read_image_upload()
         if isinstance(image, dict):
             return image
         image_base64, mime_type = image
-        language = language_resolver.get_language_for_deck(
-            deck or get_settings().get("defaultDeck", "")
-        )
         try:
             result = ai.transcribe_reader_page(image_base64, mime_type, language)
         except httpx.HTTPStatusError as e:
@@ -243,7 +279,32 @@ def register(app: Any, anki: AnkiBackend) -> None:
             log.error("reader transcribe failed: %s", e, exc_info=True)
             response.status = 500
             return {"error": f"Failed to transcribe image: {e}"}
+        if pdf_page is not None and result["text"]:
+            try:
+                session_service.save_pdf_page(pdf_page[0], pdf_page[1], lang_code, result["text"])
+            except sqlite3.Error as e:
+                # The text was paid for: return it even though it could not be kept.
+                log.error("Error saving PDF page: %s", e)
         return {"text": result["text"], "usage": result["usage"]}
+
+    @app.get("/api/reader/pdf-pages")
+    def list_pdf_pages() -> dict[str, Any]:
+        """Saved transcriptions of one PDF (``hash``) in the language of ``deck``."""
+        pdf_hash = str(request.query.get("hash", "")).strip().lower()  # type: ignore[attr-defined]
+        deck = str(request.query.get("deck", "")).strip()  # type: ignore[attr-defined]
+        if not _PDF_HASH.fullmatch(pdf_hash) or len(deck) > MAX_DECK_NAME_CHARS:
+            response.status = 400
+            return {"error": "hash must be a SHA-256 hex digest"}
+        language = language_resolver.get_language_for_deck(
+            deck or get_settings().get("defaultDeck", "")
+        )
+        try:
+            code = str(language.get("code", ""))
+            return {"pages": session_service.list_pdf_pages(pdf_hash, code)}
+        except sqlite3.Error as e:
+            log.error("Error listing PDF pages: %s", e)
+            response.status = 500
+            return {"error": "Failed to list saved pages"}
 
     @app.get("/api/reader/stories")
     def list_stories() -> dict[str, Any]:

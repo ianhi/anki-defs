@@ -6,12 +6,9 @@ import { useImageInput } from './useImageInput';
 interface UploadStepProps {
   onImage: (blob: Blob) => void;
   onError?: (msg: string) => void;
-  isDev: boolean;
-  examples: string[];
-  onLoadExample: (filename: string) => void;
 }
 
-export function UploadStep({ onImage, onError, isDev, examples, onLoadExample }: UploadStepProps) {
+export function UploadStep({ onImage, onError }: UploadStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { handleFileSelect, handleDrop, handleDragOver, handleDragLeave, isDragging } =
     useImageInput(onImage, onError);
@@ -34,7 +31,7 @@ export function UploadStep({ onImage, onError, isDev, examples, onLoadExample }:
         <>
           <ImageIcon className="h-16 w-16 text-muted-foreground" />
           <p className="text-muted-foreground text-sm text-center max-w-xs">
-            Take a photo, upload, paste, or drag an image of a vocabulary list from your textbook.
+            Take a photo, upload, paste, or drag an image of a page.
           </p>
           <input
             ref={fileInputRef}
@@ -70,24 +67,6 @@ export function UploadStep({ onImage, onError, isDev, examples, onLoadExample }:
           </div>
           <p className="text-xs text-muted-foreground">or paste from clipboard (Ctrl+V)</p>
         </>
-      )}
-      {isDev && examples.length > 0 && !isDragging && (
-        <div className="flex flex-col items-center gap-2 pt-4 border-t border-border w-full max-w-xs">
-          <p className="text-xs text-muted-foreground">Dev: load example image</p>
-          <div className="flex flex-wrap gap-2 justify-center">
-            {examples.map((name) => (
-              <Button
-                key={name}
-                variant="outline"
-                size="sm"
-                className="text-xs"
-                onClick={() => onLoadExample(name)}
-              >
-                {name.length > 20 ? name.slice(0, 17) + '...' : name}
-              </Button>
-            ))}
-          </div>
-        </div>
       )}
     </div>
   );

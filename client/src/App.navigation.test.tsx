@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react';
 
-// Heavy neighbours are stubbed; the navigation, the real BulkHome and the real leave guard run.
+// Heavy neighbours are stubbed; the navigation, the real router and the real leave guard run.
 const stub = vi.hoisted(() => (name: string) => {
   const Stub = () => <div>{name}</div>;
   return Stub;
@@ -17,16 +17,16 @@ vi.mock('./components/NoteTypeHealth', () => ({ NoteTypeHealth: () => null }));
 vi.mock('./components/TokenDisplay', () => ({ TokenDisplay: () => null }));
 vi.mock('./components/CircuitBreakerBanner', () => ({ CircuitBreakerBanner: () => null }));
 vi.mock('./components/UnauthorizedBanner', () => ({ UnauthorizedBanner: () => null }));
-vi.mock('./components/Reader', () => ({ Reader: stub('reader screen') }));
-vi.mock('./components/pdf/PdfPage', () => ({ PdfPage: stub('pdf screen') }));
-
-// A photo screen holding results, as PhotoCapture does mid-job.
-vi.mock('./components/photo/PhotoCapture', async () => {
+// The Reader stub shows the path; a card screen holds results, as PhotoCapture does mid-job.
+vi.mock('./components/Reader', async () => {
   const { useLeaveWarning } = await import('./lib/leaveGuard');
+  const { useRouter } = await import('./lib/router');
   return {
-    PhotoCapture: ({ mode }: { mode: string }) => {
-      useLeaveWarning('Discard the results?');
-      return <div>photo screen {mode}</div>;
+    Reader: () => {
+      const path = useRouter((s) => s.path);
+      const cards = path === '/reader/photo/words';
+      useLeaveWarning(cards ? 'Discard the results?' : null);
+      return <div>{cards ? 'photo cards screen' : `reader screen ${path}`}</div>;
     },
   };
 });
@@ -49,6 +49,7 @@ vi.mock('./hooks/useAnki', () => ({
 }));
 
 import App from './App';
+import { useRouter } from './lib/router';
 
 // Going up or sideways steps the browser history back first; its popstate is asynchronous.
 const click = async (name: string | RegExp) => {
@@ -75,44 +76,38 @@ describe('Navigation (URL routes, lib/router.ts)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<App />);
     showing('chat screen');
+    expect(screen.queryByRole('button', { name: 'Bulk' })).toBeNull();
 
-    await click('Bulk');
-    await click(/word list photo/i);
-    showing('photo screen vocab');
-    expect(window.location.pathname).toBe('/bulk/words');
-    await click('Back');
-    await click(/^PDF/);
-    showing('pdf screen');
-    await browserBack();
-    expect(window.location.pathname).toBe('/bulk');
-    await click('Back');
-    showing('chat screen');
-
-    // Sideways through the header, then Back: up to Chat, not back to Bulk.
-    await click('Bulk');
-    await click(/exercise photo/i);
     await click('Reader');
-    showing('reader screen');
+    useRouter.getState().navigate('/reader/photo/words');
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    showing('photo cards screen');
+    await click('Back');
+    expect(window.location.pathname).toBe('/reader/photo');
     await browserBack();
+    expect(window.location.pathname).toBe('/reader');
+    await click('Back');
     showing('chat screen');
+
     // Tapping the active non-Chat segment returns to Chat.
-    await click('Bulk');
-    await click('Bulk');
+    await click('Reader');
+    await click('Reader');
     showing('chat screen');
   });
 
-  it('asks before dropping Bulk results, also on the browser Back; Cancel keeps you there', async () => {
+  it('asks before dropping card results, also on the browser Back; Cancel keeps you there', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<App />);
-    await click('Bulk');
-    await click(/word list photo/i);
+    await click('Reader');
+    useRouter.getState().navigate('/reader/photo/words');
+    await act(() => new Promise((r) => setTimeout(r, 20)));
 
     await click('Reader');
     await click('Back');
     await browserBack();
     expect(confirm).toHaveBeenCalledTimes(3);
-    showing('photo screen vocab');
-    expect(window.location.pathname).toBe('/bulk/words');
+    showing('photo cards screen');
+    expect(window.location.pathname).toBe('/reader/photo/words');
 
     confirm.mockReturnValue(true);
     await click('Chat');
@@ -126,6 +121,6 @@ describe('Navigation (URL routes, lib/router.ts)', () => {
     showing('settings');
     await browserBack();
     expect(screen.queryByText('settings')).toBeNull();
-    showing('reader screen');
+    showing('reader screen /reader');
   });
 });

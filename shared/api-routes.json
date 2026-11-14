@@ -176,6 +176,11 @@
     "reader": [
       {
         "method": "GET",
+        "path": "/api/reader/pdf-pages",
+        "description": "Saved transcriptions of one PDF (``hash``) in the language of ``deck``."
+      },
+      {
+        "method": "GET",
         "path": "/api/reader/stories",
         "description": "Saved stories as summaries, newest first."
       },

@@ -1,12 +1,11 @@
 import { cn } from '@/lib/utils';
 import { Button } from './ui/Button';
 
-export type Mode = 'chat' | 'reader' | 'bulk';
+export type Mode = 'chat' | 'reader';
 
 const MODES: ReadonlyArray<{ key: Mode; label: string }> = [
   { key: 'chat', label: 'Chat' },
   { key: 'reader', label: 'Reader' },
-  { key: 'bulk', label: 'Bulk' },
 ];
 
 /**

@@ -451,6 +451,13 @@ Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/sett
 or over 14,000,000 base64 chars is 400, no AI call). **One paid vision call** (`purpose="reader-transcribe"`,
 prompt `shared/prompts/reader-transcribe.json`); a non-vision model is 400, a breaker trip is 429.
 
+Optional form fields `pdfHash` (SHA-256 hex of the PDF file, computed on the device) and `page` (1-based)
+name a PDF page. The text is then kept in the `pdf_pages` table (key: hash, page, language of the deck) and a
+saved page is returned as `{ text, cached: true }` with **no AI call** (the image is not even read); a miss
+makes the one call, then saves non-empty text. A malformed hash or page is 400. `GET /api/reader/pdf-pages?hash=&deck=`
+(`ReaderPdfPagesResponse` `{ pages: [{ page, text }] }`, by page) lists what is saved for that PDF in the
+deck's language; free.
+
 ### Input limits (single-call AI routes)
 
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any

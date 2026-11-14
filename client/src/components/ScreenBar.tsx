@@ -6,13 +6,13 @@ import { Button } from './ui/Button';
 const TITLES: Record<string, string> = {
   '/reader': 'Reader',
   '/reader/paste': 'Paste text',
-  '/reader/photo': 'Photo of a page',
+  '/reader/photo': 'Photo',
+  '/reader/photo/words': 'Cards from a word list',
+  '/reader/photo/exercises': 'Cards from exercises',
+  '/reader/pdf': 'PDF',
+  '/reader/pdf/cards': 'Cards from a PDF',
   '/reader/story': 'Write me a story',
   '/reader/read': 'Reading',
-  '/bulk': 'Bulk',
-  '/bulk/words': 'Word list photo',
-  '/bulk/exercises': 'Exercise photo',
-  '/bulk/pdf': 'PDF',
 };
 
 /**

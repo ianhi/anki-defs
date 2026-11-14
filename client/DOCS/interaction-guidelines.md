@@ -11,10 +11,11 @@ breaking one.
 
 - **Chat is home.** The app opens on Chat when nothing else is remembered. Every Back chain
   ends at Chat.
-- **Three peer modes: Chat, Reader, Bulk.** The header switches between them. A mode's
+- **Two peer modes: Chat, Reader.** The header switches between them. A mode's
   button shows it is active; tapping the active mode's button returns to Chat.
-- **Each non-Chat mode has its own home** (Reader home, Bulk home): equal-weight options built
-  with the shared `OptionTiles`.
+- **The Reader has a home** (Paste text, Photo, PDF, Write me a story, then the story library):
+  equal-weight options built with the shared `OptionTiles`. A source (photo, PDF) is picked
+  first; then you choose what to do with it (read it, or make cards from it).
 - **Back goes up exactly one level.** From an option inside a mode, Back goes to that mode's
   home. From the mode's home, Back goes to Chat. Back never jumps sideways into another mode,
   and never skips a level.
@@ -27,8 +28,8 @@ breaking one.
   closes them first.
 - **The app remembers where you were.** Reloading restores the URL; opening the app at `/`
   restores the last screen. Content is restored too (as the Reader does with `readerStore`). If
-  a screen can't be restored (Bulk sources keep their work in memory), it opens at its mode's
-  home, never in a different mode.
+  a screen can't be restored (the card screens keep their work in memory), it opens at its source
+  screen, never in a different mode.
 
 ## Paid actions (AI and TTS)
 
@@ -58,14 +59,14 @@ breaking one.
 ## Wording
 
 - One name per thing across the header, the homes, the help page and the docs: Chat, Reader,
-  Bulk, "Photo of a page", "Write me a story".
+  Photo, PDF, "Write me a story".
 - Buttons say what they do ("Read this page", "Write me a story"), not "Submit" or "OK".
 
 ## Known violations to fix
 
 Track them here until fixed:
 
-- **Bulk drops results when you leave (now asks first).** Switching modes or pressing Back to the
-  Bulk home asks with a `window.confirm` while a job runs or results are unsaved, and canceling
-  stays put. The results still live only in component state; persisting them is phase 2 of
-  `PLANNING/app-modes.md`.
+- **Card results live only in component state.** Leaving the photo or PDF card screens asks
+  first (`window.confirm`) while a job runs or results are unsaved, and canceling stays put. The
+  photo exercise screen asks from the moment it opens (its results live in child steps).
+  Persisting them is open in `PLANNING/app-modes.md`.

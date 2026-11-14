@@ -4,9 +4,6 @@ import { Settings, type SettingsTab } from './components/Settings';
 import { MissingKeyBanner } from './components/MissingKeyBanner';
 import { OnboardingModal } from './components/OnboardingModal';
 import { HelpPage } from './components/HelpPage';
-import { PhotoCapture } from './components/photo/PhotoCapture';
-import { PdfPage } from './components/pdf/PdfPage';
-import { BulkHome, type BulkSource } from './components/BulkHome';
 import { ModeSwitch, type Mode } from './components/ModeSwitch';
 import { useRouter, initRouter } from './lib/router';
 import { ScreenBar } from './components/ScreenBar';
@@ -56,9 +53,9 @@ function needsOnboarding(settings: {
   return !settings.openRouterApiKey;
 }
 
-/** The mode a screen belongs to; Bulk's sources are screens inside Bulk. */
+/** The mode a screen belongs to. */
 function modeOf(path: string): Mode {
-  return path.startsWith('/reader') ? 'reader' : path.startsWith('/bulk') ? 'bulk' : 'chat';
+  return path.startsWith('/reader') ? 'reader' : 'chat';
 }
 
 function MainApp() {
@@ -68,7 +65,7 @@ function MainApp() {
   useModelPrices();
   // One main screen at a time, from the URL (lib/router.ts): the header's mode switch, each
   // Back and the browser's Back/Forward all go through the router, which first asks before
-  // dropping unsaved Bulk work. Settings, Help and History are overlays on top of it.
+  // dropping unsaved card results. Settings, Help and History are overlays on top of it.
   const path = useRouter((s) => s.path);
   const overlay = useRouter((s) => s.overlay);
   const navigate = useRouter((s) => s.navigate);
@@ -116,7 +113,7 @@ function MainApp() {
         <CircuitBreakerBanner />
         <MissingKeyBanner onOpenSettings={() => openSettings('ai')} />
         {/* Phones: deck + icons on the first row, the mode switch full width below (one row
-            cannot fit a deck name, three modes and the icons at 360px). The two rows slide away
+            cannot fit a deck name, two modes and the icons at 360px). The two rows slide away
             while reading down and come back on a quick upward swipe (useAutoHideHeader); the
             0fr/1fr grid row animates the collapse. */}
         <div
@@ -132,7 +129,7 @@ function MainApp() {
             </div>
             <ModeSwitch
               mode={modeOf(path)}
-              onChange={(mode) => navigate(mode === 'chat' ? '/' : `/${mode}`)}
+              onChange={(mode) => navigate(mode === 'chat' ? '/' : '/reader')}
               className="order-last w-full sm:order-none sm:w-auto"
             />
             <div className="flex items-center sm:gap-1 flex-shrink-0 [&>button]:h-8 [&>button]:w-8 sm:[&>button]:h-9 sm:[&>button]:w-9">
@@ -186,19 +183,7 @@ function MainApp() {
         </div>
         <NoteTypeHealth />
         <ScreenBar />
-        <ErrorBoundary>
-          {modeOf(path) === 'reader' ? (
-            <Reader />
-          ) : path === '/bulk/pdf' ? (
-            <PdfPage />
-          ) : path === '/bulk/words' || path === '/bulk/exercises' ? (
-            <PhotoCapture mode={path === '/bulk/exercises' ? 'cloze' : 'vocab'} />
-          ) : path === '/bulk' ? (
-            <BulkHome onSelect={(source: BulkSource) => navigate(`/bulk/${source}`)} />
-          ) : (
-            <Chat />
-          )}
-        </ErrorBoundary>
+        <ErrorBoundary>{modeOf(path) === 'reader' ? <Reader /> : <Chat />}</ErrorBoundary>
       </div>
 
       {/* History Sidebar - overlay on mobile, sidebar on desktop */}

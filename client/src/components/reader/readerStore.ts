@@ -3,8 +3,8 @@ import { persist } from 'zustand/middleware';
 import type { Story, StoryNewWord } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
-/** A Reader screen other than reading: the home (three options) or one option (lib/router.ts). */
-export type ReaderView = 'home' | 'paste' | 'photo' | 'story';
+/** A Reader screen other than reading: the home (four options) or one option (lib/router.ts). */
+export type ReaderView = 'home' | 'paste' | 'photo' | 'pdf' | 'story';
 
 /**
  * How the English shows: not at all, under each sentence, under each sentence but concealed

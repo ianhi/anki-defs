@@ -60,7 +60,7 @@ export function HelpPage({ onClose }: HelpPageProps) {
           <section>
             <h2 className="text-base font-medium mb-2">Modes</h2>
             <p className="text-muted-foreground mb-3">
-              The switch at the top has three modes. Tap the active mode again to return to Chat.
+              The switch at the top has two modes. Tap the active mode again to return to Chat.
             </p>
             <div className="space-y-3 text-muted-foreground">
               <div>
@@ -69,15 +69,15 @@ export function HelpPage({ onClose }: HelpPageProps) {
               </div>
               <div>
                 <p className="font-medium text-foreground">Reader</p>
-                <p>Read a text and tap the words you do not know. It makes one card per tap.</p>
-              </div>
-              <div>
-                <p className="font-medium text-foreground">Bulk</p>
                 <p>
-                  Make many cards at once, from one of three sources: &quot;Word list photo&quot; (a
-                  vocabulary list), &quot;Exercise photo&quot; (textbook fill-in-the-blank
-                  exercises) or &quot;PDF&quot; (chapters of a book). Back goes up one level. If you
-                  leave with results that are not yet added to Anki, it asks first.
+                  Pick a source, then read it or make cards from it. Sources: &quot;Paste
+                  text&quot;, &quot;Photo&quot;, &quot;PDF&quot; and &quot;Write me a story&quot;.
+                  When you read, tap the words you do not know: one card per tap. A photo can also
+                  become cards from a word list or from textbook exercises. A PDF with text is read
+                  chapter by chapter for free and can become cards; a scanned PDF is read one page
+                  at a time, 1 AI call per page, only when you tap it, and every page is saved so
+                  you never pay twice. Back goes up one level. If you leave with results that are
+                  not yet added to Anki, it asks first.
                 </p>
               </div>
             </div>

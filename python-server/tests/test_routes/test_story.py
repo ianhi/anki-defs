@@ -285,6 +285,20 @@ def test_transcribe_is_one_vision_call(vision: _Vision) -> None:
     assert vision.n == 1
 
 
+def test_saved_pdf_page_is_returned_without_an_ai_call(vision: _Vision) -> None:
+    client = _client(KNOWN)
+    form = {"deck": "Spanish", "pdfHash": "ab" * 32, "page": "3"}
+    image = [("image", "page.jpg", b"\xff\xd8fake", "image/jpeg")]
+
+    first = client.post("/api/reader/transcribe", form, upload_files=image)
+    again = client.post("/api/reader/transcribe", form, upload_files=image)
+
+    assert first.json["text"] == "Page text.\n\nMore." and vision.n == 1
+    assert again.json == {"text": "Page text.\n\nMore.", "cached": True}
+    saved = client.get("/api/reader/pdf-pages", {"hash": "ab" * 32, "deck": "Spanish"})
+    assert saved.json == {"pages": [{"page": 3, "text": "Page text.\n\nMore."}]}
+
+
 def test_transcribe_rejects_missing_and_oversize_images_before_any_call(
     vision: _Vision, monkeypatch: pytest.MonkeyPatch
 ) -> None:

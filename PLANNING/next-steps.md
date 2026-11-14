@@ -51,7 +51,7 @@ Open, in order:
    0b. **Reading statistics** (Ian, 2026-10-26, for fun): words looked up, words read (active
    reading or "Mark as read", not just scrolling), time read, over time. See
    [reading-stats.md](reading-stats.md).
-1. **Bulk flow steps as routes**: the photo/PDF flows' inner steps (extract → review) still
+1. **Card flow steps as routes**: the photo/PDF card flows' inner steps (extract → review) still
    have their own in-flow "Back" buttons and are not URLs, so the phone Back leaves the whole
    flow. Make the steps routes or rename those buttons (e.g. "← Edit transcription").
 2. **Verify in real Anki** (needs Ian): restart Anki, then in the Reader tap আর

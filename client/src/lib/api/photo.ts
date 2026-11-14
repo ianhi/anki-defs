@@ -44,14 +44,4 @@ export const photoApi = {
       method: 'POST',
       body: JSON.stringify({ transcription, deck }),
     }),
-
-  listExamples: () =>
-    fetchJson<{ examples: string[] }>('/photo/examples').catch(() => ({
-      examples: [] as string[],
-    })),
-
-  getExample: (filename: string) =>
-    fetchJson<{ imageBase64: string; mimeType: string; filename: string }>(
-      `/photo/examples/${encodeURIComponent(filename)}`
-    ),
 };

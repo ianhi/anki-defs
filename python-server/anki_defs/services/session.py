@@ -102,6 +102,15 @@ def _init_tables(db: sqlite3.Connection) -> None:
 
         CREATE INDEX IF NOT EXISTS idx_stories_created ON stories(createdAt);
 
+        CREATE TABLE IF NOT EXISTS pdf_pages (
+            pdfHash TEXT NOT NULL,
+            page INTEGER NOT NULL,
+            language TEXT NOT NULL,
+            text TEXT NOT NULL,
+            createdAt INTEGER NOT NULL,
+            PRIMARY KEY (pdfHash, page, language)
+        );
+
         CREATE TABLE IF NOT EXISTS app_meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -499,6 +508,39 @@ def delete_story(story_id: str) -> bool:
     cursor = db.execute("DELETE FROM stories WHERE id = ?", (story_id,))
     db.commit()
     return cursor.rowcount > 0
+
+
+# --- Transcribed PDF pages (scanned PDFs read page by page) ---
+
+
+def get_pdf_page(pdf_hash: str, page: int, language: str) -> str | None:
+    db = _get_db()
+    row = db.execute(
+        "SELECT text FROM pdf_pages WHERE pdfHash = ? AND page = ? AND language = ?",
+        (pdf_hash, page, language),
+    ).fetchone()
+    return row["text"] if row else None
+
+
+def save_pdf_page(pdf_hash: str, page: int, language: str, text: str) -> None:
+    with _db_lock:
+        db = _get_db()
+        db.execute(
+            "INSERT OR REPLACE INTO pdf_pages (pdfHash, page, language, text, createdAt) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (pdf_hash, page, language, text, int(time.time() * 1000)),
+        )
+        db.commit()
+
+
+def list_pdf_pages(pdf_hash: str, language: str) -> list[dict[str, Any]]:
+    """Saved pages of one PDF in one language, by page number."""
+    db = _get_db()
+    rows = db.execute(
+        "SELECT page, text FROM pdf_pages WHERE pdfHash = ? AND language = ? ORDER BY page",
+        (pdf_hash, language),
+    ).fetchall()
+    return _rows_to_list(rows)
 
 
 # --- Word cache persistence ---

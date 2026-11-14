@@ -9,20 +9,21 @@ import { parseTags } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useCreateNote } from '@/hooks/useAnki';
 import { useSessionCards } from '@/hooks/useSessionCards';
-import { UploadStep } from './UploadStep';
+import { usePhotoSource } from '../reader/sourceStore';
 import { ExtractStep } from './ExtractStep';
 import { GenerateStep } from './GenerateStep';
 import { ClozeTranscribeStep } from './ClozeTranscribeStep';
 import { ClozeReviewStep } from './ClozeReviewStep';
 
-/** `vocab`: a word list. `cloze`: textbook exercises. The Bulk home's tile picks it. */
+/** `vocab`: a word list. `cloze`: textbook exercises. The Photo screen's buttons pick it. */
 export type PhotoMode = 'vocab' | 'cloze';
-type Step = 'upload' | 'extract' | 'generate' | 'cloze-transcribe' | 'cloze-review';
+type Step = 'extract' | 'generate' | 'cloze-transcribe' | 'cloze-review';
 
 export function PhotoCapture({ mode }: { mode: PhotoMode }) {
-  const [step, setStep] = useState<Step>('upload');
+  const initialStep: Step = mode === 'cloze' ? 'cloze-transcribe' : 'extract';
+  const [step, setStep] = useState<Step>(initialStep);
+  const imageBlob = usePhotoSource((s) => s.blob);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   const [cardPreviews, setCardPreviews] = useState<CardPreviewType[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -59,43 +60,14 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
       : null
   );
 
-  const [examples, setExamples] = useState<string[]>([]);
-  const isDev = import.meta.env.DEV;
-
   useEffect(() => {
-    if (isDev) {
-      photoApi.listExamples().then((r) => setExamples(r.examples));
-    }
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, [isDev]);
+    if (!imageBlob) return;
+    const url = URL.createObjectURL(imageBlob);
+    setImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageBlob]);
 
-  const setImage = useCallback(
-    (blob: Blob) => {
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
-      setImageBlob(blob);
-      setImageUrl(URL.createObjectURL(blob));
-      setStep(mode === 'cloze' ? 'cloze-transcribe' : 'extract');
-      setError(null);
-    },
-    [imageUrl, mode]
-  );
-
-  const loadExample = useCallback(
-    async (filename: string) => {
-      try {
-        const result = await photoApi.getExample(filename);
-        const binary = atob(result.imageBase64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        setImage(new Blob([bytes], { type: result.mimeType }));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load example');
-      }
-    },
-    [setImage]
-  );
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const handleExtract = useCallback(
     async (blob: Blob, instructions: string): Promise<VocabPair[]> => {
@@ -241,10 +213,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
 
   const handleReset = useCallback(() => {
     abortRef.current?.abort();
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    setStep('upload');
-    setImageUrl(null);
-    setImageBlob(null);
+    setStep(initialStep);
     setCardPreviews([]);
     setError(null);
     setExtractUsage(null);
@@ -253,21 +222,19 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
     setAddAllResult(null);
     setClozeItems([]);
     setClozeUnsupported([]);
-  }, [imageUrl]);
+  }, [initialStep]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border flex-shrink-0">
         <h2 className="font-medium text-sm">
-          {mode === 'cloze' ? 'Exercise photo' : 'Word list photo'}
+          {mode === 'cloze' ? 'Cards from exercises' : 'Cards from a word list'}
         </h2>
 
-        {step !== 'upload' && (
-          <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">
-            Start over
-          </Button>
-        )}
+        <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">
+          Start over
+        </Button>
       </div>
 
       {/* Content */}
@@ -276,16 +243,6 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
           <div className="mx-4 mt-3 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
             {error}
           </div>
-        )}
-
-        {step === 'upload' && (
-          <UploadStep
-            onImage={setImage}
-            onError={setError}
-            isDev={isDev}
-            examples={examples}
-            onLoadExample={loadExample}
-          />
         )}
 
         {step === 'extract' && imageUrl && imageBlob && (
