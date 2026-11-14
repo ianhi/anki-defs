@@ -40,6 +40,7 @@ from .routes import (
     session,
     settings,
     story,
+    texts,
     translate,
     usage,
 )
@@ -163,6 +164,7 @@ def build_app(
     session.register(app)
     settings.register(app)
     story.register(app, engine)
+    texts.register(app)
     translate.register(app)
     usage.register(app)
     if extra_routes is not None:

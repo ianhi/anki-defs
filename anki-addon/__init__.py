@@ -79,7 +79,7 @@ class AnkiDefsAddon:
         secure_files.sweep(
             files=[Path(__file__).resolve().parent / "meta.json"],
             db_file=DB_FILE,
-            private_dirs=[CONFIG_DIR / "backups"],
+            private_dirs=[CONFIG_DIR / "backups", CONFIG_DIR / "files"],
         )
         api_token.ensure_token()
         port = self._port()

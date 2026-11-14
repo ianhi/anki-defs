@@ -165,34 +165,45 @@
     ],
     "reader": [
       {
-        "method": "GET",
-        "path": "/api/reader/pdf-pages",
-        "description": "Saved transcriptions of one PDF (``hash``) in the language of ``deck``."
-      },
-      {
-        "method": "GET",
-        "path": "/api/reader/stories",
-        "description": "Saved stories as summaries, newest first."
-      },
-      {
-        "method": "GET",
-        "path": "/api/reader/stories/:story_id",
-        "description": "One saved story (404 when missing)."
-      },
-      {
-        "method": "DELETE",
-        "path": "/api/reader/stories/:story_id",
-        "description": "Delete a saved story (404 when missing)."
-      },
-      {
         "method": "POST",
         "path": "/api/reader/story",
         "description": "Generate and save a story from the deck's known words (SSE)."
       },
       {
+        "method": "GET",
+        "path": "/api/reader/texts",
+        "description": "Every Text as a summary (no pages), most recently updated first."
+      },
+      { "method": "POST", "path": "/api/reader/texts", "description": "Create a Text." },
+      {
+        "method": "GET",
+        "path": "/api/reader/texts/:text_id",
+        "description": "One Text with its pages (404 when missing)."
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/reader/texts/:text_id",
+        "description": "Change ``title``, ``position`` (the page shown) and, for a pasted or photographed"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/reader/texts/:text_id",
+        "description": "Delete a Text, its pages and its PDF file (404 when missing)."
+      },
+      {
+        "method": "GET",
+        "path": "/api/reader/texts/:text_id/file",
+        "description": "The PDF kept for a Text (404 when it has none)."
+      },
+      {
         "method": "POST",
-        "path": "/api/reader/transcribe",
-        "description": "Photo of a page -> plain text for the Reader (multipart ``image`` + ``deck``)."
+        "path": "/api/reader/texts/:text_id/pages/:index/transcribe",
+        "description": "Read one page from its image (multipart ``image``): ONE vision call, saved."
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/texts/:text_id/transcribe-all",
+        "description": "Read unread pages from their images (SSE), one vision call each."
       }
     ],
     "session": [

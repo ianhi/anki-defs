@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
-import { useRouter } from '@/lib/router';
 import type { StoryRequest, StoryStreamEvent } from 'shared';
 import { assertNever } from 'shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { STORIES_QUERY_KEY, storyApi } from '@/lib/api/story';
+import { TEXTS_QUERY_KEY, textsApi } from '@/lib/api/texts';
 import { notifyUsageChanged } from '@/lib/api/core';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { createLogger } from '@/lib/logger';
-import { useReaderStore } from './readerStore';
+import { useRouter } from '@/lib/router';
+import { showText } from './openText';
 
 const log = createLogger('Reader');
 
@@ -20,7 +20,6 @@ const log = createLogger('Reader');
  */
 export function useStoryGenerator() {
   const queryClient = useQueryClient();
-  const loadStory = useReaderStore((s) => s.loadStory);
   const { run, isRunning } = useStreamingFetch<StoryStreamEvent>();
   const busy = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,17 +32,18 @@ export function useStoryGenerator() {
       setError(null);
       setLastRequest(request);
       let received = false;
-      run((signal) => storyApi.stream(request, signal), {
+      run((signal) => textsApi.writeStory(request, signal), {
         onEvent: (event) => {
           switch (event.type) {
             case 'story':
               received = true;
-              loadStory(event.data);
-              // Open it, unless the user has moved on to another screen meanwhile.
-              if (useRouter.getState().path === '/reader/story') {
-                useRouter.getState().navigate('/reader/read');
+              // Open it, unless the user has moved on to another screen meanwhile; either
+              // way it is saved in the library.
+              if (['/reader/story', '/reader/read'].includes(useRouter.getState().path)) {
+                showText(queryClient, event.data);
+              } else {
+                void queryClient.invalidateQueries({ queryKey: TEXTS_QUERY_KEY });
               }
-              void queryClient.invalidateQueries({ queryKey: STORIES_QUERY_KEY });
               break;
             case 'usage':
             case 'done':
@@ -69,7 +69,7 @@ export function useStoryGenerator() {
         },
       });
     },
-    [run, loadStory, queryClient]
+    [run, queryClient]
   );
 
   return { generate, isGenerating: isRunning, error, lastRequest };

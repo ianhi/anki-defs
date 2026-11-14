@@ -13,7 +13,7 @@ breaking one.
   ends at Chat.
 - **Two peer modes: Chat, Reader.** The header switches between them. A mode's
   button shows it is active; tapping the active mode's button returns to Chat.
-- **The Reader has a home** (Paste text, Photo, PDF, Write me a story, then the story library):
+- **The Reader has a home** (Paste text, Photo, PDF, Write me a story, then the library of saved texts):
   equal-weight options built with the shared `OptionTiles`. A source (photo, PDF) is picked
   first; then you choose what to do with it (read it, or make cards from it).
 - **Back goes up exactly one level.** From an option inside a mode, Back goes to that mode's

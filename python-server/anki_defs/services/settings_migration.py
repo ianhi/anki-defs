@@ -35,13 +35,8 @@ SETTINGS_BACKUP_NAME = "settings.json"
 DB_BACKUP_NAME = "session.db"
 
 
-def backup_user_data(snapshot_settings: Callable[[Path], None], name: str) -> Path:
-    """Copy settings (via ``snapshot_settings(dest_file)``) and the session DB.
-
-    The directory is ``<config dir>/backups/<name>-<timestamp>``. Returns it.
-    Raises ``OSError`` / ``sqlite3.Error``.
-    """
-    root = CONFIG_DIR / BACKUP_DIRNAME
+def new_backup_dir(root: Path, name: str) -> Path:
+    """Create ``<root>/<name>-<timestamp>`` (owner-only) and return it. Raises ``OSError``."""
     stamp = time.strftime("%Y%m%d-%H%M%S")
     dest = root / f"{name}-{stamp}"
     suffix = 1
@@ -49,22 +44,36 @@ def backup_user_data(snapshot_settings: Callable[[Path], None], name: str) -> Pa
         suffix += 1
         dest = root / f"{name}-{stamp}-{suffix}"
     dest.mkdir(parents=True, mode=stat.S_IRWXU)
+    return dest
+
+
+def copy_db(src: sqlite3.Connection, dest: Path) -> None:
+    """Copy a (possibly open, WAL-mode) database to ``dest`` with sqlite3's online backup."""
+    dst = sqlite3.connect(str(dest))
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+    os.chmod(dest, stat.S_IRUSR | stat.S_IWUSR)
+
+
+def backup_user_data(snapshot_settings: Callable[[Path], None], name: str) -> Path:
+    """Copy settings (via ``snapshot_settings(dest_file)``) and the session DB.
+
+    The directory is ``<config dir>/backups/<name>-<timestamp>``. Returns it.
+    Raises ``OSError`` / ``sqlite3.Error``.
+    """
+    dest = new_backup_dir(CONFIG_DIR / BACKUP_DIRNAME, name)
 
     snapshot_settings(dest / SETTINGS_BACKUP_NAME)
     os.chmod(dest / SETTINGS_BACKUP_NAME, stat.S_IRUSR | stat.S_IWUSR)
 
     if DB_FILE.exists():
-        # sqlite3's online backup is safe while the DB is open (WAL mode).
         src = sqlite3.connect(str(DB_FILE))
         try:
-            dst = sqlite3.connect(str(dest / DB_BACKUP_NAME))
-            try:
-                src.backup(dst)
-            finally:
-                dst.close()
+            copy_db(src, dest / DB_BACKUP_NAME)
         finally:
             src.close()
-        os.chmod(dest / DB_BACKUP_NAME, stat.S_IRUSR | stat.S_IWUSR)
     return dest
 
 

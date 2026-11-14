@@ -149,10 +149,12 @@ def transcribe_reader_page(
     mime_type: str,
     language: dict[str, Any] | None = None,
     cancel: threading.Event | None = None,
+    plan: ai_circuit.Plan | None = None,
 ) -> dict[str, Any]:
     """One metered vision call: a page photo -> ``{"text": str, "usage": {...}}``.
 
     A non-vision model is rejected by the gateway's capability guard (HTTP 400 upstream).
+    ``plan`` attributes the call to a bulk job's declared work plan.
     """
     system_prompt, user_message = prompt_builder.build_reader_transcribe_prompt(language)
     spec = gateway.CallSpec(
@@ -162,7 +164,7 @@ def transcribe_reader_page(
         "reader-transcribe",
         images=(gateway.ImageInput(image_base64, mime_type),),
     )
-    result = gateway.call(spec, cancel).as_dict()
+    result = gateway.call(spec, cancel, plan).as_dict()
     return {"text": result.get("text", "").strip(), "usage": result.get("usage")}
 
 

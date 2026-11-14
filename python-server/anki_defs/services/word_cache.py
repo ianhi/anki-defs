@@ -59,13 +59,10 @@ class WordCache:
     ) -> None:
         self._fetch_notes = fetch_notes
         self._fetch_known = fetch_known
-        self._words: dict[str, set[str]] = load_word_cache()
-        for deck, words in self._words.items():
-            # Merge lemma forms in at startup so a process restart doesn't
-            # temporarily lose coverage while waiting for a TTL refresh.
-            code = language_resolver.get_language_for_deck(deck)["code"]
-            words |= lemma_index.lemmas_of(code, words)
-            log.info('Loaded %d cached words for "%s" from disk', len(words), deck)
+        # Read from the session DB on first use, never at construction: each engine builds its
+        # WordCache when its module is imported, before tests (or the add-on) set the DB path.
+        self._words_loaded: dict[str, set[str]] | None = None
+        self._words_lock = threading.Lock()
 
         self._studied: dict[str, tuple[int, frozenset[str]]] = {}  # root deck -> (stamp ms, set)
         self._studied_lock = threading.Lock()
@@ -76,6 +73,19 @@ class WordCache:
         # threads can race into refresh; without this, both would
         # notesInfo + AI-lemmatize the same surfaces.
         self._refresh_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+
+    @property
+    def _words(self) -> dict[str, set[str]]:
+        with self._words_lock:
+            if self._words_loaded is None:
+                self._words_loaded = load_word_cache()
+                for deck, words in self._words_loaded.items():
+                    # Merge lemma forms in on load so a process restart doesn't temporarily
+                    # lose coverage while waiting for a TTL refresh.
+                    code = language_resolver.get_language_for_deck(deck)["code"]
+                    words |= lemma_index.lemmas_of(code, words)
+                    log.info('Loaded %d cached words for "%s" from disk', len(words), deck)
+            return self._words_loaded
 
     def refresh(
         self,

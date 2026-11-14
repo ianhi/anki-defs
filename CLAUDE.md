@@ -234,9 +234,13 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   never call `ai.lemmatize_batch` directly from a route.
 - `services/graded_story.py` + `routes/story.py` — graded reader: the full sorted studied list for the
   prompt (`prompt_words`), code-decided new words, output validation,
-  paragraph splitting (each fits one TTS clip), story library, CEFR level; known words come from
-  the top-level deck. 1 paid call (+ ≤1 heal) per tap. `POST /api/reader/transcribe`: page
-  photo → Reader text, 1 vision call per tap.
+  paragraph splitting (each fits one TTS clip), CEFR level; known words come from the top-level
+  deck. 1 paid call (+ ≤1 heal) per tap; the story is saved as a Text.
+- `services/routes/texts.py` + `session.py` (`texts`, `text_pages`) + `text_files.py` — the Reader's
+  ONE saved thing, a Text (paste, photo, PDF, story; pages with `content` NULL until read; it names a
+  language, never a deck) and the one library. A photo create is 1 vision call and a page transcribe
+  is 1 call per tap; `transcribe-all` is the bulk job (`estimateOnly`, `require_confirmation`,
+  `work_plan`, cancel passed in, batches of ≤10 images). PDFs live at `<data dir>/files/<sha256>.pdf`.
 - `services/word_cache.py` — per-deck word cache (`WordCache`, one instance per engine): the
   whole-deck set for duplicate detection (`cached_words`) and, separately, the studied set
   (`studied_words`, what the Reader treats as known). Only `refresh_for` (the comprehensibility

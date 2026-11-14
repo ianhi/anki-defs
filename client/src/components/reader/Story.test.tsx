@@ -1,17 +1,24 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
-import type { Story, StoryStreamEvent } from 'shared';
+import { useQuery } from '@tanstack/react-query';
+import type { StoryStreamEvent, TextWithPages } from 'shared';
 
 const streamMock = vi.fn();
-vi.mock('@/lib/api/story', () => ({
-  STORIES_QUERY_KEY: ['reader', 'stories'],
-  storyApi: {
-    stream: (...a: unknown[]) => streamMock(...a),
+vi.mock('@/lib/api/texts', () => ({
+  TEXTS_QUERY_KEY: ['reader', 'texts'],
+  textQueryKey: (id: string) => ['reader', 'text', id],
+  textsApi: {
+    writeStory: (...a: unknown[]) => streamMock(...a),
     list: () => Promise.resolve([]),
     get: vi.fn(),
+    update: vi.fn(),
     delete: vi.fn(),
   },
+}));
+// The story screen: a finished story opens the reading view.
+vi.mock('@/lib/router', () => ({
+  useRouter: { getState: () => ({ path: '/reader/story', navigate: vi.fn() }) },
 }));
 const speakMock = vi.fn();
 vi.mock('@/lib/api/tts', () => ({ ttsApi: { speak: (...a: unknown[]) => speakMock(...a) } }));
@@ -29,26 +36,38 @@ vi.mock('@/hooks/useSettings', () => ({
 vi.mock('@/hooks/useAnki', () => ({ useDecks: () => ({ data: ['D', 'E'] }) }));
 
 import { useReaderStore } from './readerStore';
+import { textQueryKey } from '@/lib/api/texts';
 import { StoryPanel } from './StoryPanel';
 import { StoryReading } from './StoryReading';
 import { useStoryGenerator } from './useStoryGenerator';
 import { QueryWrapper } from './testUtils';
 
-const makeStory = (n: number): Story => ({
+const makeStory = (n: number): TextWithPages => ({
   id: 's1',
-  deck: 'D',
+  language: 'bn-IN',
   title: 'The market',
   titleTranslation: 'The market (en)',
-  paragraphs: Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}.`),
-  newWords: [{ word: 'haat', gloss: 'market' }],
-  lengthWords: 300,
-  targetKnownPct: 95,
-  level: 'A2',
+  source: 'story',
+  pageCount: 1,
+  position: 0,
   createdAt: 1,
+  updatedAt: 1,
+  story: {
+    lengthWords: 300,
+    targetKnownPct: 95,
+    level: 'A2',
+    newWords: [{ word: 'haat', gloss: 'market' }],
+  },
+  pages: [
+    {
+      index: 0,
+      content: Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}.`).join('\n\n'),
+    },
+  ],
 });
 
 /** A stream that yields the story only once `release()` is called. */
-function gatedStream(story: Story) {
+function gatedStream(story: TextWithPages) {
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
   async function* gen(): AsyncGenerator<StoryStreamEvent> {
@@ -61,13 +80,19 @@ function gatedStream(story: Story) {
 
 function Harness() {
   const generator = useStoryGenerator();
-  const story = useReaderStore((s) => s.currentStory);
+  const textId = useReaderStore((s) => s.textId);
+  const { data: story } = useQuery({
+    queryKey: textQueryKey(textId ?? ''),
+    queryFn: () => Promise.reject(new Error('cached by the story event')),
+    enabled: false,
+  });
   return (
     <>
       <StoryPanel generator={generator} />
       {story && (
         <StoryReading
-          story={story}
+          text={story}
+          deck="D"
           language="bn-IN"
           generator={generator}
           result={null}
@@ -141,9 +166,8 @@ describe('story generation', () => {
     release();
     await screen.findByText('The market');
     const state = useReaderStore.getState();
-    expect(state.passage).toBe('Paragraph 1.\n\nParagraph 2.');
+    expect(state.textId).toBe('s1');
     expect(state.showComprehensibility).toBe(true);
-    expect(state.currentStory?.id).toBe('s1');
     expect(streamMock).toHaveBeenCalledTimes(1);
   });
 
@@ -170,7 +194,8 @@ describe('story new words', () => {
     const generator = useStoryGenerator();
     return (
       <StoryReading
-        story={makeStory(1)}
+        text={makeStory(1)}
+        deck="D"
         language="bn-IN"
         generator={generator}
         result={
@@ -207,9 +232,22 @@ describe('story new words', () => {
 });
 
 describe('story audio', () => {
+  function Reading({ n }: { n: number }) {
+    const generator = useStoryGenerator();
+    return (
+      <StoryReading
+        text={makeStory(n)}
+        deck="D"
+        language="bn-IN"
+        generator={generator}
+        result={null}
+        knownShare={null}
+        isChecking={false}
+      />
+    );
+  }
   const seed = (n: number) => {
-    useReaderStore.getState().loadStory(makeStory(n));
-    render(<Harness />, { wrapper: QueryWrapper });
+    render(<Reading n={n} />, { wrapper: QueryWrapper });
   };
 
   it('asks before playing more than CONFIRM_ABOVE_CALLS paragraphs and makes no call if declined', async () => {

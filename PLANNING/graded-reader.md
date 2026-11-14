@@ -1,7 +1,7 @@
 # Graded reader: generated stories from known vocabulary
 
 **Status:** decided 2026-10-17 (Ian answered the open questions; see "Decisions"). Phase 1:
-**backend done** on both backends (see "Phase 1 backend status"); client in progress. Contract: `shared/types.ts` (`StoryRequest`, `Story`, `StorySummary`,
+**backend done** on both backends (see "Phase 1 backend status"); client in progress. Contract: `shared/types.ts` (`StoryRequest`, `Text` (story fields in `Text.story`),
 `storyTargetKnownPct`) and `shared/events.ts` (`StoryStreamEvent`).
 
 ## Idea
@@ -58,7 +58,8 @@ From Ian's answers (kept verbatim at the bottom):
     words via `anki.known_words(deck)` (free) → sample 300–600 headwords (recently reviewed
     first via `rated:7`, then random) → one `ai.get_json_completion` call (heal ≤ 1) →
     validate/split paragraphs to fit the TTS per-clip cap → save → `story` event.
-  - `GET /api/reader/stories`, `GET /api/reader/stories/<id>`, `DELETE /api/reader/stories/<id>`.
+  - The story is saved as a Text (`source: 'story'`, one page; library routes are `/api/reader/texts*`, see
+    `PLANNING/app-modes.md` "One data type: Text").
   - Prompt `shared/prompts/graded-story.json`, builder in `prompt_builder.py`, call in `ai.py`.
   - Input caps in `routes/_limits.py` (topic, targetWords).
 - **Client** (`components/reader/`):
@@ -193,7 +194,7 @@ Behavior to know about:
 
 ## Photo to Reader text (2026-10-17)
 
-`POST /api/reader/transcribe` (both backends, `routes/story.py`): one vision call turns a page photo into
+A photo is saved as a Text by `POST /api/reader/texts` (both backends, `routes/texts.py`): one vision call turns a page photo into
 plain text for the Reader. Upload validation is the shared `routes/_helpers.read_image_upload`, also used by
 the photo routes. Prompt `shared/prompts/reader-transcribe.json`.
 

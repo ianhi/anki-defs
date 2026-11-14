@@ -1,22 +1,32 @@
 import { useState } from 'react';
-import { useRouter } from '@/lib/router';
 import { Library, Loader2, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { STORIES_QUERY_KEY, storyApi } from '@/lib/api/story';
+import type { TextSummary } from 'shared';
+import { TEXTS_QUERY_KEY, textsApi } from '@/lib/api/texts';
 import { Button } from '../ui/Button';
 import { useReaderStore } from './readerStore';
+import { showText } from './openText';
+
+const SOURCE_LABELS = { paste: 'Pasted', photo: 'Photo', pdf: 'PDF', story: 'Story' } as const;
+
+/** A few words of detail under a row's title: "Story · A2", "PDF · 3/12 pages", "Photo". */
+function textDetail(t: TextSummary): string {
+  const label = SOURCE_LABELS[t.source];
+  if (t.source === 'story' && t.level) return `${label} · ${t.level}`;
+  if (t.source === 'pdf') return `${label} · ${t.readPages}/${t.pageCount} pages`;
+  return label;
+}
 
 /**
- * Saved stories, newest first. The list is a free local GET (fetched once on mount, no
- * polling); open and delete are explicit taps. The scroll box has a fixed height so the
- * list arriving later does not move the page.
+ * Every saved Text, most recently updated first. The list is a free local GET (fetched once
+ * on mount, no polling); open and delete are explicit taps. The scroll box has a fixed height
+ * so the list arriving later does not move the page.
  */
-export function StoryLibrary() {
+export function TextLibrary() {
   const queryClient = useQueryClient();
-  const loadStory = useReaderStore((s) => s.loadStory);
   const { data, isLoading, error } = useQuery({
-    queryKey: STORIES_QUERY_KEY,
-    queryFn: storyApi.list,
+    queryKey: TEXTS_QUERY_KEY,
+    queryFn: textsApi.list,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -28,8 +38,7 @@ export function StoryLibrary() {
     setBusyId(id);
     setActionError(null);
     try {
-      loadStory(await storyApi.get(id));
-      useRouter.getState().navigate('/reader/read');
+      showText(queryClient, await textsApi.get(id));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -43,8 +52,11 @@ export function StoryLibrary() {
     setBusyId(id);
     setActionError(null);
     try {
-      await storyApi.delete(id);
-      await queryClient.invalidateQueries({ queryKey: STORIES_QUERY_KEY });
+      await textsApi.delete(id);
+      if (useReaderStore.getState().textId === id) {
+        useReaderStore.setState({ textId: null, page: 0 });
+      }
+      await queryClient.invalidateQueries({ queryKey: TEXTS_QUERY_KEY });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -55,7 +67,7 @@ export function StoryLibrary() {
   const message =
     actionError ??
     (error instanceof Error ? error.message : null) ??
-    (isLoading ? 'Loading…' : data && data.length === 0 ? 'No stories yet.' : null);
+    (isLoading ? 'Loading…' : data && data.length === 0 ? 'Nothing saved yet' : null);
 
   return (
     <section className="space-y-2 rounded-md border border-border bg-card p-3" aria-label="Library">
@@ -76,8 +88,7 @@ export function StoryLibrary() {
               >
                 <span className="block truncate text-sm">{s.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {s.deck} · {s.level} · {s.lengthWords} words ·{' '}
-                  {new Date(s.createdAt).toLocaleDateString()}
+                  {textDetail(s)} · {new Date(s.updatedAt).toLocaleDateString()}
                 </span>
               </button>
               {busyId === s.id ? (
@@ -88,7 +99,7 @@ export function StoryLibrary() {
                   size="icon"
                   className="h-8 w-8"
                   disabled={busyId !== null}
-                  title="Delete story"
+                  title="Delete"
                   aria-label={`Delete ${s.title}`}
                   onClick={() => void remove(s.id, s.title)}
                 >

@@ -73,11 +73,13 @@ export function HelpPage({ onClose }: HelpPageProps) {
                   Pick a source, then read it or make cards from it. Sources: &quot;Paste
                   text&quot;, &quot;Photo&quot;, &quot;PDF&quot; and &quot;Write me a story&quot;.
                   When you read, tap the words you do not know: one card per tap. A photo can also
-                  become cards from a word list or from textbook exercises. A PDF with text is read
-                  chapter by chapter for free and can become cards; a scanned PDF is read one page
-                  at a time, 1 AI call per page, only when you tap it, and every page is saved so
-                  you never pay twice. Back goes up one level. If you leave with results that are
-                  not yet added to Anki, it asks first.
+                  become cards from a word list or from textbook exercises. Everything you read is
+                  saved in the library as a text with pages (Previous and Next move between them). A
+                  PDF with text is read for free, from a chapter&apos;s first page, and can become
+                  cards; a scanned PDF page costs 1 AI call, only when you tap &quot;Read page&quot;
+                  or &quot;Read all&quot;, and every page is saved so you never pay twice. Back goes
+                  up one level. If you leave with results that are not yet added to Anki, it asks
+                  first.
                 </p>
               </div>
             </div>

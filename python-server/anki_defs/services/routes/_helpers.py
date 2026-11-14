@@ -45,16 +45,16 @@ STREAM_MAX_SECONDS = 10 * 60
 STREAM_HEARTBEAT_SECONDS = 10
 SSE_HEARTBEAT = ": ping\n\n"  # SSE comment line; clients ignore it
 
-def read_image_upload() -> tuple[str, str] | dict[str, str]:
-    """The request's multipart ``image`` as ``(base64, mime_type)``.
+def read_image_upload(field: str = "image") -> tuple[str, str] | dict[str, str]:
+    """The request's multipart file ``field`` as ``(base64, mime_type)``.
 
     A missing or oversize image returns the 400 body (and sets the status) so the route can
     return it before any AI call.
     """
-    upload = request.files.get("image")  # type: ignore[attr-defined]
+    upload = request.files.get(field)  # type: ignore[attr-defined]
     if not upload:
         response.status = 400
-        return {"error": "image file is required"}
+        return {"error": f"{field} file is required"}
     image_base64 = base64.b64encode(upload.file.read()).decode()
     if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
         response.status = 400

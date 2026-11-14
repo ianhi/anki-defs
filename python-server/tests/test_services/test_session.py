@@ -210,28 +210,46 @@ def test_replace_deck_cache():
     assert "new2" in cache["Bangla"]
 
 
-def test_stories_table_migrates_old_rows_to_level_a2():
+def test_old_stories_and_pdf_pages_become_texts_after_a_backup_and_are_dropped():
     import json
     import sqlite3
 
-    from anki_defs.services import session
+    from anki_defs.services import language_resolver, session
 
-    db = sqlite3.connect(":memory:")
-    db.row_factory = sqlite3.Row
-    db.execute(
+    old = sqlite3.connect(str(session.DB_FILE))
+    old.execute(
         """CREATE TABLE stories (id TEXT PRIMARY KEY, deck TEXT NOT NULL, title TEXT NOT NULL,
         titleTranslation TEXT NOT NULL DEFAULT '', paragraphs TEXT NOT NULL,
         newWords TEXT NOT NULL, lengthWords INTEGER NOT NULL, targetKnownPct INTEGER NOT NULL,
         topic TEXT NOT NULL DEFAULT '', createdAt INTEGER NOT NULL)"""
     )
-    db.execute(
-        "INSERT INTO stories VALUES ('old', 'Bangla', 't', '', ?, '[]', 150, 90, '', 1)",
-        (json.dumps(["p"]),),
+    old.execute(
+        "INSERT INTO stories VALUES ('old', 'Bangla', 't', 'T', ?, '[]', 150, 90, '', 1)",
+        (json.dumps(["p1", "p2"]),),
     )
+    old.execute(
+        """CREATE TABLE pdf_pages (pdfHash TEXT NOT NULL, page INTEGER NOT NULL,
+        language TEXT NOT NULL, text TEXT NOT NULL, createdAt INTEGER NOT NULL,
+        PRIMARY KEY (pdfHash, page, language))"""
+    )
+    old.executemany(
+        "INSERT INTO pdf_pages VALUES ('h', ?, 'bn-IN', ?, ?)", [(1, "a", 5), (3, "c", 6)]
+    )
+    old.commit()
+    old.close()
 
-    session._init_tables(db)
-    session._init_tables(db)  # idempotent
+    texts = {t["source"]: t for t in session.list_texts()}
+    session._init_tables(session._get_db())  # idempotent
 
-    row = db.execute("SELECT * FROM stories WHERE id = 'old'").fetchone()
-    assert session._story_from_row(row)["level"] == "A2"
-    assert "targetWords" not in session._story_from_row(row)
+    story = session.get_text("old")
+    assert story is not None
+    assert story["language"] == language_resolver.get_language_for_deck("Bangla")["code"]
+    assert story["titleTranslation"] == "T" and story["story"]["level"] == "A2"
+    assert story["pages"] == [{"index": 0, "content": "p1\n\np2"}]
+    pdf = session.get_text(texts["pdf"]["id"])
+    assert pdf is not None and pdf["title"] == "PDF" and pdf["language"] == "bn-IN"
+    assert [p["content"] for p in pdf["pages"]] == ["a", None, "c"]
+    assert pdf["pdf"]["fileHash"] == "h" and not pdf["pdf"]["hasFile"]
+    tables = {r[0] for r in session._get_db().execute("SELECT name FROM sqlite_master")}
+    assert not tables & {"stories", "pdf_pages"}
+    assert list((session.CONFIG_DIR / "backups").glob("pre-texts-*/session.db"))

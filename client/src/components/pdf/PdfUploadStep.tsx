@@ -1,9 +1,11 @@
 import { useState, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../ui/Button';
-import { loadPdf, extractOutline, hasTextLayer, pdfFileHash } from '@/lib/pdf';
-import { readerApi } from '@/lib/api/reader';
-import { useSettingsStore } from '@/hooks/useSettings';
+import { loadPdf, extractOutline, hasTextLayer } from '@/lib/pdf';
+import { TEXTS_QUERY_KEY, textQueryKey, textsApi } from '@/lib/api/texts';
+import { useDeckScript } from '../reader/useDeckScript';
 import { usePdfSource } from '../reader/sourceStore';
+import { embeddedPages } from './embeddedPages';
 
 function filenameSlug(name: string): string {
   return name
@@ -14,10 +16,11 @@ function filenameSlug(name: string): string {
     .slice(0, 40);
 }
 
-/** Picking a PDF is free: the text, the outline and the file hash all come from the device;
- *  the only request is the free list of pages already transcribed for this PDF. */
+/** Picking a PDF is free: the text and the outline come from the device, and the server
+ *  keeps the file and its pages as a Text (the same file again finds that Text). */
 export function PdfUploadStep() {
-  const deck = useSettingsStore((s) => s.settings.defaultDeck);
+  const { deck, script } = useDeckScript();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string>('');
@@ -31,30 +34,25 @@ export function PdfUploadStep() {
       const loaded = await loadPdf(file);
       setProgress(`Reading ${loaded.numPages} pages…`);
       const outline = await extractOutline(loaded);
-      const hash = await pdfFileHash(file);
       const textLayer = hasTextLayer(outline);
-      const { setPdf, setPageTexts } = usePdfSource.getState();
-      setPdf(
-        {
-          name: file.name,
-          hash,
-          doc: loaded.doc,
-          numPages: loaded.numPages,
-          outline,
-          textLayer,
-          sourceTag: `pdf:${filenameSlug(file.name)}`,
-        },
-        textLayer && outline.chapters.length > 0 ? 'chapters' : 'pages'
+      setProgress('Saving…');
+      const text = await textsApi.createPdf(
+        file,
+        deck,
+        embeddedPages(outline, loaded.numPages, script),
+        textLayer
       );
-      if (deck) {
-        setProgress('Looking for pages read before…');
-        try {
-          const { pages } = await readerApi.pdfPages(hash, deck);
-          setPageTexts(Object.fromEntries(pages.map((p) => [p.page, p.text])));
-        } catch {
-          // The list is a convenience: without it every page shows its own button.
-        }
-      }
+      queryClient.setQueryData(textQueryKey(text.id), text);
+      void queryClient.invalidateQueries({ queryKey: TEXTS_QUERY_KEY });
+      usePdfSource.getState().setPdf({
+        name: file.name,
+        textId: text.id,
+        doc: loaded.doc,
+        numPages: loaded.numPages,
+        outline,
+        textLayer,
+        sourceTag: `pdf:${filenameSlug(file.name)}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load PDF');
     } finally {
@@ -65,11 +63,6 @@ export function PdfUploadStep() {
 
   return (
     <div className="max-w-lg mx-auto space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Choose a PDF. A PDF with text is read for free, chapter by chapter. A scanned PDF is read
-        page by page: each page costs 1 AI call, only when you tap it, and is saved so it is never
-        paid for twice.
-      </p>
       <input
         ref={inputRef}
         type="file"
@@ -81,7 +74,7 @@ export function PdfUploadStep() {
           if (f) void handleFile(f);
         }}
       />
-      <Button onClick={() => inputRef.current?.click()} disabled={loading}>
+      <Button onClick={() => inputRef.current?.click()} disabled={loading || !deck}>
         {loading ? 'Working…' : 'Choose PDF'}
       </Button>
       <div className="min-h-10">

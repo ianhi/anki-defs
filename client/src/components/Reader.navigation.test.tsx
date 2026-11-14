@@ -2,15 +2,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 
-const transcribeMock = vi.fn();
-vi.mock('@/lib/api/reader', () => ({
-  readerApi: { transcribe: (...a: unknown[]) => transcribeMock(...a) },
+const createPhotoMock = vi.fn();
+vi.mock('@/lib/api/texts', () => ({
+  TEXTS_QUERY_KEY: ['reader', 'texts'],
+  textQueryKey: (id: string) => ['reader', 'text', id],
+  textsApi: {
+    createPhoto: (...a: unknown[]) => createPhotoMock(...a),
+    list: () => Promise.resolve([]),
+    get: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    writeStory: vi.fn(),
+  },
 }));
 vi.mock('@/lib/imageCompression', () => ({ compressImage: (f: Blob) => Promise.resolve(f) }));
-vi.mock('@/lib/api/story', () => ({
-  STORIES_QUERY_KEY: ['reader', 'stories'],
-  storyApi: { stream: vi.fn(), list: () => Promise.resolve([]), get: vi.fn(), delete: vi.fn() },
-}));
 vi.mock('@/lib/api/chat', () => ({ translateApi: { passage: vi.fn() }, chatApi: {} }));
 vi.mock('@/lib/api/anki', () => ({ ankiApi: {} }));
 vi.mock('@/hooks/useSettings', () => ({
@@ -53,7 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   stopRouter();
   cleanup();
-  transcribeMock.mockReset();
+  createPhotoMock.mockReset();
 });
 
 async function pickPhoto() {
@@ -70,28 +75,33 @@ async function pickPhoto() {
 }
 
 describe('Photo screen', () => {
-  it('calls transcribe only on tap (once per tap), then opens the text for review', async () => {
-    transcribeMock.mockResolvedValue({ text: 'Hello world' });
+  it('calls the vision route only on tap (once per tap), then opens the saved text', async () => {
+    createPhotoMock.mockResolvedValue({
+      id: 't1',
+      source: 'photo',
+      position: 0,
+      pages: [{ index: 0, content: 'Hello world' }],
+    });
     render(<Reader />, { wrapper: QueryWrapper });
     const read = await pickPhoto();
     await new Promise((r) => setTimeout(r, 20));
-    expect(transcribeMock).not.toHaveBeenCalled();
+    expect(createPhotoMock).not.toHaveBeenCalled();
 
     fireEvent.click(read);
     fireEvent.click(read);
-    await waitFor(() => expect(useRouter.getState().path).toBe('/reader/paste'));
-    expect(transcribeMock).toHaveBeenCalledTimes(1);
-    expect(transcribeMock.mock.calls[0]![1]).toBe('D');
-    expect(useReaderStore.getState().passage).toBe('Hello world');
+    await waitFor(() => expect(useRouter.getState().path).toBe('/reader/read'));
+    expect(createPhotoMock).toHaveBeenCalledTimes(1);
+    expect(createPhotoMock.mock.calls[0]![1]).toBe('D');
+    expect(useReaderStore.getState().textId).toBe('t1');
   });
 
-  it('shows a message for empty text and does not retry', async () => {
-    transcribeMock.mockResolvedValue({ text: '  ' });
+  it('shows the server message when no text is found and does not retry', async () => {
+    createPhotoMock.mockRejectedValue(new Error('No text found'));
     render(<Reader />, { wrapper: QueryWrapper });
     fireEvent.click(await pickPhoto());
     await screen.findByText(/no text found/i);
     await new Promise((r) => setTimeout(r, 20));
-    expect(transcribeMock).toHaveBeenCalledTimes(1);
+    expect(createPhotoMock).toHaveBeenCalledTimes(1);
     expect(useRouter.getState().path).toBe('/reader/photo');
   });
 });

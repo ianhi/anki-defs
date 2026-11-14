@@ -5,15 +5,13 @@ import type { ExtractedOutline } from '@/lib/pdf';
 
 interface Props {
   outline: ExtractedOutline;
-  /** Open one chapter in the Reader, a section at a time (free). */
+  /** Open the Reader at the chapter's first page (free). */
   onRead: (chapterId: string) => void;
   /** Go on to scout and extract cards from these chapters (both ask for a tap and show cost). */
   onCards: (chapterIds: string[]) => void;
-  /** Read by page instead, for a PDF whose embedded text is unreliable. */
-  onPages: () => void;
 }
 
-export function PdfChapterStep({ outline, onRead, onCards, onPages }: Props) {
+export function PdfChapterStep({ outline, onRead, onCards }: Props) {
   const { chapters } = outline;
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
@@ -29,9 +27,7 @@ export function PdfChapterStep({ outline, onRead, onCards, onPages }: Props) {
 
   return (
     <div className="space-y-4 max-w-2xl mx-auto">
-      <p className="text-sm text-muted-foreground">
-        {chapters.length} chapters found. Pick one to read, or several to make cards from.
-      </p>
+      <p className="text-sm text-muted-foreground">{chapters.length} chapters</p>
 
       <div className="flex gap-2 text-xs">
         <button className="text-primary underline" onClick={selectAll}>
@@ -59,7 +55,7 @@ export function PdfChapterStep({ outline, onRead, onCards, onPages }: Props) {
           disabled={picked.size !== 1}
           onClick={() => onRead([...picked][0] as string)}
         >
-          Read this chapter
+          Read chapter
         </Button>
         <Button
           size="sm"
@@ -67,15 +63,9 @@ export function PdfChapterStep({ outline, onRead, onCards, onPages }: Props) {
           disabled={picked.size === 0}
           onClick={() => onCards([...picked])}
         >
-          Make cards from {picked.size} chapter{picked.size === 1 ? '' : 's'}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onPages}>
-          Read by page instead
+          Make cards ({picked.size})
         </Button>
       </div>
-      <p className="min-h-5 text-xs text-muted-foreground">
-        {picked.size > 1 ? 'Reading takes one chapter at a time.' : ''}
-      </p>
     </div>
   );
 }

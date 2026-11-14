@@ -2,11 +2,27 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 import pytest
 
 from .no_network import _no_real_network  # noqa: F401  (autouse fixture)
+
+# Tests must never open Ian's real session DB (it holds paid-for data). Fail loudly if any
+# code, at import or in a test, connects to a database under the real config dir.
+_REAL_CONFIG_DIR = (Path.home() / ".config" / "anki-defs").resolve()
+_real_connect = sqlite3.connect
+
+
+def _guarded_connect(database: object, *args: object, **kwargs: object) -> sqlite3.Connection:
+    path = Path(str(database)).expanduser()
+    if path.is_absolute() and path.resolve().is_relative_to(_REAL_CONFIG_DIR):
+        raise AssertionError(f"test opened the real session DB: {path}")
+    return _real_connect(database, *args, **kwargs)  # type: ignore[arg-type]
+
+
+sqlite3.connect = _guarded_connect  # type: ignore[assignment]
 
 
 @pytest.fixture(autouse=True)

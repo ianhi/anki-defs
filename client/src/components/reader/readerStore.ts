@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Story, StoryNewWord } from 'shared';
+import type { StoryNewWord, TextSource } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
 /** A Reader screen other than reading: the home (four options) or one option (lib/router.ts). */
@@ -30,7 +30,12 @@ export interface ComprehensibilityCache {
 }
 
 interface ReaderPersistedState {
-  passage: string;
+  /** The open Text (its pages come from the server) and the page shown (0-based). */
+  textId: string | null;
+  page: number;
+  /** The "Paste text" box; `editing` when it holds the open pasted/photographed text's page. */
+  draft: string;
+  editing: boolean;
   translationMode: TranslationMode;
   translationCache: TranslationCache | null;
   showComprehensibility: boolean;
@@ -41,8 +46,6 @@ interface ReaderPersistedState {
    * silently re-fire them: a marked key waits for an explicit Retry click.
    */
   failedAttempts: string[];
-  /** The generated story being read (null for a pasted passage). Cleared by any manual edit. */
-  currentStory: Story | null;
   /** The "tap a word" hint shows above the passage until the first lookup ever; not reset. */
   lookupHintSeen: boolean;
   /** Reading text size (1 = 16px base), set by pinching the passage; not reset. */
@@ -50,11 +53,15 @@ interface ReaderPersistedState {
 }
 
 interface ReaderStore extends ReaderPersistedState {
-  setPassage: (p: string) => void;
-  /** Put a generated story in the reader: passage and highlight-unknown on (the caller opens it). */
-  loadStory: (story: Story) => void;
-  /** Photo transcription landed: put the text in the passage (the caller opens it for review). */
-  loadTranscription: (text: string) => void;
+  /** Open a Text at a page (the caller navigates). A story turns highlight-unknown on. */
+  openText: (id: string, source: TextSource, page: number) => void;
+  /** Show another page of the open Text. */
+  setPage: (page: number) => void;
+  setDraft: (draft: string) => void;
+  /** Start the Paste screen on a new text (a draft left there stays). */
+  startPaste: () => void;
+  /** Start the Paste screen on the open text's content. */
+  startEdit: (content: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
@@ -79,46 +86,35 @@ export const TRANSLATION_FAILED_MESSAGE =
 export const COMPREHENSIBILITY_FAILED_MESSAGE =
   'The comprehension check did not finish last time. It will not run again until you retry.';
 
-const DEFAULT_TEST_PASSAGE =
-  'চর্যাপদ বাংলা ভাষার প্রাচীনতম কাব্য তথা সাহিত্য নিদর্শন। নব্য ভারতীয় আর্যভাষারও প্রাচীনতম রচনা এটি। খ্রিস্টীয় দশম থেকে দ্বাদশ শতাব্দীর মধ্যবর্তী সময়ে রচিত এই গীতিপদাবলির রচয়িতারা ছিলেন সহজিয়া বৌদ্ধ সিদ্ধাচার্যগণ। চর্যার রচনার সঠিক সময়কাল নিয়ে ইতিহাস গবেষকদের মধ্যে মতবিরোধ আছে। বৌদ্ধ ধর্মের গূঢ় অর্থ সাংকেতিক রূপের আশ্রয়ে ব্যাখ্যার উদ্দেশ্যেই তাঁরা পদগুলি রচনা করেছিলেন। বাংলা সাধন সংগীতের শাখাটির সূত্রপাতও এই চর্যাপদ থেকেই হয়। এই বিবেচনায় এটি ধর্মগ্রন্থজাতীয় রচনা। একই সঙ্গে সমকালীন বাংলার সামাজিক ও প্রাকৃতিক চিত্রাবলি এই পদগুলিতে উজ্জ্বল। এর সাহিত্যগুণ আজও চিত্তাকর্ষক।';
-
 export const useReaderStore = create<ReaderStore>()(
   persist(
     (set) => ({
-      passage: DEFAULT_TEST_PASSAGE,
+      textId: null,
+      page: 0,
+      draft: '',
+      editing: false,
       translationMode: 'off',
       translationCache: null,
       showComprehensibility: false,
       comprehensibilityCache: null,
       failedAttempts: [],
-      currentStory: null,
       lookupHintSeen: false,
       textScale: 1,
-      setPassage: (passage) =>
-        set({
-          passage,
-          currentStory: null,
+      openText: (textId, source, page) =>
+        set((st) => ({
+          textId,
+          page,
+          showComprehensibility: source === 'story' ? true : st.showComprehensibility,
+          editing: false,
           translationCache: null,
           comprehensibilityCache: null,
           failedAttempts: [],
-        }),
-      loadStory: (story) =>
-        set({
-          passage: story.paragraphs.join('\n\n'),
-          currentStory: story,
-          showComprehensibility: true,
-          translationCache: null,
-          comprehensibilityCache: null,
-          failedAttempts: [],
-        }),
-      loadTranscription: (text) =>
-        set({
-          passage: text,
-          currentStory: null,
-          translationCache: null,
-          comprehensibilityCache: null,
-          failedAttempts: [],
-        }),
+        })),
+      setPage: (page) =>
+        set({ page, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
+      setDraft: (draft) => set({ draft }),
+      startPaste: () => set((s) => (s.editing ? { draft: '', editing: false } : s)),
+      startEdit: (draft) => set({ draft, editing: true }),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
@@ -139,20 +135,23 @@ export const useReaderStore = create<ReaderStore>()(
       setTextScale: (textScale) => set({ textScale }),
       reset: () =>
         set({
-          passage: '',
+          textId: null,
+          page: 0,
+          draft: '',
+          editing: false,
           translationMode: 'off',
           translationCache: null,
           showComprehensibility: false,
           comprehensibilityCache: null,
           failedAttempts: [],
-          currentStory: null,
         }),
     }),
     {
       name: READER_STORAGE_KEY,
       // v1: the cached check gained `newWords`. A v0 cache gets them from its surfaces, free.
       // v2: `view`/`isReading` moved to the URL (lib/router.ts); the stored ones are dropped.
-      version: 2,
+      // v3: the free-floating `passage` / `currentStory` became the open Text (`textId`, `page`).
+      version: 3,
       migrate: (persisted, version) => {
         const state = persisted as ReaderPersistedState;
         if (version < 1 && state.comprehensibilityCache) {
@@ -167,16 +166,30 @@ export const useReaderStore = create<ReaderStore>()(
           delete legacy.view;
           delete legacy.isReading;
         }
+        if (version < 3) {
+          const legacy = state as ReaderPersistedState & {
+            passage?: unknown;
+            currentStory?: unknown;
+          };
+          delete legacy.passage;
+          delete legacy.currentStory;
+          state.textId = null;
+          state.page = 0;
+          state.draft = '';
+          state.editing = false;
+        }
         return state;
       },
       partialize: (state): ReaderPersistedState => ({
-        passage: state.passage,
+        textId: state.textId,
+        page: state.page,
+        draft: state.draft,
+        editing: state.editing,
         translationMode: state.translationMode,
         translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,
         comprehensibilityCache: state.comprehensibilityCache,
         failedAttempts: state.failedAttempts,
-        currentStory: state.currentStory,
         lookupHintSeen: state.lookupHintSeen,
         textScale: state.textScale,
       }),

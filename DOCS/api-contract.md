@@ -394,7 +394,7 @@ Returns `PhotoClozeExtractResponse`:
 }
 ```
 
-### Reader Routes (`/api/reader`) -- graded reader
+### Reader Routes (`/api/reader`) -- graded reader and texts
 
 `POST /api/reader/story` (SSE; `StoryRequest` -> `StoryStreamEvent`). Registered by both backends
 (`services/routes/story.py`). **One paid call per request** (plus at most one JSON heal).
@@ -403,7 +403,7 @@ Request `{ deck, lengthWords: 80|150|300, targetKnownPct?: 70-98, level?: 'A1'..
 `targetKnownPct` defaults to the `storyTargetKnownPct` setting and `level` to the `storyLevel` setting (default `A2`).
 The level governs grammar/style; `targetKnownPct` only how many unknown words appear. `deck` is where the user files new
 cards (the client sends `defaultDeck`, e.g. `Bangla::Immersion`); known words and the language come from
-its top-level deck (`Bangla`), and the saved `Story.deck` is that top-level deck. Order of work:
+its top-level deck (`Bangla`), and the saved Text names the language of that deck (`language`). Order of work:
 
 1. Validate. Any failure is HTTP **400** with a single SSE `error` event (`data` is the message), no AI call.
    Limits (`_limits.py`): `deck` non-empty, at most 200 chars; `topic` at most 200 chars; `targetWords` at most
@@ -425,54 +425,80 @@ its top-level deck (`Bangla`), and the saved `Story.deck` is that top-level deck
 4. Replace the model's `newWords` by the code-decided list (`graded_story.code_new_words`, free: studied set,
    suffix rules, lemma cache; a token with no cached dictionary form counts as new until the comprehensibility
    check resolves it). The model's list only supplies glosses; a code-new word it did not gloss is listed with
-   an empty `gloss`. Save to the library.
+   an empty `gloss`. Save as a story Text (one page: the paragraphs joined by a blank line).
 
-Saved stories carry `level` and, when the request had them, `targetWords`. Events on success, in order: `story` (the saved `Story`), `usage` (calls summed, heal included), `done`
+The saved Text's `story` carries `level` and, when the request had them, `targetWords`. Events on success, in order: `story` (the saved `TextWithPages`), `usage` (calls summed, heal included), `done`
 (`data: null`). An unusable model reply (no paragraphs, not JSON after healing): `usage` then `error`
 (HTTP status stays 200, the stream has begun), nothing saved. A tripped breaker: a single `circuit_open`.
 
-The library (SQLite table `stories` in `session.db`, one DB per backend):
+Texts: the one saved thing behind paste, photo, PDF and story (`services/routes/texts.py`, both
+backends). SQLite tables `texts` (`id, language, title, source, meta JSON, pageCount, position,
+createdAt, updatedAt`; `meta` holds the optional `titleTranslation`, `story`, `pdf`) and `text_pages`
+(`textId, idx, content NULL`, primary key `(textId, idx)`) in `session.db`. A Text names its
+**language** (code resolved from the deck in use when it was created), never a deck. PDF files are
+stored at `<data dir>/files/<sha256>.pdf` (`services/text_files.py`; the data dir is `~/.config/anki-defs/`
+for the web server and the add-on's `user_files/`); the file is deleted with its last Text.
 
-| Method | Endpoint                   | Response                                                                  |
-| ------ | -------------------------- | ------------------------------------------------------------------------- |
-| GET    | `/api/reader/stories`      | `{ stories: StorySummary[] }`, newest first                               |
-| GET    | `/api/reader/stories/<id>` | `{ story: Story }`, or 404 `{ error: "Story not found" }`                 |
-| DELETE | `/api/reader/stories/<id>` | `{ success: true }`, or 404 `{ error: "Story not found" }` when it's gone |
+| Method | Endpoint                                          | Request / response                                                                                                                               |
+| ------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/reader/texts`                               | `{ texts: TextSummary[] }`, most recently updated first                                                                                          |
+| GET    | `/api/reader/texts/<id>`                          | `{ text: TextWithPages }`, or 404                                                                                                                |
+| POST   | `/api/reader/texts`                               | create (below); `{ text, usage? }`                                                                                                               |
+| PATCH  | `/api/reader/texts/<id>`                          | `UpdateTextRequest { title?, position?, content? }` -> `{ text }`; `position` is clamped to the pages; `content` only for paste/photo (else 400) |
+| DELETE | `/api/reader/texts/<id>`                          | `{ success: true }` (pages and the PDF file go too), or 404                                                                                      |
+| GET    | `/api/reader/texts/<id>/file`                     | the stored PDF bytes, or 404                                                                                                                     |
+| POST   | `/api/reader/texts/<id>/pages/<index>/transcribe` | multipart `image` -> `TranscribePageResponse`; one vision call, saved; a page already read returns `{ text, cached: true }` with no call         |
+| POST   | `/api/reader/texts/<id>/transcribe-all`           | multipart bulk job (SSE, below)                                                                                                                  |
+
+`POST /api/reader/texts`: JSON `{ source: "paste", deck, content, title? }` (free); multipart
+`source=photo` + `deck` + `image` (**one paid vision call**, then saved as a one-page Text; empty text is
+422 `No text found` and nothing is saved); multipart `source=pdf` + `deck` + `file` + `fileName` + `pages`
+(JSON list: each page's embedded text or null) + `textLayer` (free). A PDF whose SHA-256 and language
+match an existing Text returns that Text instead of a duplicate (and attaches the file to one migrated
+without it). `deck` is validated (non-empty, at most 200 chars) and only its language is stored. Limits: PDF at
+most 15,000,000 bytes and 2,000 pages, a page's content at most 100,000 characters, a title at most 200.
+
+`transcribe-all` (multipart form: `page-<index>` image files, `confirmedCalls`, `estimateOnly`): reads the
+Text's pages whose content is still null. `estimateOnly=true` returns `{ plannedCalls }` (the Text's unread
+pages) and makes no call. Otherwise at most 10 images per request (`TRANSCRIBE_BATCH_PAGES`; a longer read is
+sent in batches under one confirmed total); images for pages that already have content are skipped with no
+call. Above `CONFIRM_ABOVE_CALLS` the request needs `confirmedCalls` >= its own count, else 409
+`{ error, estimatedCalls }` (no call). The job declares an `ai_circuit.work_plan` for its calls, passes the
+request's cancel event into every call, saves each page as it lands and never retries. Events: `page_read`
+`{ index, content | null }` per page, `usage`, `done`; `error` stops the job (pages already read stay saved);
+`circuit_open` on a breaker trip.
+
+Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/settings` on both backends
+(a non-number resets it to 90). Setting `storyLevel` (default `A2`) falls back to `A2` when not one of
+`A1`..`C2`. `TextSummary` has `level` for story Texts and `readPages` (pages with content).
+
+Migration (startup, both backends, `session._migrate_stories_and_pdf_pages`): when the old `stories` /
+`pdf_pages` tables exist, the session DB is first copied to `<data dir>/backups/pre-texts-<timestamp>/session.db`
+(if that fails nothing changes and it retries next start); each story becomes a story Text (same id, its deck
+replaced by the deck's language code), each PDF hash in `pdf_pages` becomes one PDF Text titled "PDF" with no
+file; then both tables are dropped. Opening the same PDF later finds the Text by hash and attaches the file.
 
 Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/settings` on both backends
 (a non-number resets it to 90). Setting `storyLevel` (default `A2`) falls back to `A2` when not one of
 `A1`..`C2`. `StorySummary` items include `level`. Stories saved before levels existed read as `A2` (the
 `stories` table gains `level` and `targetWords` columns by migration).
 
-`POST /api/reader/transcribe` (multipart `image` file + `deck` field; `ReaderTranscribeResponse`
-`{ text, usage? }`). Photo of a page to plain text for the Reader: paragraphs separated by a blank line, empty
-`text` when none is readable. Same upload handling as `/api/photo/extract` (`read_image_upload`: missing image
-or over 14,000,000 base64 chars is 400, no AI call). **One paid vision call** (`purpose="reader-transcribe"`,
-prompt `shared/prompts/reader-transcribe.json`); a non-vision model is 400, a breaker trip is 429.
-
-Optional form fields `pdfHash` (SHA-256 hex of the PDF file, computed on the device) and `page` (1-based)
-name a PDF page. The text is then kept in the `pdf_pages` table (key: hash, page, language of the deck) and a
-saved page is returned as `{ text, cached: true }` with **no AI call** (the image is not even read); a miss
-makes the one call, then saves non-empty text. A malformed hash or page is 400. `GET /api/reader/pdf-pages?hash=&deck=`
-(`ReaderPdfPagesResponse` `{ pages: [{ page, text }] }`, by page) lists what is saved for that PDF in the
-deck's language; free.
-
 ### Input limits (single-call AI routes)
 
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
 AI call. All constants live in `services/routes/_limits.py`.
 
-| Route                                                                    | Limit                                                                   |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `POST /api/chat/stream`                                                  | `newMessage` at most 20,000 characters                                  |
-| `POST /api/chat/shorten`                                                 | `sentence` at most 2,000 characters; `note` and `previous` at most 300  |
-| `POST /api/translate/passage`                                            | `passage` + all `sentences` at most 40,000 characters                   |
-| `POST /api/anki/merge-templates`                                         | `current` and `proposed` each at most 50,000 characters                 |
-| `POST /api/photo/extract`, `/cloze-transcribe`, `/api/reader/transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
-| `POST /api/photo/cloze-extract`                                          | `transcription` at most 20,000 characters                               |
-| `POST /api/pdf/scout`                                                    | at most 500 sections and 400,000 characters of section JSON             |
-| `POST /api/pdf/extract`                                                  | primary text and joined supporting text each at most 100,000 characters |
-| `POST /api/anki/comprehensibility`                                       | at most 5,000 unique `forms` (see below for the paid part)              |
+| Route                                                                                         | Limit                                                                   |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/chat/stream`                                                                       | `newMessage` at most 20,000 characters                                  |
+| `POST /api/chat/shorten`                                                                      | `sentence` at most 2,000 characters; `note` and `previous` at most 300  |
+| `POST /api/translate/passage`                                                                 | `passage` + all `sentences` at most 40,000 characters                   |
+| `POST /api/anki/merge-templates`                                                              | `current` and `proposed` each at most 50,000 characters                 |
+| `POST /api/photo/extract`, `/cloze-transcribe`, `/api/reader/texts` (photo), `.../transcribe` | image at most 14,000,000 base64 characters (~10 MB)                     |
+| `POST /api/photo/cloze-extract`                                                               | `transcription` at most 20,000 characters                               |
+| `POST /api/pdf/scout`                                                                         | at most 500 sections and 400,000 characters of section JSON             |
+| `POST /api/pdf/extract`                                                                       | primary text and joined supporting text each at most 100,000 characters |
+| `POST /api/anki/comprehensibility`                                                            | at most 5,000 unique `forms` (see below for the paid part)              |
 
 The comprehensibility check pays only for surfaces missing from the language lemma cache
 (studied, deck and cached words are free). `lemma_index.lemmatize` sends those in chunks of 150, several
@@ -546,8 +572,9 @@ re-exported from `shared/types.ts`):
 | `usage`        | `TokenUsage`                                              | chat/stream, photo/generate, pdf/extract                                                                                                            |
 | `skipped`      | `string`                                                  | pdf/extract (content type not extractable)                                                                                                          |
 | `cache_check`  | `{ total, cacheKnown, needingAi, ..., indexBuildCalls? }` | anki/comprehensibility                                                                                                                              |
-| `story`        | `Story`                                                   | reader/story                                                                                                                                        |
-| `done`         | `null` (comprehensibility: the result)                    | all four, reader/story                                                                                                                              |
+| `story`        | `TextWithPages`                                           | reader/story                                                                                                                                        |
+| `page_read`    | `{ index, content: string \| null }`                      | reader/texts transcribe-all                                                                                                                         |
+| `done`         | `null` (comprehensibility: the result)                    | all four, reader/story, transcribe-all                                                                                                              |
 | `error`        | `string`                                                  | all four                                                                                                                                            |
 | `circuit_open` | `CircuitNotice`                                           | all four (from `sse_stream`)                                                                                                                        |
 

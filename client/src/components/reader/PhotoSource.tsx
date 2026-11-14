@@ -2,23 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useRouter } from '@/lib/router';
-import { readerApi } from '@/lib/api/reader';
+import { useQueryClient } from '@tanstack/react-query';
+import { textsApi } from '@/lib/api/texts';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { Button } from '../ui/Button';
 import { UploadStep } from '../photo/UploadStep';
-import { useReaderStore } from './readerStore';
+import { showText } from './openText';
 import { usePhotoSource } from './sourceStore';
 
 /**
  * `/reader/photo`: one picker (free, compressed on the device), then what to do with the
  * photo. Each button is one paid action and shows its cost: "Read this page" is the single
- * vision call made here (never retried); the two card buttons open their own screens, which
+ * vision call made here (never retried); it saves the page as a photo Text and opens it; the two card buttons open their own screens, which
  * make no call until their own button is tapped. The preview box and the status row have a
  * fixed height so nothing shifts.
  */
 export function PhotoSource() {
   const defaultDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  const loadTranscription = useReaderStore((s) => s.loadTranscription);
+  const queryClient = useQueryClient();
   const navigate = useRouter((s) => s.navigate);
   const blob = usePhotoSource((s) => s.blob);
   const setBlob = usePhotoSource((s) => s.setBlob);
@@ -43,13 +44,7 @@ export function PhotoSource() {
     setIsBusy(true);
     setError(null);
     try {
-      const { text } = await readerApi.transcribe(blob, defaultDeck);
-      if (!text.trim()) {
-        setError('No text found in this photo. Try a clearer, closer picture.');
-        return;
-      }
-      loadTranscription(text);
-      navigate('/reader/paste');
+      showText(queryClient, await textsApi.createPhoto(blob, defaultDeck), 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -107,14 +102,11 @@ export function PhotoSource() {
           Change photo
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        The card screens ask the AI only when you tap their own button.
-      </p>
       <p
         className={cn('min-h-10 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
         role={error ? 'alert' : undefined}
       >
-        {error ?? (isBusy ? 'Reading the page…' : '')}
+        {error ?? (isBusy ? 'Reading…' : '')}
       </p>
     </div>
   );

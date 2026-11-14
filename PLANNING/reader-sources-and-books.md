@@ -65,9 +65,9 @@ Docs: `client/DOCS/file-map.md` only if files are added; note the new mode in
 
 ## 2. Books: page photos that build up over time
 
-**Today.** A page photo in the Reader (`POST /api/reader/transcribe`, 1 vision call per tap)
+**Today.** A page photo in the Reader (`POST /api/reader/texts` with an image, 1 vision call per tap)
 becomes Reader text and is then gone: nothing is stored, nothing is tied to a book. The only
-library is the story library (`session.stories`, generated stories).
+library is the Text library (`session.texts`: pasted text, photos, PDFs and generated stories).
 
 **Phone → desktop.** Both are clients of the same server (the add-on or python-server on the
 desktop; the phone reaches it over Tailscale), so anything the server stores is already shared.

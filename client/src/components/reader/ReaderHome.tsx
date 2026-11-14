@@ -1,19 +1,20 @@
 import { Camera, ClipboardPaste, FileText, Sparkles } from 'lucide-react';
 import { useRouter } from '@/lib/router';
 import { OptionTiles, type OptionTile } from '../ui/OptionTiles';
-import { StoryLibrary } from './StoryLibrary';
+import { TextLibrary } from './TextLibrary';
+import { useReaderStore } from './readerStore';
 import type { ReaderView } from './readerStore';
 
 const OPTIONS: ReadonlyArray<OptionTile<Exclude<ReaderView, 'home'>>> = [
   {
     key: 'paste',
     title: 'Paste text',
-    hint: 'Read a passage you already have',
+    hint: 'Type or paste',
     icon: ClipboardPaste,
   },
-  { key: 'photo', title: 'Photo', hint: 'A book page, a word list, exercises', icon: Camera },
-  { key: 'pdf', title: 'PDF', hint: 'Read a chapter or a scanned page', icon: FileText },
-  { key: 'story', title: 'Write me a story', hint: 'A story from words you know', icon: Sparkles },
+  { key: 'photo', title: 'Photo', hint: 'A page, a word list', icon: Camera },
+  { key: 'pdf', title: 'PDF', hint: 'A chapter or a scan', icon: FileText },
+  { key: 'story', title: 'Write me a story', hint: 'From words you know', icon: Sparkles },
 ];
 
 /**
@@ -24,8 +25,14 @@ export function ReaderHome() {
   const navigate = useRouter((s) => s.navigate);
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <OptionTiles options={OPTIONS} onSelect={(view) => navigate(`/reader/${view}`)} />
-      <StoryLibrary />
+      <OptionTiles
+        options={OPTIONS}
+        onSelect={(view) => {
+          if (view === 'paste') useReaderStore.getState().startPaste();
+          navigate(`/reader/${view}`);
+        }}
+      />
+      <TextLibrary />
     </div>
   );
 }

@@ -92,6 +92,10 @@ export interface TranslatePassageResponse {
  *  before it starts. Mirrors CONFIRM_ABOVE_CALLS in python-server ai_circuit.py. */
 export const CONFIRM_ABOVE_CALLS = 5;
 
+/** Page images per `transcribe-all` request; a longer read goes in batches under one confirmed
+ *  total. Mirrors MAX_TRANSCRIBE_BATCH_PAGES in python-server routes/_limits.py. */
+export const TRANSCRIBE_BATCH_PAGES = 10;
+
 /** Response of a bulk route called with `estimateOnly: true`: no AI call is made. */
 export interface PlannedCallsResponse {
   plannedCalls: number;
@@ -141,35 +145,123 @@ export interface StoryNewWord {
   gloss: string;
 }
 
-/** A generated story; saved to the library when generation succeeds. */
-export interface Story {
-  id: string;
-  /** The top-level deck whose studied words the story drew on (e.g. `Bangla`). */
-  deck: string;
-  title: string;
-  titleTranslation: string;
-  /** Each paragraph fits one TTS clip (≤ the server's per-clip cap). */
-  paragraphs: string[];
-  /** Decided by code at generation (studied set, suffix rules, lemma cache); the model only
-   *  supplies glosses. The comprehensibility result supersedes it once that check lands. */
-  newWords: StoryNewWord[];
+/** What produced a Text. */
+export type TextSource = 'paste' | 'photo' | 'pdf' | 'story';
+
+/** A story Text's generation options and its glossed new words (`Text.story`). */
+export interface TextStory {
   lengthWords: StoryLength;
   targetKnownPct: number;
   level: StoryLevel;
   topic?: string;
   /** The must-use words from the request, so "Try again" on a reopened story keeps them. */
   targetWords?: string[];
-  createdAt: number;
+  /** Decided by code at generation (studied set, suffix rules, lemma cache); the model only
+   *  supplies glosses. The comprehensibility result supersedes it once that check lands. */
+  newWords: StoryNewWord[];
 }
 
-/** GET /api/reader/stories item. */
-export interface StorySummary {
+/** A PDF Text's file (`Text.pdf`). The file is kept on the server when `hasFile`. */
+export interface TextPdf {
+  fileName: string;
+  /** SHA-256 hex of the file: reopening the same file finds its Text. */
+  fileHash: string;
+  /** False for a scan (under half the pages carry embedded text). */
+  textLayer: boolean;
+  /** False for a Text migrated from saved pages, until the same file is opened again. */
+  hasFile: boolean;
+}
+
+/**
+ * The Reader's one saved thing: pasted text, a photo, a PDF or a story. Pages are the one
+ * unit for every source (paste, photo and story have one). The optional fields belong to one
+ * source. It names the language (not a deck); the deck in use stays the current one.
+ */
+export interface Text {
   id: string;
-  deck: string;
+  /** Language code (e.g. `bn-IN`), resolved from the deck in use when it was created. */
+  language: string;
   title: string;
-  lengthWords: StoryLength;
-  level: StoryLevel;
+  source: TextSource;
+  pageCount: number;
+  /** The page last shown (0-based), so reopening resumes there. */
+  position: number;
   createdAt: number;
+  updatedAt: number;
+  /** Story. */
+  titleTranslation?: string;
+  story?: TextStory;
+  pdf?: TextPdf;
+}
+
+/** One page of a Text. `content` is null until read (a scanned PDF page). */
+export interface TextPage {
+  index: number;
+  content: string | null;
+}
+
+export interface TextWithPages extends Text {
+  pages: TextPage[];
+}
+
+/** GET /api/reader/texts item: a library row. */
+export interface TextSummary {
+  id: string;
+  language: string;
+  title: string;
+  source: TextSource;
+  pageCount: number;
+  /** Pages with content. */
+  readPages: number;
+  position: number;
+  /** Story only. */
+  level?: StoryLevel;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** GET /api/reader/texts */
+export interface TextsListResponse {
+  texts: TextSummary[];
+}
+
+/** GET/PATCH/POST /api/reader/texts...: one Text with its pages. `usage` is set when the
+ *  request made a paid call (a photo). */
+export interface TextResponse {
+  text: TextWithPages;
+  usage?: TokenUsage;
+}
+
+/** POST /api/reader/texts as JSON: a pasted text (free). Photo and PDF are multipart:
+ *  `source`, `deck`, then `image` (photo; ONE vision call) or `file`, `fileName`, `pages` (a
+ *  JSON list of each page's embedded text or null) and `textLayer` (PDF; free). The `deck` is
+ *  the one in use; only its language is stored. */
+export interface CreatePasteRequest {
+  source: 'paste';
+  deck: string;
+  content: string;
+  title?: string;
+}
+
+/** PATCH /api/reader/texts/:id. `content` edits the one page of a pasted or photographed text. */
+export interface UpdateTextRequest {
+  title?: string;
+  position?: number;
+  content?: string;
+}
+
+/** POST /api/reader/texts/:id/pages/:index/transcribe (multipart `image`). ONE vision call;
+ *  a page already read returns `cached: true` with no call. */
+export interface TranscribePageResponse {
+  /** Empty when the image has no text. */
+  text: string;
+  usage?: TokenUsage;
+  cached?: boolean;
+}
+
+/** POST /api/reader/texts/:id/transcribe-all with `estimateOnly=true`: no AI call. */
+export interface TranscribeAllEstimate {
+  plannedCalls: number;
 }
 
 export interface ComprehensibilityRequest {
@@ -642,23 +734,6 @@ export interface PdfExtractRequest {
   /** The AI-call count the user agreed to. Required (>= the server's own estimate) when
    *  that estimate exceeds `CONFIRM_ABOVE_CALLS`; otherwise HTTP 409 `NeedsConfirmationResponse`. */
   confirmedCalls?: number;
-}
-
-/** POST /api/reader/transcribe (multipart: `image` file, `deck`, optional `pdfHash` + `page`).
- *  One paid vision call: a photo of a page -> its text in the deck's language, for the Reader.
- *  With `pdfHash` (SHA-256 hex of the PDF file) and `page` (1-based) the text is saved per
- *  hash, page and language; a saved page returns `cached: true` with no AI call. */
-export interface ReaderTranscribeResponse {
-  /** Paragraphs separated by a blank line; no commentary. Empty when the photo has no text. */
-  text: string;
-  usage?: TokenUsage;
-  /** True when a saved PDF page was returned and no AI call was made. */
-  cached?: boolean;
-}
-
-/** GET /api/reader/pdf-pages?hash=&deck= : the saved transcriptions of one PDF. */
-export interface ReaderPdfPagesResponse {
-  pages: Array<{ page: number; text: string }>;
 }
 
 // Photo-to-cloze types. Two-stage pipeline:

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
+import { textQueryKey, textsApi } from '@/lib/api/texts';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { useLanguages } from '@/hooks/useAnki';
 import { tokenizePassage } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';
 import { checkScriptMismatch } from '@/lib/detectScript';
-import { rootDeck } from '@/lib/languages';
 import { Button } from './ui/Button';
 import { useReaderStore, type ReaderView } from './reader/readerStore';
 import { useRouter } from '@/lib/router';
@@ -18,7 +19,9 @@ import { StoryPanel } from './reader/StoryPanel';
 import { ReaderHome } from './reader/ReaderHome';
 import { PassageEditor } from './reader/PassageEditor';
 import { PhotoSource } from './reader/PhotoSource';
-import { PdfReadingNav } from './reader/PdfReadingNav';
+import { PageNav } from './reader/PageNav';
+import { UnreadPage } from './reader/UnreadPage';
+import { goToPage } from './reader/openText';
 import { PhotoCapture } from './photo/PhotoCapture';
 import { PdfSource } from './pdf/PdfSource';
 import { PdfPage } from './pdf/PdfPage';
@@ -32,29 +35,40 @@ import {
 } from './reader/ReaderControls';
 
 /** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,pdf,story}`,
- *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx). */
+ *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx).
+ *  Reading shows one page of the open Text (`readerStore.textId`, `page`). */
 export function Reader() {
-  const passage = useReaderStore((s) => s.passage);
+  const queryClient = useQueryClient();
+  const textId = useReaderStore((s) => s.textId);
+  const page = useReaderStore((s) => s.page);
+  const draft = useReaderStore((s) => s.draft);
   const path = useRouter((s) => s.path);
   const navigate = useRouter((s) => s.navigate);
-  const isReading = path === '/reader/read' && passage.trim() !== '';
+  const onReadScreen = path === '/reader/read' && textId !== null;
   const view = (path.split('/')[2] ?? 'home') as ReaderView | 'read';
 
-  const currentStory = useReaderStore((s) => s.currentStory);
+  // A free read of the open Text; mutations write into this cache (see openText.ts).
+  const { data: text, error: textError } = useQuery({
+    queryKey: textQueryKey(textId ?? ''),
+    queryFn: () => textsApi.get(textId ?? ''),
+    enabled: onReadScreen,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const passage = text?.pages[page]?.content ?? '';
+  const isReading = onReadScreen && passage.trim() !== '';
   const lookupHintSeen = useReaderStore((s) => s.lookupHintSeen);
 
   const storyGenerator = useStoryGenerator();
 
-  const settingsDeck = useSettingsStore((s) => s.settings.defaultDeck);
-  // A story's `deck` is the language deck it drew on (`Bangla`); new cards still go to the
-  // current deck when it sits under it (`Bangla::Immersion`), else to the story's own deck.
-  const activeDeck =
-    currentStory && rootDeck(settingsDeck) !== currentStory.deck ? currentStory.deck : settingsDeck;
+  // Known words, cards and lookups use the deck in use; the text only names its language.
+  const activeDeck = useSettingsStore((s) => s.settings.defaultDeck);
   const resolveActiveLanguage = useSettingsStore((s) => s.resolveActiveLanguage);
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
   const { data: languages } = useLanguages();
 
-  const language = resolveActiveLanguage(activeDeck);
+  const language = text && onReadScreen ? text.language : resolveActiveLanguage(activeDeck);
   const activeLang = languages?.find((l) => l.code === language);
   const expectedScript = activeLang?.script;
 
@@ -74,24 +88,25 @@ export function Reader() {
     defaultDeck: activeDeck,
     isReading,
     tokenized,
-    glosses: currentStory?.newWords,
+    glosses: text?.story?.newWords,
   });
   const lookup = useReaderLookup({ tokenized, passage, language, defaultDeck: activeDeck });
 
+  const checked = view === 'paste' ? draft : passage;
   const mismatchWarning = useMemo(
     () =>
-      passage.trim().length >= 5 ? checkScriptMismatch(passage, expectedScript, activeDeck) : null,
-    [passage, expectedScript, activeDeck]
+      checked.trim().length >= 5 ? checkScriptMismatch(checked, expectedScript, activeDeck) : null,
+    [checked, expectedScript, activeDeck]
   );
 
   const translationMode = translation.translationMode;
 
-  const handleRead = () => {
-    if (!passage.trim()) return;
-    navigate('/reader/read');
+  // Only pasted and photographed text is edited in place.
+  const canEdit = text?.source === 'paste' || text?.source === 'photo';
+  const handleEdit = () => {
+    useReaderStore.getState().startEdit(passage);
+    navigate('/reader/paste');
   };
-
-  const handleEdit = () => navigate('/reader/paste');
 
   // Leaving the reading view (Edit, Back, the browser's Back) closes the open lookup.
   const lookupRef = useRef(lookup);
@@ -127,7 +142,7 @@ export function Reader() {
   }
   if (path === '/reader/pdf/cards') return <PdfPage />;
 
-  if (!isReading) {
+  if (!onReadScreen) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
@@ -135,7 +150,7 @@ export function Reader() {
             <PassageEditor
               comprehension={comprehension}
               mismatchMessage={mismatchWarning?.message ?? null}
-              onRead={handleRead}
+              deck={activeDeck}
             />
           )}
           {path === '/reader/photo' && <PhotoSource />}
@@ -147,6 +162,22 @@ export function Reader() {
           )}
           {(view === 'home' || view === 'read') && <ReaderHome />}
         </div>
+      </div>
+    );
+  }
+
+  if (!text) {
+    return (
+      <div className="flex-1 p-4 sm:p-6">
+        <p
+          className={cn(
+            'min-h-5 text-center text-sm',
+            textError ? 'text-destructive' : 'text-muted-foreground'
+          )}
+          role={textError ? 'alert' : undefined}
+        >
+          {textError instanceof Error ? textError.message : 'Loading…'}
+        </p>
       </div>
     );
   }
@@ -177,9 +208,13 @@ export function Reader() {
           )}
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <Button variant="ghost" size="sm" onClick={handleEdit}>
-              Edit passage
-            </Button>
+            {canEdit ? (
+              <Button variant="ghost" size="sm" onClick={handleEdit}>
+                Edit passage
+              </Button>
+            ) : (
+              <span />
+            )}
             <div className="flex items-center gap-2 flex-wrap">
               <TranslationModeToggle
                 mode={translationMode}
@@ -195,10 +230,17 @@ export function Reader() {
               />
             </div>
           </div>
-          <PdfReadingNav passage={passage} expectedScript={expectedScript} />
-          {currentStory && (
+          {text.pageCount > 1 && (
+            <PageNav
+              page={page}
+              pageCount={text.pageCount}
+              onGo={(to) => goToPage(queryClient, text.id, to)}
+            />
+          )}
+          {text.story && (
             <StoryReading
-              story={currentStory}
+              text={text}
+              deck={activeDeck}
               language={language}
               generator={storyGenerator}
               result={comprehension.result}
@@ -226,16 +268,19 @@ export function Reader() {
           {!lookupHintSeen && (
             <p className="text-sm text-muted-foreground md:hidden">Tap any word to look it up.</p>
           )}
-          <SentenceView
-            passage={passage}
-            tokenized={tokenized}
-            activeTokenStart={lookup.lookup?.tokenStart ?? null}
-            onTokenTap={handleTokenTap}
-            translationMode={translationMode}
-            translations={translation.translations}
-            isTranslating={translation.isTranslating}
-            unknownSurfaceSet={comprehension.enabled ? comprehension.unknownSurfaceSet : null}
-          />
+          {passage.trim() === '' && <UnreadPage text={text} page={page} />}
+          {isReading && (
+            <SentenceView
+              passage={passage}
+              tokenized={tokenized}
+              activeTokenStart={lookup.lookup?.tokenStart ?? null}
+              onTokenTap={handleTokenTap}
+              translationMode={translationMode}
+              translations={translation.translations}
+              isTranslating={translation.isTranslating}
+              unknownSurfaceSet={comprehension.enabled ? comprehension.unknownSurfaceSet : null}
+            />
+          )}
         </div>
       </div>
 

@@ -96,7 +96,22 @@ export async function* streamSSE<E extends { type: string }>(
     body: JSON.stringify(body),
     signal,
   });
+  yield* readEvents<E>(response);
+}
 
+/** `streamSSE` for a multipart request (the browser sets the boundary header). */
+export async function* streamForm<E extends { type: string }>(
+  url: string,
+  body: FormData,
+  signal?: AbortSignal
+): AsyncGenerator<E, void, unknown> {
+  const response = await fetch(`${API_BASE}${url}`, { method: 'POST', body, signal });
+  yield* readEvents<E>(response);
+}
+
+async function* readEvents<E extends { type: string }>(
+  response: Response
+): AsyncGenerator<E, void, unknown> {
   if (!response.ok) await throwHttpError(response);
 
   const reader = response.body?.getReader();

@@ -65,7 +65,7 @@ def run(host: str | None = None, port: int = 3001) -> None:
     secure_files.sweep(
         files=[SETTINGS_FILE],
         db_file=DB_FILE,
-        private_dirs=[CONFIG_DIR / "backups"],
+        private_dirs=[CONFIG_DIR / "backups", CONFIG_DIR / "files"],
         stale_dirs=[OLD_CONFIG_DIR],
     )
     ensure_api_token()

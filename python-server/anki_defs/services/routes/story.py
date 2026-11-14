@@ -1,4 +1,4 @@
-"""Graded-reader routes: generate a story from the deck's known words, and the story library.
+"""Graded-reader route: generate a story from the deck's known words and save it as a Text.
 
 Cost safety: ``POST /api/reader/story`` makes ONE paid call (plus at most one JSON heal)
 per request, and only after validation and the free known-words read both passed. Nothing
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import queue
-import re
 import sqlite3
 import threading
 import uuid
@@ -30,7 +29,7 @@ from ..settings_base import (
     clamp_story_pct,
     normalize_story_level,
 )
-from ._helpers import format_http_error, read_image_upload, sse_event, sse_stream
+from ._helpers import format_http_error, sse_event, sse_stream
 from ._limits import (
     MAX_DECK_NAME_CHARS,
     MAX_STORY_TARGET_WORD_CHARS,
@@ -59,21 +58,6 @@ class _Request:
         self.topic = topic
         self.target_words = target_words
         self.level = level
-
-
-_PDF_HASH = re.compile(r"[0-9a-f]{64}")
-_MAX_PDF_PAGE = 100_000
-
-
-def _parse_pdf_page(pdf_hash: str, page: str) -> tuple[str, int] | str | None:
-    """``(hash, page)`` for a PDF page, None when neither field is sent, else the 400 message."""
-    if not pdf_hash and not page:
-        return None
-    if not _PDF_HASH.fullmatch(pdf_hash):
-        return "pdfHash must be a SHA-256 hex digest"
-    if not page.isdigit() or not 1 <= int(page) <= _MAX_PDF_PAGE:
-        return "page must be a number from 1"
-    return pdf_hash, int(page)
 
 
 def _is_int(value: Any) -> bool:
@@ -142,7 +126,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
     def create_story() -> Iterator[str]:
         """Generate and save a story from the deck's known words (SSE).
 
-        Events: ``story`` (the saved Story), ``usage``, ``done``; or ``error`` / ``circuit_open``.
+        Events: ``story`` (the saved Text, with its page), ``usage``, ``done``; or ``error`` /
+        ``circuit_open``.
         Validation errors and a too-small deck are HTTP 400 with a single ``error`` event,
         before any AI call.
         """
@@ -172,6 +157,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         words = graded_story.prompt_words(known)
         language = language_resolver.get_language_for_deck(source_deck)
+        lemma_code = str(language.get("code", ""))
         matcher = known_check.matcher_for(known_check.studied_set(known, language), language)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
@@ -204,20 +190,33 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     content["newWords"],
                 )
                 story: dict[str, Any] = {
-                    "id": uuid.uuid4().hex,
-                    "deck": source_deck,
-                    **content,
                     "lengthWords": rq.length_words,
                     "targetKnownPct": rq.target_known_pct,
                     "level": rq.level,
-                    "createdAt": session_service.now_ms(),
+                    "newWords": content["newWords"],
                 }
                 if rq.topic:
                     story["topic"] = rq.topic
                 if rq.target_words:
                     story["targetWords"] = rq.target_words
-                session_service.add_story(story)
-                q.put(sse_event({"type": "story", "data": story}))
+                now = session_service.now_ms()
+                text = {
+                    "id": uuid.uuid4().hex,
+                    "language": lemma_code,
+                    "title": content["title"],
+                    "source": "story",
+                    "position": 0,
+                    "createdAt": now,
+                    "updatedAt": now,
+                    "story": story,
+                }
+                if content["titleTranslation"]:
+                    text["titleTranslation"] = content["titleTranslation"]
+                # One page: the paragraphs stay blank-line separated, so per-paragraph audio
+                # splits them again.
+                session_service.add_text(text, ["\n\n".join(content["paragraphs"])])
+                saved = session_service.get_text(text["id"])
+                q.put(sse_event({"type": "story", "data": saved}))
                 if usage:
                     q.put(sse_event({"type": "usage", "data": usage}))
                 q.put(sse_event({"type": "done", "data": None}))
@@ -229,117 +228,3 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)
-
-    @app.post("/api/reader/transcribe")
-    def transcribe() -> dict[str, Any]:
-        """Photo of a page -> plain text for the Reader (multipart ``image`` + ``deck``).
-
-        Optional ``pdfHash`` (SHA-256 hex of the PDF) and ``page`` (1-based) name a PDF page:
-        a page already saved for that hash and language returns its text with no AI call
-        (``cached: true``); a miss makes the call and saves the text. Otherwise one paid
-        vision call, made only after the upload passed validation (400 otherwise).
-        ``AICircuitTripped`` and the capability error are left to the route plugin
-        (429 / 400); nothing here retries.
-        """
-        deck = str(request.forms.get("deck", "")).strip()  # type: ignore[attr-defined]
-        if len(deck) > MAX_DECK_NAME_CHARS:
-            response.status = 400
-            return too_large("deck name", len(deck), MAX_DECK_NAME_CHARS)
-        pdf_page = _parse_pdf_page(
-            str(request.forms.get("pdfHash", "")).strip().lower(),  # type: ignore[attr-defined]
-            str(request.forms.get("page", "")).strip(),  # type: ignore[attr-defined]
-        )
-        if isinstance(pdf_page, str):
-            response.status = 400
-            return {"error": pdf_page}
-        language = language_resolver.get_language_for_deck(
-            deck or get_settings().get("defaultDeck", "")
-        )
-        lang_code = str(language.get("code", ""))
-        if pdf_page is not None:
-            try:
-                saved = session_service.get_pdf_page(pdf_page[0], pdf_page[1], lang_code)
-            except sqlite3.Error as e:
-                log.error("Error reading saved PDF page: %s", e)
-                response.status = 500
-                return {"error": "Failed to read the saved page"}
-            if saved is not None:
-                return {"text": saved, "cached": True}
-        image = read_image_upload()
-        if isinstance(image, dict):
-            return image
-        image_base64, mime_type = image
-        try:
-            result = ai.transcribe_reader_page(image_base64, mime_type, language)
-        except httpx.HTTPStatusError as e:
-            log.error("reader transcribe HTTP error: %s", e)
-            response.status = e.response.status_code
-            return {"error": format_http_error(e)}
-        except (httpx.HTTPError, ValueError, OSError) as e:
-            log.error("reader transcribe failed: %s", e, exc_info=True)
-            response.status = 500
-            return {"error": f"Failed to transcribe image: {e}"}
-        if pdf_page is not None and result["text"]:
-            try:
-                session_service.save_pdf_page(pdf_page[0], pdf_page[1], lang_code, result["text"])
-            except sqlite3.Error as e:
-                # The text was paid for: return it even though it could not be kept.
-                log.error("Error saving PDF page: %s", e)
-        return {"text": result["text"], "usage": result["usage"]}
-
-    @app.get("/api/reader/pdf-pages")
-    def list_pdf_pages() -> dict[str, Any]:
-        """Saved transcriptions of one PDF (``hash``) in the language of ``deck``."""
-        pdf_hash = str(request.query.get("hash", "")).strip().lower()  # type: ignore[attr-defined]
-        deck = str(request.query.get("deck", "")).strip()  # type: ignore[attr-defined]
-        if not _PDF_HASH.fullmatch(pdf_hash) or len(deck) > MAX_DECK_NAME_CHARS:
-            response.status = 400
-            return {"error": "hash must be a SHA-256 hex digest"}
-        language = language_resolver.get_language_for_deck(
-            deck or get_settings().get("defaultDeck", "")
-        )
-        try:
-            code = str(language.get("code", ""))
-            return {"pages": session_service.list_pdf_pages(pdf_hash, code)}
-        except sqlite3.Error as e:
-            log.error("Error listing PDF pages: %s", e)
-            response.status = 500
-            return {"error": "Failed to list saved pages"}
-
-    @app.get("/api/reader/stories")
-    def list_stories() -> dict[str, Any]:
-        """Saved stories as summaries, newest first."""
-        try:
-            return {"stories": session_service.list_stories()}
-        except sqlite3.Error as e:
-            log.error("Error listing stories: %s", e)
-            response.status = 500
-            return {"error": "Failed to list stories"}
-
-    @app.get("/api/reader/stories/<story_id>")
-    def get_story(story_id: str) -> dict[str, Any]:
-        """One saved story (404 when missing)."""
-        try:
-            story = session_service.get_story(story_id)
-        except sqlite3.Error as e:
-            log.error("Error reading story: %s", e)
-            response.status = 500
-            return {"error": "Failed to read story"}
-        if story is None:
-            response.status = 404
-            return {"error": "Story not found"}
-        return {"story": story}
-
-    @app.delete("/api/reader/stories/<story_id>")
-    def delete_story(story_id: str) -> dict[str, Any]:
-        """Delete a saved story (404 when missing)."""
-        try:
-            removed = session_service.delete_story(story_id)
-        except sqlite3.Error as e:
-            log.error("Error deleting story: %s", e)
-            response.status = 500
-            return {"error": "Failed to delete story"}
-        if not removed:
-            response.status = 404
-            return {"error": "Story not found"}
-        return {"success": True}

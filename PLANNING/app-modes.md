@@ -1,6 +1,6 @@
 # App modes: Chat and Reader
 
-Status: **phases 1-4 implemented (2026-11-14), needs QA on a phone; phase 5 docs done; see "Remaining"**. Decided by Ian: Bulk stops being a mode. Photo and
+Status: **phases 1-4 and "One data type: Text" implemented (2026-11-14), needs QA on a phone; phase 5 docs done; see "Remaining"**. Decided by Ian: Bulk stops being a mode. Photo and
 PDF become sources in the Reader, and after picking a source you choose to read it or make cards
 from it. This replaces the `Chat | Reader | Bulk` design of 2026-10-17 (phase 1 of that design
 shipped and is what this plan reworks).
@@ -31,7 +31,12 @@ After a source is picked, two actions:
 Not every source offers both. Paste text and a story are read only (no bulk flow takes plain text
 today; "make cards from pasted text" is a later idea, not in this plan).
 
-## One data type: Text (Ian, 2026-11-14)
+## One data type: Text (Ian, 2026-11-14) -- built
+
+**Built (2026-11-14).** Differences from the first draft below: a Text names its **`language`** (code,
+resolved from the deck in use when it is created), not a deck (Ian: where cards go is a separate
+follow-up); the library lists every language; a PDF's `pdf.hasFile` says whether the file is stored. Pasted
+and photographed Texts can be edited in place (`PATCH content`). Not built: cards from a scanned PDF.
 
 Ian: "pictures, pdfs, pasted text, AI writing are all sources for the same basic datatype ... with
 optional fields for different sources." So the Reader has **one** saved thing, a **Text**, and
@@ -40,7 +45,7 @@ optional fields for different sources." So the Reader has **one** saved thing, a
 ```ts
 interface Text {
   id: string;
-  deck: string; // top-level deck (language, known words)
+  language: string; // language code, e.g. 'bn-IN'; never a deck
   title: string;
   source: 'paste' | 'photo' | 'pdf' | 'story';
   pageCount: number;
@@ -50,7 +55,7 @@ interface Text {
   // optional, per source
   titleTranslation?: string; // story
   story?: { lengthWords; targetKnownPct; level; topic?; targetWords?; newWords };
-  pdf?: { fileName: string; fileHash: string; textLayer: boolean }; // file kept on the server
+  pdf?: { fileName: string; fileHash: string; textLayer: boolean; hasFile: boolean }; // file kept on the server
 }
 interface TextPage {
   index: number;
@@ -73,14 +78,14 @@ interface TextPage {
 - **One library** on the Reader home: every Text, newest-updated first, row = title + a few words
   ("Story · A2", "PDF · 3/12 pages", "Photo"). Tap reopens at `position`; delete removes the Text,
   its pages and any file.
-- **Server:** tables `texts` (common columns + a `meta` JSON column for the optional fields) and
+- **Server:** tables `texts` (`language` + common columns + a `meta` JSON column for the optional fields) and
   `text_pages (textId, idx, content)`; PDF files under the backend's data dir (`<dir>/files/<sha256>.pdf`).
   One route family `/api/reader/texts` (list, get with pages, create, patch title/position,
   delete, file download, page transcribe, transcribe-all). `POST /api/reader/story` creates a
   Text. The `stories` and `pdf_pages` tables, `/api/reader/stories*`, `/api/reader/pdf-pages`
   and the `pdfHash`/`page` fields on `/api/reader/transcribe` are migrated and deleted (no shims).
   Migration runs once at startup, after a backup of `session.db`: each story becomes a story
-  Text; saved `pdf_pages` become a PDF Text per hash, titled "PDF" with no file (opening the same
+  Text (its deck replaced by the deck's language code); saved `pdf_pages` become a PDF Text per hash, titled "PDF" with no file (opening the same
   file again finds it by hash and attaches the file).
 - **Client:** `readerStore` holds the open Text id and page, not a free-floating passage. One API
   module, `lib/api/texts.ts`; `StoryLibrary` becomes the library of Texts.
@@ -225,9 +230,12 @@ watermark stamp over a few lines. Consequences:
 
 ## Remaining
 
-- **Make cards from a scanned PDF**: the button is shown disabled ("This PDF has no text; cards from
-  scanned PDFs come later"). Scout/extract take text, so it needs the transcribed pages fed in as
-  sections, with the estimate and confirm.
+- **Make cards from a scanned PDF**: not offered (no chapter list without text). Scout/extract take
+  text, so it needs the transcribed pages fed in as sections, with the estimate and confirm.
+- **Text follow-ups:** phases 3-4 above (section-by-section reading, `pdf_pages`, "no read all") are
+  superseded by the Text section: pages are the one unit, "Read all (N AI calls)" exists. Translation and
+  "highlight unknown" still auto-run on the page shown when switched on (their existing brakes apply), so
+  moving to another page runs them again for that page. Not run on a phone yet; no page was transcribed.
 - **Card results are still in component state** (the leave guard asks first).
 - The photo exercise screen asks before leaving from the moment it opens (its results live in child steps).
 - Page rendering (`renderPageToBlob`) and the text-layer check were verified only by reasoning and a node
