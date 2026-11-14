@@ -15,8 +15,7 @@ uv run --project python-server python scripts/export-api-contract.py --check  # 
 ```
 
 `--check` runs in `npm run check:py`, in CI, and as a pytest
-(`tests/test_routes/test_api_contract.py`). Dev-only routes (`/api/photo/examples*`) are
-included. Both servers serve the same app (`services/web_app.build_app`: guard, CORS,
+(`tests/test_routes/test_api_contract.py`). Both servers serve the same app (`services/web_app.build_app`: guard, CORS,
 errors, every route module, the SPA), so every route exists in both, including
 `POST /api/anki/comprehensibility`: both backends run `anki_engine.AnkiEngine` and pass `anki.register(app, engine, engine.word_cache)`
 (the engine's `word_cache.WordCache`, over AnkiConnect or `mw.col`). Passing none would make that route

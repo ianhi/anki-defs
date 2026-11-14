@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -46,8 +45,6 @@ DEFAULT_DESCRIPTION = (
 
 def build_app() -> Any:
     """A Bottle app with every shared route module registered on a stub backend."""
-    # Some modules register dev-only routes (e.g. /api/photo/examples) behind this flag;
-    # force it so the export is the same on every machine.
     sys.path.insert(0, str(ROOT / "python-server"))
     try:
         from bottle import Bottle
@@ -74,19 +71,11 @@ def build_app() -> Any:
 
     stub = cast(Any, object())  # handlers are only declared, never called
     app = Bottle()
-    previous = os.environ.get("ANKI_DEFS_DEV")
-    os.environ["ANKI_DEFS_DEV"] = "1"
-    try:
-        common.register(app, "web")
-        for module in (anki, chat, pdf, photo, story):
-            module.register(app, stub)
-        for module in (auth, prompts, session, settings, translate, usage):
-            module.register(app)
-    finally:
-        if previous is None:
-            del os.environ["ANKI_DEFS_DEV"]
-        else:
-            os.environ["ANKI_DEFS_DEV"] = previous
+    common.register(app, "web")
+    for module in (anki, chat, pdf, photo, story):
+        module.register(app, stub)
+    for module in (auth, prompts, session, settings, translate, usage):
+        module.register(app)
     return app
 
 

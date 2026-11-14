@@ -45,20 +45,6 @@ STREAM_MAX_SECONDS = 10 * 60
 STREAM_HEARTBEAT_SECONDS = 10
 SSE_HEARTBEAT = ": ping\n\n"  # SSE comment line; clients ignore it
 
-# Bidirectional MIME <-> extension mapping
-_EXT_TO_MIME = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-}
-MIME_TO_EXT = {v: k for k, v in _EXT_TO_MIME.items() if k != ".jpeg"}
-
-
-def ext_to_mime(ext: str) -> str:
-    return _EXT_TO_MIME.get(ext.lower(), "image/jpeg")
-
-
 def read_image_upload() -> tuple[str, str] | dict[str, str]:
     """The request's multipart ``image`` as ``(base64, mime_type)``.
 

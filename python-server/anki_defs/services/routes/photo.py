@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import math
@@ -10,7 +9,6 @@ import os
 import queue
 import threading
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -20,9 +18,7 @@ from .. import ai, ai_circuit, card_extraction, language_resolver, prompt_builde
 from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
-    MIME_TO_EXT,
     check_words_parallel,
-    ext_to_mime,
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
@@ -37,67 +33,7 @@ from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[4]
-_DEV_IMAGES_DIR = _PROJECT_ROOT / "dev-images"
-_EXTERNAL_PICS_DIR = _PROJECT_ROOT.parent / "example-pics"
-_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
-
-
-def _save_dev_image(image_base64: str, mime_type: str) -> None:
-    """Save uploaded image to dev-images/ for future dev testing."""
-    import hashlib
-
-    try:
-        digest = hashlib.sha256(image_base64[:1024].encode()).hexdigest()[:12]
-        ext = MIME_TO_EXT.get(mime_type, ".jpg")
-        dest = _DEV_IMAGES_DIR / f"upload-{digest}{ext}"
-        if dest.exists():
-            return
-        _DEV_IMAGES_DIR.mkdir(exist_ok=True)
-        dest.write_bytes(base64.b64decode(image_base64))
-        log.info("Saved dev image: %s", dest.name)
-    except OSError as e:
-        log.warning("Could not save dev image: %s", e)
-
-
 def register(app: Any, anki: AnkiBackend) -> None:
-    if os.environ.get("ANKI_DEFS_DEV"):
-
-        def _image_dirs() -> list[Path]:
-            return [
-                d for d in (_DEV_IMAGES_DIR, _EXTERNAL_PICS_DIR) if d.exists()
-            ]
-
-        @app.get("/api/photo/examples")
-        def list_examples() -> dict:
-            files: list[Path] = []
-            seen: set[str] = set()
-            for d in _image_dirs():
-                for f in d.iterdir():
-                    if (
-                        f.suffix.lower() in _IMAGE_SUFFIXES
-                        and f.name not in seen
-                    ):
-                        files.append(f)
-                        seen.add(f.name)
-            files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
-            return {"examples": [f.name for f in files]}
-
-        @app.get("/api/photo/examples/<filename>")
-        def get_example(filename: str) -> dict:
-            for d in _image_dirs():
-                path = d / filename
-                if path.exists() and path.is_relative_to(d):
-                    data = base64.b64encode(path.read_bytes()).decode()
-                    mime = ext_to_mime(path.suffix)
-                    return {
-                        "imageBase64": data,
-                        "mimeType": mime,
-                        "filename": filename,
-                    }
-            response.status = 404
-            return {"error": "Not found"}
-
     @app.post("/api/photo/extract")
     def extract() -> dict:
         deck: str = request.forms.get("deck", "")  # type: ignore[attr-defined]
@@ -109,7 +45,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()
-            _save_dev_image(image_base64, mime_type)
 
         language = language_resolver.get_language_for_deck(
             deck or get_settings()["defaultDeck"]
@@ -171,7 +106,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()
-            _save_dev_image(image_base64, mime_type)
 
         try:
             result = ai.get_cloze_transcription(image_base64, mime_type)

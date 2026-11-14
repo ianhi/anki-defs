@@ -134,16 +134,6 @@
         "description": "Transcribe a photo into cloze-ready sentences."
       },
       {
-        "method": "GET",
-        "path": "/api/photo/examples",
-        "description": "List example photo filenames for the photo-to-cards flow."
-      },
-      {
-        "method": "GET",
-        "path": "/api/photo/examples/:filename",
-        "description": "Fetch a specific example photo by filename."
-      },
-      {
         "method": "POST",
         "path": "/api/photo/extract",
         "description": "Extract vocabulary candidates from an uploaded photo."

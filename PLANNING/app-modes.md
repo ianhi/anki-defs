@@ -178,4 +178,3 @@ watermark stamp over a few lines. Consequences:
 - The photo exercise screen asks before leaving from the moment it opens (its results live in child steps).
 - Page rendering (`renderPageToBlob`) and the text-layer check were verified only by reasoning and a node
   pdfjs text-extraction run on the test PDF; no page was transcribed (no paid calls were made).
-- The server's dev-only `/api/photo/examples` routes lost their client (the dev loader was removed).

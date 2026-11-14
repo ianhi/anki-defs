@@ -379,10 +379,6 @@ before "fixing" them:
   For a 621pp PDF on mobile this will feel slow. A simple page counter
   (`Parsing page X/N`) during `collectPages` would help — means making
   `extractOutline` emit progress events instead of being a one-shot.
-- **Dev examples**: photo flow has `/api/photo/examples` for dev-mode
-  testing against saved uploads. PDF flow doesn't have an equivalent.
-  If you want to iterate on scout/extract without re-uploading each time,
-  add a `/api/pdf/examples` endpoint mirroring photo's pattern.
 - **Addon/Android**: routes are wired to python-server only right now.
   `pdf.register(app, anki_connect)` happens in python-server's `main.py`;
   the addon's server doesn't register it. Add to `anki-addon/server/` if
