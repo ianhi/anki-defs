@@ -112,9 +112,9 @@ describe('Reader translation', () => {
     await screen.findByText('EN One two.');
     expect(putTranslation).toHaveBeenCalledTimes(1); // kept on the server
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
     await screen.findByText('EN Five six.');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Previous' })[0]!);
     await screen.findByText('EN One two.');
     await new Promise((r) => setTimeout(r, 20));
     expect(passageApi).toHaveBeenCalledTimes(2); // page 1, then page 2; going back is free

@@ -1,5 +1,5 @@
 import Markdown from 'react-markdown';
-import { useRef, type TouchEvent } from 'react';
+import { useEffect, useRef, type RefObject, type TouchEvent } from 'react';
 import { ChevronUp, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/Button';
@@ -46,6 +46,9 @@ export function ReaderPanel({
   // Phones: swiping the sheet's top down shrinks it to an island; swiping the island up or
   // tapping it brings the sheet back. The next word tapped opens the sheet again.
   const swipeStartY = useRef<number | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const islandRef = useRef<HTMLButtonElement>(null);
+  usePanelHeight(asideRef, islandRef, minimized);
   const onSwipeStart = (e: TouchEvent) => {
     swipeStartY.current = e.touches[0]?.clientY ?? null;
   };
@@ -60,6 +63,7 @@ export function ReaderPanel({
     <>
       {minimized && (
         <button
+          ref={islandRef}
           type="button"
           onClick={onRestore}
           onTouchStart={onSwipeStart}
@@ -74,6 +78,7 @@ export function ReaderPanel({
         </button>
       )}
       <aside
+        ref={asideRef}
         className={cn(
           'fixed inset-x-0 bottom-0 bg-card border-t border-border z-30 flex flex-col',
           ((!lookup && history.length === 0) || minimized) && 'hidden md:flex',
@@ -211,3 +216,44 @@ export function ReaderPanel({
 }
 
 const SHEET_SWIPE_PX = 40;
+
+const PHONE = '(max-width: 767px)';
+/** The island floats `bottom-3` (12px) above the screen's edge. */
+const ISLAND_GAP_PX = 12;
+
+/**
+ * Phones: how much of the screen's bottom the panel covers (the sheet, or the island and its
+ * gap; 0 when neither shows), as `--reader-panel-h` on the Reader, so the passage pads by
+ * exactly that and its end is never hidden. Desktop: 0 (the panel is a sidebar there).
+ */
+function usePanelHeight(
+  asideRef: RefObject<HTMLElement | null>,
+  islandRef: RefObject<HTMLButtonElement | null>,
+  minimized: boolean
+) {
+  useEffect(() => {
+    const aside = asideRef.current;
+    const root = aside?.parentElement;
+    if (!aside || !root) return;
+    const phone = window.matchMedia?.(PHONE);
+    const measure = () => {
+      const island = islandRef.current;
+      const covered = Math.max(
+        aside.offsetHeight,
+        island ? island.offsetHeight + ISLAND_GAP_PX : 0
+      );
+      root.style.setProperty('--reader-panel-h', phone?.matches ? `${covered}px` : '0px');
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(aside);
+    if (islandRef.current) observer?.observe(islandRef.current);
+    phone?.addEventListener?.('change', measure);
+    return () => {
+      observer?.disconnect();
+      phone?.removeEventListener?.('change', measure);
+      root.style.removeProperty('--reader-panel-h');
+    };
+    // The island exists only while minimized; the observer follows every size change.
+  }, [asideRef, islandRef, minimized]);
+}

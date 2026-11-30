@@ -125,6 +125,13 @@ export function Reader() {
   };
   const [pagesOpen, setPagesOpen] = useState(false);
 
+  // Another page starts at its top (Next from the end of a page included).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const shownPageId = currentPage?.id;
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [shownPageId]);
+
   // Leaving the reading view (Edit, Back, the browser's Back) closes the open lookup.
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
@@ -234,6 +241,19 @@ export function Reader() {
     );
   }
 
+  const showPageNav = text.pages.length > 1 || (rules?.addPages ?? false);
+  const pageNav = showPageNav && (
+    <PageNav
+      page={pageIndex}
+      pageCount={text.pages.length}
+      onGo={(to) => {
+        const target = text.pages[to];
+        if (target) goToPage(queryClient, text.id, target.id);
+      }}
+      onPages={rules?.addPages ? () => setPagesOpen(true) : undefined}
+    />
+  );
+
   const openToken = lookup.lookup?.tokenStart ?? null;
   const panelMinimized = minimizedAt !== undefined && minimizedAt === openToken;
   const isPanelExpanded = lookup.lookup !== null && !panelMinimized;
@@ -241,16 +261,11 @@ export function Reader() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden relative">
       <div
+        ref={scrollRef}
         className={cn(
           'flex-1 overflow-y-auto px-3 py-4 max-sm:pt-[calc(var(--header-h,0px)+1rem)] sm:px-6 sm:py-6',
-          'md:pb-6 md:pr-[360px]',
-          isPanelExpanded
-            ? 'pb-[52vh]'
-            : panelMinimized
-              ? 'pb-16'
-              : lookup.history.length > 0
-                ? 'pb-14'
-                : 'pb-6'
+          // Phones: clear of whatever the lookup panel covers (measured in ReaderPanel).
+          'pb-[calc(var(--reader-panel-h,0px)+1.5rem)] md:pb-6 md:pr-[360px]'
         )}
       >
         <div
@@ -283,17 +298,7 @@ export function Reader() {
               />
             </div>
           </div>
-          {(text.pages.length > 1 || rules?.addPages) && (
-            <PageNav
-              page={pageIndex}
-              pageCount={text.pages.length}
-              onGo={(to) => {
-                const target = text.pages[to];
-                if (target) goToPage(queryClient, text.id, target.id);
-              }}
-              onPages={rules?.addPages ? () => setPagesOpen(true) : undefined}
-            />
-          )}
+          {pageNav}
           {currentPage && <AudioBar text={text} page={currentPage} />}
           {text.story && (
             <StoryReading
@@ -361,6 +366,8 @@ export function Reader() {
               marks={markState}
             />
           )}
+          {/* The end of a page offers the next one, so reading never needs a scroll back up. */}
+          {text.pages.length > 1 && <div className="pt-4">{pageNav}</div>}
         </div>
       </div>
 
