@@ -44,6 +44,10 @@ def file_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def sniff_pdf(data: bytes) -> str | None:
+    return "application/pdf" if data.startswith(b"%PDF") else None
+
+
 def sniff_image(data: bytes) -> str | None:
     """``image/jpeg`` / ``image/png`` / ``image/webp`` from the file's first bytes, else None."""
     if data.startswith(b"\xff\xd8\xff"):

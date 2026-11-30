@@ -1,13 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
-import { CONFIRM_ABOVE_CALLS, READ_JOB_MAX_PAGES, assertNever } from 'shared';
+import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import type { TextPage } from 'shared';
 import { textsApi } from '@/lib/api/texts';
 import { notifyUsageChanged } from '@/lib/api/core';
+import { useRouter } from '@/lib/router';
+import { errorMessage } from '@/lib/utils';
 import { textCache } from './openText';
+import { useReaderStore } from './readerStore';
 
-/** Pages prepared (a PDF scan page rendered and uploaded) and read per request. */
-const BATCH = Math.min(10, READ_JOB_MAX_PAGES);
+/** Pages prepared (a PDF scan page rendered and uploaded) and read per request (at most
+ *  READ_JOB_MAX_PAGES). */
+const BATCH = 10;
 
 interface ReadJobState {
   textId: string | null;
@@ -43,12 +47,34 @@ export function confirmRead(calls: number): boolean {
   return calls <= CONFIRM_ABOVE_CALLS || window.confirm(`Read ${calls} pages (${calls} AI calls)?`);
 }
 
+const isShowing = (textId: string) =>
+  useRouter.getState().path === '/reader/read' && useReaderStore.getState().textId === textId;
+
+/**
+ * Stop the job once its Text has been shown and then is not (Back, another screen, another
+ * Text). A job may start a moment before its Text opens (the Photo screen saves, then opens),
+ * so only leaving counts. Returns the unsubscribe.
+ */
+function stopOnLeave(textId: string, abort: AbortController): () => void {
+  let shown = isShowing(textId);
+  const check = () => {
+    if (isShowing(textId)) shown = true;
+    else if (shown) abort.abort();
+  };
+  const offRouter = useRouter.subscribe(check);
+  const offReader = useReaderStore.subscribe(check);
+  return () => {
+    offRouter();
+    offReader();
+  };
+}
+
 /**
  * Read `pages` of a Text: ONE paid vision call per page, started only from a tap. The caller
  * has already asked (`confirmRead`) above CONFIRM_ABOVE_CALLS. A page without a photo is
  * first given one by `imageFor` (a PDF scan page rendered on the device; free). One job at a
  * time; each page lands in the cached Text as it is read. Never retried: an error stops the
- * job and shows in the status row.
+ * job and shows in the status row. Leaving the Text stops it.
  */
 export async function runReadJob(
   qc: QueryClient,
@@ -60,6 +86,7 @@ export async function runReadJob(
   const total = pages.length;
   const abort = new AbortController();
   controller = abort;
+  const unsubscribe = stopOnLeave(textId, abort);
   useReadJob.setState({
     textId,
     queue: pages.map((p) => p.id),
@@ -81,17 +108,19 @@ export async function runReadJob(
       const body = { pageIds: batch.map((p) => p.id), confirmedCalls: total };
       for await (const event of textsApi.readPages(textId, body, abort.signal)) {
         switch (event.type) {
-          case 'page_read':
-            textCache.page(qc, textId, event.data);
-            useReadJob.setState((s) => ({
-              done: s.done + 1,
-              queue: s.queue.filter((id) => id !== event.data.id),
-              empty:
-                event.data.content === null
-                  ? [...s.empty.filter((id) => id !== event.data.id), event.data.id]
-                  : s.empty.filter((id) => id !== event.data.id),
-            }));
+          case 'page_read': {
+            const page = event.data;
+            textCache.page(qc, textId, page);
+            useReadJob.setState((s) => {
+              const empty = s.empty.filter((id) => id !== page.id);
+              return {
+                done: s.done + 1,
+                queue: s.queue.filter((id) => id !== page.id),
+                empty: page.content === null ? [...empty, page.id] : empty,
+              };
+            });
             break;
+          }
           case 'usage':
           case 'done':
             break;
@@ -105,10 +134,9 @@ export async function runReadJob(
       }
     }
   } catch (err) {
-    if (!abort.signal.aborted) {
-      useReadJob.setState({ error: err instanceof Error ? err.message : String(err) });
-    }
+    if (!abort.signal.aborted) useReadJob.setState({ error: errorMessage(err) });
   } finally {
+    unsubscribe();
     notifyUsageChanged();
     if (controller === abort) controller = null;
     useReadJob.setState({ running: false, queue: [] });

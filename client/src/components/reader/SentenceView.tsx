@@ -381,18 +381,17 @@ function SentenceProse({
     if (tok.start > cursor) {
       nodes.push(<span key={`gap-${cursor}`}>{passage.slice(cursor, tok.start)}</span>);
     }
+    const surface = tok.text.toLowerCase();
+    const mark = marks.get(surface);
     nodes.push(
       <Token
         key={tok.start}
         text={tok.text}
         tokenStart={tok.start}
         isActive={activeTokenStart === tok.start}
-        isAdded={
-          addedWords.has(tok.text.toLowerCase().trim()) ||
-          marks.get(tok.text.toLowerCase()) === 'added'
-        }
-        isLookedUp={marks.get(tok.text.toLowerCase()) === 'lookedUp'}
-        isUnknown={unknownSurfaceSet?.has(tok.text.toLowerCase()) ?? false}
+        isAdded={addedWords.has(surface.trim()) || mark === 'added'}
+        isLookedUp={mark === 'lookedUp'}
+        isUnknown={unknownSurfaceSet?.has(surface) ?? false}
         onTokenTap={onTokenTap}
       />
     );

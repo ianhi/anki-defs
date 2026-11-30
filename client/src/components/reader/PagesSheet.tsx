@@ -5,7 +5,7 @@ import { TEXT_KIND_RULES } from 'shared';
 import type { Text, TextPage } from 'shared';
 import { textsApi } from '@/lib/api/texts';
 import { useRouter } from '@/lib/router';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { Button } from '../ui/Button';
 import { goToPage, textCache } from './openText';
 import { useReaderStore } from './readerStore';
@@ -47,7 +47,7 @@ export function PagesSheet({
     try {
       await job();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }

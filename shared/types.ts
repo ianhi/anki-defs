@@ -92,12 +92,12 @@ export interface TranslatePassageResponse {
  *  before it starts. Mirrors CONFIRM_ABOVE_CALLS in python-server ai_circuit.py. */
 export const CONFIRM_ABOVE_CALLS = 5;
 
-/** Pages one read job may read (one vision call each); a longer job is sent in parts.
- *  Mirrors MAX_READ_JOB_PAGES in python-server routes/_limits.py. */
-export const READ_JOB_MAX_PAGES = 50;
-
-/** Pages (or photos) one add request may carry. Mirrors MAX_PAGES_PER_ADD. */
-export const PAGES_PER_ADD_MAX = 30;
+/** Reader limits, from `shared/data/reader-limits.json` (the server reads the same file):
+ *  pages one read job may read (one vision call each), pages or photos per add request, and
+ *  a recording label's length. */
+export const READ_JOB_MAX_PAGES = readerLimits.readJobMaxPages;
+export const PAGES_PER_ADD_MAX = readerLimits.pagesPerAddMax;
+export const RECORDING_LABEL_MAX_CHARS = readerLimits.recordingLabelMaxChars;
 
 /** Response of a bulk route called with `estimateOnly: true`: no AI call is made. */
 export interface PlannedCallsResponse {
@@ -161,6 +161,10 @@ export interface TextKindRules {
   editPages: boolean;
   movePages: boolean;
   deletePages: boolean;
+  /** A page photo can be replaced; the page becomes unread (a retake). */
+  retakePhotos: boolean;
+  /** An unread page takes an image rendered on the device (a PDF scan page) before reading. */
+  scanPages: boolean;
 }
 
 export const TEXT_KIND_RULES: Record<TextKind, TextKindRules> = textKindRules;
@@ -674,6 +678,7 @@ export interface Settings {
 // Python backends). Pricing is USD per million tokens; `null` means unpriced.
 import modelRegistry from './data/models.json' with { type: 'json' };
 import textKindRules from './data/text-kinds.json' with { type: 'json' };
+import readerLimits from './data/reader-limits.json' with { type: 'json' };
 import defaultSettings from './defaults/settings.json' with { type: 'json' };
 
 export type ModelCapability = 'text' | 'json' | 'vision';

@@ -1,7 +1,13 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { compressImage } from '@/lib/imageCompression';
 
-export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: string) => void) {
+/** Photos from a file input, a drop or (with `paste`) a pasted image, compressed on the device
+ *  and handed to `onImage` one by one in order. */
+export function useImageInput(
+  onImage: (blob: Blob) => void,
+  onError?: (msg: string) => void,
+  { paste = true }: { paste?: boolean } = {}
+) {
   const [isDragging, setIsDragging] = useState(false);
 
   const handleFile = useCallback(
@@ -56,6 +62,7 @@ export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: str
 
   // Document-level paste listener so it works from any step
   useEffect(() => {
+    if (!paste) return;
     const onPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -70,7 +77,7 @@ export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: str
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, [handleFile]);
+  }, [handleFile, paste]);
 
   return {
     handleFileSelect,

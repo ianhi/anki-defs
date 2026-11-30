@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/hooks/useSettings';
 import { useCreateNote } from '@/hooks/useAnki';
 import { useSessionCards } from '@/hooks/useSessionCards';
 import { usePhotoSource } from '../reader/sourceStore';
+import { useObjectUrl } from '@/hooks/useObjectUrl';
 import { ExtractStep } from './ExtractStep';
 import { GenerateStep } from './GenerateStep';
 import { ClozeTranscribeStep } from './ClozeTranscribeStep';
@@ -27,7 +28,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
   const imageBlob = usePhotoSource((s) =>
     s.photos.length === 1 ? (s.photos[0]?.blob ?? null) : null
   );
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const imageUrl = useObjectUrl(imageBlob);
   const [cardPreviews, setCardPreviews] = useState<CardPreviewType[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -64,13 +65,6 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
       ? 'Leaving now discards this photo and any extracted or generated cards that are not yet added to Anki. Leave anyway?'
       : null
   );
-
-  useEffect(() => {
-    if (!imageBlob) return;
-    const url = URL.createObjectURL(imageBlob);
-    setImageUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageBlob]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 

@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { TEXT_KIND_RULES } from 'shared';
 import type { Text, TextPage } from 'shared';
 import { textsApi } from '@/lib/api/texts';
 import { renderPageToBlob } from '@/lib/pdf';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { Button } from '../ui/Button';
-import { useImageInput } from '../photo/useImageInput';
+import { usePhotoPicker } from '../photo/usePhotoPicker';
 import { pdfDocFor } from './pdfDoc';
 import { textCache } from './openText';
 import { confirmRead, runReadJob, stopReadJob, useReadJob } from './readJob';
@@ -20,18 +21,21 @@ import { confirmRead, runReadJob, stopReadJob, useReadJob } from './readJob';
  */
 export function UnreadPage({ text, page }: { text: Text; page: TextPage }) {
   const queryClient = useQueryClient();
-  const job = useReadJob();
+  const jobMine = useReadJob((s) => s.textId === text.id);
+  const running = useReadJob((s) => s.running);
+  const queued = useReadJob((s) => s.running && s.textId === text.id && s.queue.includes(page.id));
+  const progress = useReadJob((s) => `${s.done + 1}/${s.total}`);
+  const jobError = useReadJob((s) => (s.textId === text.id ? s.error : null));
+  const empty = useReadJob((s) => s.empty.includes(page.id));
   const [error, setError] = useState<string | null>(null);
-  const retakeRef = useRef<HTMLInputElement>(null);
 
-  const isPdf = text.kind === 'pdf';
+  const rules = TEXT_KIND_RULES[text.kind];
   const hasFile = text.pdf?.hasFile ?? false;
-  // A page can be read when it has a photo, or (PDF) when the file is here to render it.
-  const readable = (p: TextPage) => p.content === null && (p.hasImage || (isPdf && hasFile));
+  // A page can be read when it has a photo, or when one can be rendered here (a PDF scan).
+  const readable = (p: TextPage) =>
+    p.content === null && (p.hasImage || (rules.scanPages && hasFile));
   const unread = text.pages.filter(readable);
   const pageNumber = text.pages.findIndex((p) => p.id === page.id) + 1;
-  const mine = job.running && job.textId === text.id;
-  const queued = mine && job.queue.includes(page.id);
 
   const imageFor = async (p: TextPage) => {
     const index = text.pages.findIndex((q) => q.id === p.id);
@@ -40,23 +44,23 @@ export function UnreadPage({ text, page }: { text: Text; page: TextPage }) {
   const read = (pages: TextPage[]) => {
     if (!confirmRead(pages.length)) return;
     setError(null);
-    void runReadJob(queryClient, text.id, pages, isPdf ? imageFor : undefined);
+    void runReadJob(queryClient, text.id, pages, rules.scanPages ? imageFor : undefined);
   };
 
-  const { handleFileSelect } = useImageInput((blob) => {
-    setError(null);
-    textsApi
-      .putPageImage(text.id, page.id, blob)
-      .then((p) => textCache.page(queryClient, text.id, p))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, setError);
+  const retake = usePhotoPicker(
+    (blob) => {
+      setError(null);
+      textsApi
+        .putPageImage(text.id, page.id, blob)
+        .then((p) => textCache.page(queryClient, text.id, p))
+        .catch((err: unknown) => setError(errorMessage(err)));
+    },
+    setError,
+    { paste: false }
+  );
 
-  const status = queued
-    ? `Reading ${job.done + 1}/${job.total}…`
-    : (error ??
-      (job.textId === text.id ? job.error : null) ??
-      (job.empty.includes(page.id) ? 'No text found' : ''));
-  const isError = !queued && (error !== null || (job.textId === text.id && job.error !== null));
+  const errorText = queued ? null : (error ?? jobError);
+  const status = queued ? `Reading ${progress}…` : (errorText ?? (empty ? 'No text found' : ''));
 
   return (
     <div className="space-y-3">
@@ -67,52 +71,40 @@ export function UnreadPage({ text, page }: { text: Text; page: TextPage }) {
             alt={`Page ${pageNumber}`}
             className="h-full w-full object-contain"
           />
-        ) : isPdf && !hasFile ? (
+        ) : rules.scanPages && !hasFile ? (
           'Not read yet · no file'
         ) : (
           'Not read yet'
         )}
       </div>
       <p
-        className={cn('min-h-5 text-xs', isError ? 'text-destructive' : 'text-muted-foreground')}
-        role={isError ? 'alert' : undefined}
+        className={cn('min-h-5 text-xs', errorText ? 'text-destructive' : 'text-muted-foreground')}
+        role={errorText ? 'alert' : undefined}
       >
         {status}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {readable(page) && (
-          <Button size="sm" disabled={job.running} onClick={() => read([page])}>
+          <Button size="sm" disabled={running} onClick={() => read([page])}>
             {queued && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Read page {pageNumber} (1 AI call)
           </Button>
         )}
-        {mine ? (
+        {running && jobMine ? (
           <Button size="sm" variant="outline" onClick={stopReadJob}>
             Stop
           </Button>
         ) : (
           unread.length > 1 && (
-            <Button size="sm" variant="outline" disabled={job.running} onClick={() => read(unread)}>
+            <Button size="sm" variant="outline" disabled={running} onClick={() => read(unread)}>
               Read all ({unread.length} AI calls)
             </Button>
           )
         )}
-        {text.kind === 'notes' && page.hasImage && (
+        {rules.retakePhotos && page.hasImage && (
           <>
-            <input
-              ref={retakeRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={handleFileSelect}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={queued}
-              onClick={() => retakeRef.current?.click()}
-            >
+            {retake.input}
+            <Button size="sm" variant="ghost" disabled={queued} onClick={retake.takePhoto}>
               Retake
             </Button>
           </>

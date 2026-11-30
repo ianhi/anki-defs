@@ -25,7 +25,6 @@ import { UnreadPage } from './reader/UnreadPage';
 import { currentPageIndex, goToPage, textCache } from './reader/openText';
 import { createLogger } from '@/lib/logger';
 import type { WordMarkState } from 'shared';
-import { stopReadJob, useReadJob } from './reader/readJob';
 import { PagesSheet } from './reader/PagesSheet';
 import { AudioBar } from './reader/AudioBar';
 import { TEXT_KIND_RULES } from 'shared';
@@ -122,19 +121,6 @@ export function Reader() {
   };
   const [pagesOpen, setPagesOpen] = useState(false);
 
-  // Leaving the Text (another screen, another Text) stops its read job; the pages already
-  // read are saved. "Leaving" is the open Text changing away from the job's Text, so a job
-  // started just before its Text opens is not stopped.
-  const openTextId = onReadScreen ? textId : null;
-  const shownTextRef = useRef<string | null>(null);
-  useEffect(() => {
-    const left = shownTextRef.current;
-    shownTextRef.current = openTextId;
-    const job = useReadJob.getState();
-    if (left !== null && left !== openTextId && job.running && job.textId === left) stopReadJob();
-  }, [openTextId]);
-  useEffect(() => () => stopReadJob(), []);
-
   // Leaving the reading view (Edit, Back, the browser's Back) closes the open lookup.
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
@@ -161,18 +147,22 @@ export function Reader() {
   // Word marks: a looked-up word, then an added one, keeps its mark in this Text (free).
   const marks = text?.marks;
   const markState = useMemo(() => new Map((marks ?? []).map((m) => [m.surface, m.state])), [marks]);
+  // Read through a ref, so a new mark does not change the tap handler (every token re-renders
+  // when it does).
+  const markStateRef = useRef(markState);
+  markStateRef.current = markState;
   const openId = text?.id;
   const markWord = useCallback(
     (surface: string, state: WordMarkState) => {
       const key = surface.toLowerCase();
-      const had = markState.get(key);
+      const had = markStateRef.current.get(key);
       if (!openId || had === state || had === 'added') return;
       textsApi
         .putMark(openId, key, state)
         .then((mark) => textCache.mark(queryClient, openId, mark))
         .catch((err: unknown) => log.error('Could not save the word mark', err));
     },
-    [markState, openId, queryClient]
+    [openId, queryClient]
   );
 
   const lookupTokenTap = lookup.handleTokenTap;

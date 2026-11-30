@@ -21,6 +21,13 @@ export function currentPageIndex(text: Text, pageId: string | null): number {
   return Math.max(0, at(text.lastPageId));
 }
 
+/** Where pages go after page `after` (null = first, undefined = last, unknown = last). */
+function slot(pages: TextPage[], after: string | null | undefined): number {
+  if (after === null) return 0;
+  const i = after === undefined ? -1 : pages.findIndex((p) => p.id === after);
+  return i < 0 ? pages.length : i + 1;
+}
+
 function patch(qc: QueryClient, id: string, fn: (t: Text) => Text) {
   qc.setQueryData<Text>(textQueryKey(id), (t) => (t ? fn(t) : t));
 }
@@ -42,7 +49,7 @@ export const textCache = {
   /** Insert new pages after `after` (null = first, undefined = last), as the server did. */
   insertPages(qc: QueryClient, id: string, pages: TextPage[], after?: string | null) {
     patch(qc, id, (t) => {
-      const i = after === undefined ? t.pages.length : after === null ? 0 : indexAfter(t, after);
+      const i = slot(t.pages, after);
       return { ...t, pages: [...t.pages.slice(0, i), ...pages, ...t.pages.slice(i)] };
     });
     refreshLibrary(qc);
@@ -58,7 +65,7 @@ export const textCache = {
       const page = t.pages.find((p) => p.id === pageId);
       if (!page) return t;
       const rest = t.pages.filter((p) => p.id !== pageId);
-      const i = after === null ? 0 : rest.findIndex((p) => p.id === after) + 1;
+      const i = slot(rest, after);
       return { ...t, pages: [...rest.slice(0, i), page, ...rest.slice(i)] };
     });
   },
@@ -97,11 +104,6 @@ export const textCache = {
     refreshLibrary(qc);
   },
 };
-
-function indexAfter(t: Text, after: string): number {
-  const i = t.pages.findIndex((p) => p.id === after);
-  return i < 0 ? t.pages.length : i + 1;
-}
 
 /** Remember the page shown so reopening resumes there (free; a failure is only logged). */
 function saveLastPage(qc: QueryClient, id: string, pageId: string) {

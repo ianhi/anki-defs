@@ -1,5 +1,26 @@
 {
-  "notes": { "addPages": true, "editPages": true, "movePages": true, "deletePages": true },
-  "pdf": { "addPages": false, "editPages": false, "movePages": false, "deletePages": false },
-  "story": { "addPages": false, "editPages": false, "movePages": false, "deletePages": false }
+  "notes": {
+    "addPages": true,
+    "editPages": true,
+    "movePages": true,
+    "deletePages": true,
+    "retakePhotos": true,
+    "scanPages": false
+  },
+  "pdf": {
+    "addPages": false,
+    "editPages": false,
+    "movePages": false,
+    "deletePages": false,
+    "retakePhotos": false,
+    "scanPages": true
+  },
+  "story": {
+    "addPages": false,
+    "editPages": false,
+    "movePages": false,
+    "deletePages": false,
+    "retakePhotos": false,
+    "scanPages": false
+  }
 }

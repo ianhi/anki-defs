@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TextSummary } from 'shared';
 import { TEXTS_QUERY_KEY, textsApi } from '@/lib/api/texts';
 import { Button } from '../ui/Button';
+import { plural } from '@/lib/utils';
 import { useReaderStore } from './readerStore';
 import { showText } from './openText';
 
@@ -17,11 +18,9 @@ function textDetail(t: TextSummary): string {
   if (t.kind === 'pdf' || t.readPages < t.pageCount) {
     parts.push(`${t.readPages}/${t.pageCount} pages`);
   } else if (t.pageCount > 1) {
-    parts.push(`${t.pageCount} pages`);
+    parts.push(plural(t.pageCount, 'page'));
   }
-  if (t.recordingCount > 0) {
-    parts.push(`${t.recordingCount} recording${t.recordingCount === 1 ? '' : 's'}`);
-  }
+  if (t.recordingCount > 0) parts.push(plural(t.recordingCount, 'recording'));
   return parts.join(' · ');
 }
 

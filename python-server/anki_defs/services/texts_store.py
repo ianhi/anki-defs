@@ -37,10 +37,7 @@ log = logging.getLogger(__name__)
 with open(DATA_DIR / "text-kinds.json", encoding="utf-8") as _f:
     KIND_RULES: dict[str, dict[str, bool]] = json.load(_f)
 
-KINDS = tuple(KIND_RULES)
-PAGE_ORIGINS = ("paste", "photo", "pdf", "story")
 MARK_STATES = ("lookedUp", "added")
-RECORDING_KINDS = ("self", "native", "upload", "tts")
 
 AUTO_TITLE_CHARS = 40
 UNTITLED = "Untitled"
@@ -89,6 +86,7 @@ _DDL = """
         createdAt INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_text_pages_text ON text_pages(textId, ord);
+    CREATE INDEX IF NOT EXISTS idx_text_pages_image ON text_pages(imageHash);
 
     CREATE TABLE IF NOT EXISTS text_marks (
         textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
@@ -109,6 +107,7 @@ _DDL = """
         createdAt INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_text_recordings_text ON text_recordings(textId);
+    CREATE INDEX IF NOT EXISTS idx_text_recordings_file ON text_recordings(fileHash);
 
     CREATE TABLE IF NOT EXISTS text_recording_segments (
         recordingId TEXT NOT NULL REFERENCES text_recordings(id) ON DELETE CASCADE,
@@ -199,16 +198,24 @@ def _migrate_v1_texts(db: sqlite3.Connection) -> None:
             pages = [(p["idx"], p["content"]) for p in pages_by_text.get(t["id"], [])]
             ids = {idx: uuid.uuid4().hex for idx, _ in pages}
             first = next((c for _, c in pages if c), None)
-            title_auto = source in ("paste", "photo") and first is not None and (
-                t["title"] == auto_title(first)
+            title_auto = (
+                source in ("paste", "photo")
+                and first is not None
+                and (t["title"] == auto_title(first))
             )
             db.execute(
                 """INSERT INTO texts (id, language, title, titleAuto, kind, meta, lastPageId,
                    createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    t["id"], t["language"], t["title"], int(title_auto),
-                    source if source in ("pdf", "story") else "notes", t["meta"],
-                    ids.get(t["position"]), t["createdAt"], t["updatedAt"],
+                    t["id"],
+                    t["language"],
+                    t["title"],
+                    int(title_auto),
+                    source if source in ("pdf", "story") else "notes",
+                    t["meta"],
+                    ids.get(t["position"]),
+                    t["createdAt"],
+                    t["updatedAt"],
                 ),
             )
             db.executemany(
@@ -345,33 +352,57 @@ def _text_head(row: sqlite3.Row) -> dict[str, Any]:
     return text
 
 
-def _recordings(db: sqlite3.Connection, where: str, arg: str) -> list[dict[str, Any]]:
+def _recordings(
+    db: sqlite3.Connection, text_id: str, recording_id: str | None = None
+) -> list[dict[str, Any]]:
+    """A Text's recordings (or the one ``recording_id``) with their segments: two queries."""
+    one = " AND r.id = ?" if recording_id else ""
+    args = (text_id, recording_id) if recording_id else (text_id,)
     recs = db.execute(
-        f"SELECT * FROM text_recordings WHERE {where} = ? ORDER BY createdAt, rowid", (arg,)
+        f"SELECT * FROM text_recordings r WHERE r.textId = ?{one} ORDER BY createdAt, rowid",
+        args,
     ).fetchall()
-    out: list[dict[str, Any]] = []
-    for r in recs:
-        segs = db.execute(
-            """SELECT pageId, pageRevision, startMs FROM text_recording_segments
-               WHERE recordingId = ? ORDER BY ord""",
-            (r["id"],),
-        ).fetchall()
-        out.append(
+    segments: dict[str, list[dict[str, Any]]] = {r["id"]: [] for r in recs}
+    for seg in db.execute(
+        f"""SELECT s.recordingId, s.pageId, s.pageRevision, s.startMs
+            FROM text_recording_segments s JOIN text_recordings r ON r.id = s.recordingId
+            WHERE r.textId = ?{one} ORDER BY s.recordingId, s.ord""",
+        args,
+    ).fetchall():
+        segments[seg["recordingId"]].append(
             {
-                "id": r["id"],
-                "kind": r["kind"],
-                "label": r["label"],
-                "mime": r["mime"],
-                "durationMs": r["durationMs"],
-                "segments": [
-                    {"pageId": s["pageId"], "pageRevision": s["pageRevision"],
-                     "startMs": s["startMs"]}
-                    for s in segs
-                ],
-                "createdAt": r["createdAt"],
+                "pageId": seg["pageId"],
+                "pageRevision": seg["pageRevision"],
+                "startMs": seg["startMs"],
             }
         )
-    return out
+    return [
+        {
+            "id": r["id"],
+            "kind": r["kind"],
+            "label": r["label"],
+            "mime": r["mime"],
+            "durationMs": r["durationMs"],
+            "segments": segments[r["id"]],
+            "createdAt": r["createdAt"],
+        }
+        for r in recs
+    ]
+
+
+def _exists(db: sqlite3.Connection, text_id: str) -> bool:
+    return db.execute("SELECT 1 FROM texts WHERE id = ?", (text_id,)).fetchone() is not None
+
+
+def _pages_out(
+    db: sqlite3.Connection, text_id: str, ids: Sequence[str] | None = None
+) -> list[dict[str, Any]]:
+    """A Text's pages in order, or only ``ids`` (still in order): one query."""
+    rows = db.execute(
+        "SELECT * FROM text_pages WHERE textId = ? ORDER BY ord", (text_id,)
+    ).fetchall()
+    wanted = None if ids is None else set(ids)
+    return [_page_out(r) for r in rows if wanted is None or r["id"] in wanted]
 
 
 # --- Writes (callers hold no lock; each write takes session.DB_LOCK) -------------------
@@ -383,9 +414,14 @@ def _insert_text(db: sqlite3.Connection, text: dict[str, Any], pages: list[dict[
         """INSERT INTO texts (id, language, title, titleAuto, kind, meta, lastPageId,
            createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)""",
         (
-            text["id"], text["language"], text["title"], int(bool(text.get("titleAuto"))),
-            text["kind"], json.dumps(meta, ensure_ascii=False),
-            text["createdAt"], text["updatedAt"],
+            text["id"],
+            text["language"],
+            text["title"],
+            int(bool(text.get("titleAuto"))),
+            text["kind"],
+            json.dumps(meta, ensure_ascii=False),
+            text["createdAt"],
+            text["updatedAt"],
         ),
     )
     _insert_pages(db, text["id"], pages, [float(i) for i in range(len(pages))], text["createdAt"])
@@ -493,14 +529,14 @@ def add_pages(
     with session.DB_LOCK:
         db = session.connection()
         with db:
-            if db.execute("SELECT 1 FROM texts WHERE id = ?", (text_id,)).fetchone() is None:
+            if not _exists(db, text_id):
                 raise UnknownPage(text_id)
             ids = _insert_pages(
                 db, text_id, pages, _slots(db, text_id, after, len(pages)), session.now_ms()
             )
             _refresh_auto_title(db, text_id)
             _touch(db, text_id)
-    return [p for p in (get_page(text_id, pid) for pid in ids) if p is not None]
+    return _pages_out(session.connection(), text_id, ids)
 
 
 def _page_row(db: sqlite3.Connection, text_id: str, page_id: str) -> sqlite3.Row | None:
@@ -619,7 +655,7 @@ def update_text(
     with session.DB_LOCK:
         db = session.connection()
         with db:
-            if db.execute("SELECT 1 FROM texts WHERE id = ?", (text_id,)).fetchone() is None:
+            if not _exists(db, text_id):
                 return None
             if title is not None:
                 db.execute(
@@ -628,12 +664,9 @@ def update_text(
             if last_page_id is not UNSET:
                 if last_page_id is not None and _page_row(db, text_id, last_page_id) is None:
                     raise UnknownPage(last_page_id)
-                db.execute(
-                    "UPDATE texts SET lastPageId = ? WHERE id = ?", (last_page_id, text_id)
-                )
+                db.execute("UPDATE texts SET lastPageId = ? WHERE id = ?", (last_page_id, text_id))
             _touch(db, text_id)
-    row = session.connection().execute("SELECT * FROM texts WHERE id = ?", (text_id,)).fetchone()
-    return _text_head(row) if row else None
+    return get_head(text_id)
 
 
 def delete_text(text_id: str) -> bool:
@@ -672,7 +705,7 @@ def put_mark(text_id: str, surface: str, state: str) -> dict[str, Any] | None:
     with session.DB_LOCK:
         db = session.connection()
         with db:
-            if db.execute("SELECT 1 FROM texts WHERE id = ?", (text_id,)).fetchone() is None:
+            if not _exists(db, text_id):
                 return None
             row = db.execute(
                 "SELECT state FROM text_marks WHERE textId = ? AND surface = ?",
@@ -703,12 +736,17 @@ def _write_segments(
             (recording_id,),
         ).fetchall()
     }
+    current = {
+        r["id"]: r["revision"]
+        for r in db.execute(
+            "SELECT id, revision FROM text_pages WHERE textId = ?", (text_id,)
+        ).fetchall()
+    }
     rows = []
     for n, seg in enumerate(segments):
-        page = _page_row(db, text_id, seg["pageId"])
-        if page is None:
+        if seg["pageId"] not in current:
             raise UnknownPage(seg["pageId"])
-        revision = kept.get(seg["pageId"], page["revision"])
+        revision = kept.get(seg["pageId"], current[seg["pageId"]])
         rows.append((recording_id, seg["pageId"], n, revision, seg.get("startMs")))
     db.execute("DELETE FROM text_recording_segments WHERE recordingId = ?", (recording_id,))
     db.executemany("INSERT INTO text_recording_segments VALUES (?, ?, ?, ?, ?)", rows)
@@ -729,7 +767,7 @@ def add_recording(
     with session.DB_LOCK:
         db = session.connection()
         with db:
-            if db.execute("SELECT 1 FROM texts WHERE id = ?", (text_id,)).fetchone() is None:
+            if not _exists(db, text_id):
                 return None
             db.execute(
                 "INSERT INTO text_recordings VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -741,18 +779,19 @@ def add_recording(
 
 
 def get_recording(text_id: str, recording_id: str) -> dict[str, Any] | None:
-    recs = _recordings(session.connection(), "id", recording_id)
-    row = session.connection().execute(
-        "SELECT textId FROM text_recordings WHERE id = ?", (recording_id,)
-    ).fetchone()
-    return recs[0] if recs and row and row["textId"] == text_id else None
+    recs = _recordings(session.connection(), text_id, recording_id)
+    return recs[0] if recs else None
 
 
 def recording_file(text_id: str, recording_id: str) -> tuple[str, str] | None:
-    row = session.connection().execute(
-        "SELECT fileHash, mime FROM text_recordings WHERE id = ? AND textId = ?",
-        (recording_id, text_id),
-    ).fetchone()
+    row = (
+        session.connection()
+        .execute(
+            "SELECT fileHash, mime FROM text_recordings WHERE id = ? AND textId = ?",
+            (recording_id, text_id),
+        )
+        .fetchone()
+    )
     return (row["fileHash"], row["mime"]) if row else None
 
 
@@ -829,9 +868,11 @@ def get_head(text_id: str) -> dict[str, Any] | None:
 
 
 def page_count(text_id: str) -> int:
-    row = session.connection().execute(
-        "SELECT COUNT(*) AS n FROM text_pages WHERE textId = ?", (text_id,)
-    ).fetchone()
+    row = (
+        session.connection()
+        .execute("SELECT COUNT(*) AS n FROM text_pages WHERE textId = ?", (text_id,))
+        .fetchone()
+    )
     return int(row["n"])
 
 
@@ -842,12 +883,7 @@ def get_text(text_id: str) -> dict[str, Any] | None:
     if row is None:
         return None
     text = _text_head(row)
-    text["pages"] = [
-        _page_out(p)
-        for p in db.execute(
-            "SELECT * FROM text_pages WHERE textId = ? ORDER BY ord", (text_id,)
-        ).fetchall()
-    ]
+    text["pages"] = _pages_out(db, text_id)
     text["marks"] = [
         {"surface": m["surface"], "state": m["state"]}
         for m in db.execute(
@@ -855,31 +891,37 @@ def get_text(text_id: str) -> dict[str, Any] | None:
             (text_id,),
         ).fetchall()
     ]
-    text["recordings"] = _recordings(db, "textId", text_id)
+    text["recordings"] = _recordings(db, text_id)
     return text
 
 
 def unread_image_pages(text_id: str) -> list[tuple[str, str, str]]:
     """``(pageId, imageHash, imageMime)`` of the pages not read yet that have an image, in
     reading order."""
-    rows = session.connection().execute(
-        """SELECT id, imageHash, imageMime FROM text_pages
+    rows = (
+        session.connection()
+        .execute(
+            """SELECT id, imageHash, imageMime FROM text_pages
            WHERE textId = ? AND content IS NULL AND imageHash IS NOT NULL ORDER BY ord""",
-        (text_id,),
-    ).fetchall()
+            (text_id,),
+        )
+        .fetchall()
+    )
     return [(r["id"], r["imageHash"], r["imageMime"]) for r in rows]
 
 
 def find_pdf_text(file_hash: str, language: str) -> dict[str, Any] | None:
     """The PDF Text of this file in this language (head only), or None."""
-    rows = session.connection().execute(
-        "SELECT * FROM texts WHERE kind = 'pdf' AND language = ? ORDER BY rowid", (language,)
-    ).fetchall()
-    for row in rows:
-        head = _text_head(row)
-        if head.get("pdf", {}).get("fileHash") == file_hash:
-            return head
-    return None
+    row = (
+        session.connection()
+        .execute(
+            """SELECT * FROM texts WHERE kind = 'pdf' AND language = ?
+           AND json_extract(meta, '$.pdf.fileHash') = ? ORDER BY rowid LIMIT 1""",
+            (language, file_hash),
+        )
+        .fetchone()
+    )
+    return _text_head(row) if row else None
 
 
 def adopt_pdf_text(
@@ -928,23 +970,31 @@ def adopt_pdf_text(
 # --- Files ----------------------------------------------------------------------------
 
 
-def file_in_use(digest: str) -> bool:
-    """Whether any page image, recording or PDF Text still names this file."""
-    db = session.connection()
-    if db.execute(
-        "SELECT 1 FROM text_pages WHERE imageHash = ? LIMIT 1", (digest,)
-    ).fetchone() or db.execute(
-        "SELECT 1 FROM text_recordings WHERE fileHash = ? LIMIT 1", (digest,)
-    ).fetchone():
-        return True
-    rows = db.execute("SELECT meta FROM texts WHERE kind = 'pdf'").fetchall()
-    return any(json.loads(r["meta"]).get("pdf", {}).get("fileHash") == digest for r in rows)
+def files_in_use(digests: Sequence[str]) -> set[str]:
+    """Which of these files a page image, a recording or a PDF Text still names."""
+    if not digests:
+        return set()
+    marks = ",".join("?" * len(digests))
+    rows = (
+        session.connection()
+        .execute(
+            f"""SELECT imageHash AS h FROM text_pages WHERE imageHash IN ({marks})
+            UNION SELECT fileHash FROM text_recordings WHERE fileHash IN ({marks})
+            UNION SELECT json_extract(meta, '$.pdf.fileHash') FROM texts
+              WHERE kind = 'pdf' AND json_extract(meta, '$.pdf.fileHash') IN ({marks})""",
+            [*digests, *digests, *digests],
+        )
+        .fetchall()
+    )
+    return {r["h"] for r in rows}
 
 
 def _release(files: list[tuple[str, str]]) -> None:
     """Remove each file no row names any more (a failure is logged; the row is gone)."""
-    for digest, mime in set(files):
-        if file_in_use(digest):
+    unique = set(files)
+    in_use = files_in_use([d for d, _ in unique])
+    for digest, mime in unique:
+        if digest in in_use:
             continue
         try:
             text_files.remove(digest, mime)

@@ -1,7 +1,6 @@
-import { useRef } from 'react';
 import { Button } from '../ui/Button';
 import { Camera, Upload, ImageIcon } from 'lucide-react';
-import { useImageInput } from './useImageInput';
+import { usePhotoPicker } from './usePhotoPicker';
 
 interface UploadStepProps {
   onImage: (blob: Blob) => void;
@@ -9,9 +8,8 @@ interface UploadStepProps {
 }
 
 export function UploadStep({ onImage, onError }: UploadStepProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const { handleFileSelect, handleDrop, handleDragOver, handleDragLeave, isDragging } =
-    useImageInput(onImage, onError);
+  const { input, takePhoto, pickPhotos, handleDrop, handleDragOver, handleDragLeave, isDragging } =
+    usePhotoPicker(onImage, onError);
 
   return (
     <div
@@ -31,35 +29,13 @@ export function UploadStep({ onImage, onError }: UploadStepProps) {
         <>
           <ImageIcon className="h-16 w-16 text-muted-foreground" />
           <p className="text-muted-foreground text-sm text-center max-w-xs">Photos of pages</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={handleFileSelect}
-            className="hidden"
-          />
+          {input}
           <div className="flex gap-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (fileInputRef.current) {
-                  fileInputRef.current.removeAttribute('capture');
-                  fileInputRef.current.click();
-                }
-              }}
-            >
+            <Button variant="outline" onClick={pickPhotos}>
               <Upload className="h-4 w-4 mr-2" />
               Upload
             </Button>
-            <Button
-              onClick={() => {
-                if (fileInputRef.current) {
-                  fileInputRef.current.setAttribute('capture', 'environment');
-                  fileInputRef.current.click();
-                }
-              }}
-            >
+            <Button onClick={takePhoto}>
               <Camera className="h-4 w-4 mr-2" />
               Take photo
             </Button>

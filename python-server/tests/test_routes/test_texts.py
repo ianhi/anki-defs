@@ -497,4 +497,8 @@ def test_library_rows_count_pages_read_and_recordings(vision: _Vision) -> None:
 def test_kind_rules_cover_every_kind() -> None:
     assert set(texts_store.KIND_RULES) == {"notes", "pdf", "story"}
     rules = {frozenset(r) for r in texts_store.KIND_RULES.values()}
-    assert rules == {frozenset({"addPages", "editPages", "movePages", "deletePages"})}
+    assert rules == {
+        frozenset(
+            {"addPages", "editPages", "movePages", "deletePages", "retakePhotos", "scanPages"}
+        )
+    }

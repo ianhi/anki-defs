@@ -5,7 +5,6 @@ import type {
   PageAfter,
   PageResponse,
   PutMarkRequest,
-  ReadPagesEstimate,
   ReadPagesEvent,
   ReadPagesRequest,
   RecordingKind,
@@ -120,13 +119,6 @@ export const textsApi = {
     return postForm<PageResponse>(pageUrl(id, pageId, '/image'), form, 'PUT').then((r) => r.page);
   },
 
-  /** Free: how many AI calls reading these pages (default: every unread photo page) makes. */
-  estimateRead: (id: string, pageIds?: string[]): Promise<number> => {
-    const body: ReadPagesRequest = { estimateOnly: true, ...(pageIds && { pageIds }) };
-    return fetchJson<ReadPagesEstimate>(url(id, '/read'), json('POST', body)).then(
-      (r) => r.plannedCalls
-    );
-  },
   /** One paid vision call per unread photo page. Call only from an explicit tap; above
    *  CONFIRM_ABOVE_CALLS pass the count the user agreed to. Never retried. */
   readPages: (id: string, body: ReadPagesRequest, signal?: AbortSignal) =>

@@ -20,9 +20,8 @@ log = logging.getLogger(__name__)
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 _db: sqlite3.Connection | None = None
-_db_lock = threading.Lock()
 # Held by every multi-statement write, here and in texts_store.
-DB_LOCK = _db_lock
+DB_LOCK = threading.Lock()
 
 
 def _get_db() -> sqlite3.Connection:
@@ -254,7 +253,7 @@ def record_usage(usage: dict[str, Any], cost: float | None, *, meter: str = "ai"
     Only ``gateway.py`` should call this: it is what guarantees exactly one
     row per provider call.
     """
-    with _db_lock:
+    with DB_LOCK:
         db = _get_db()
         db.execute(
             """INSERT INTO usage_log
@@ -281,7 +280,7 @@ _BREAKER_RESET_KEY = "breakerResetMs"
 
 def mark_breaker_reset() -> None:
     """Persist 'the user reset the breaker now': usage older than this never reseeds it."""
-    with _db_lock:
+    with DB_LOCK:
         db = _get_db()
         db.execute(
             "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)",
@@ -296,7 +295,7 @@ def usage_for_breaker(window_s: float) -> list[tuple[str, float, float]]:
     Rows from before the last manual breaker reset are excluded. One indexed range scan.
     """
     now = now_ms()
-    with _db_lock:
+    with DB_LOCK:
         db = _get_db()
         marker = db.execute(
             "SELECT value FROM app_meta WHERE key = ?", (_BREAKER_RESET_KEY,)

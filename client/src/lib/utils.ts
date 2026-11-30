@@ -53,3 +53,13 @@ export function parseTags(s: string): string[] {
     .map((t) => t.trim())
     .filter(Boolean);
 }
+
+/** The message of a caught value (an Error's message, else its string form). */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** "1 page", "3 pages". */
+export function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}

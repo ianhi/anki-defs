@@ -1,21 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Camera, ImagePlus, Loader2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { PAGES_PER_ADD_MAX } from 'shared';
 import type { Text, TextPage } from 'shared';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage, plural } from '@/lib/utils';
+import { useObjectUrl } from '@/hooks/useObjectUrl';
 import { useRouter } from '@/lib/router';
-import { textsApi } from '@/lib/api/texts';
+import { textQueryKey, textsApi } from '@/lib/api/texts';
 import { useCardDestination } from '@/hooks/useCardDestination';
 import { Button } from '../ui/Button';
 import { UploadStep } from '../photo/UploadStep';
-import { useImageInput } from '../photo/useImageInput';
+import { usePhotoPicker } from '../photo/usePhotoPicker';
 import { goToPage, showText, textCache } from './openText';
 import { confirmRead, runReadJob } from './readJob';
 import { usePhotoSource, type PickedPhoto } from './sourceStore';
-
-const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`;
-const calls = (n: number) => `${n} AI call${n === 1 ? '' : 's'}`;
 
 /**
  * `/reader/photo`: a strip of photos (picked, compressed and kept on the device; free), then
@@ -48,41 +46,44 @@ export function PhotoSource() {
       usePhotoSource.getState().clear();
       void runReadJob(queryClient, textId, added);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     } finally {
       busyRef.current = false;
       setIsBusy(false);
     }
   };
 
-  /** Free: the photos become unread pages (in requests of PAGES_PER_ADD_MAX), then the Text
-   *  opens at the first of them. */
+  /** Free: the photos become unread pages (in requests of PAGES_PER_ADD_MAX) of a new Text or
+   *  of `into`, then the Text opens at the first of them. */
   const savePages = async (blobs: Blob[]): Promise<{ textId: string; added: TextPage[] }> => {
-    const batches: Blob[][] = [];
-    for (let i = 0; i < blobs.length; i += PAGES_PER_ADD_MAX) {
-      batches.push(blobs.slice(i, i + PAGES_PER_ADD_MAX));
-    }
-    let text: Text | null = null;
-    let textId = into?.textId ?? '';
+    let rest = blobs;
+    let textId = into?.textId;
     let after = into ? into.after : undefined;
     const added: TextPage[] = [];
-    for (const batch of batches) {
-      if (!textId) {
-        text = await textsApi.createPhotos(language ?? '', batch);
-        textId = text.id;
-        added.push(...text.pages);
-      } else {
-        const fresh = await textsApi.addPhotoPages(textId, batch, after);
-        textCache.insertPages(queryClient, textId, fresh, after);
-        added.push(...fresh);
-      }
-      after = added[added.length - 1]?.id;
+    let created = false;
+    if (!textId) {
+      const text = await textsApi.createPhotos(language ?? '', rest.slice(0, PAGES_PER_ADD_MAX));
+      textCache.put(queryClient, text);
+      textId = text.id;
+      added.push(...text.pages);
+      after = text.pages[text.pages.length - 1]?.id;
+      rest = rest.slice(PAGES_PER_ADD_MAX);
+      created = true;
+    }
+    for (let i = 0; i < rest.length; i += PAGES_PER_ADD_MAX) {
+      const fresh = await textsApi.addPhotoPages(
+        textId,
+        rest.slice(i, i + PAGES_PER_ADD_MAX),
+        after
+      );
+      textCache.insertPages(queryClient, textId, fresh, after);
+      added.push(...fresh);
+      after = fresh[fresh.length - 1]?.id;
     }
     const first = added[0]?.id;
-    if (text) {
-      if (batches.length > 1) text = await textsApi.get(textId);
-      showText(queryClient, text, first);
-    } else if (first) {
+    const text = queryClient.getQueryData<Text>(textQueryKey(textId));
+    if (created && text) showText(queryClient, text, first);
+    else if (first) {
       goToPage(queryClient, textId, first);
       navigate('/reader/read');
     }
@@ -115,7 +116,8 @@ export function PhotoSource() {
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={!language || isBusy} onClick={() => void onRead()}>
           {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {into ? `Add ${pages(n)} to “${into.title}”` : `Read ${pages(n)}`} ({calls(n)})
+          {into ? `Add ${plural(n, 'page')} to “${into.title}”` : `Read ${plural(n, 'page')}`} (
+          {plural(n, 'AI call')})
         </Button>
         {!into && n === 1 && (
           <>
@@ -155,16 +157,6 @@ export function PhotoSource() {
       {zoomed && <Zoom photo={zoomed} onClose={() => setZoomed(null)} />}
     </div>
   );
-}
-
-function useObjectUrl(blob: Blob): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const u = URL.createObjectURL(blob);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  return url;
 }
 
 function Thumb({
@@ -230,31 +222,14 @@ function AddTile({
   onImage: (b: Blob) => void;
   onError: (m: string) => void;
 }) {
-  const cameraRef = useRef<HTMLInputElement>(null);
-  const galleryRef = useRef<HTMLInputElement>(null);
-  const { handleFileSelect } = useImageInput(onImage, onError);
+  const { input, takePhoto, pickPhotos } = usePhotoPicker(onImage, onError);
   return (
     <div className="flex h-36 w-24 shrink-0 flex-col gap-1 rounded-md border border-dashed border-border p-1">
-      <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={handleFileSelect}
-      />
-      <input
-        ref={galleryRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleFileSelect}
-      />
+      {input}
       <button
         type="button"
         className="flex flex-1 flex-col items-center justify-center gap-1 rounded bg-primary/10 text-xs"
-        onClick={() => cameraRef.current?.click()}
+        onClick={takePhoto}
       >
         <Camera className="h-5 w-5" />
         Photo
@@ -262,7 +237,7 @@ function AddTile({
       <button
         type="button"
         className="flex flex-1 flex-col items-center justify-center gap-1 rounded text-xs hover:bg-accent"
-        onClick={() => galleryRef.current?.click()}
+        onClick={pickPhotos}
       >
         <ImagePlus className="h-5 w-5" />
         Gallery

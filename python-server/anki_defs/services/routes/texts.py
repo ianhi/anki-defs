@@ -28,7 +28,7 @@ import queue
 import re
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import httpx
@@ -55,7 +55,6 @@ log = logging.getLogger(__name__)
 
 UNSET = texts_store.UNSET
 _UPLOAD_KINDS = ("self", "native", "upload")  # "tts" recordings come from the speak job
-_DEFAULT_LABELS = {"self": "Me", "native": "Native speaker", "upload": "Audio file"}
 
 
 class _Refused(Exception):
@@ -65,6 +64,26 @@ class _Refused(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+def _too_big(what: str, size: int, limit: int, unit: str = "characters") -> _Refused:
+    return _Refused(400, too_large(what, size, limit, unit)["error"])
+
+
+def _read_upload(
+    upload: Any, limit: int, what: str, sniff: Callable[[bytes], str | None], bad: str
+) -> tuple[bytes, str]:
+    """An uploaded file's bytes and sniffed media type; refuses a missing, oversize or
+    unrecognized file before anything is stored."""
+    if not upload:
+        raise _Refused(400, f"{what} file is required")
+    data = upload.file.read(limit + 1)
+    if len(data) > limit:
+        raise _too_big(what, len(data), limit, "bytes")
+    mime = sniff(data)
+    if mime is None:
+        raise _Refused(400, bad)
+    return data, mime
 
 
 def _fail(status: int, message: str) -> dict[str, str]:
@@ -116,7 +135,7 @@ def _language(raw: Any) -> dict[str, Any]:
         raise _Refused(400, "language is required")
     code = raw.strip()
     if len(code) > MAX_LANGUAGE_CODE_CHARS:
-        raise _Refused(400, too_large("language", len(code), MAX_LANGUAGE_CODE_CHARS)["error"])
+        raise _too_big("language", len(code), MAX_LANGUAGE_CODE_CHARS)
     language = language_resolver.get_language_by_code(code)
     if language is None:
         raise _Refused(400, f"unknown language: {code}")
@@ -127,7 +146,7 @@ def _title(raw: Any) -> str:
     """A title the user typed ('' when none)."""
     title = raw.strip() if isinstance(raw, str) else ""
     if len(title) > MAX_TEXT_TITLE_CHARS:
-        raise _Refused(400, too_large("title", len(title), MAX_TEXT_TITLE_CHARS)["error"])
+        raise _too_big("title", len(title), MAX_TEXT_TITLE_CHARS)
     return title
 
 
@@ -135,7 +154,7 @@ def _content(raw: Any) -> str:
     if not isinstance(raw, str) or not raw.strip():
         raise _Refused(400, "content must be non-empty text")
     if len(raw) > MAX_TEXT_PAGE_CHARS:
-        raise _Refused(400, too_large("text", len(raw), MAX_TEXT_PAGE_CHARS)["error"])
+        raise _too_big("text", len(raw), MAX_TEXT_PAGE_CHARS)
     return raw
 
 
@@ -143,7 +162,7 @@ def _contents(raw: Any) -> list[str]:
     if not isinstance(raw, list) or not raw:
         raise _Refused(400, "contents must be a non-empty list of page texts")
     if len(raw) > MAX_PAGES_PER_ADD:
-        raise _Refused(400, too_large("pages", len(raw), MAX_PAGES_PER_ADD, "pages")["error"])
+        raise _too_big("pages", len(raw), MAX_PAGES_PER_ADD, "pages")
     return [_content(c) for c in raw]
 
 
@@ -165,20 +184,17 @@ def _images(field: str = "image") -> list[tuple[str, str]]:
     if not uploads:
         raise _Refused(400, f"{field} file is required")
     if len(uploads) > MAX_PAGES_PER_ADD:
-        raise _Refused(
-            400, too_large("photos", len(uploads), MAX_PAGES_PER_ADD, "photos")["error"]
+        raise _too_big("photos", len(uploads), MAX_PAGES_PER_ADD, "photos")
+    checked = [
+        _read_upload(
+            u,
+            MAX_PAGE_IMAGE_BYTES,
+            "photo",
+            text_files.sniff_image,
+            "each photo must be a JPEG, PNG or WebP image",
         )
-    checked: list[tuple[bytes, str]] = []
-    for upload in uploads:
-        data = upload.file.read(MAX_PAGE_IMAGE_BYTES + 1)
-        if len(data) > MAX_PAGE_IMAGE_BYTES:
-            raise _Refused(
-                400, too_large("photo", len(data), MAX_PAGE_IMAGE_BYTES, "bytes")["error"]
-            )
-        mime = text_files.sniff_image(data)
-        if mime is None:
-            raise _Refused(400, "each photo must be a JPEG, PNG or WebP image")
-        checked.append((data, mime))
+        for u in uploads
+    ]
     return [(text_files.save(data, mime), mime) for data, mime in checked]
 
 
@@ -197,7 +213,7 @@ def _require(head: dict[str, Any], rule: str, what: str) -> None:
 def _room_for(text_id: str, adding: int) -> None:
     total = texts_store.page_count(text_id) + adding
     if total > MAX_TEXT_PAGES:
-        raise _Refused(400, too_large("text", total, MAX_TEXT_PAGES, "pages")["error"])
+        raise _too_big("text", total, MAX_TEXT_PAGES, "pages")
 
 
 def _language_of(text: dict[str, Any]) -> dict[str, Any]:
@@ -215,8 +231,9 @@ def _segments(raw: Any) -> list[dict[str, Any]]:
         if not isinstance(seg, dict) or not isinstance(seg.get("pageId"), str):
             raise _Refused(400, "each segment needs a pageId")
         start = seg.get("startMs")
-        if start is not None and (not isinstance(start, int) or isinstance(start, bool)
-                                  or start < 0):
+        if start is not None and (
+            not isinstance(start, int) or isinstance(start, bool) or start < 0
+        ):
             raise _Refused(400, "startMs must be a non-negative integer or null")
         out.append({"pageId": seg["pageId"], "startMs": start})
     if len({s["pageId"] for s in out}) != len(out):
@@ -224,13 +241,12 @@ def _segments(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
-def _label(raw: Any, fallback: str) -> str:
+def _label(raw: Any) -> str:
+    """A recording's label ('' = none; the client shows the kind's name)."""
     label = raw.strip() if isinstance(raw, str) else ""
     if len(label) > MAX_RECORDING_LABEL_CHARS:
-        raise _Refused(
-            400, too_large("label", len(label), MAX_RECORDING_LABEL_CHARS)["error"]
-        )
-    return label or fallback
+        raise _too_big("label", len(label), MAX_RECORDING_LABEL_CHARS)
+    return label
 
 
 def _serve(file: tuple[str, str] | None, missing: str) -> Any:
@@ -266,46 +282,42 @@ def register(app: Any) -> None:
           of each page's embedded text or null), ``textLayer``: a Text of the same file in
           the same language is returned instead of a duplicate.
         """
-        if not _is_multipart():
+        if _is_multipart():
+            kind = _form("kind")
+            if kind == "pdf":
+                return {"text": _create_pdf()}
+            if kind != "notes":
+                raise _Refused(400, "kind must be notes or pdf")
+            language = _language(_form("language"))
+            title = _title(_form("title"))
+            pages = [texts_store.new_page(None, "photo", image) for image in _images()]
+        else:
             body = _json_body()
             if body.get("kind") != "notes":
                 raise _Refused(400, "kind must be notes (JSON) or notes/pdf (multipart)")
             language = _language(body.get("language"))
-            content = _content(body.get("content"))
             title = _title(body.get("title"))
-            text = texts_store.create_text(
-                {"language": language["code"], "title": title or texts_store.UNTITLED,
-                 "titleAuto": not title, "kind": "notes"},
-                [texts_store.new_page(content, "paste")],
-            )
-            return {"text": text}
-        kind = _form("kind")
-        if kind == "pdf":
-            return {"text": _create_pdf()}
-        if kind != "notes":
-            raise _Refused(400, "kind must be notes or pdf")
-        language = _language(_form("language"))
-        title = _title(_form("title"))
-        images = _images()
+            pages = [texts_store.new_page(_content(body.get("content")), "paste")]
         text = texts_store.create_text(
-            {"language": language["code"], "title": title or texts_store.UNTITLED,
-             "titleAuto": not title, "kind": "notes"},
-            [texts_store.new_page(None, "photo", image) for image in images],
+            {
+                "language": language["code"],
+                "title": title or texts_store.UNTITLED,
+                "titleAuto": not title,
+                "kind": "notes",
+            },
+            pages,
         )
         return {"text": text}
 
     def _create_pdf() -> dict[str, Any]:
         language = _language(_form("language"))
-        upload = request.files.get("file")  # type: ignore[attr-defined]
-        if not upload:
-            raise _Refused(400, "file is required")
-        data = upload.file.read(MAX_PDF_FILE_BYTES + 1)
-        if len(data) > MAX_PDF_FILE_BYTES:
-            raise _Refused(
-                400, too_large("PDF", len(data), MAX_PDF_FILE_BYTES, "bytes")["error"]
-            )
-        if not data.startswith(b"%PDF"):
-            raise _Refused(400, "file is not a PDF")
+        data, _ = _read_upload(
+            request.files.get("file"),  # type: ignore[attr-defined]
+            MAX_PDF_FILE_BYTES,
+            "PDF",
+            text_files.sniff_pdf,
+            "file is not a PDF",
+        )
         pages = _pdf_pages(_form("pages"))
         file_name = _form("fileName")
         title = _title(re.sub(r"\.pdf$", "", file_name, flags=re.IGNORECASE))
@@ -446,15 +458,16 @@ def register(app: Any) -> None:
         current = texts_store.get_page(text_id, page_id)
         if current is None:
             raise _Refused(404, "Page not found")
-        if head["kind"] == "story":
-            raise _Refused(400, "A story page has no photo")
-        if head["kind"] == "pdf" and current["content"] is not None:
+        rules = texts_store.KIND_RULES[head["kind"]]
+        if not rules["retakePhotos"] and not rules["scanPages"]:
+            raise _Refused(400, f"A {head['kind']} page has no photo")
+        if not rules["retakePhotos"] and current["content"] is not None:
             raise _Refused(400, "This page is already read")
         if len(request.files.getall("image")) != 1:  # type: ignore[attr-defined]
             raise _Refused(400, "send exactly one image")
         (image,) = _images()
         page = texts_store.set_page_image(
-            text_id, page_id, image, clear_content=head["kind"] == "notes"
+            text_id, page_id, image, clear_content=rules["retakePhotos"]
         )
         if page is None:
             raise _Refused(404, "Page not found")
@@ -484,7 +497,8 @@ def register(app: Any) -> None:
             raise _Refused(400, "pageIds must be a list of page ids")
         todo = texts_store.unread_image_pages(text_id)
         if wanted is not None:
-            todo = [t for t in todo if t[0] in set(wanted)]
+            wanted_ids = set(wanted)
+            todo = [t for t in todo if t[0] in wanted_ids]
         planned = len(todo)
         if body.get("estimateOnly") is True:
             return {"plannedCalls": planned}
@@ -508,9 +522,7 @@ def register(app: Any) -> None:
                             if cancel.is_set():
                                 return
                             image = base64.b64encode(text_files.read(digest, mime)).decode()
-                            result = ai.transcribe_reader_page(
-                                image, mime, language, cancel, plan
-                            )
+                            result = ai.transcribe_reader_page(image, mime, language, cancel, plan)
                             if result["usage"]:
                                 q.put(sse_event({"type": "usage", "data": result["usage"]}))
                             content = str(result["text"]).strip()
@@ -542,9 +554,7 @@ def register(app: Any) -> None:
             raise _Refused(400, "surface is required")
         surface = surface.strip().lower()
         if len(surface) > MAX_MARK_SURFACE_CHARS:
-            raise _Refused(
-                400, too_large("surface", len(surface), MAX_MARK_SURFACE_CHARS)["error"]
-            )
+            raise _too_big("surface", len(surface), MAX_MARK_SURFACE_CHARS)
         state = body.get("state")
         if state not in texts_store.MARK_STATES:
             raise _Refused(400, "state must be lookedUp or added")
@@ -565,7 +575,7 @@ def register(app: Any) -> None:
         kind = _form("kind")
         if kind not in _UPLOAD_KINDS:
             raise _Refused(400, "kind must be self, native or upload")
-        label = _label(_form("label"), _DEFAULT_LABELS[kind])
+        label = _label(_form("label"))
         duration = _form("durationMs")
         if not duration.isdigit():
             raise _Refused(400, "durationMs must be a whole number")
@@ -576,17 +586,13 @@ def register(app: Any) -> None:
         if not isinstance(page_ids, list):
             raise _Refused(400, "pageIds must be a JSON list")
         segments = _segments([{"pageId": p} for p in page_ids])
-        upload = request.files.get("audio")  # type: ignore[attr-defined]
-        if not upload:
-            raise _Refused(400, "audio file is required")
-        data = upload.file.read(MAX_RECORDING_BYTES + 1)
-        if len(data) > MAX_RECORDING_BYTES:
-            raise _Refused(
-                400, too_large("recording", len(data), MAX_RECORDING_BYTES, "bytes")["error"]
-            )
-        mime = text_files.sniff_audio(data)
-        if mime is None:
-            raise _Refused(400, "not an audio file this app can store")
+        data, mime = _read_upload(
+            request.files.get("audio"),  # type: ignore[attr-defined]
+            MAX_RECORDING_BYTES,
+            "audio",
+            text_files.sniff_audio,
+            "not an audio file this app can store",
+        )
         digest = text_files.save(data, mime)
         recording = texts_store.add_recording(
             text_id,
@@ -614,7 +620,7 @@ def register(app: Any) -> None:
         body = _json_body()
         label = None
         if "label" in body:
-            label = _label(body["label"], "")
+            label = _label(body["label"])
             if not label:
                 raise _Refused(400, "label must not be empty")
         segments = _segments(body["segments"]) if "segments" in body else None
@@ -643,12 +649,12 @@ def _pdf_pages(raw: str) -> list[str | None]:
     if not isinstance(parsed, list) or not parsed:
         raise _Refused(400, "pages must be a non-empty JSON list")
     if len(parsed) > MAX_TEXT_PAGES:
-        raise _Refused(400, too_large("PDF", len(parsed), MAX_TEXT_PAGES, "pages")["error"])
+        raise _too_big("PDF", len(parsed), MAX_TEXT_PAGES, "pages")
     pages: list[str | None] = []
     for item in parsed:
         if item is not None and not isinstance(item, str):
             raise _Refused(400, "each page must be text or null")
         if isinstance(item, str) and len(item) > MAX_TEXT_PAGE_CHARS:
-            raise _Refused(400, too_large("a page", len(item), MAX_TEXT_PAGE_CHARS)["error"])
+            raise _too_big("a page", len(item), MAX_TEXT_PAGE_CHARS)
         pages.append(item if isinstance(item, str) and item.strip() else None)
     return pages

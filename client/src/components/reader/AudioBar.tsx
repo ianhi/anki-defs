@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Mic, Pause, Play, Square, Trash2, Upload } from 'lucide-react';
+import { RECORDING_LABEL_MAX_CHARS } from 'shared';
 import type { Recording, RecordingKind, Text, TextPage } from 'shared';
 import { textsApi } from '@/lib/api/texts';
-import { cn } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Select } from '../ui/Select';
 import { useLeaveWarning } from '@/lib/leaveGuard';
 import { textCache } from './openText';
 
@@ -30,10 +33,14 @@ function recorderMime(): string | undefined {
   );
 }
 
-const canRecord = () =>
+/** The mic is there only in a secure context (HTTPS or localhost) with MediaRecorder. */
+const CAN_RECORD =
   typeof navigator !== 'undefined' &&
   !!navigator.mediaDevices?.getUserMedia &&
   typeof MediaRecorder !== 'undefined';
+
+/** A clip's name: its label, else its kind. */
+const nameOf = (rec: Recording) => rec.label || KIND_LABELS[rec.kind];
 
 /** An audio file's length, read locally (0 when the browser cannot tell). */
 function durationOf(blob: Blob): Promise<number> {
@@ -71,7 +78,6 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
-  const [now, setNow] = useState(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
@@ -97,13 +103,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
   // The page shown when the recording stops is its default last page.
   const pageIndexRef = useRef(pageIndex);
   pageIndexRef.current = pageIndex;
-  useEffect(() => {
-    if (recordingSince === null) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [recordingSince]);
-
-  const fail = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
+  const fail = (err: unknown) => setError(errorMessage(err));
 
   const startRecording = async () => {
     setError(null);
@@ -132,7 +132,6 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
       recorderRef.current = rec;
       rec.start();
       setRecordingSince(started);
-      setNow(started);
     } catch (err) {
       fail(err);
     }
@@ -179,7 +178,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
       .catch(fail);
 
   const remove = (rec: Recording) => {
-    if (!window.confirm(`Delete the recording “${rec.label}”?`)) return;
+    if (!window.confirm(`Delete the recording “${nameOf(rec)}”?`)) return;
     textsApi
       .deleteRecording(text.id, rec.id)
       .then(() => textCache.removeRecording(queryClient, text.id, rec.id))
@@ -197,9 +196,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
       >
         <Mic className="h-4 w-4 text-muted-foreground" />
         Audio{count > 0 ? ` (${count})` : ''}
-        {recordingSince !== null && (
-          <span className="ml-auto text-xs text-destructive">● {clock(now - recordingSince)}</span>
-        )}
+        {recordingSince !== null && <RecordingClock since={recordingSince} />}
       </button>
       {open && (
         <div className="space-y-2 border-t border-border p-3">
@@ -230,7 +227,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
           {unlinked.map((rec) => (
             <div key={rec.id} className="flex items-center gap-2 text-sm">
               <span className="flex-1 truncate text-muted-foreground">
-                {rec.label} · not linked
+                {nameOf(rec)} · not linked
               </span>
               <Button
                 size="sm"
@@ -267,8 +264,8 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
               ) : (
                 <Button
                   size="sm"
-                  disabled={!canRecord()}
-                  title={canRecord() ? undefined : 'Recording needs HTTPS'}
+                  disabled={!CAN_RECORD}
+                  title={CAN_RECORD ? undefined : 'Recording needs HTTPS'}
                   onClick={() => void startRecording()}
                 >
                   <Mic className="mr-2 h-4 w-4" />
@@ -291,7 +288,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
                 <Upload className="mr-2 h-4 w-4" />
                 Upload
               </Button>
-              {!canRecord() && (
+              {!CAN_RECORD && (
                 <span className="self-center text-xs text-muted-foreground">Mic needs HTTPS</span>
               )}
             </div>
@@ -322,10 +319,10 @@ function Clip({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
-  const segment = rec.segments.find((s) => s.pageId === page.id);
+  const position = rec.segments.findIndex((s) => s.pageId === page.id);
+  const segment = rec.segments[position];
   const multi = rec.segments.length > 1;
   const stale = segment !== undefined && segment.pageRevision < page.revision;
-  const position = rec.segments.findIndex((s) => s.pageId === page.id) + 1;
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -353,12 +350,12 @@ function Clip({
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </Button>
         <span className="min-w-0 flex-1 truncate">
-          {rec.label}
+          {nameOf(rec)}
           <span className="text-muted-foreground">
             {' · '}
-            {rec.label === KIND_LABELS[rec.kind] ? '' : `${KIND_LABELS[rec.kind]} · `}
+            {rec.label ? `${KIND_LABELS[rec.kind]} · ` : ''}
             {clock(rec.durationMs)}
-            {multi && ` · page ${position} of ${rec.segments.length}`}
+            {multi && ` · page ${position + 1} of ${rec.segments.length}`}
           </span>
         </span>
         {multi && (
@@ -424,26 +421,25 @@ function DraftForm({
           </Button>
         ))}
       </div>
-      <input
+      <Input
         value={draft.label}
         onChange={(e) => onChange({ ...draft, label: e.target.value })}
         placeholder={`Name (${KIND_LABELS[draft.kind]})`}
-        maxLength={80}
-        className="w-full rounded-md border border-input bg-background px-2 py-1"
+        maxLength={RECORDING_LABEL_MAX_CHARS}
       />
       <label className="flex items-center gap-2">
         Pages {fromIndex + 1} to
-        <select
+        <Select
           value={draft.toIndex}
           onChange={(e) => onChange({ ...draft, toIndex: Number(e.target.value) })}
-          className="rounded-md border border-input bg-background px-1 py-0.5"
+          className="w-20"
         >
           {Array.from({ length: pageCount - fromIndex }, (_, i) => fromIndex + i).map((i) => (
             <option key={i} value={i}>
               {i + 1}
             </option>
           ))}
-        </select>
+        </Select>
         <span className="text-muted-foreground">· {clock(draft.durationMs)}</span>
       </label>
       <div className="flex gap-2">
@@ -456,4 +452,14 @@ function DraftForm({
       </div>
     </div>
   );
+}
+
+/** The running recording's length; ticks on its own, so the clips above do not re-render. */
+function RecordingClock({ since }: { since: number }) {
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span className="ml-auto text-xs text-destructive">● {clock(now - since)}</span>;
 }

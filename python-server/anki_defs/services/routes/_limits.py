@@ -9,6 +9,14 @@ Documented in ``DOCS/api-contract.md`` ("Input limits").
 
 from __future__ import annotations
 
+import json
+
+from ...config import DATA_DIR
+
+# Reader limits the client also reads (one file, so the two sides cannot drift).
+with open(DATA_DIR / "reader-limits.json", encoding="utf-8") as _f:
+    _READER = json.load(_f)
+
 MAX_CHAT_MESSAGE_CHARS = 20_000  # POST /api/chat/stream newMessage
 MAX_TRANSLATE_CHARS = 40_000  # POST /api/translate/passage: passage + all sentences together
 MAX_TEMPLATE_CHARS = 50_000  # POST /api/anki/merge-templates: each of current / proposed
@@ -30,11 +38,11 @@ MAX_TEXT_PAGE_CHARS = 100_000  # one page's content (create, edit)
 MAX_TEXT_TITLE_CHARS = 200  # a Text's title
 MAX_NAME_SURFACE_CHARS = 100  # PUT /api/reader/names surface
 MAX_PAGE_IMAGE_BYTES = 10_000_000  # one page photo (create, add pages, retake)
-MAX_PAGES_PER_ADD = 30  # POST /api/reader/texts (photos) and .../pages: pages per request
-MAX_READ_JOB_PAGES = 50  # POST .../read: pages one job reads (one vision call each)
+MAX_PAGES_PER_ADD: int = _READER["pagesPerAddMax"]  # photos or pages per add request
+MAX_READ_JOB_PAGES: int = _READER["readJobMaxPages"]  # POST .../read: one vision call each
 MAX_MARK_SURFACE_CHARS = 100  # PUT .../marks surface
 MAX_RECORDING_BYTES = 60_000_000  # POST .../recordings audio file
-MAX_RECORDING_LABEL_CHARS = 80  # a recording's label
+MAX_RECORDING_LABEL_CHARS: int = _READER["recordingLabelMaxChars"]
 # POST /api/anki/comprehensibility: unique passage words. Most are free (studied, deck or
 # cached); the paid lookups are bounded separately by lemma_index.lemmatize (chunks, plan).
 MAX_COMPREHENSIBILITY_FORMS = 5_000

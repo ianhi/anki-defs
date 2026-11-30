@@ -443,8 +443,10 @@ The saved Text's `story` carries `level` and, when the request had them, `target
 Texts: the one saved thing behind pasted text, photos, PDFs and stories (`services/texts_store.py`
 for storage, `services/routes/texts.py` for the routes; both backends). A Text has a **kind**: `notes`
 (pasted and photographed pages the user grows), `pdf` (the file's pages, fixed order) or `story`
-(generated, read-only); what each allows is `shared/data/text-kinds.json` (`TEXT_KIND_RULES`), read by
-the server to refuse and the client to show buttons. A Text names its **language** (a code), never a
+(generated, read-only); what each allows is `shared/data/text-kinds.json` (`TEXT_KIND_RULES`: add / edit /
+move / delete pages, `retakePhotos`, `scanPages`), read by the server to refuse and the client to show
+buttons. The reader limits (pages per read job, photos per add request, label length) are
+`shared/data/reader-limits.json`, read by both sides. A Text names its **language** (a code), never a
 deck. Design: `PLANNING/reader-texts-v2.md`.
 
 Storage (`session.db`): `texts` (`id, language, title, titleAuto, kind, meta JSON, lastPageId,
@@ -461,25 +463,25 @@ migrations (each backed up first): v1 Texts (`source`, `pageCount`, pages by ind
 **The rule: `GET` returns the whole Text once; every change answers with only what it changed.** All
 routes are free except `POST .../read`.
 
-| Method | Endpoint                                      | Request / response                                                                                                                                                                      |
-| ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/reader/texts`                           | `{ texts: TextSummary[] }` (`pageCount`, `readPages`, `recordingCount`, a story's `level`), most recently updated first                                                                 |
-| POST   | `/api/reader/texts`                           | create (below) -> `{ text: Text }`                                                                                                                                                      |
-| GET    | `/api/reader/texts/<id>`                      | `{ text: Text }`: pages in order, marks, recordings; or 404                                                                                                                             |
-| PATCH  | `/api/reader/texts/<id>`                      | `{ title?, lastPageId? }` -> `{ text: TextHead }` (no pages); a title names the Text                                                                                                    |
-| DELETE | `/api/reader/texts/<id>`                      | `{ success: true }`; pages, marks, recordings and every file only it used go too                                                                                                        |
-| GET    | `/api/reader/texts/<id>/file`                 | the stored PDF, or 404                                                                                                                                                                  |
-| POST   | `/api/reader/texts/<id>/pages`                | JSON `{ contents: string[], after? }` (pasted) or multipart `image` x n + `after?` (unread photo pages) -> `{ pages: TextPage[] }`; `after` = a page id, null/'' = first, absent = last |
-| PATCH  | `/api/reader/texts/<id>/pages/<pageId>`       | `{ content?, after? }`: edit and/or move -> `{ page }`                                                                                                                                  |
-| DELETE | `/api/reader/texts/<id>/pages/<pageId>`       | `{ success: true }`; refuses the last page (400); recordings that covered it stay                                                                                                       |
-| GET    | `/api/reader/texts/<id>/pages/<pageId>/image` | the page photo, or 404                                                                                                                                                                  |
-| PUT    | `/api/reader/texts/<id>/pages/<pageId>/image` | multipart one `image` -> `{ page }`: a retake on a notes Text (the page becomes unread); a PDF page only while unread (a rendered scan page); never a story                             |
-| POST   | `/api/reader/texts/<id>/read`                 | **paid** bulk job (SSE, below)                                                                                                                                                          |
-| PUT    | `/api/reader/texts/<id>/marks`                | `{ surface, state: 'lookedUp' \| 'added' }` -> `{ mark }` as stored; lowercased; only upgrades                                                                                          |
-| POST   | `/api/reader/texts/<id>/recordings`           | multipart `audio`, `kind` (`self` / `native` / `upload`; `tts` is server-made only), `label?`, `durationMs`, `pageIds` (JSON list, may be empty) -> `{ recording }`                     |
-| GET    | `/api/reader/texts/<id>/recordings/<recId>`   | the audio (byte ranges supported)                                                                                                                                                       |
-| PATCH  | `/api/reader/texts/<id>/recordings/<recId>`   | `{ label?, segments?: [{ pageId, startMs }] }` -> `{ recording }`; a page already covered keeps the revision it was recorded at                                                         |
-| DELETE | `/api/reader/texts/<id>/recordings/<recId>`   | `{ success: true }`; the audio file goes when unused                                                                                                                                    |
+| Method | Endpoint                                      | Request / response                                                                                                                                                                                                |
+| ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/reader/texts`                           | `{ texts: TextSummary[] }` (`pageCount`, `readPages`, `recordingCount`, a story's `level`), most recently updated first                                                                                           |
+| POST   | `/api/reader/texts`                           | create (below) -> `{ text: Text }`                                                                                                                                                                                |
+| GET    | `/api/reader/texts/<id>`                      | `{ text: Text }`: pages in order, marks, recordings; or 404                                                                                                                                                       |
+| PATCH  | `/api/reader/texts/<id>`                      | `{ title?, lastPageId? }` -> `{ text: TextHead }` (no pages); a title names the Text                                                                                                                              |
+| DELETE | `/api/reader/texts/<id>`                      | `{ success: true }`; pages, marks, recordings and every file only it used go too                                                                                                                                  |
+| GET    | `/api/reader/texts/<id>/file`                 | the stored PDF, or 404                                                                                                                                                                                            |
+| POST   | `/api/reader/texts/<id>/pages`                | JSON `{ contents: string[], after? }` (pasted) or multipart `image` x n + `after?` (unread photo pages) -> `{ pages: TextPage[] }`; `after` = a page id, null/'' = first, absent = last                           |
+| PATCH  | `/api/reader/texts/<id>/pages/<pageId>`       | `{ content?, after? }`: edit and/or move -> `{ page }`                                                                                                                                                            |
+| DELETE | `/api/reader/texts/<id>/pages/<pageId>`       | `{ success: true }`; refuses the last page (400); recordings that covered it stay                                                                                                                                 |
+| GET    | `/api/reader/texts/<id>/pages/<pageId>/image` | the page photo, or 404                                                                                                                                                                                            |
+| PUT    | `/api/reader/texts/<id>/pages/<pageId>/image` | multipart one `image` -> `{ page }`: `retakePhotos` kinds: a retake (the page becomes unread); `scanPages` kinds: only while unread (a rendered scan page); else 400                                              |
+| POST   | `/api/reader/texts/<id>/read`                 | **paid** bulk job (SSE, below)                                                                                                                                                                                    |
+| PUT    | `/api/reader/texts/<id>/marks`                | `{ surface, state: 'lookedUp' \| 'added' }` -> `{ mark }` as stored; lowercased; only upgrades                                                                                                                    |
+| POST   | `/api/reader/texts/<id>/recordings`           | multipart `audio`, `kind` (`self` / `native` / `upload`; `tts` is server-made only), `label?` ('' = none; the client shows the kind's name), `durationMs`, `pageIds` (JSON list, may be empty) -> `{ recording }` |
+| GET    | `/api/reader/texts/<id>/recordings/<recId>`   | the audio (byte ranges supported)                                                                                                                                                                                 |
+| PATCH  | `/api/reader/texts/<id>/recordings/<recId>`   | `{ label?, segments?: [{ pageId, startMs }] }` -> `{ recording }`; a page already covered keeps the revision it was recorded at                                                                                   |
+| DELETE | `/api/reader/texts/<id>/recordings/<recId>`   | `{ success: true }`; the audio file goes when unused                                                                                                                                                              |
 
 Kind rules refuse with 400: adding, editing, moving and deleting pages are `notes` only. A page id of
 another Text is a 400 (`after`) or a 404 (the path).
