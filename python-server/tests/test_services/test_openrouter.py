@@ -165,7 +165,7 @@ def test_photo_extract_returns_400_with_actionable_message(
     save_settings({"openRouterVisionModel": "deepseek/deepseek-v3.2"})
     resp = web.post(
         "/api/photo/extract",
-        upload_files=[("image", "p.png", b"\x89PNG", "image/png")],
+        upload_files=[("image", "p.png", b"\x89PNG\r\n\x1a\n", "image/png")],
         expect_errors=True,
     )
     assert resp.status_code == 400
@@ -181,7 +181,7 @@ def test_cloze_transcribe_unlisted_vision_model_is_400(
     save_settings({"openRouterVisionModel": "acme/mystery-vl"})
     resp = web.post(
         "/api/photo/cloze-transcribe",
-        upload_files=[("image", "p.png", b"\x89PNG", "image/png")],
+        upload_files=[("image", "p.png", b"\x89PNG\r\n\x1a\n", "image/png")],
         expect_errors=True,
     )
     assert resp.status_code == 400
@@ -195,7 +195,7 @@ def test_photo_extract_end_to_end(mock_or: MockOpenRouter, web: TestApp) -> None
     mock_or.response = _fixture("vision_extract.json")
     resp = web.post(
         "/api/photo/extract",
-        upload_files=[("image", "p.png", b"\x89PNG", "image/png")],
+        upload_files=[("image", "p.png", b"\x89PNG\r\n\x1a\n", "image/png")],
     )
     assert resp.status_code == 200
     assert [p["word"] for p in resp.json["pairs"]] == ["বাজার", "জল"]

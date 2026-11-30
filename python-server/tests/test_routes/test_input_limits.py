@@ -73,10 +73,23 @@ def test_oversize_image_is_400_with_no_ai_call(
     client: tuple[TestApp, list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app, calls = client
-    monkeypatch.setattr(limits, "MAX_IMAGE_BASE64_CHARS", 100)
-    monkeypatch.setattr("anki_defs.services.routes._helpers.MAX_IMAGE_BASE64_CHARS", 100)
+    monkeypatch.setattr("anki_defs.services.routes._helpers.MAX_PHOTO_BYTES", 100)
     resp = app.post(
-        "/api/photo/extract", upload_files=[("image", "p.jpg", b"x" * 200)], expect_errors=True
+        "/api/photo/extract",
+        upload_files=[("image", "p.jpg", b"\xff\xd8\xff" + b"x" * 200)],
+        expect_errors=True,
     )
     assert resp.status_int == 400
+    assert calls == []
+
+
+@pytest.mark.parametrize("path", ["/api/photo/extract", "/api/photo/cloze-transcribe"])
+def test_a_photo_that_is_not_an_image_is_400_with_no_ai_call(
+    client: tuple[TestApp, list[str]], path: str
+) -> None:
+    app, calls = client
+    resp = app.post(
+        path, upload_files=[("image", "p.jpg", b"not an image", "image/jpeg")], expect_errors=True
+    )
+    assert resp.status_int == 400 and "JPEG, PNG or WebP" in resp.json["error"]
     assert calls == []

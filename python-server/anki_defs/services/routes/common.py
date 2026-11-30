@@ -11,12 +11,16 @@ platform routes and the cost-breaker mapping are written exactly once:
 * The same plugin maps ``ModelCapabilityError`` (the configured model lacks a
   capability) to HTTP 400 ``{"error": <message>}``; ``sse_stream`` turns it into
   an ``error`` event.
+* It maps ``http_errors.ClientError`` (raised while parsing or by a store) to its status
+  with ``{"error": <message>}``, and an uncaught ``sqlite3.Error`` to a logged 500
+  ``{"error": "Storage error"}``, so routes need no per-route error wrapper.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 from collections.abc import Callable
 from typing import Any
 
@@ -24,15 +28,23 @@ from bottle import HTTPResponse
 
 from .. import gateway, models
 from ..ai_circuit import AICircuitTripped
+from ..http_errors import ClientError
 from ..models import ModelCapabilityError
 from ..settings import get_settings
 
 log = logging.getLogger(__name__)
 
 
+def _json(status: int, body: dict[str, Any]) -> HTTPResponse:
+    return HTTPResponse(
+        status=status, body=json.dumps(body), headers={"Content-Type": "application/json"}
+    )
+
+
 class CircuitBreakerPlugin:
     """Bottle plugin: ``AICircuitTripped`` -> 429 ``{"error", "notice"}``;
-    ``ModelCapabilityError`` -> 400 ``{"error"}`` (429 stays reserved for trips)."""
+    ``ModelCapabilityError`` -> 400 ``{"error"}`` (429 stays reserved for trips);
+    ``ClientError`` -> its status; ``sqlite3.Error`` -> 500."""
 
     name = "circuit-breaker"
     api = 2
@@ -44,18 +56,15 @@ class CircuitBreakerPlugin:
             except AICircuitTripped as e:
                 log.warning("%s blocked by circuit breaker: %s", route.rule, e)
                 notice = e.to_notice()
-                return HTTPResponse(
-                    status=429,
-                    body=json.dumps({"error": notice["message"], "notice": notice}),
-                    headers={"Content-Type": "application/json"},
-                )
+                return _json(429, {"error": notice["message"], "notice": notice})
             except ModelCapabilityError as e:
                 log.warning("%s rejected by model capability check: %s", route.rule, e.message)
-                return HTTPResponse(
-                    status=400,
-                    body=json.dumps({"error": e.message}),
-                    headers={"Content-Type": "application/json"},
-                )
+                return _json(400, {"error": e.message})
+            except ClientError as e:
+                return _json(e.status, {"error": e.message})
+            except sqlite3.Error as e:
+                log.error("%s storage error: %s", route.rule, e, exc_info=True)
+                return _json(500, {"error": "Storage error"})
 
         return wrapper
 

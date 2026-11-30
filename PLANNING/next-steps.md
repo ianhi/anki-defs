@@ -149,6 +149,19 @@ list doesn't include the TTS models.
 
 ## Medium Priority
 
+### Lint: browser globals from the `globals` package (Ian, 2026-11-29)
+
+`eslint.config.js` lists browser globals by hand, so each new Web API (the Reader's
+`MediaRecorder`, `Audio`, `navigator`) needs a config edit. Spread `globals.browser` (the package
+is already installed), or turn `no-undef` off for TS files as typescript-eslint recommends
+(tsc already checks it), and drop the hand list.
+
+### Routes: move the remaining try/except sqlite3.Error into the plugin
+
+`common.py`'s plugin maps `ClientError` and uncaught `sqlite3.Error` for every route (2026-11-29).
+`routes/session.py` and others still wrap each handler in their own `try/except sqlite3.Error`;
+those can go, and their body-returning refusals can raise `ClientError`.
+
 ### Unmarked sentence mode (auto-detect unknown words)
 
 - Paste a sentence → auto-detect which words are NOT in Anki

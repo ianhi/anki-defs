@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import queue
@@ -15,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from bottle import request, response
 
-from .. import ai_circuit, card_extraction
+from .. import ai_circuit, card_extraction, text_files
 
 # Re-export utilities from services/_utils.py so existing route imports
 # (`from ._helpers import format_http_error`) keep working. The redundant
@@ -25,8 +24,9 @@ from .._utils import format_http_error as format_http_error
 from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..ai_circuit import AICircuitTripped
 from ..gateway import AICancelled
+from ..http_errors import ClientError
 from ..models import ModelCapabilityError
-from ._limits import MAX_IMAGE_BASE64_CHARS, too_large
+from ._limits import MAX_PHOTO_BYTES, too_large
 
 if TYPE_CHECKING:
     from ._protocol import AnkiBackend
@@ -45,21 +45,43 @@ STREAM_MAX_SECONDS = 10 * 60
 STREAM_HEARTBEAT_SECONDS = 10
 SSE_HEARTBEAT = ": ping\n\n"  # SSE comment line; clients ignore it
 
-def read_image_upload(field: str = "image") -> tuple[str, str] | dict[str, str]:
-    """The request's multipart file ``field`` as ``(base64, mime_type)``.
 
-    A missing or oversize image returns the 400 body (and sets the status) so the route can
-    return it before any AI call.
-    """
-    upload = request.files.get(field)  # type: ignore[attr-defined]
+def read_upload(
+    upload: Any, limit: int, what: str, sniff: Callable[[bytes], str | None], bad: str
+) -> tuple[bytes, str]:
+    """An uploaded file's bytes and its media type, sniffed from the bytes (never the
+    client's Content-Type). A missing, oversize or unrecognized file raises ``ClientError``
+    (400) before anything is stored or any AI call is made."""
     if not upload:
-        response.status = 400
-        return {"error": f"{field} file is required"}
-    image_base64 = base64.b64encode(upload.file.read()).decode()
-    if len(image_base64) > MAX_IMAGE_BASE64_CHARS:
-        response.status = 400
-        return too_large("image", len(image_base64), MAX_IMAGE_BASE64_CHARS, "base64 characters")
-    return image_base64, upload.content_type or "image/jpeg"
+        raise ClientError(400, f"{what} file is required")
+    data = upload.file.read(limit + 1)
+    if len(data) > limit:
+        raise ClientError(400, too_large(what, len(data), limit, "bytes")["error"])
+    mime = sniff(data)
+    if mime is None:
+        raise ClientError(400, bad)
+    return data, mime
+
+
+def read_photos(field: str = "image", max_count: int = 1) -> list[tuple[bytes, str]]:
+    """THE photo upload reader: every multipart file under ``field`` as ``(bytes, mime)``,
+    in order. Each must be a JPEG, PNG or WebP of at most ``MAX_PHOTO_BYTES``; all are
+    checked before the caller sees any, so a bad one refuses the whole request (400)."""
+    uploads = request.files.getall(field)  # type: ignore[attr-defined]
+    if not uploads:
+        raise ClientError(400, f"{field} file is required")
+    if len(uploads) > max_count:
+        raise ClientError(400, too_large("photos", len(uploads), max_count, "photos")["error"])
+    return [
+        read_upload(
+            u,
+            MAX_PHOTO_BYTES,
+            "photo",
+            text_files.sniff_image,
+            "each photo must be a JPEG, PNG or WebP image",
+        )
+        for u in uploads
+    ]
 
 
 def require_confirmation(body: dict[str, Any], estimated_calls: int) -> dict[str, Any] | None:
@@ -94,9 +116,7 @@ def sse_event(event: dict[str, Any]) -> str:
 
 def strip_article(word: str, language: dict[str, Any]) -> str | None:
     """Strip a leading article/particle, return stripped form or None."""
-    particles_str = (
-        language.get("sentenceAnalysis", {}).get("skipParticles", "")
-    )
+    particles_str = language.get("sentenceAnalysis", {}).get("skipParticles", "")
     if not particles_str:
         return None
     particles = [p.strip().lower() for p in particles_str.split(",")][:20]
@@ -104,12 +124,14 @@ def strip_article(word: str, language: dict[str, Any]) -> str | None:
     for p in particles:
         prefix = p + " "
         if lower.startswith(prefix) and len(word) > len(prefix):
-            return word[len(prefix):]
+            return word[len(prefix) :]
     return None
 
 
 def check_words_parallel(
-    anki: AnkiBackend, words: list[str], target_deck: str,
+    anki: AnkiBackend,
+    words: list[str],
+    target_deck: str,
 ) -> dict[str, Any | None]:
     """Search Anki for multiple words concurrently."""
     results: dict[str, Any | None] = {}

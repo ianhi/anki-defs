@@ -523,20 +523,19 @@ Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/sett
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
 AI call. All constants live in `services/routes/_limits.py`.
 
-| Route                                                              | Limit                                                                   |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `POST /api/chat/stream`                                            | `newMessage` at most 20,000 characters                                  |
-| `POST /api/chat/shorten`                                           | `sentence` at most 2,000 characters; `note` and `previous` at most 300  |
-| `POST /api/translate/passage`                                      | `passage` + all `sentences` at most 40,000 characters                   |
-| `POST /api/anki/merge-templates`                                   | `current` and `proposed` each at most 50,000 characters                 |
-| `POST /api/photo/extract`, `/cloze-transcribe`                     | image at most 14,000,000 base64 characters (~10 MB)                     |
-| Reader page photos (`/api/reader/texts`, `.../pages`, `.../image`) | each photo at most 10,000,000 bytes; at most 30 per request             |
-| `POST .../recordings`                                              | audio at most 60,000,000 bytes; `label` at most 80 characters           |
-| `PUT .../marks`                                                    | `surface` at most 100 characters                                        |
-| `POST /api/photo/cloze-extract`                                    | `transcription` at most 20,000 characters                               |
-| `POST /api/pdf/scout`                                              | at most 500 sections and 400,000 characters of section JSON             |
-| `POST /api/pdf/extract`                                            | primary text and joined supporting text each at most 100,000 characters |
-| `POST /api/anki/comprehensibility`                                 | at most 5,000 unique `forms` (see below for the paid part)              |
+| Route                                                                             | Limit                                                                                                        |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST /api/chat/stream`                                                           | `newMessage` at most 20,000 characters                                                                       |
+| `POST /api/chat/shorten`                                                          | `sentence` at most 2,000 characters; `note` and `previous` at most 300                                       |
+| `POST /api/translate/passage`                                                     | `passage` + all `sentences` at most 40,000 characters                                                        |
+| `POST /api/anki/merge-templates`                                                  | `current` and `proposed` each at most 50,000 characters                                                      |
+| Every photo (`/api/photo/extract`, `/cloze-transcribe`, Reader pages and retakes) | a JPEG, PNG or WebP (sniffed from the bytes) of at most 10,000,000 bytes; Reader adds at most 30 per request |
+| `POST .../recordings`                                                             | audio at most 60,000,000 bytes; `label` at most 80 characters                                                |
+| `PUT .../marks`                                                                   | `surface` at most 100 characters                                                                             |
+| `POST /api/photo/cloze-extract`                                                   | `transcription` at most 20,000 characters                                                                    |
+| `POST /api/pdf/scout`                                                             | at most 500 sections and 400,000 characters of section JSON                                                  |
+| `POST /api/pdf/extract`                                                           | primary text and joined supporting text each at most 100,000 characters                                      |
+| `POST /api/anki/comprehensibility`                                                | at most 5,000 unique `forms` (see below for the paid part)                                                   |
 
 The comprehensibility check pays only for surfaces missing from the language lemma cache
 (studied, deck and cached words are free). `lemma_index.lemmatize` sends those in chunks of 150, several

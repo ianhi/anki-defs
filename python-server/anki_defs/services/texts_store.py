@@ -31,6 +31,7 @@ from typing import Any
 
 from ..config import DATA_DIR
 from . import session, settings_migration, text_files
+from .http_errors import ClientError
 
 log = logging.getLogger(__name__)
 
@@ -50,8 +51,11 @@ V2_BACKUP_NAME = "pre-texts-v2"
 _MIN_ORD_GAP = 1e-6
 
 
-class UnknownPage(LookupError):
-    """A page id that is not a page of the Text (``args[0]`` is the id)."""
+class UnknownPage(ClientError):
+    """A page id that is not a page of the Text: a 400 for the request that named it."""
+
+    def __init__(self, page_id: str) -> None:
+        super().__init__(400, f"not a page of this text: {page_id}")
 
 
 class _Unset:

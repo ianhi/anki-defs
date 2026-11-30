@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import math
@@ -22,7 +23,7 @@ from ._helpers import (
     format_http_error,
     parse_cards_with_healing,
     parse_json_with_healing,
-    read_image_upload,
+    read_photos,
     require_confirmation,
     sse_event,
     sse_stream,
@@ -38,10 +39,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
     def extract() -> dict:
         deck: str = request.forms.get("deck", "")  # type: ignore[attr-defined]
         instructions: str = request.forms.get("instructions", "")  # type: ignore[attr-defined]
-        image = read_image_upload()
-        if isinstance(image, dict):
-            return image
-        image_base64, mime_type = image
+        ((data, mime_type),) = read_photos()
+        image_base64 = base64.b64encode(data).decode()
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()
@@ -99,10 +98,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
     @app.post("/api/photo/cloze-transcribe")
     def cloze_transcribe() -> dict:
-        image = read_image_upload()
-        if isinstance(image, dict):
-            return image
-        image_base64, mime_type = image
+        ((data, mime_type),) = read_photos()
+        image_base64 = base64.b64encode(data).decode()
 
         if os.environ.get("ANKI_DEFS_DEV"):
             prompt_builder.reload_prompts()

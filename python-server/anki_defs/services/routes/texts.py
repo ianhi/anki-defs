@@ -21,25 +21,31 @@ each page saved as it lands, never retried.
 from __future__ import annotations
 
 import base64
-import functools
 import json
 import logging
 import queue
 import re
 import sqlite3
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
 from bottle import request, response, static_file
 
 from .. import ai, ai_circuit, language_resolver, text_files, texts_store
-from ._helpers import format_http_error, require_confirmation, sse_event, sse_stream
+from ..http_errors import ClientError
+from ._helpers import (
+    format_http_error,
+    read_photos,
+    read_upload,
+    require_confirmation,
+    sse_event,
+    sse_stream,
+)
 from ._limits import (
     MAX_LANGUAGE_CODE_CHARS,
     MAX_MARK_SURFACE_CHARS,
-    MAX_PAGE_IMAGE_BYTES,
     MAX_PAGES_PER_ADD,
     MAX_PDF_FILE_BYTES,
     MAX_READ_JOB_PAGES,
@@ -57,59 +63,13 @@ UNSET = texts_store.UNSET
 _UPLOAD_KINDS = ("self", "native", "upload")  # "tts" recordings come from the speak job
 
 
-class _Refused(Exception):
-    """A 4xx answer decided while parsing; :func:`_guard` turns it into the JSON body."""
-
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(message)
-        self.status = status
-        self.message = message
-
-
-def _too_big(what: str, size: int, limit: int, unit: str = "characters") -> _Refused:
-    return _Refused(400, too_large(what, size, limit, unit)["error"])
-
-
-def _read_upload(
-    upload: Any, limit: int, what: str, sniff: Callable[[bytes], str | None], bad: str
-) -> tuple[bytes, str]:
-    """An uploaded file's bytes and sniffed media type; refuses a missing, oversize or
-    unrecognized file before anything is stored."""
-    if not upload:
-        raise _Refused(400, f"{what} file is required")
-    data = upload.file.read(limit + 1)
-    if len(data) > limit:
-        raise _too_big(what, len(data), limit, "bytes")
-    mime = sniff(data)
-    if mime is None:
-        raise _Refused(400, bad)
-    return data, mime
+def _too_big(what: str, size: int, limit: int, unit: str = "characters") -> ClientError:
+    return ClientError(400, too_large(what, size, limit, unit)["error"])
 
 
 def _fail(status: int, message: str) -> dict[str, str]:
     response.status = status
     return {"error": message}
-
-
-def _guard(fn: Any) -> Any:
-    """Turn ``_Refused`` into its status and ``sqlite3.Error`` / ``OSError`` into a 500."""
-
-    @functools.wraps(fn)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        try:
-            return fn(*args, **kwargs)
-        except _Refused as e:
-            return _fail(e.status, e.message)
-        except texts_store.UnknownPage as e:
-            return _fail(400, f"not a page of this text: {e.args[0]}")
-        except sqlite3.Error as e:
-            log.error("Text storage error in %s: %s", fn.__name__, e, exc_info=True)
-            return _fail(500, "Failed to save or read the text")
-        except OSError as e:
-            log.error("Text file error in %s: %s", fn.__name__, e, exc_info=True)
-            return _fail(500, "Failed to store or read a file")
-
-    return wrapper
 
 
 # --- Parsing --------------------------------------------------------------------------
@@ -118,7 +78,7 @@ def _guard(fn: Any) -> Any:
 def _json_body() -> dict[str, Any]:
     body = request.json
     if not isinstance(body, dict):
-        raise _Refused(400, "request body must be a JSON object")
+        raise ClientError(400, "request body must be a JSON object")
     return body
 
 
@@ -132,13 +92,13 @@ def _is_multipart() -> bool:
 
 def _language(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, str) or not raw.strip():
-        raise _Refused(400, "language is required")
+        raise ClientError(400, "language is required")
     code = raw.strip()
     if len(code) > MAX_LANGUAGE_CODE_CHARS:
         raise _too_big("language", len(code), MAX_LANGUAGE_CODE_CHARS)
     language = language_resolver.get_language_by_code(code)
     if language is None:
-        raise _Refused(400, f"unknown language: {code}")
+        raise ClientError(400, f"unknown language: {code}")
     return language
 
 
@@ -152,7 +112,7 @@ def _title(raw: Any) -> str:
 
 def _content(raw: Any) -> str:
     if not isinstance(raw, str) or not raw.strip():
-        raise _Refused(400, "content must be non-empty text")
+        raise ClientError(400, "content must be non-empty text")
     if len(raw) > MAX_TEXT_PAGE_CHARS:
         raise _too_big("text", len(raw), MAX_TEXT_PAGE_CHARS)
     return raw
@@ -160,7 +120,7 @@ def _content(raw: Any) -> str:
 
 def _contents(raw: Any) -> list[str]:
     if not isinstance(raw, list) or not raw:
-        raise _Refused(400, "contents must be a non-empty list of page texts")
+        raise ClientError(400, "contents must be a non-empty list of page texts")
     if len(raw) > MAX_PAGES_PER_ADD:
         raise _too_big("pages", len(raw), MAX_PAGES_PER_ADD, "pages")
     return [_content(c) for c in raw]
@@ -173,41 +133,28 @@ def _after(present: bool, raw: Any) -> Any:
     if raw is None or raw == "":
         return None
     if not isinstance(raw, str):
-        raise _Refused(400, "after must be a page id or null")
+        raise ClientError(400, "after must be a page id or null")
     return raw
 
 
-def _images(field: str = "image") -> list[tuple[str, str]]:
-    """Save every uploaded image under ``field`` (free); ``(hash, mime)`` in upload order.
-    Each is checked (size, a real JPEG/PNG/WebP) before anything is saved."""
-    uploads = request.files.getall(field)  # type: ignore[attr-defined]
-    if not uploads:
-        raise _Refused(400, f"{field} file is required")
-    if len(uploads) > MAX_PAGES_PER_ADD:
-        raise _too_big("photos", len(uploads), MAX_PAGES_PER_ADD, "photos")
-    checked = [
-        _read_upload(
-            u,
-            MAX_PAGE_IMAGE_BYTES,
-            "photo",
-            text_files.sniff_image,
-            "each photo must be a JPEG, PNG or WebP image",
-        )
-        for u in uploads
+def _images() -> list[tuple[str, str]]:
+    """Save every uploaded photo (free); ``(hash, mime)`` in upload order."""
+    return [
+        (text_files.save(data, mime), mime)
+        for data, mime in read_photos(max_count=MAX_PAGES_PER_ADD)
     ]
-    return [(text_files.save(data, mime), mime) for data, mime in checked]
 
 
 def _text_or_404(text_id: str) -> dict[str, Any]:
     head = texts_store.get_head(text_id)
     if head is None:
-        raise _Refused(404, "Text not found")
+        raise ClientError(404, "Text not found")
     return head
 
 
 def _require(head: dict[str, Any], rule: str, what: str) -> None:
     if not texts_store.KIND_RULES[head["kind"]][rule]:
-        raise _Refused(400, f"{what} is not possible for a {head['kind']} text")
+        raise ClientError(400, f"{what} is not possible for a {head['kind']} text")
 
 
 def _room_for(text_id: str, adding: int) -> None:
@@ -225,19 +172,19 @@ def _language_of(text: dict[str, Any]) -> dict[str, Any]:
 
 def _segments(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list) or len(raw) > MAX_TEXT_PAGES:
-        raise _Refused(400, "segments must be a list of {pageId, startMs}")
+        raise ClientError(400, "segments must be a list of {pageId, startMs}")
     out: list[dict[str, Any]] = []
     for seg in raw:
         if not isinstance(seg, dict) or not isinstance(seg.get("pageId"), str):
-            raise _Refused(400, "each segment needs a pageId")
+            raise ClientError(400, "each segment needs a pageId")
         start = seg.get("startMs")
         if start is not None and (
             not isinstance(start, int) or isinstance(start, bool) or start < 0
         ):
-            raise _Refused(400, "startMs must be a non-negative integer or null")
+            raise ClientError(400, "startMs must be a non-negative integer or null")
         out.append({"pageId": seg["pageId"], "startMs": start})
     if len({s["pageId"] for s in out}) != len(out):
-        raise _Refused(400, "a page appears twice in segments")
+        raise ClientError(400, "a page appears twice in segments")
     return out
 
 
@@ -265,13 +212,11 @@ def register(app: Any) -> None:
     # --- Texts ----------------------------------------------------------------------
 
     @app.get("/api/reader/texts")
-    @_guard
     def list_texts() -> dict[str, Any]:
         """Every Text as a library row, most recently updated first."""
         return {"texts": texts_store.list_texts()}
 
     @app.post("/api/reader/texts")
-    @_guard
     def create_text() -> dict[str, Any]:
         """Create a Text (free). Returns ``{text}``, the whole Text.
 
@@ -287,14 +232,14 @@ def register(app: Any) -> None:
             if kind == "pdf":
                 return {"text": _create_pdf()}
             if kind != "notes":
-                raise _Refused(400, "kind must be notes or pdf")
+                raise ClientError(400, "kind must be notes or pdf")
             language = _language(_form("language"))
             title = _title(_form("title"))
             pages = [texts_store.new_page(None, "photo", image) for image in _images()]
         else:
             body = _json_body()
             if body.get("kind") != "notes":
-                raise _Refused(400, "kind must be notes (JSON) or notes/pdf (multipart)")
+                raise ClientError(400, "kind must be notes (JSON) or notes/pdf (multipart)")
             language = _language(body.get("language"))
             title = _title(body.get("title"))
             pages = [texts_store.new_page(_content(body.get("content")), "paste")]
@@ -311,7 +256,7 @@ def register(app: Any) -> None:
 
     def _create_pdf() -> dict[str, Any]:
         language = _language(_form("language"))
-        data, _ = _read_upload(
+        data, _ = read_upload(
             request.files.get("file"),  # type: ignore[attr-defined]
             MAX_PDF_FILE_BYTES,
             "PDF",
@@ -344,16 +289,14 @@ def register(app: Any) -> None:
         )
 
     @app.get("/api/reader/texts/<text_id>")
-    @_guard
     def get_text(text_id: str) -> dict[str, Any]:
         """The whole Text: pages in order, marks, recordings (404 when missing)."""
         text = texts_store.get_text(text_id)
         if text is None:
-            raise _Refused(404, "Text not found")
+            raise ClientError(404, "Text not found")
         return {"text": text}
 
     @app.patch("/api/reader/texts/<text_id>")
-    @_guard
     def update_text(text_id: str) -> dict[str, Any]:
         """``{title?, lastPageId?}``. A title names the Text (it stops following its first
         page). Returns ``{text}`` without pages, marks or recordings."""
@@ -362,25 +305,23 @@ def register(app: Any) -> None:
         if "title" in body:
             title = _title(body["title"])
             if not title:
-                raise _Refused(400, "title must not be empty")
+                raise ClientError(400, "title must not be empty")
         last = body.get("lastPageId", UNSET)
         if last is not UNSET and last is not None and not isinstance(last, str):
-            raise _Refused(400, "lastPageId must be a page id or null")
+            raise ClientError(400, "lastPageId must be a page id or null")
         head = texts_store.update_text(text_id, title=title, last_page_id=last)
         if head is None:
-            raise _Refused(404, "Text not found")
+            raise ClientError(404, "Text not found")
         return {"text": head}
 
     @app.delete("/api/reader/texts/<text_id>")
-    @_guard
     def delete_text(text_id: str) -> dict[str, Any]:
         """Delete a Text with its pages, marks, recordings and every file only it used."""
         if not texts_store.delete_text(text_id):
-            raise _Refused(404, "Text not found")
+            raise ClientError(404, "Text not found")
         return {"success": True}
 
     @app.get("/api/reader/texts/<text_id>/file")
-    @_guard
     def get_file(text_id: str) -> Any:
         """The PDF kept for a Text (404 when it has none)."""
         pdf = _text_or_404(text_id).get("pdf")
@@ -391,7 +332,6 @@ def register(app: Any) -> None:
     # --- Pages ----------------------------------------------------------------------
 
     @app.post("/api/reader/texts/<text_id>/pages")
-    @_guard
     def add_pages(text_id: str) -> dict[str, Any]:
         """Add pages (free): JSON ``{contents: [text…], after?}`` (pasted) or multipart
         ``image`` × n + ``after?`` (unread photo pages). ``after`` is a page id, null/empty
@@ -412,7 +352,6 @@ def register(app: Any) -> None:
         return {"pages": texts_store.add_pages(text_id, pages, after)}
 
     @app.patch("/api/reader/texts/<text_id>/pages/<page_id>")
-    @_guard
     def update_page(text_id: str, page_id: str) -> dict[str, Any]:
         """``{content?, after?}``: edit the page and/or move it after page ``after`` (null =
         first). Returns ``{page}``."""
@@ -427,29 +366,26 @@ def register(app: Any) -> None:
             _require(head, "movePages", "Moving pages")
         page = texts_store.update_page(text_id, page_id, content=content, after=after)
         if page is None:
-            raise _Refused(404, "Page not found")
+            raise ClientError(404, "Page not found")
         return {"page": page}
 
     @app.delete("/api/reader/texts/<text_id>/pages/<page_id>")
-    @_guard
     def delete_page(text_id: str, page_id: str) -> dict[str, Any]:
         """Delete a page (not the last one). Recordings that covered it stay."""
         head = _text_or_404(text_id)
         _require(head, "deletePages", "Deleting pages")
         if texts_store.page_count(text_id) <= 1:
-            raise _Refused(400, "A text keeps at least one page; delete the text instead")
+            raise ClientError(400, "A text keeps at least one page; delete the text instead")
         if not texts_store.delete_page(text_id, page_id):
-            raise _Refused(404, "Page not found")
+            raise ClientError(404, "Page not found")
         return {"success": True}
 
     @app.get("/api/reader/texts/<text_id>/pages/<page_id>/image")
-    @_guard
     def get_page_image(text_id: str, page_id: str) -> Any:
         """The page's photo (404 when it has none)."""
         return _serve(texts_store.page_image(text_id, page_id), "No image")
 
     @app.put("/api/reader/texts/<text_id>/pages/<page_id>/image")
-    @_guard
     def put_page_image(text_id: str, page_id: str) -> dict[str, Any]:
         """Replace a page's photo (multipart ``image``; free). On a notes Text this is a
         retake: the page becomes unread. A PDF page takes an image only while unread (the
@@ -457,26 +393,24 @@ def register(app: Any) -> None:
         head = _text_or_404(text_id)
         current = texts_store.get_page(text_id, page_id)
         if current is None:
-            raise _Refused(404, "Page not found")
+            raise ClientError(404, "Page not found")
         rules = texts_store.KIND_RULES[head["kind"]]
         if not rules["retakePhotos"] and not rules["scanPages"]:
-            raise _Refused(400, f"A {head['kind']} page has no photo")
+            raise ClientError(400, f"A {head['kind']} page has no photo")
         if not rules["retakePhotos"] and current["content"] is not None:
-            raise _Refused(400, "This page is already read")
-        if len(request.files.getall("image")) != 1:  # type: ignore[attr-defined]
-            raise _Refused(400, "send exactly one image")
-        (image,) = _images()
+            raise ClientError(400, "This page is already read")
+        ((data, mime),) = read_photos()
+        image = (text_files.save(data, mime), mime)
         page = texts_store.set_page_image(
             text_id, page_id, image, clear_content=rules["retakePhotos"]
         )
         if page is None:
-            raise _Refused(404, "Page not found")
+            raise ClientError(404, "Page not found")
         return {"page": page}
 
     # --- Reading pages (the one paid route) ------------------------------------------
 
     @app.post("/api/reader/texts/<text_id>/read")
-    @_guard
     def read_pages(text_id: str) -> Iterator[str] | dict[str, Any]:
         """Read unread pages from their stored photos (SSE), one vision call each.
 
@@ -494,7 +428,7 @@ def register(app: Any) -> None:
         if wanted is not None and (
             not isinstance(wanted, list) or not all(isinstance(p, str) for p in wanted)
         ):
-            raise _Refused(400, "pageIds must be a list of page ids")
+            raise ClientError(400, "pageIds must be a list of page ids")
         todo = texts_store.unread_image_pages(text_id)
         if wanted is not None:
             wanted_ids = set(wanted)
@@ -503,7 +437,7 @@ def register(app: Any) -> None:
         if body.get("estimateOnly") is True:
             return {"plannedCalls": planned}
         if planned > MAX_READ_JOB_PAGES:
-            raise _Refused(
+            raise ClientError(
                 400,
                 f"too many pages for one job (got {planned}, max {MAX_READ_JOB_PAGES}); "
                 "send pageIds",
@@ -544,29 +478,27 @@ def register(app: Any) -> None:
     # --- Word marks -----------------------------------------------------------------
 
     @app.put("/api/reader/texts/<text_id>/marks")
-    @_guard
     def put_mark(text_id: str) -> dict[str, Any]:
         """``{surface, state}``: a word looked up (``lookedUp``) or added (``added``) in this
         Text. A mark only upgrades. Returns ``{mark}`` as stored."""
         body = _json_body()
         surface = body.get("surface")
         if not isinstance(surface, str) or not surface.strip():
-            raise _Refused(400, "surface is required")
+            raise ClientError(400, "surface is required")
         surface = surface.strip().lower()
         if len(surface) > MAX_MARK_SURFACE_CHARS:
             raise _too_big("surface", len(surface), MAX_MARK_SURFACE_CHARS)
         state = body.get("state")
         if state not in texts_store.MARK_STATES:
-            raise _Refused(400, "state must be lookedUp or added")
+            raise ClientError(400, "state must be lookedUp or added")
         mark = texts_store.put_mark(text_id, surface, str(state))
         if mark is None:
-            raise _Refused(404, "Text not found")
+            raise ClientError(404, "Text not found")
         return {"mark": mark}
 
     # --- Recordings -----------------------------------------------------------------
 
     @app.post("/api/reader/texts/<text_id>/recordings")
-    @_guard
     def add_recording(text_id: str) -> dict[str, Any]:
         """Multipart ``audio``, ``kind`` (self/native/upload), ``label?``, ``durationMs``,
         ``pageIds`` (JSON list, the pages it covers in order; may be empty). Free. Returns
@@ -574,19 +506,19 @@ def register(app: Any) -> None:
         _text_or_404(text_id)
         kind = _form("kind")
         if kind not in _UPLOAD_KINDS:
-            raise _Refused(400, "kind must be self, native or upload")
+            raise ClientError(400, "kind must be self, native or upload")
         label = _label(_form("label"))
         duration = _form("durationMs")
         if not duration.isdigit():
-            raise _Refused(400, "durationMs must be a whole number")
+            raise ClientError(400, "durationMs must be a whole number")
         try:
             page_ids = json.loads(_form("pageIds") or "[]")
         except json.JSONDecodeError:
-            raise _Refused(400, "pageIds must be a JSON list") from None
+            raise ClientError(400, "pageIds must be a JSON list") from None
         if not isinstance(page_ids, list):
-            raise _Refused(400, "pageIds must be a JSON list")
+            raise ClientError(400, "pageIds must be a JSON list")
         segments = _segments([{"pageId": p} for p in page_ids])
-        data, mime = _read_upload(
+        data, mime = read_upload(
             request.files.get("audio"),  # type: ignore[attr-defined]
             MAX_RECORDING_BYTES,
             "audio",
@@ -603,17 +535,15 @@ def register(app: Any) -> None:
             segments=segments,
         )
         if recording is None:
-            raise _Refused(404, "Text not found")
+            raise ClientError(404, "Text not found")
         return {"recording": recording}
 
     @app.get("/api/reader/texts/<text_id>/recordings/<recording_id>")
-    @_guard
     def get_recording_audio(text_id: str, recording_id: str) -> Any:
         """The recording's audio (byte ranges supported, so the player can seek)."""
         return _serve(texts_store.recording_file(text_id, recording_id), "Recording not found")
 
     @app.patch("/api/reader/texts/<text_id>/recordings/<recording_id>")
-    @_guard
     def update_recording(text_id: str, recording_id: str) -> dict[str, Any]:
         """``{label?, segments?: [{pageId, startMs}]}``. Segments replace the list; a page
         it already covered keeps the revision it was recorded at. Returns ``{recording}``."""
@@ -622,21 +552,20 @@ def register(app: Any) -> None:
         if "label" in body:
             label = _label(body["label"])
             if not label:
-                raise _Refused(400, "label must not be empty")
+                raise ClientError(400, "label must not be empty")
         segments = _segments(body["segments"]) if "segments" in body else None
         recording = texts_store.update_recording(
             text_id, recording_id, label=label, segments=segments
         )
         if recording is None:
-            raise _Refused(404, "Recording not found")
+            raise ClientError(404, "Recording not found")
         return {"recording": recording}
 
     @app.delete("/api/reader/texts/<text_id>/recordings/<recording_id>")
-    @_guard
     def delete_recording(text_id: str, recording_id: str) -> dict[str, Any]:
         """Delete a recording and its audio file (when nothing else uses it)."""
         if not texts_store.delete_recording(text_id, recording_id):
-            raise _Refused(404, "Recording not found")
+            raise ClientError(404, "Recording not found")
         return {"success": True}
 
 
@@ -645,15 +574,15 @@ def _pdf_pages(raw: str) -> list[str | None]:
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        raise _Refused(400, "pages must be a JSON list") from None
+        raise ClientError(400, "pages must be a JSON list") from None
     if not isinstance(parsed, list) or not parsed:
-        raise _Refused(400, "pages must be a non-empty JSON list")
+        raise ClientError(400, "pages must be a non-empty JSON list")
     if len(parsed) > MAX_TEXT_PAGES:
         raise _too_big("PDF", len(parsed), MAX_TEXT_PAGES, "pages")
     pages: list[str | None] = []
     for item in parsed:
         if item is not None and not isinstance(item, str):
-            raise _Refused(400, "each page must be text or null")
+            raise ClientError(400, "each page must be text or null")
         if isinstance(item, str) and len(item) > MAX_TEXT_PAGE_CHARS:
             raise _too_big("a page", len(item), MAX_TEXT_PAGE_CHARS)
         pages.append(item if isinstance(item, str) and item.strip() else None)

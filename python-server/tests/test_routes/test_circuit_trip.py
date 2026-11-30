@@ -90,7 +90,7 @@ def test_tripped_breaker_surfaces_notice(
     if kind == MULTIPART:
         resp = tripped_client.post(
             path,
-            upload_files=[("image", "p.png", b"\x89PNG\r\n")],
+            upload_files=[("image", "p.png", b"\x89PNG\r\n\x1a\n")],
             expect_errors=True,
         )
     else:

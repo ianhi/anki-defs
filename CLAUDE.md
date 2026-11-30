@@ -214,7 +214,10 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
 - `scripts/export-api-contract.py` — generates `shared/api-routes.json` from the registered
   routes. Run it when routes change; `npm run check:py` fails on drift.
 - `routes/_helpers.py` — `sse_event()`, `format_http_error()`. Use in any route that does SSE
-  streaming. `read_image_upload()` for any multipart image route (size cap, 400 before AI).
+  streaming. `read_photos()` is THE photo upload reader (sniffed JPEG/PNG/WebP, one size cap, 400 before
+  AI or storage); `read_upload()` the same for any other file (PDF, audio). Refuse a request by
+  raising `http_errors.ClientError(status, message)` from any layer: `common.py`'s plugin turns it
+  (and an uncaught `sqlite3.Error`) into JSON for every route.
 - `services/ai.py` — the paid AI calls (thin wrappers over `gateway.call`). Nothing else.
 - `services/prompt_builder.py` — prompt loading, rendering and per-feature builders. Add new
   prompts here.
