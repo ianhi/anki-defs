@@ -30,8 +30,8 @@ exhaustive `switch`es.
 - `{ type: 'done', data: null }` -- Stream complete (comprehensibility: `ComprehensibilityResponse`)
 - `{ type: 'error', data: string }` -- Error message
 - `{ type: 'circuit_open', data: CircuitNotice }` -- AI circuit breaker blocked the call (terminal)
-- `{ type: 'story', data: TextWithPages }` -- reader/story: the generated story, already saved as a Text (followed by `usage`, `done`)
-- `{ type: 'page_read', data: { index, content: string | null } }` -- reader/texts transcribe-all: one page finished (`null` = no text found); `TranscribeAllEvent` = this + `usage`, `done`, `error`, `circuit_open`
+- `{ type: 'story', data: Text }` -- reader/story: the generated story, already saved as a Text (followed by `usage`, `done`)
+- `{ type: 'page_read', data: TextPage }` -- reader/texts read job: one page finished, as saved (`content` still null = no text found); `ReadPagesEvent` = this + `usage`, `done`, `error`, `circuit_open`
 - `{ type: 'skipped', data: string }` -- pdf/extract: section not extractable (informational)
 - `{ type: 'cache_check', data: {...} }` -- comprehensibility progress (`indexBuildCalls?`: a deck index build awaits confirmation)
 
@@ -62,12 +62,15 @@ exhaustive `switch`es.
 - `StoryLevel` / `STORY_LEVELS` -- CEFR `A1`..`C2`; grammar and register, independent of `targetKnownPct`
 - `StoryRequest` -- `{ deck, lengthWords: StoryLength (80|150|300), targetKnownPct?, level?, topic?, targetWords? }` for `POST /api/reader/story` (validated, 400 before any AI call); `deck` is the deck in use, known words come from its top-level deck
 - `TextStory` -- a story Text's `story` field: `{ lengthWords, targetKnownPct, level, topic?, targetWords?, newWords: StoryNewWord[] }` (`StoryNewWord` = `{ word, gloss }`; decided by code at generation, the model only supplies glosses, `gloss` is `''` when it gave none). The story's paragraphs are its one page, blank-line separated; each fits one TTS clip (at most 500 chars)
-- `TextSource` -- `'paste' | 'photo' | 'pdf' | 'story'`
-- `Text` -- the Reader's one saved thing: `{ id, language (code, e.g. `bn-IN`; a Text never names a deck), title, source, pageCount, position (page last shown, 0-based), createdAt, updatedAt, titleTranslation? (story), story?: TextStory, pdf?: TextPdf }`; `TextPdf` = `{ fileName, fileHash (SHA-256), textLayer, hasFile }`
-- `TextPage` -- `{ index, content: string | null }` (`null` = not read yet, a scanned PDF page); `TextWithPages` = `Text & { pages: TextPage[] }`
-- `TextSummary` -- `{ id, language, title, source, pageCount, readPages, position, level? (story), createdAt, updatedAt }`, the library row (`GET /api/reader/texts` -> `TextsListResponse { texts }`)
-- `TextResponse` -- `{ text: TextWithPages, usage? }` (get / create / patch); `CreatePasteRequest` (JSON create; photo and PDF create are multipart, see `DOCS/api-contract.md`); `UpdateTextRequest` -- `{ title?, position?, content? }`
-- `TranscribePageResponse` -- `{ text, usage?, cached? }`; `TranscribeAllEstimate` -- `{ plannedCalls }`; `TRANSCRIBE_BATCH_PAGES` (10) -- page images per `transcribe-all` request
+- `TextKind` -- `'notes' | 'pdf' | 'story'` (the keys of `shared/data/text-kinds.json`); `TEXT_KIND_RULES` / `TextKindRules` -- `{ addPages, editPages, movePages, deletePages }` per kind (the server enforces the same file)
+- `TextHead` -- `{ id, language (code; never a deck), title, kind, lastPageId (page shown last, null = first), createdAt, updatedAt, titleTranslation? (story), story?: TextStory, pdf?: TextPdf }`; `TextPdf` = `{ fileName, fileHash (SHA-256), textLayer, hasFile }`
+- `Text` -- the Reader's one saved thing: `TextHead & { pages: TextPage[] (reading order), marks: WordMark[], recordings: Recording[] }`. `GET` returns it whole; every change returns only what changed
+- `TextPage` -- `{ id (stable), content: string | null (null = not read yet), origin: PageOrigin, revision (+1 per content change), hasImage (photo kept) }`; `PageOrigin` = `'paste' | 'photo' | 'pdf' | 'story'`
+- `WordMark` -- `{ surface (lowercased), state: WordMarkState }`; `WordMarkState` = `'lookedUp' | 'added'` (only upgrades)
+- `Recording` -- `{ id, kind: RecordingKind, label, mime, durationMs, segments: RecordingSegment[], createdAt }`; `RecordingKind` = `'self' | 'native' | 'upload' | 'tts'` (tts is server-made only); `RecordingSegment` = `{ pageId, pageRevision (when recorded), startMs | null }`. A clip names its pages explicitly; pages added later are not covered
+- `TextSummary` -- `{ id, language, title, kind, pageCount, readPages, recordingCount, level? (story), createdAt, updatedAt }`, the library row (`TextsListResponse { texts }`)
+- Requests and responses: `TextResponse { text: Text }`, `TextHeadResponse { text: TextHead }`, `CreatePasteRequest { kind: 'notes', language, content, title? }`, `UpdateTextRequest { title?, lastPageId? }`, `PageAfter` (`string | null`), `AddPagesRequest { contents, after? }` -> `AddPagesResponse { pages }`, `UpdatePageRequest { content?, after? }` -> `PageResponse { page }`, `ReadPagesRequest { pageIds?, estimateOnly?, confirmedCalls? }`, `ReadPagesEstimate { plannedCalls }`, `PutMarkRequest { surface, state }` -> `MarkResponse { mark }`, `UpdateRecordingRequest { label?, segments? }`, `RecordingResponse { recording }`
+- `READ_JOB_MAX_PAGES` (50) -- pages one read job may read; `PAGES_PER_ADD_MAX` (30) -- pages or photos per add request
 - `ComprehensibilityResponse` gained `nameSurfaces: string[]` (names and user-marked words: neither known nor new; `total` / `knownCount` exclude them). New `SetNameRequest` / `SetNameResponse` for `PUT /api/reader/names`.
 - `ComprehensibilityRequest` gained `glosses?: StoryNewWord[]` (a story's glosses); `ComprehensibilityResponse` gained `newWords: StoryNewWord[]` (the code-decided new words, one per dictionary form; the story header count and chips read it) and `unknownSurfaces` now means "surfaces not studied" (highlights). Language files (`shared/languages/*.json`) gained `knownSuffixes: string[]` (inflectional, forward only) and `derivedSuffixes: string[]` (both directions); see `DOCS/api-contract.md`; both `[]` for es-MX, ta-IN, kmr.
 

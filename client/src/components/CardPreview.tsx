@@ -18,6 +18,8 @@ interface CardPreviewProps {
   assistantMsgId?: string;
   onRetryWithContext?: (assistantMsgId: string, context: string) => void;
   extraTags?: string[];
+  /** Called once the card is added (or queued while Anki is unreachable). */
+  onAdded?: () => void;
 }
 
 /** Composer for one card preview; the pieces live in `card-preview/`. */
@@ -28,6 +30,7 @@ export function CardPreview({
   assistantMsgId,
   onRetryWithContext,
   extraTags,
+  onAdded,
 }: CardPreviewProps) {
   const session = useSessionStatus(preview.word);
   const edits = useCardEdits(preview);
@@ -52,6 +55,7 @@ export function CardPreview({
     extraTags,
     addCard: session.sessionCards.addCard,
     addToPendingQueue: session.sessionCards.addToPendingQueue,
+    onAdded,
   });
 
   // The note's first audio text fixes its voice: the word for a vocab note, else the cloze sentence.

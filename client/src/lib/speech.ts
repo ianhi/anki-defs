@@ -10,7 +10,6 @@
  * tripped breaker (429), which the circuit banner reports and which does not
  * fall back (that would hide the trip).
  */
-/* global Audio, HTMLAudioElement */
 
 import type { Settings } from 'shared';
 import { ttsApi } from './api/tts';

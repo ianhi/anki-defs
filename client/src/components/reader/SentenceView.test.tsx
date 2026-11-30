@@ -41,6 +41,7 @@ describe('Reader gestures vs paid word lookups', () => {
           translations={translations}
           isTranslating={false}
           unknownSurfaceSet={null}
+          marks={new Map()}
         />
       );
       const lines = screen.getAllByRole('button', { name: 'Hold to show the English' });
@@ -94,6 +95,7 @@ describe('Reader gestures vs paid word lookups', () => {
         translations={translations}
         isTranslating={false}
         unknownSurfaceSet={null}
+        marks={new Map()}
       />
     );
     const token = screen.getByText('cat');

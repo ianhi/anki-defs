@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import type { KnownShare } from '@/lib/knownShare';
 import type { ComprehensibilityProgress } from './useComprehensibility';
 import type { TranslationMode } from './readerStore';
+import { MARKER_CLASSES } from './SentenceView';
 
 export function MismatchBanner({ message }: { message: string }) {
   return (
@@ -153,5 +154,16 @@ export function TranslationModeToggle({ mode, isLoading, onChange }: Translation
         })}
       </div>
     </div>
+  );
+}
+
+/** The word markers, styled as they appear in the text. Always shown, so nothing shifts. */
+export function MarkerLegend() {
+  return (
+    <p className="flex gap-3 text-xs text-muted-foreground">
+      <span className={MARKER_CLASSES.unknown}>new</span>
+      <span className={MARKER_CLASSES.lookedUp}>looked up</span>
+      <span className={MARKER_CLASSES.added}>added</span>
+    </p>
   );
 }

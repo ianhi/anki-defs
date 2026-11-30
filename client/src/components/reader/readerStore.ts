@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { StoryNewWord, TextSource } from 'shared';
+import type { StoryNewWord, TextKind } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
 
 /** A Reader screen other than reading: the home (four options) or one option (lib/router.ts). */
@@ -31,13 +31,21 @@ export interface ComprehensibilityCache {
   newWords: StoryNewWord[];
 }
 
+/** What the Paste screen's Read does with the box. */
+export type PasteTarget =
+  | { kind: 'new' }
+  | { kind: 'addPage'; textId: string; after: string | null }
+  | { kind: 'edit'; textId: string; pageId: string };
+
 interface ReaderPersistedState {
-  /** The open Text (its pages come from the server) and the page shown (0-based). */
+  /** The open Text (its pages come from the server) and the page shown (null: where the
+   *  Text was left). */
   textId: string | null;
-  page: number;
-  /** The "Paste text" box; `editing` when it holds the open pasted/photographed text's page. */
+  pageId: string | null;
+  /** The "Paste text" box. `target` says what Read does with it: a new Text, a new page of
+   *  the open Text, or the open Text's page `pageId` edited. */
   draft: string;
-  editing: boolean;
+  target: PasteTarget;
   translationMode: TranslationMode;
   translationCache: TranslationCache | null;
   showComprehensibility: boolean;
@@ -56,14 +64,16 @@ interface ReaderPersistedState {
 
 interface ReaderStore extends ReaderPersistedState {
   /** Open a Text at a page (the caller navigates). A story turns highlight-unknown on. */
-  openText: (id: string, source: TextSource, page: number) => void;
+  openText: (id: string, kind: TextKind, pageId: string | null) => void;
   /** Show another page of the open Text. */
-  setPage: (page: number) => void;
+  setPage: (pageId: string) => void;
   setDraft: (draft: string) => void;
   /** Start the Paste screen on a new text (a draft left there stays). */
   startPaste: () => void;
-  /** Start the Paste screen on the open text's content. */
-  startEdit: (content: string) => void;
+  /** Start the Paste screen on a new page of the open Text, after page `after`. */
+  startAddPage: (after: string | null) => void;
+  /** Start the Paste screen on one page of the open Text. */
+  startEdit: (pageId: string, content: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
@@ -94,9 +104,9 @@ export const useReaderStore = create<ReaderStore>()(
   persist(
     (set) => ({
       textId: null,
-      page: 0,
+      pageId: null,
       draft: '',
-      editing: false,
+      target: { kind: 'new' },
       translationMode: 'off',
       translationCache: null,
       showComprehensibility: false,
@@ -104,21 +114,27 @@ export const useReaderStore = create<ReaderStore>()(
       failedAttempts: [],
       lookupHintSeen: false,
       textScale: 1,
-      openText: (textId, source, page) =>
+      openText: (textId, kind, pageId) =>
         set((st) => ({
           textId,
-          page,
-          showComprehensibility: source === 'story' ? true : st.showComprehensibility,
-          editing: false,
+          pageId,
+          showComprehensibility: kind === 'story' ? true : st.showComprehensibility,
+          target: { kind: 'new' },
           translationCache: null,
           comprehensibilityCache: null,
           failedAttempts: [],
         })),
-      setPage: (page) =>
-        set({ page, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
+      setPage: (pageId) =>
+        set({ pageId, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
       setDraft: (draft) => set({ draft }),
-      startPaste: () => set((s) => (s.editing ? { draft: '', editing: false } : s)),
-      startEdit: (draft) => set({ draft, editing: true }),
+      startPaste: () =>
+        set((s) => (s.target.kind === 'new' ? s : { draft: '', target: { kind: 'new' } })),
+      startAddPage: (after) =>
+        set((s) =>
+          s.textId ? { draft: '', target: { kind: 'addPage', textId: s.textId, after } } : s
+        ),
+      startEdit: (pageId, draft) =>
+        set((s) => (s.textId ? { draft, target: { kind: 'edit', textId: s.textId, pageId } } : s)),
       setTranslationMode: (translationMode) => set({ translationMode }),
       setTranslationCache: (translationCache) => set({ translationCache }),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
@@ -172,9 +188,9 @@ export const useReaderStore = create<ReaderStore>()(
       reset: () =>
         set({
           textId: null,
-          page: 0,
+          pageId: null,
           draft: '',
-          editing: false,
+          target: { kind: 'new' },
           translationMode: 'off',
           translationCache: null,
           showComprehensibility: false,
@@ -188,7 +204,8 @@ export const useReaderStore = create<ReaderStore>()(
       // v2: `view`/`isReading` moved to the URL (lib/router.ts); the stored ones are dropped.
       // v3: the free-floating `passage` / `currentStory` became the open Text (`textId`, `page`).
       // v4: the cached check gained `nameSurfaces` (none for an older cache).
-      version: 4,
+      // v5: pages have ids: `page` (an index) became `pageId`; `editing` became `target`.
+      version: 5,
       migrate: (persisted, version) => {
         const state = persisted as ReaderPersistedState;
         if (version < 1 && state.comprehensibilityCache) {
@@ -211,20 +228,25 @@ export const useReaderStore = create<ReaderStore>()(
           delete legacy.passage;
           delete legacy.currentStory;
           state.textId = null;
-          state.page = 0;
           state.draft = '';
-          state.editing = false;
         }
         if (version < 4 && state.comprehensibilityCache) {
           state.comprehensibilityCache.nameSurfaces = [];
+        }
+        if (version < 5) {
+          const legacy = state as ReaderPersistedState & { page?: unknown; editing?: unknown };
+          delete legacy.page;
+          delete legacy.editing;
+          state.pageId = null;
+          state.target = { kind: 'new' };
         }
         return state;
       },
       partialize: (state): ReaderPersistedState => ({
         textId: state.textId,
-        page: state.page,
+        pageId: state.pageId,
         draft: state.draft,
-        editing: state.editing,
+        target: state.target,
         translationMode: state.translationMode,
         translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,

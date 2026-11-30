@@ -471,8 +471,8 @@ def register(app: Any) -> None:
         with a photo (only those in ``pageIds`` when given), at most ``MAX_READ_JOB_PAGES``.
         ``estimateOnly`` returns ``{plannedCalls}`` and makes no call. Above
         ``CONFIRM_ABOVE_CALLS`` the request must carry ``confirmedCalls`` >= that count,
-        else 409. Events: ``page_read`` ``{pageId, content}`` per page (content null when
-        the photo had no text; the page stays unread), ``usage``, ``done``; ``error`` stops
+        else 409. Events: ``page_read`` per page with the page as saved (content still
+        null when the photo had no text), ``usage``, ``done``; ``error`` stops
         the job (pages already read stay saved); ``circuit_open``.
         """
         head = _text_or_404(text_id)
@@ -513,17 +513,12 @@ def register(app: Any) -> None:
                             )
                             if result["usage"]:
                                 q.put(sse_event({"type": "usage", "data": result["usage"]}))
-                            content = str(result["text"]).strip() or None
+                            content = str(result["text"]).strip()
                             if content:
                                 texts_store.save_read_content(text_id, page_id, content)
-                            q.put(
-                                sse_event(
-                                    {
-                                        "type": "page_read",
-                                        "data": {"pageId": page_id, "content": content},
-                                    }
-                                )
-                            )
+                            page = texts_store.get_page(text_id, page_id)
+                            if page is not None:  # None: deleted while being read
+                                q.put(sse_event({"type": "page_read", "data": page}))
                 q.put(sse_event({"type": "done", "data": None}))
             except httpx.HTTPError as e:
                 log.error("read job HTTP error: %s", e)

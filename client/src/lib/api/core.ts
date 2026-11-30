@@ -99,16 +99,6 @@ export async function* streamSSE<E extends { type: string }>(
   yield* readEvents<E>(response);
 }
 
-/** `streamSSE` for a multipart request (the browser sets the boundary header). */
-export async function* streamForm<E extends { type: string }>(
-  url: string,
-  body: FormData,
-  signal?: AbortSignal
-): AsyncGenerator<E, void, unknown> {
-  const response = await fetch(`${API_BASE}${url}`, { method: 'POST', body, signal });
-  yield* readEvents<E>(response);
-}
-
 async function* readEvents<E extends { type: string }>(
   response: Response
 ): AsyncGenerator<E, void, unknown> {
@@ -163,8 +153,12 @@ export async function fetchJson<T>(url: string, options?: RequestInit): Promise<
 }
 
 /** POST multipart form data (the browser sets the boundary header); errors go through `throwHttpError`. */
-export async function postForm<T>(url: string, body: FormData): Promise<T> {
-  const response = await fetch(`${API_BASE}${url}`, { method: 'POST', body });
+export async function postForm<T>(
+  url: string,
+  body: FormData,
+  method: 'POST' | 'PUT' = 'POST'
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${url}`, { method, body });
   if (!response.ok) await throwHttpError(response);
   return response.json();
 }

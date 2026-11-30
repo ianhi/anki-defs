@@ -30,13 +30,12 @@ export function UploadStep({ onImage, onError }: UploadStepProps) {
       ) : (
         <>
           <ImageIcon className="h-16 w-16 text-muted-foreground" />
-          <p className="text-muted-foreground text-sm text-center max-w-xs">
-            Take a photo, upload, paste, or drag an image of a page.
-          </p>
+          <p className="text-muted-foreground text-sm text-center max-w-xs">Photos of pages</p>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple
             onChange={handleFileSelect}
             className="hidden"
           />
@@ -62,7 +61,7 @@ export function UploadStep({ onImage, onError }: UploadStepProps) {
               }}
             >
               <Camera className="h-4 w-4 mr-2" />
-              Take Photo
+              Take photo
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">or paste from clipboard (Ctrl+V)</p>

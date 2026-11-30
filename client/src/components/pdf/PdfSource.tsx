@@ -48,7 +48,8 @@ export function PdfSource() {
           outline={pdf.outline}
           onRead={(chapterId) => {
             const chapter = pdf.outline.chapters.find((c) => c.id === chapterId);
-            if (text && chapter) showText(queryClient, text, chapter.pageStart - 1);
+            const start = chapter && text?.pages[chapter.pageStart - 1];
+            if (text && start) showText(queryClient, text, start.id);
           }}
           onCards={(ids) => {
             usePdfSource.getState().setChapterIds(ids);

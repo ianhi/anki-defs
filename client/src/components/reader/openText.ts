@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { TextWithPages } from 'shared';
+import type { Recording, Text, TextHead, TextPage, WordMark } from 'shared';
 import { TEXTS_QUERY_KEY, textQueryKey, textsApi } from '@/lib/api/texts';
 import { createLogger } from '@/lib/logger';
 import { useRouter } from '@/lib/router';
@@ -7,25 +7,121 @@ import { useReaderStore } from './readerStore';
 
 const log = createLogger('Reader');
 
-/** Remember the page shown so reopening resumes there (free; a failure is only logged). */
-function savePosition(qc: QueryClient, id: string, page: number) {
-  textsApi
-    .update(id, { position: page })
-    .then(() => qc.invalidateQueries({ queryKey: TEXTS_QUERY_KEY }))
-    .catch((err: unknown) => log.error('Could not save the page position', err));
+/**
+ * The open Text lives in ONE place: the query cache under `textQueryKey(id)`, filled by a free
+ * `GET` when it is opened. Every change answers with only what it changed, and the helpers
+ * here patch that into the cached Text, so every view reads the same copy.
+ */
+
+/** The page shown: the reader's page, else the Text's last page, else the first. */
+export function currentPageIndex(text: Text, pageId: string | null): number {
+  const at = (id: string | null) => (id ? text.pages.findIndex((p) => p.id === id) : -1);
+  const shown = at(pageId);
+  if (shown >= 0) return shown;
+  return Math.max(0, at(text.lastPageId));
 }
 
-/** Put a Text in the Reader at `page` (default: where it was left) and go read it. */
-export function showText(qc: QueryClient, text: TextWithPages, page = text.position) {
-  qc.setQueryData(textQueryKey(text.id), text);
+function patch(qc: QueryClient, id: string, fn: (t: Text) => Text) {
+  qc.setQueryData<Text>(textQueryKey(id), (t) => (t ? fn(t) : t));
+}
+
+/** The library rows count pages, reads and recordings: refetch them after a change (free). */
+const refreshLibrary = (qc: QueryClient) =>
   void qc.invalidateQueries({ queryKey: TEXTS_QUERY_KEY });
-  useReaderStore.getState().openText(text.id, text.source, page);
-  if (page !== text.position) savePosition(qc, text.id, page);
+
+export const textCache = {
+  /** Put a whole Text in the cache (a create, a GET). */
+  put(qc: QueryClient, text: Text) {
+    qc.setQueryData(textQueryKey(text.id), text);
+    refreshLibrary(qc);
+  },
+  head(qc: QueryClient, head: TextHead) {
+    patch(qc, head.id, (t) => ({ ...t, ...head }));
+    refreshLibrary(qc);
+  },
+  /** Insert new pages after `after` (null = first, undefined = last), as the server did. */
+  insertPages(qc: QueryClient, id: string, pages: TextPage[], after?: string | null) {
+    patch(qc, id, (t) => {
+      const i = after === undefined ? t.pages.length : after === null ? 0 : indexAfter(t, after);
+      return { ...t, pages: [...t.pages.slice(0, i), ...pages, ...t.pages.slice(i)] };
+    });
+    refreshLibrary(qc);
+  },
+  /** Replace one page (edit, read, retake), keeping its place. */
+  page(qc: QueryClient, id: string, page: TextPage) {
+    patch(qc, id, (t) => ({ ...t, pages: t.pages.map((p) => (p.id === page.id ? page : p)) }));
+    refreshLibrary(qc);
+  },
+  /** Move a page after `after` (null = first). */
+  movePage(qc: QueryClient, id: string, pageId: string, after: string | null) {
+    patch(qc, id, (t) => {
+      const page = t.pages.find((p) => p.id === pageId);
+      if (!page) return t;
+      const rest = t.pages.filter((p) => p.id !== pageId);
+      const i = after === null ? 0 : rest.findIndex((p) => p.id === after) + 1;
+      return { ...t, pages: [...rest.slice(0, i), page, ...rest.slice(i)] };
+    });
+  },
+  removePage(qc: QueryClient, id: string, pageId: string) {
+    patch(qc, id, (t) => ({
+      ...t,
+      pages: t.pages.filter((p) => p.id !== pageId),
+      lastPageId: t.lastPageId === pageId ? null : t.lastPageId,
+      recordings: t.recordings.map((r) => ({
+        ...r,
+        segments: r.segments.filter((s) => s.pageId !== pageId),
+      })),
+    }));
+    refreshLibrary(qc);
+  },
+  mark(qc: QueryClient, id: string, mark: WordMark) {
+    patch(qc, id, (t) => ({
+      ...t,
+      marks: [...t.marks.filter((m) => m.surface !== mark.surface), mark],
+    }));
+  },
+  recording(qc: QueryClient, id: string, recording: Recording) {
+    patch(qc, id, (t) => {
+      const known = t.recordings.some((r) => r.id === recording.id);
+      return {
+        ...t,
+        recordings: known
+          ? t.recordings.map((r) => (r.id === recording.id ? recording : r))
+          : [...t.recordings, recording],
+      };
+    });
+    refreshLibrary(qc);
+  },
+  removeRecording(qc: QueryClient, id: string, recId: string) {
+    patch(qc, id, (t) => ({ ...t, recordings: t.recordings.filter((r) => r.id !== recId) }));
+    refreshLibrary(qc);
+  },
+};
+
+function indexAfter(t: Text, after: string): number {
+  const i = t.pages.findIndex((p) => p.id === after);
+  return i < 0 ? t.pages.length : i + 1;
+}
+
+/** Remember the page shown so reopening resumes there (free; a failure is only logged). */
+function saveLastPage(qc: QueryClient, id: string, pageId: string) {
+  textsApi
+    .update(id, { lastPageId: pageId })
+    .then((head) => textCache.head(qc, head))
+    .catch((err: unknown) => log.error('Could not save the page shown', err));
+}
+
+/** Put a Text in the Reader at `pageId` (default: where it was left) and go read it. */
+export function showText(qc: QueryClient, text: Text, pageId?: string) {
+  textCache.put(qc, text);
+  const page = text.pages[currentPageIndex(text, pageId ?? null)];
+  useReaderStore.getState().openText(text.id, text.kind, page?.id ?? null);
+  if (page && page.id !== text.lastPageId) saveLastPage(qc, text.id, page.id);
   useRouter.getState().navigate('/reader/read');
 }
 
 /** Show another page of the open Text. Free. */
-export function goToPage(qc: QueryClient, id: string, page: number) {
-  useReaderStore.getState().setPage(page);
-  savePosition(qc, id, page);
+export function goToPage(qc: QueryClient, id: string, pageId: string) {
+  useReaderStore.getState().setPage(pageId);
+  saveLastPage(qc, id, pageId);
 }

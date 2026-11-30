@@ -17,10 +17,13 @@ export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: str
     [onImage, onError]
   );
 
+  // Several files (a gallery pick) arrive in the order chosen. The input is cleared so the
+  // same file can be picked again.
   const handleFileSelect = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) await handleFile(file);
+      const files = Array.from(e.target.files ?? []);
+      e.target.value = '';
+      for (const file of files) await handleFile(file);
     },
     [handleFile]
   );
@@ -30,10 +33,11 @@ export function useImageInput(onImage: (blob: Blob) => void, onError?: (msg: str
       e.preventDefault();
       e.stopPropagation();
       setIsDragging(false);
-      const file = e.dataTransfer.files[0];
-      if (file?.type.startsWith('image/')) {
-        handleFile(file);
-      }
+      void (async () => {
+        for (const file of Array.from(e.dataTransfer.files)) {
+          if (file.type.startsWith('image/')) await handleFile(file);
+        }
+      })();
     },
     [handleFile]
   );

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useQuery } from '@tanstack/react-query';
-import type { StoryStreamEvent, TextWithPages } from 'shared';
+import type { StoryStreamEvent, Text } from 'shared';
 
 const streamMock = vi.fn();
 vi.mock('@/lib/api/texts', () => ({
@@ -47,17 +47,15 @@ import { StoryPanel } from './StoryPanel';
 import { StoryReading } from './StoryReading';
 import { useStoryGenerator } from './useStoryGenerator';
 import { QueryWrapper } from './testUtils';
+import { makePage, makeText } from './testText';
 
-const makeStory = (n: number): TextWithPages => ({
+const makeStory = (n: number): Text => ({
+  ...makeText(),
   id: 's1',
   language: 'bn-IN',
   title: 'The market',
   titleTranslation: 'The market (en)',
-  source: 'story',
-  pageCount: 1,
-  position: 0,
-  createdAt: 1,
-  updatedAt: 1,
+  kind: 'story',
   story: {
     lengthWords: 300,
     targetKnownPct: 95,
@@ -65,15 +63,15 @@ const makeStory = (n: number): TextWithPages => ({
     newWords: [{ word: 'haat', gloss: 'market' }],
   },
   pages: [
-    {
-      index: 0,
+    makePage({
+      origin: 'story',
       content: Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}.`).join('\n\n'),
-    },
+    }),
   ],
 });
 
 /** A stream that yields the story only once `release()` is called. */
-function gatedStream(story: TextWithPages) {
+function gatedStream(story: Text) {
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
   async function* gen(): AsyncGenerator<StoryStreamEvent> {

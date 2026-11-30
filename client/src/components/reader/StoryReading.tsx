@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Loader2, Play, RefreshCw, Square } from 'lucide-react';
-import type { StoryRequest, TextWithPages } from 'shared';
+import type { StoryRequest, Text } from 'shared';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { hasServerTts } from '@/lib/speech';
 import { Button } from '../ui/Button';
@@ -12,7 +12,7 @@ import { useStoryAudio } from './useStoryAudio';
 
 interface StoryReadingProps {
   /** A story Text: its one page holds the blank-line separated paragraphs. */
-  text: TextWithPages;
+  text: Text;
   /** The deck in use, for "Try again". */
   deck: string;
   language: string;
@@ -25,7 +25,7 @@ interface StoryReadingProps {
 }
 
 /** The inputs a "Try again" repeats: this session's request, else rebuilt from the saved story. */
-function requestFor(text: TextWithPages, deck: string, last: StoryRequest | null): StoryRequest {
+function requestFor(text: Text, deck: string, last: StoryRequest | null): StoryRequest {
   const story = text.story;
   if (!story) throw new Error('Not a story');
   if (last && last.lengthWords === story.lengthWords && last.level === story.level) return last;

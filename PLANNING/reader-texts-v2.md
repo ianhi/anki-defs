@@ -1,7 +1,30 @@
 # Reader Texts v2: one central Text you can grow
 
-Status: **design, awaiting Ian's OK** (rev 2, 2026-11-29). Built so far: the relabeled
-photo options (`687c1ec`).
+Status: **built** (2026-11-29, branch `reader-texts-v2`), except the paid `speak` job (AI speech
+for chosen pages). Needs Ian's phone try-out: several photos in a row, Pages sheet, marks, a
+recording over HTTPS. The API as built is `DOCS/api-contract.md` ("Texts"); this doc is the design
+and its reasons.
+
+### What changed from the design while building
+
+- **Photos are kept** (Ian, 2026-11-29), so every unread page has its image on the server and
+  the read job takes only page ids (`POST .../read`), no images. A PDF scan page is rendered on
+  the device and uploaded as the page's image first (free), so photos and scans share one path.
+- `page_read` carries the page as saved (its new `revision` included), not just the content.
+- Storage lives in its own module, `services/texts_store.py`, not `session.py`.
+- Marks are `PUT .../marks` with `{surface, state}` in the body (no surface in the URL).
+- The Text remembers `lastPageId`, not a page index, so moving pages never changes the page
+  reopened.
+- A recording keeps going while pages turn, and by default covers the pages turned through.
+- The camera cannot reopen by itself after a shot (browsers need a tap per capture); the strip's
+  Photo tile is one tap per page, and Gallery takes several at once.
+- UI hints are labels, not sentences (`client/DOCS/interaction-guidelines.md` "Wording").
+
+### Remaining
+
+- The `speak` job: AI speech for chosen pages as `tts` recordings (estimate, confirm,
+  `work_plan`, one clip per page through `gateway.synthesize_speech`).
+- Retake of a page that is already read (today: only unread photo pages show Retake).
 
 ## Why
 
@@ -99,7 +122,7 @@ refuse requests, and the client reads it to show or hide buttons:
   "Not linked to a page" list until relinked or deleted. Audio is never deleted as a side
   effect.
 
-## Storage (`services/session.py`)
+## Storage (`services/texts_store.py`)
 
 - `texts`: `source` becomes `kind` (`paste`/`photo` → `notes`). Startup migration with the
   usual backup (`pre-texts-v2`).
@@ -197,12 +220,9 @@ Marker order (one per token, the first that applies):
 Marks only change how a word looks. The known-share number still comes from Anki's studied
 set. A legend under the toggles explains the colors.
 
-## Open question
+## Decided
 
-- **Keep the photos?** The earlier decision was "text only per page". Keeping each photo page's
-  image (a few hundred KB, already compressed) would allow re-reading after a reload, showing
-  the original next to the text, and "Retake" that compares. The cost is disk space. The
-  recommendation is to keep them, stored like the PDFs.
+- **Keep the photos** (Ian, 2026-11-29), stored like the PDFs.
 
 ## Order of work
 

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DEFAULT_SETTINGS } from 'shared';
-import type { LanguageEntry, TextWithPages } from 'shared';
+import type { LanguageEntry, Text } from 'shared';
 
 vi.mock('@/lib/api/settings', () => ({
   settingsApi: { get: () => new Promise(() => {}), update: vi.fn() },
@@ -26,7 +26,7 @@ const bangla = {
   id: 't1',
   language: 'bn-IN',
   title: 'শিবু আর রাক্ষসের কথা!',
-} as TextWithPages;
+} as Text;
 
 function destination(path: string, textId: string | null) {
   const client = new QueryClient();

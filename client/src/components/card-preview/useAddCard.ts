@@ -23,6 +23,8 @@ interface UseAddCardArgs {
   extraTags?: string[];
   addCard: (card: CardContent, deckName: string, modelName: string, noteId: number) => void;
   addToPendingQueue: (card: CardContent, deckName: string, modelName: string) => string;
+  /** Called once the card is added, or queued for when Anki is reachable. */
+  onAdded?: () => void;
 }
 
 /**
@@ -41,6 +43,7 @@ export function useAddCard({
   extraTags,
   addCard,
   addToPendingQueue,
+  onAdded,
 }: UseAddCardArgs) {
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [migrationInfo, setMigrationInfo] = useState<MigrationInfo[] | null>(null);
@@ -165,6 +168,7 @@ export function useAddCard({
 
       if (firstNoteId) {
         addCard(cardPreview, targetDeck, firstModelName ?? '', firstNoteId);
+        onAdded?.();
       }
     } catch (error) {
       if (error instanceof MigrationRequiredError) {
@@ -178,6 +182,7 @@ export function useAddCard({
         message.includes('Request failed')
       ) {
         addToPendingQueue(cardPreview, targetDeck, '');
+        onAdded?.();
       } else {
         setAddError(message);
       }

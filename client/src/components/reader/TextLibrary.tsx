@@ -7,14 +7,22 @@ import { Button } from '../ui/Button';
 import { useReaderStore } from './readerStore';
 import { showText } from './openText';
 
-const SOURCE_LABELS = { paste: 'Pasted', photo: 'Photo', pdf: 'PDF', story: 'Story' } as const;
+const KIND_LABELS = { notes: 'Text', pdf: 'PDF', story: 'Story' } as const;
 
-/** A few words of detail under a row's title: "Story · A2", "PDF · 3/12 pages", "Photo". */
+/** A few words of detail under a row's title: "Story · A2", "PDF · 3/12 pages",
+ *  "Text · 4 pages · 1 recording". */
 function textDetail(t: TextSummary): string {
-  const label = SOURCE_LABELS[t.source];
-  if (t.source === 'story' && t.level) return `${label} · ${t.level}`;
-  if (t.source === 'pdf') return `${label} · ${t.readPages}/${t.pageCount} pages`;
-  return label;
+  const parts: string[] = [KIND_LABELS[t.kind]];
+  if (t.kind === 'story' && t.level) parts.push(t.level);
+  if (t.kind === 'pdf' || t.readPages < t.pageCount) {
+    parts.push(`${t.readPages}/${t.pageCount} pages`);
+  } else if (t.pageCount > 1) {
+    parts.push(`${t.pageCount} pages`);
+  }
+  if (t.recordingCount > 0) {
+    parts.push(`${t.recordingCount} recording${t.recordingCount === 1 ? '' : 's'}`);
+  }
+  return parts.join(' · ');
 }
 
 /**
@@ -54,7 +62,7 @@ export function TextLibrary() {
     try {
       await textsApi.delete(id);
       if (useReaderStore.getState().textId === id) {
-        useReaderStore.setState({ textId: null, page: 0 });
+        useReaderStore.setState({ textId: null, pageId: null });
       }
       await queryClient.invalidateQueries({ queryKey: TEXTS_QUERY_KEY });
     } catch (err) {

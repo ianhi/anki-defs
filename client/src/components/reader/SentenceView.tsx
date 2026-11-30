@@ -11,6 +11,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSessionCards } from '@/hooks/useSessionCards';
 import type { TokenizeResult } from '@/lib/tokenize';
+import type { WordMarkState } from 'shared';
 import { useReaderStore, type TranslationMode } from './readerStore';
 
 type ParallelSide = 'source' | 'translation';
@@ -27,17 +28,30 @@ interface TokenProps {
   tokenStart: number;
   isActive: boolean;
   isAdded: boolean;
+  isLookedUp: boolean;
   isUnknown: boolean;
   onTokenTap: (tokenStart: number) => void;
 }
 
-// Exclusive marker priority. A freshly-added word counts as known
-// immediately, even if the comprehensibility check hasn't re-run, so it
-// wins over the unknown marker.
-function tokenMarkerClass(isActive: boolean, isAdded: boolean, isUnknown: boolean): string {
+/** One marker per word, the first that applies (the legend in ReaderControls shows them).
+ *  Added (this Text's mark or a card this session) and looked up win over "new": the
+ *  comprehension check still counts the word as new until it is studied. */
+export const MARKER_CLASSES = {
+  added: 'underline decoration-dotted decoration-green-600/70 underline-offset-4',
+  lookedUp: 'underline decoration-solid decoration-sky-500/70 underline-offset-4',
+  unknown: 'underline decoration-wavy decoration-red-500/60 underline-offset-4',
+} as const;
+
+function tokenMarkerClass(
+  isActive: boolean,
+  isAdded: boolean,
+  isLookedUp: boolean,
+  isUnknown: boolean
+): string {
   if (isActive) return '';
-  if (isAdded) return 'underline decoration-dotted decoration-green-600/70 underline-offset-4';
-  if (isUnknown) return 'underline decoration-wavy decoration-red-500/60 underline-offset-4';
+  if (isAdded) return MARKER_CLASSES.added;
+  if (isLookedUp) return MARKER_CLASSES.lookedUp;
+  if (isUnknown) return MARKER_CLASSES.unknown;
   return '';
 }
 
@@ -46,6 +60,7 @@ const Token = memo(function Token({
   tokenStart,
   isActive,
   isAdded,
+  isLookedUp,
   isUnknown,
   onTokenTap,
 }: TokenProps) {
@@ -66,7 +81,7 @@ const Token = memo(function Token({
         'hover:bg-yellow-100 dark:hover:bg-yellow-500/20',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isActive && 'bg-yellow-200 dark:bg-yellow-500/30',
-        tokenMarkerClass(isActive, isAdded, isUnknown)
+        tokenMarkerClass(isActive, isAdded, isLookedUp, isUnknown)
       )}
     >
       {text}
@@ -79,6 +94,8 @@ interface SentenceViewProps extends TokenizedViewProps {
   translations: string[] | null;
   isTranslating: boolean;
   unknownSurfaceSet: Set<string> | null;
+  /** This Text's word marks by lowercased surface. */
+  marks: Map<string, WordMarkState>;
 }
 
 export function SentenceView({
@@ -90,6 +107,7 @@ export function SentenceView({
   translations,
   isTranslating,
   unknownSurfaceSet,
+  marks,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
   const addedWords = useMemo(
@@ -110,6 +128,7 @@ export function SentenceView({
           translations={translations}
           isTranslating={isTranslating}
           unknownSurfaceSet={unknownSurfaceSet}
+          marks={marks}
         />
       ) : (
         <SentenceList
@@ -121,6 +140,7 @@ export function SentenceView({
           translations={translations}
           isTranslating={isTranslating}
           unknownSurfaceSet={unknownSurfaceSet}
+          marks={marks}
           concealed={translationMode === 'hidden'}
           showTranslation={translationMode !== 'off'}
         />
@@ -144,6 +164,7 @@ function SentenceList({
   translations,
   isTranslating,
   unknownSurfaceSet,
+  marks,
   concealed,
   showTranslation,
 }: SentenceListProps) {
@@ -163,6 +184,7 @@ function SentenceList({
             addedWords={addedWords}
             onTokenTap={onTokenTap}
             unknownSurfaceSet={unknownSurfaceSet}
+            marks={marks}
           />
           {showTranslation && (
             <TranslationCell
@@ -188,6 +210,8 @@ interface ParallelViewProps {
   translations: string[] | null;
   isTranslating: boolean;
   unknownSurfaceSet: Set<string> | null;
+  /** This Text's word marks by lowercased surface. */
+  marks: Map<string, WordMarkState>;
 }
 
 function ParallelView({
@@ -199,6 +223,7 @@ function ParallelView({
   translations,
   isTranslating,
   unknownSurfaceSet,
+  marks,
 }: ParallelViewProps) {
   const [mobileSide, setMobileSide] = useState<ParallelSide>('source');
   // Finger offset while a horizontal drag is under way; null when not dragging.
@@ -293,6 +318,7 @@ function ParallelView({
                   addedWords={addedWords}
                   onTokenTap={onTokenTap}
                   unknownSurfaceSet={unknownSurfaceSet}
+                  marks={marks}
                 />
               </div>
               <div data-row={idx} data-side="translation" className="pl-4 md:pl-0">
@@ -336,6 +362,8 @@ interface SentenceProseProps {
   addedWords: Set<string>;
   onTokenTap: (tokenStart: number) => void;
   unknownSurfaceSet: Set<string> | null;
+  /** This Text's word marks by lowercased surface. */
+  marks: Map<string, WordMarkState>;
 }
 
 function SentenceProse({
@@ -345,6 +373,7 @@ function SentenceProse({
   addedWords,
   onTokenTap,
   unknownSurfaceSet,
+  marks,
 }: SentenceProseProps) {
   const nodes: ReactNode[] = [];
   let cursor = sentence.start;
@@ -358,7 +387,11 @@ function SentenceProse({
         text={tok.text}
         tokenStart={tok.start}
         isActive={activeTokenStart === tok.start}
-        isAdded={addedWords.has(tok.text.toLowerCase().trim())}
+        isAdded={
+          addedWords.has(tok.text.toLowerCase().trim()) ||
+          marks.get(tok.text.toLowerCase()) === 'added'
+        }
+        isLookedUp={marks.get(tok.text.toLowerCase()) === 'lookedUp'}
         isUnknown={unknownSurfaceSet?.has(tok.text.toLowerCase()) ?? false}
         onTokenTap={onTokenTap}
       />

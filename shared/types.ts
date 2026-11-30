@@ -92,9 +92,12 @@ export interface TranslatePassageResponse {
  *  before it starts. Mirrors CONFIRM_ABOVE_CALLS in python-server ai_circuit.py. */
 export const CONFIRM_ABOVE_CALLS = 5;
 
-/** Page images per `transcribe-all` request; a longer read goes in batches under one confirmed
- *  total. Mirrors MAX_TRANSCRIBE_BATCH_PAGES in python-server routes/_limits.py. */
-export const TRANSCRIBE_BATCH_PAGES = 10;
+/** Pages one read job may read (one vision call each); a longer job is sent in parts.
+ *  Mirrors MAX_READ_JOB_PAGES in python-server routes/_limits.py. */
+export const READ_JOB_MAX_PAGES = 50;
+
+/** Pages (or photos) one add request may carry. Mirrors MAX_PAGES_PER_ADD. */
+export const PAGES_PER_ADD_MAX = 30;
 
 /** Response of a bulk route called with `estimateOnly: true`: no AI call is made. */
 export interface PlannedCallsResponse {
@@ -146,8 +149,24 @@ export interface StoryNewWord {
   gloss: string;
 }
 
-/** What produced a Text. */
-export type TextSource = 'paste' | 'photo' | 'pdf' | 'story';
+/**
+ * What a Text is. `notes`: pasted and photographed pages the user grows (add, edit, move,
+ * delete). `pdf`: the file's pages in fixed order. `story`: generated, read-only. What each
+ * allows is `TEXT_KIND_RULES` (shared/data/text-kinds.json, read by the server too).
+ */
+export type TextKind = keyof typeof textKindRules;
+
+export interface TextKindRules {
+  addPages: boolean;
+  editPages: boolean;
+  movePages: boolean;
+  deletePages: boolean;
+}
+
+export const TEXT_KIND_RULES: Record<TextKind, TextKindRules> = textKindRules;
+
+/** Where a page's content came from. */
+export type PageOrigin = 'paste' | 'photo' | 'pdf' | 'story';
 
 /** A story Text's generation options and its glossed new words (`Text.story`). */
 export interface TextStory {
@@ -174,19 +193,61 @@ export interface TextPdf {
 }
 
 /**
- * The Reader's one saved thing: pasted text, a photo, a PDF or a story. Pages are the one
- * unit for every source (paste, photo and story have one). The optional fields belong to one
- * source. It names the language (not a deck); the deck in use stays the current one.
+ * One page of a Text. `id` is stable (moves keep it; recordings point at it). `content` is
+ * null until read (a photo or a scanned PDF page). `revision` goes up whenever the content
+ * changes, so a recording can tell it was made before an edit. `hasImage`: the page's photo
+ * is kept (`GET .../pages/:pageId/image`).
  */
-export interface Text {
+export interface TextPage {
   id: string;
-  /** Language code (e.g. `bn-IN`), resolved from the deck in use when it was created. */
+  content: string | null;
+  origin: PageOrigin;
+  revision: number;
+  hasImage: boolean;
+}
+
+/** A word looked up (`lookedUp`) or added to Anki (`added`) in a Text. Only upgrades. */
+export type WordMarkState = 'lookedUp' | 'added';
+
+export interface WordMark {
+  /** Lowercased, as it appears in the text. */
+  surface: string;
+  state: WordMarkState;
+}
+
+/** `self`: my own reading; `native`: a speaker I recorded; `upload`: an audio file;
+ *  `tts`: AI speech (made by the server, never uploaded). */
+export type RecordingKind = 'self' | 'native' | 'upload' | 'tts';
+
+/** One page a recording covers. `pageRevision` is the page's revision when recorded;
+ *  `startMs` is where the page starts in the clip (null until someone marks it). */
+export interface RecordingSegment {
+  pageId: string;
+  pageRevision: number;
+  startMs: number | null;
+}
+
+/** An audio clip of a Text. It names the pages it covers explicitly (none = not linked);
+ *  pages added later are never covered by an older clip. */
+export interface Recording {
+  id: string;
+  kind: RecordingKind;
+  label: string;
+  mime: string;
+  durationMs: number;
+  segments: RecordingSegment[];
+  createdAt: number;
+}
+
+/** A Text without its pages, marks and recordings (`PATCH /api/reader/texts/:id`). */
+export interface TextHead {
+  id: string;
+  /** Language code (e.g. `bn-IN`). A Text names a language, never a deck. */
   language: string;
   title: string;
-  source: TextSource;
-  pageCount: number;
-  /** The page last shown (0-based), so reopening resumes there. */
-  position: number;
+  kind: TextKind;
+  /** The page shown last, so reopening resumes there (null: the first page). */
+  lastPageId: string | null;
   createdAt: number;
   updatedAt: number;
   /** Story. */
@@ -195,14 +256,16 @@ export interface Text {
   pdf?: TextPdf;
 }
 
-/** One page of a Text. `content` is null until read (a scanned PDF page). */
-export interface TextPage {
-  index: number;
-  content: string | null;
-}
-
-export interface TextWithPages extends Text {
+/**
+ * The Reader's one saved thing (`GET /api/reader/texts/:id`). Every change answers with only
+ * what it changed (a page, a mark, a recording); the client patches its one cached copy.
+ */
+export interface Text extends TextHead {
+  /** In reading order. */
   pages: TextPage[];
+  /** Per Text: a word marked on one page is marked on every page. */
+  marks: WordMark[];
+  recordings: Recording[];
 }
 
 /** GET /api/reader/texts item: a library row. */
@@ -210,11 +273,11 @@ export interface TextSummary {
   id: string;
   language: string;
   title: string;
-  source: TextSource;
+  kind: TextKind;
   pageCount: number;
   /** Pages with content. */
   readPages: number;
-  position: number;
+  recordingCount: number;
   /** Story only. */
   level?: StoryLevel;
   createdAt: number;
@@ -226,43 +289,90 @@ export interface TextsListResponse {
   texts: TextSummary[];
 }
 
-/** GET/PATCH/POST /api/reader/texts...: one Text with its pages. `usage` is set when the
- *  request made a paid call (a photo). */
+/** GET/POST /api/reader/texts(/:id): the whole Text. */
 export interface TextResponse {
-  text: TextWithPages;
-  usage?: TokenUsage;
+  text: Text;
 }
 
-/** POST /api/reader/texts as JSON: a pasted text (free). Photo and PDF are multipart:
- *  `source`, `language`, then `image` (photo; ONE vision call) or `file`, `fileName`, `pages` (a
- *  JSON list of each page's embedded text or null) and `textLayer` (PDF; free). `language` is
- *  a language code (a Text has a language, never a deck). */
+/** PATCH /api/reader/texts/:id */
+export interface TextHeadResponse {
+  text: TextHead;
+}
+
+/** POST /api/reader/texts as JSON: one pasted page (free). Photos (`kind=notes`,
+ *  `language`, `title?`, `image` × n: unread photo pages) and a PDF (`kind=pdf`, `language`,
+ *  `file`, `fileName`, `pages`, `textLayer`) are multipart; all free. */
 export interface CreatePasteRequest {
-  source: 'paste';
+  kind: 'notes';
   language: string;
   content: string;
   title?: string;
 }
 
-/** PATCH /api/reader/texts/:id. `content` edits the one page of a pasted or photographed text. */
+/** PATCH /api/reader/texts/:id. A title names the Text (it stops following its first page). */
 export interface UpdateTextRequest {
   title?: string;
-  position?: number;
+  lastPageId?: string | null;
+}
+
+/** Where new or moved pages go: after this page id; null = first; omitted = last. */
+export type PageAfter = string | null;
+
+/** POST /api/reader/texts/:id/pages as JSON (pasted pages). Photos are multipart `image` × n
+ *  with an optional `after` field ('' = first). Free. */
+export interface AddPagesRequest {
+  contents: string[];
+  after?: PageAfter;
+}
+
+export interface AddPagesResponse {
+  pages: TextPage[];
+}
+
+/** PATCH /api/reader/texts/:id/pages/:pageId: edit and/or move. */
+export interface UpdatePageRequest {
   content?: string;
+  after?: PageAfter;
 }
 
-/** POST /api/reader/texts/:id/pages/:index/transcribe (multipart `image`). ONE vision call;
- *  a page already read returns `cached: true` with no call. */
-export interface TranscribePageResponse {
-  /** Empty when the image has no text. */
-  text: string;
-  usage?: TokenUsage;
-  cached?: boolean;
+/** PATCH a page, PUT its image. */
+export interface PageResponse {
+  page: TextPage;
 }
 
-/** POST /api/reader/texts/:id/transcribe-all with `estimateOnly=true`: no AI call. */
-export interface TranscribeAllEstimate {
+/** POST /api/reader/texts/:id/read: read unread photo pages (one paid vision call each).
+ *  `pageIds` limits the job to those pages. */
+export interface ReadPagesRequest {
+  pageIds?: string[];
+  estimateOnly?: boolean;
+  confirmedCalls?: number;
+}
+
+/** POST .../read with `estimateOnly`: no AI call. */
+export interface ReadPagesEstimate {
   plannedCalls: number;
+}
+
+/** PUT /api/reader/texts/:id/marks */
+export interface PutMarkRequest {
+  surface: string;
+  state: WordMarkState;
+}
+
+export interface MarkResponse {
+  mark: WordMark;
+}
+
+/** PATCH /api/reader/texts/:id/recordings/:recId. `segments` replaces the list. */
+export interface UpdateRecordingRequest {
+  label?: string;
+  segments?: Array<{ pageId: string; startMs: number | null }>;
+}
+
+/** POST .../recordings (multipart `audio`, `kind`, `label?`, `durationMs`, `pageIds` JSON) and
+ *  PATCH .../recordings/:recId. */
+export interface RecordingResponse {
+  recording: Recording;
 }
 
 export interface ComprehensibilityRequest {
@@ -563,6 +673,7 @@ export interface Settings {
 // Model registry. Source of truth: shared/data/models.json (also read by the
 // Python backends). Pricing is USD per million tokens; `null` means unpriced.
 import modelRegistry from './data/models.json' with { type: 'json' };
+import textKindRules from './data/text-kinds.json' with { type: 'json' };
 import defaultSettings from './defaults/settings.json' with { type: 'json' };
 
 export type ModelCapability = 'text' | 'json' | 'vision';

@@ -22,7 +22,13 @@ import { PassageEditor } from './reader/PassageEditor';
 import { PhotoSource } from './reader/PhotoSource';
 import { PageNav } from './reader/PageNav';
 import { UnreadPage } from './reader/UnreadPage';
-import { goToPage } from './reader/openText';
+import { currentPageIndex, goToPage, textCache } from './reader/openText';
+import { createLogger } from '@/lib/logger';
+import type { WordMarkState } from 'shared';
+import { stopReadJob, useReadJob } from './reader/readJob';
+import { PagesSheet } from './reader/PagesSheet';
+import { AudioBar } from './reader/AudioBar';
+import { TEXT_KIND_RULES } from 'shared';
 import { PhotoCapture } from './photo/PhotoCapture';
 import { PdfSource } from './pdf/PdfSource';
 import { PdfPage } from './pdf/PdfPage';
@@ -31,6 +37,7 @@ import { StoryReading } from './reader/StoryReading';
 import { useStoryGenerator } from './reader/useStoryGenerator';
 import {
   MismatchBanner,
+  MarkerLegend,
   ComprehensibilityToggle,
   TranslationModeToggle,
 } from './reader/ReaderControls';
@@ -38,10 +45,12 @@ import {
 /** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,pdf,story}`,
  *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx).
  *  Reading shows one page of the open Text (`readerStore.textId`, `page`). */
+const log = createLogger('Reader');
+
 export function Reader() {
   const queryClient = useQueryClient();
   const textId = useReaderStore((s) => s.textId);
-  const page = useReaderStore((s) => s.page);
+  const pageId = useReaderStore((s) => s.pageId);
   const draft = useReaderStore((s) => s.draft);
   const path = useRouter((s) => s.path);
   const navigate = useRouter((s) => s.navigate);
@@ -57,7 +66,9 @@ export function Reader() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const passage = text?.pages[page]?.content ?? '';
+  const pageIndex = text ? currentPageIndex(text, pageId) : 0;
+  const currentPage = text?.pages[pageIndex];
+  const passage = currentPage?.content ?? '';
   const isReading = onReadScreen && passage.trim() !== '';
   const lookupHintSeen = useReaderStore((s) => s.lookupHintSeen);
 
@@ -102,12 +113,27 @@ export function Reader() {
 
   const translationMode = translation.translationMode;
 
-  // Only pasted and photographed text is edited in place.
-  const canEdit = text?.source === 'paste' || text?.source === 'photo';
+  const rules = text ? TEXT_KIND_RULES[text.kind] : null;
+  const canEdit = (rules?.editPages ?? false) && passage.trim() !== '';
   const handleEdit = () => {
-    useReaderStore.getState().startEdit(passage);
+    if (!currentPage) return;
+    useReaderStore.getState().startEdit(currentPage.id, passage);
     navigate('/reader/paste');
   };
+  const [pagesOpen, setPagesOpen] = useState(false);
+
+  // Leaving the Text (another screen, another Text) stops its read job; the pages already
+  // read are saved. "Leaving" is the open Text changing away from the job's Text, so a job
+  // started just before its Text opens is not stopped.
+  const openTextId = onReadScreen ? textId : null;
+  const shownTextRef = useRef<string | null>(null);
+  useEffect(() => {
+    const left = shownTextRef.current;
+    shownTextRef.current = openTextId;
+    const job = useReadJob.getState();
+    if (left !== null && left !== openTextId && job.running && job.textId === left) stopReadJob();
+  }, [openTextId]);
+  useEffect(() => () => stopReadJob(), []);
 
   // Leaving the reading view (Edit, Back, the browser's Back) closes the open lookup.
   const lookupRef = useRef(lookup);
@@ -132,13 +158,32 @@ export function Reader() {
     [tokenized.tokens, comprehension.unknownSurfaceSet, comprehension.nameSurfaceSet]
   );
 
+  // Word marks: a looked-up word, then an added one, keeps its mark in this Text (free).
+  const marks = text?.marks;
+  const markState = useMemo(() => new Map((marks ?? []).map((m) => [m.surface, m.state])), [marks]);
+  const openId = text?.id;
+  const markWord = useCallback(
+    (surface: string, state: WordMarkState) => {
+      const key = surface.toLowerCase();
+      const had = markState.get(key);
+      if (!openId || had === state || had === 'added') return;
+      textsApi
+        .putMark(openId, key, state)
+        .then((mark) => textCache.mark(queryClient, openId, mark))
+        .catch((err: unknown) => log.error('Could not save the word mark', err));
+    },
+    [markState, openId, queryClient]
+  );
+
   const lookupTokenTap = lookup.handleTokenTap;
+  const tokenWordFor = lookup.tokenWordFor;
   const handleTokenTap = useCallback(
     (tokenStart: number) => {
       useReaderStore.getState().setLookupHintSeen();
       lookupTokenTap(tokenStart);
+      markWord(tokenWordFor(tokenStart), 'lookedUp');
     },
-    [lookupTokenTap]
+    [lookupTokenTap, tokenWordFor, markWord]
   );
 
   // The card screens lay themselves out (their own header and scroll area).
@@ -243,13 +288,18 @@ export function Reader() {
               />
             </div>
           </div>
-          {text.pageCount > 1 && (
+          {(text.pages.length > 1 || rules?.addPages) && (
             <PageNav
-              page={page}
-              pageCount={text.pageCount}
-              onGo={(to) => goToPage(queryClient, text.id, to)}
+              page={pageIndex}
+              pageCount={text.pages.length}
+              onGo={(to) => {
+                const target = text.pages[to];
+                if (target) goToPage(queryClient, text.id, target.id);
+              }}
+              onPages={rules?.addPages ? () => setPagesOpen(true) : undefined}
             />
           )}
+          {currentPage && <AudioBar text={text} page={currentPage} />}
           {text.story && (
             <StoryReading
               text={text}
@@ -281,7 +331,10 @@ export function Reader() {
           {!lookupHintSeen && (
             <p className="text-sm text-muted-foreground md:hidden">Tap any word to look it up.</p>
           )}
-          {passage.trim() === '' && <UnreadPage text={text} page={page} />}
+          {currentPage && passage.trim() === '' && (
+            <UnreadPage key={currentPage.id} text={text} page={currentPage} />
+          )}
+          {isReading && <MarkerLegend />}
           {isReading && (
             <SentenceView
               passage={passage}
@@ -292,11 +345,19 @@ export function Reader() {
               translations={translation.translations}
               isTranslating={translation.isTranslating}
               unknownSurfaceSet={comprehension.enabled ? comprehension.unknownSurfaceSet : null}
+              marks={markState}
             />
           )}
         </div>
       </div>
 
+      {pagesOpen && currentPage && (
+        <PagesSheet
+          text={text}
+          currentPageId={currentPage.id}
+          onClose={() => setPagesOpen(false)}
+        />
+      )}
       <ReaderPanel
         lookup={lookup.lookup}
         history={lookup.history}
@@ -309,6 +370,7 @@ export function Reader() {
         onClose={lookup.close}
         onHistoryTap={lookup.handleTokenTap}
         onRetryWithContext={lookup.handleRetryWithContext}
+        onCardAdded={(surface) => markWord(surface, 'added')}
         nameState={
           comprehension.enabled && comprehension.nameSurfaceSet && lookup.lookup
             ? {

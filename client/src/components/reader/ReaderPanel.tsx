@@ -21,6 +21,8 @@ interface ReaderPanelProps {
   onRetryWithContext: (assistantMsgId: string, context: string) => void;
   /** The "Name" toggle for the open word; null when the check is not showing. */
   nameState: { isName: boolean; onToggle: () => void } | null;
+  /** A card was added from the open word; `surface` is the word as it appears in the text. */
+  onCardAdded: (surface: string) => void;
 }
 
 export function ReaderPanel({
@@ -36,6 +38,7 @@ export function ReaderPanel({
   onHistoryTap,
   onRetryWithContext,
   nameState,
+  onCardAdded,
 }: ReaderPanelProps) {
   // Phones: nothing until the first lookup (the hint is a line above the passage); then the
   // Recent strip, and while a word is open its header and definition (~h-[50vh]).
@@ -184,6 +187,7 @@ export function ReaderPanel({
                     preview={preview}
                     assistantMsgId={`reader-${lookup.tokenStart}`}
                     onRetryWithContext={onRetryWithContext}
+                    onAdded={() => onCardAdded(tokenWordFor(lookup.tokenStart))}
                   />
                 ))}
                 {lookup.error && (

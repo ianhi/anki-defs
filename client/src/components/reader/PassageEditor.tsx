@@ -4,7 +4,8 @@ import { textsApi } from '@/lib/api/texts';
 import { Button } from '../ui/Button';
 import { MismatchBanner } from './ReaderControls';
 import { useReaderStore } from './readerStore';
-import { showText } from './openText';
+import { goToPage, showText, textCache } from './openText';
+import { useRouter } from '@/lib/router';
 import type { useComprehensibility } from './useComprehensibility';
 
 interface PassageEditorProps {
@@ -15,14 +16,15 @@ interface PassageEditorProps {
 }
 
 /**
- * "Paste text" screen. Read saves the box as a pasted Text (free) and opens it; when the box
- * holds an open pasted or photographed text (Edit), Read updates that text in place instead.
+ * "Paste text" screen; all free. By `readerStore.target`, the button saves the box as a new
+ * Text ("Read"), as a new page of the open Text ("Add page"), or as the edited page ("Save"),
+ * then opens it.
  */
 export function PassageEditor({ comprehension, mismatchMessage, language }: PassageEditorProps) {
   const queryClient = useQueryClient();
   const draft = useReaderStore((s) => s.draft);
   const setDraft = useReaderStore((s) => s.setDraft);
-  const editing = useReaderStore((s) => s.editing);
+  const target = useReaderStore((s) => s.target);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,13 +33,23 @@ export function PassageEditor({ comprehension, mismatchMessage, language }: Pass
     busyRef.current = true;
     setError(null);
     try {
-      const openId = useReaderStore.getState().textId;
-      const text =
-        editing && openId
-          ? await textsApi.update(openId, { content: draft })
-          : await textsApi.createPaste(language, draft);
-      useReaderStore.setState({ draft: '', editing: false });
-      showText(queryClient, text, 0);
+      if (target.kind === 'new') {
+        const text = await textsApi.createPaste(language, draft);
+        useReaderStore.setState({ draft: '' });
+        showText(queryClient, text);
+        return;
+      }
+      if (target.kind === 'addPage') {
+        const pages = await textsApi.addPastedPages(target.textId, [draft], target.after);
+        textCache.insertPages(queryClient, target.textId, pages, target.after);
+        const [page] = pages;
+        if (page) goToPage(queryClient, target.textId, page.id);
+      } else {
+        const page = await textsApi.updatePage(target.textId, target.pageId, { content: draft });
+        textCache.page(queryClient, target.textId, page);
+      }
+      useReaderStore.setState({ draft: '', target: { kind: 'new' } });
+      useRouter.getState().navigate('/reader/read');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -84,7 +96,7 @@ export function PassageEditor({ comprehension, mismatchMessage, language }: Pass
             </Button>
           )}
           <Button onClick={() => void onRead()} disabled={!draft.trim()} size="sm">
-            Read
+            {target.kind === 'new' ? 'Read' : target.kind === 'addPage' ? 'Add page' : 'Save'}
           </Button>
         </div>
       </div>

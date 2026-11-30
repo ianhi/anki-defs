@@ -63,6 +63,9 @@ export default [
         document: 'readonly',
         window: 'readonly',
         localStorage: 'readonly',
+        navigator: 'readonly',
+        MediaRecorder: 'readonly',
+        Audio: 'readonly',
         // DOM element types
         HTMLElement: 'readonly',
         HTMLInputElement: 'readonly',
@@ -77,6 +80,7 @@ export default [
         HTMLAnchorElement: 'readonly',
         HTMLSpanElement: 'readonly',
         HTMLImageElement: 'readonly',
+        HTMLAudioElement: 'readonly',
         HTMLCanvasElement: 'readonly',
         FileReader: 'readonly',
         File: 'readonly',

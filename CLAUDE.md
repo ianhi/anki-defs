@@ -236,11 +236,14 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   prompt (`prompt_words`), code-decided new words, output validation,
   paragraph splitting (each fits one TTS clip), CEFR level; known words come from the top-level
   deck. 1 paid call (+ ≤1 heal) per tap; the story is saved as a Text.
-- `services/routes/texts.py` + `session.py` (`texts`, `text_pages`) + `text_files.py` — the Reader's
-  ONE saved thing, a Text (paste, photo, PDF, story; pages with `content` NULL until read; it names a
-  language, never a deck) and the one library. A photo create is 1 vision call and a page transcribe
-  is 1 call per tap; `transcribe-all` is the bulk job (`estimateOnly`, `require_confirmation`,
-  `work_plan`, cancel passed in, batches of ≤10 images). PDFs live at `<data dir>/files/<sha256>.pdf`.
+- `services/texts_store.py` + `services/routes/texts.py` + `text_files.py` — the Reader's ONE saved
+  thing, a Text (kind `notes` / `pdf` / `story`, rules in `shared/data/text-kinds.json`; it names a
+  language, never a deck): pages with stable ids (photos kept), per-Text word marks, recordings that name
+  their pages. `GET` returns the whole Text; every change returns only what it changed (the client patches
+  its one cached copy, `reader/openText.ts` `textCache`). Everything is free except `POST .../read`, the
+  one paid route: one vision call per unread photo page (`estimateOnly`, `require_confirmation`,
+  `work_plan`, cancel passed in, ≤50 pages per job). Files are content-addressed in
+  `<data dir>/files/` and removed when unreferenced.
 - `services/word_cache.py` — per-deck word cache (`WordCache`, one instance per engine): the
   whole-deck set for duplicate detection (`cached_words`) and, separately, the studied set
   (`studied_words`, what the Reader treats as known). Only `refresh_for` (the comprehensibility

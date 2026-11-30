@@ -13,7 +13,8 @@ import type {
   CircuitNotice,
   ComprehensibilityResponse,
   SpellingSuggestion,
-  TextWithPages,
+  Text,
+  TextPage,
   TokenUsage,
 } from './types';
 
@@ -105,21 +106,13 @@ export type ComprehensibilityEvent =
   | ErrorEvent
   | CircuitOpenEvent;
 
-export type StoryEvent = { type: 'story'; data: TextWithPages };
+export type StoryEvent = { type: 'story'; data: Text };
 
-/** transcribe-all: one page finished; `content` is null when the image had no text. */
-export type PageReadEvent = {
-  type: 'page_read';
-  data: { index: number; content: string | null };
-};
+/** read job: one page finished, as saved (`content` still null when the photo had no text). */
+export type PageReadEvent = { type: 'page_read'; data: TextPage };
 
-/** POST /api/reader/texts/:id/transcribe-all */
-export type TranscribeAllEvent =
-  | PageReadEvent
-  | UsageEvent
-  | DoneEvent
-  | ErrorEvent
-  | CircuitOpenEvent;
+/** POST /api/reader/texts/:id/read */
+export type ReadPagesEvent = PageReadEvent | UsageEvent | DoneEvent | ErrorEvent | CircuitOpenEvent;
 
 /** POST /api/reader/story */
 export type StoryStreamEvent = StoryEvent | UsageEvent | ErrorEvent | CircuitOpenEvent | DoneEvent;

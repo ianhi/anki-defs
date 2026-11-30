@@ -24,7 +24,9 @@ type Step = 'extract' | 'generate' | 'cloze-transcribe' | 'cloze-review';
 export function PhotoCapture({ mode }: { mode: PhotoMode }) {
   const initialStep: Step = mode === 'cloze' ? 'cloze-transcribe' : 'extract';
   const [step, setStep] = useState<Step>(initialStep);
-  const imageBlob = usePhotoSource((s) => s.blob);
+  const imageBlob = usePhotoSource((s) =>
+    s.photos.length === 1 ? (s.photos[0]?.blob ?? null) : null
+  );
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [cardPreviews, setCardPreviews] = useState<CardPreviewType[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);

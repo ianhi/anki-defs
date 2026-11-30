@@ -8,8 +8,9 @@
   [next-steps.md](next-steps.md): what shipped, what waits on Ian (re-enter the OpenRouter key,
   phone try-out), and the ordered open items.
 
-- **Next up: Reader Texts v2** (Ian, 2026-11-29): multi-page Texts (add pages by photo or
-  paste), looked-up/added word marks per Text, audio later. Design awaiting OK:
+- **Reader Texts v2: built (2026-11-29), needs Ian's phone try-out.** One central Text: several
+  photos in a row (kept), pages added / moved / deleted, looked-up and added word marks per Text,
+  audio clips linked to pages (record, upload). Left: the paid "speak" job.
   [reader-texts-v2.md](reader-texts-v2.md).
 
 - **Next up: trim long example sentences for cards** (Ian, 2026-10-26). A long sentence from

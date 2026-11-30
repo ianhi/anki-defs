@@ -1,62 +1,86 @@
 import type {
+  AddPagesResponse,
   CreatePasteRequest,
+  MarkResponse,
+  PageAfter,
+  PageResponse,
+  PutMarkRequest,
+  ReadPagesEstimate,
+  ReadPagesEvent,
+  ReadPagesRequest,
+  RecordingKind,
+  RecordingResponse,
   StoryRequest,
   StoryStreamEvent,
+  Text,
+  TextHead,
+  TextHeadResponse,
+  TextPage,
   TextResponse,
   TextSummary,
   TextsListResponse,
-  TextWithPages,
-  TranscribeAllEstimate,
-  TranscribeAllEvent,
-  TranscribePageResponse,
+  UpdatePageRequest,
+  UpdateRecordingRequest,
   UpdateTextRequest,
+  WordMark,
+  WordMarkState,
+  Recording,
 } from 'shared';
-import { API_BASE, fetchJson, postForm, streamForm, streamSSE, throwHttpError } from './core';
+import { API_BASE, fetchJson, postForm, streamSSE, throwHttpError } from './core';
 
 export const TEXTS_QUERY_KEY = ['reader', 'texts'] as const;
 export const textQueryKey = (id: string) => ['reader', 'text', id] as const;
 
 const url = (id: string, rest = '') => `/reader/texts/${encodeURIComponent(id)}${rest}`;
+const pageUrl = (id: string, pageId: string, rest = '') =>
+  url(id, `/pages/${encodeURIComponent(pageId)}${rest}`);
+const recordingUrl = (id: string, recId: string) =>
+  url(id, `/recordings/${encodeURIComponent(recId)}`);
 
-/** The Reader's one saved thing (pasted text, photo, PDF, story) and its library. */
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+});
+
+function photoForm(blobs: Blob[]): FormData {
+  const form = new FormData();
+  blobs.forEach((blob, i) => form.append('image', blob, `page-${i + 1}.jpg`));
+  return form;
+}
+
+/**
+ * The Reader's one saved thing and its library. Everything here is free except `readPages`
+ * (one paid vision call per unread photo page) and `writeStory` (one paid call).
+ */
 export const textsApi = {
-  /** Free local read of the library. */
   list: (): Promise<TextSummary[]> =>
     fetchJson<TextsListResponse>('/reader/texts').then((r) => r.texts),
-  get: (id: string): Promise<TextWithPages> => fetchJson<TextResponse>(url(id)).then((r) => r.text),
+  /** The whole Text; every change below answers with only what it changed. */
+  get: (id: string): Promise<Text> => fetchJson<TextResponse>(url(id)).then((r) => r.text),
   delete: (id: string) => fetchJson<unknown>(url(id), { method: 'DELETE' }),
-  /** Title, the page shown, or (pasted/photographed text) the content. Free. */
-  update: (id: string, body: UpdateTextRequest): Promise<TextWithPages> =>
-    fetchJson<TextResponse>(url(id), { method: 'PATCH', body: JSON.stringify(body) }).then(
-      (r) => r.text
-    ),
+  update: (id: string, body: UpdateTextRequest): Promise<TextHead> =>
+    fetchJson<TextHeadResponse>(url(id), json('PATCH', body)).then((r) => r.text),
 
-  /** Free. */
-  createPaste: (language: string, content: string): Promise<TextWithPages> => {
-    const body: CreatePasteRequest = { source: 'paste', language, content };
-    return fetchJson<TextResponse>('/reader/texts', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }).then((r) => r.text);
+  createPaste: (language: string, content: string): Promise<Text> => {
+    const body: CreatePasteRequest = { kind: 'notes', language, content };
+    return fetchJson<TextResponse>('/reader/texts', json('POST', body)).then((r) => r.text);
   },
-  /** ONE paid vision call. Call only from an explicit click; never retried. */
-  createPhoto: (blob: Blob, language: string): Promise<TextWithPages> => {
-    const form = new FormData();
-    form.append('source', 'photo');
+  /** A new Text of unread photo pages (no AI call; `readPages` reads them). */
+  createPhotos: (language: string, blobs: Blob[]): Promise<Text> => {
+    const form = photoForm(blobs);
+    form.append('kind', 'notes');
     form.append('language', language);
-    form.append('image', blob, 'page.jpg');
     return postForm<TextResponse>('/reader/texts', form).then((r) => r.text);
   },
-  /** Free. `pages` holds each page's embedded text, null for none. The same file in the same
-   *  language returns its existing Text. */
+  /** The same file in the same language returns its existing Text. */
   createPdf: (
     file: File,
     language: string,
     pages: Array<string | null>,
     textLayer: boolean
-  ): Promise<TextWithPages> => {
+  ): Promise<Text> => {
     const form = new FormData();
-    form.append('source', 'pdf');
+    form.append('kind', 'pdf');
     form.append('language', language);
     form.append('file', file, file.name);
     form.append('fileName', file.name);
@@ -64,41 +88,80 @@ export const textsApi = {
     form.append('textLayer', String(textLayer));
     return postForm<TextResponse>('/reader/texts', form).then((r) => r.text);
   },
-  /** Free: the PDF kept for a Text. */
+  /** The PDF kept for a Text. */
   file: async (id: string): Promise<Blob> => {
     const response = await fetch(`${API_BASE}${url(id, '/file')}`);
     if (!response.ok) await throwHttpError(response);
     return response.blob();
   },
 
-  /** ONE paid vision call for one unread page; a page already read costs nothing. Call only
-   *  from an explicit click; never retried. */
-  transcribePage: (id: string, index: number, blob: Blob) => {
+  addPastedPages: (id: string, contents: string[], after?: PageAfter): Promise<TextPage[]> =>
+    fetchJson<AddPagesResponse>(
+      url(id, '/pages'),
+      json('POST', after === undefined ? { contents } : { contents, after })
+    ).then((r) => r.pages),
+  /** Unread photo pages (no AI call). */
+  addPhotoPages: (id: string, blobs: Blob[], after?: PageAfter): Promise<TextPage[]> => {
+    const form = photoForm(blobs);
+    if (after !== undefined) form.append('after', after ?? '');
+    return postForm<AddPagesResponse>(url(id, '/pages'), form).then((r) => r.pages);
+  },
+  updatePage: (id: string, pageId: string, body: UpdatePageRequest): Promise<TextPage> =>
+    fetchJson<PageResponse>(pageUrl(id, pageId), json('PATCH', body)).then((r) => r.page),
+  deletePage: (id: string, pageId: string) =>
+    fetchJson<unknown>(pageUrl(id, pageId), { method: 'DELETE' }),
+  /** The page photo's URL (for an <img>); `revision` busts the cache after a retake. */
+  pageImageUrl: (id: string, page: TextPage) =>
+    `${API_BASE}${pageUrl(id, page.id, '/image')}?r=${page.revision}`,
+  /** Replace a page's photo: a retake (the page becomes unread), or a rendered PDF scan page. */
+  putPageImage: (id: string, pageId: string, blob: Blob): Promise<TextPage> => {
     const form = new FormData();
     form.append('image', blob, 'page.jpg');
-    return postForm<TranscribePageResponse>(url(id, `/pages/${index}/transcribe`), form);
+    return postForm<PageResponse>(pageUrl(id, pageId, '/image'), form, 'PUT').then((r) => r.page);
   },
-  /** Free: how many AI calls "Read all" will make (the Text's unread pages). */
-  estimateTranscribeAll: (id: string): Promise<number> => {
-    const form = new FormData();
-    form.append('estimateOnly', 'true');
-    return postForm<TranscribeAllEstimate>(url(id, '/transcribe-all'), form).then(
+
+  /** Free: how many AI calls reading these pages (default: every unread photo page) makes. */
+  estimateRead: (id: string, pageIds?: string[]): Promise<number> => {
+    const body: ReadPagesRequest = { estimateOnly: true, ...(pageIds && { pageIds }) };
+    return fetchJson<ReadPagesEstimate>(url(id, '/read'), json('POST', body)).then(
       (r) => r.plannedCalls
     );
   },
-  /** One paid call per image, for pages still unread. `confirmedCalls` is the total the user
-   *  agreed to. A long text goes in batches (see `lib/transcribeAll.ts`); never retried. */
-  transcribeAll: (
-    id: string,
-    images: Array<{ index: number; blob: Blob }>,
-    confirmedCalls: number,
-    signal?: AbortSignal
-  ) => {
-    const form = new FormData();
-    form.append('confirmedCalls', String(confirmedCalls));
-    for (const { index, blob } of images) form.append(`page-${index}`, blob, `page-${index}.jpg`);
-    return streamForm<TranscribeAllEvent>(url(id, '/transcribe-all'), form, signal);
+  /** One paid vision call per unread photo page. Call only from an explicit tap; above
+   *  CONFIRM_ABOVE_CALLS pass the count the user agreed to. Never retried. */
+  readPages: (id: string, body: ReadPagesRequest, signal?: AbortSignal) =>
+    streamSSE<ReadPagesEvent>(url(id, '/read'), body, signal),
+
+  putMark: (id: string, surface: string, state: WordMarkState): Promise<WordMark> => {
+    const body: PutMarkRequest = { surface, state };
+    return fetchJson<MarkResponse>(url(id, '/marks'), json('PUT', body)).then((r) => r.mark);
   },
+
+  addRecording: (
+    id: string,
+    audio: Blob,
+    meta: {
+      kind: Exclude<RecordingKind, 'tts'>;
+      label?: string;
+      durationMs: number;
+      pageIds: string[];
+    }
+  ): Promise<Recording> => {
+    const form = new FormData();
+    form.append('audio', audio, 'recording');
+    form.append('kind', meta.kind);
+    if (meta.label) form.append('label', meta.label);
+    form.append('durationMs', String(Math.round(meta.durationMs)));
+    form.append('pageIds', JSON.stringify(meta.pageIds));
+    return postForm<RecordingResponse>(url(id, '/recordings'), form).then((r) => r.recording);
+  },
+  recordingUrl: (id: string, recId: string) => `${API_BASE}${recordingUrl(id, recId)}`,
+  updateRecording: (id: string, recId: string, body: UpdateRecordingRequest) =>
+    fetchJson<RecordingResponse>(recordingUrl(id, recId), json('PATCH', body)).then(
+      (r) => r.recording
+    ),
+  deleteRecording: (id: string, recId: string) =>
+    fetchJson<unknown>(recordingUrl(id, recId), { method: 'DELETE' }),
 
   /** One paid AI call. Call only from an explicit click; never retried. */
   writeStory: (body: StoryRequest, signal?: AbortSignal) =>

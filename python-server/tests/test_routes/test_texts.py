@@ -118,7 +118,9 @@ def test_read_makes_one_call_per_unread_photo_page_under_one_plan(vision: _Visio
 
     assert vision.n == 2 and vision.plans[0] is not None and vision.plans[0] is vision.plans[1]
     read = [e["data"] for e in events if e["type"] == "page_read"]
-    assert read == [{"pageId": pid, "content": "Page text.\n\nMore."} for pid in _ids(text)]
+    assert [(p["id"], p["content"], p["revision"]) for p in read] == [
+        (pid, "Page text.\n\nMore.", 2) for pid in _ids(text)
+    ]
     assert events[-1]["type"] == "done"
     saved = client.get(f"/api/reader/texts/{text['id']}").json["text"]
     assert [p["content"] for p in saved["pages"]] == ["Page text.\n\nMore."] * 2
@@ -139,7 +141,7 @@ def test_read_with_page_ids_reads_only_those(vision: _Vision) -> None:
     )
 
     assert vision.n == 1
-    assert [e["data"]["pageId"] for e in events if e["type"] == "page_read"] == [second]
+    assert [e["data"]["id"] for e in events if e["type"] == "page_read"] == [second]
 
 
 def test_read_above_the_confirm_limit_needs_the_count_and_spends_nothing_until_then(

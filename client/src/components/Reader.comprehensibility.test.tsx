@@ -24,17 +24,7 @@ vi.mock('@/lib/api/texts', () => ({
   TEXTS_QUERY_KEY: ['reader', 'texts'],
   textQueryKey: (id: string) => ['reader', 'text', id],
   textsApi: {
-    get: async () => ({
-      id: 't1',
-      language: 'en',
-      title: 'One two.',
-      source: 'paste',
-      pageCount: 1,
-      position: 0,
-      createdAt: 1,
-      updatedAt: 1,
-      pages: [{ index: 0, content: 'One two. Three four.' }],
-    }),
+    get: async () => (await import('./reader/testText')).makeText(),
   },
 }));
 vi.mock('@/lib/api/anki', () => ({
