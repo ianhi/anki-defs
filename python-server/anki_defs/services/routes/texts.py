@@ -461,7 +461,9 @@ def register(app: Any) -> None:
                                 q.put(sse_event({"type": "usage", "data": result["usage"]}))
                             content = str(result["text"]).strip()
                             if content:
-                                texts_store.save_read_content(text_id, page_id, content)
+                                texts_store.save_read_content(
+                                    text_id, page_id, content, result.get("title")
+                                )
                             page = texts_store.get_page(text_id, page_id)
                             if page is not None:  # None: deleted while being read
                                 q.put(sse_event({"type": "page_read", "data": page}))

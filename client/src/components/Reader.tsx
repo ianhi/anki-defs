@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { textQueryKey, textsApi } from '@/lib/api/texts';
 import { useSettingsStore } from '@/hooks/useSettings';
@@ -91,7 +92,6 @@ export function Reader() {
   const translation = useReaderTranslation({
     passage,
     language,
-    isReading,
     sentences: tokenized.sentences,
   });
   const comprehension = useComprehensibility({
@@ -302,13 +302,31 @@ export function Reader() {
             />
           )}
           {mismatchWarning && <MismatchBanner message={mismatchWarning.message} />}
-          {translation.notice && (
+          {translation.error ? (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">
-              <p className="text-destructive">{translation.notice}</p>
-              <Button variant="ghost" size="sm" className="mt-1" onClick={translation.retry}>
+              <p className="text-destructive">{translation.error}</p>
+              <Button variant="ghost" size="sm" className="mt-1" onClick={translation.translate}>
                 Retry
               </Button>
             </div>
+          ) : (
+            isReading &&
+            translation.canTranslate && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={translation.isTranslating || translation.blocked !== null}
+                  onClick={translation.translate}
+                >
+                  {translation.isTranslating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Translate page (1 AI call)
+                </Button>
+                {translation.blocked && (
+                  <span className="text-xs text-muted-foreground">{translation.blocked}</span>
+                )}
+              </div>
+            )
           )}
           {comprehension.notice && (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">

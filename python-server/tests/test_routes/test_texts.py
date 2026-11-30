@@ -502,3 +502,51 @@ def test_kind_rules_cover_every_kind() -> None:
             {"addPages", "editPages", "movePages", "deletePages", "retakePhotos", "scanPages"}
         )
     }
+
+
+# --- Titles ---------------------------------------------------------------------------
+
+
+def test_a_read_photo_is_named_by_the_title_the_reader_suggests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(gateway, "call", _Vision(text="Title: বাজারে একদিন\n\nআমি বাজারে গেলাম।"))
+    client = _client()
+    text = _photos(client, JPEG)
+    events = _events(client.post_json(f"/api/reader/texts/{text['id']}/read", {}))
+
+    page = next(e["data"] for e in events if e["type"] == "page_read")
+    assert page["content"] == "আমি বাজারে গেলাম।"  # the title line is not part of the page
+    assert client.get(f"/api/reader/texts/{text['id']}").json["text"]["title"] == "বাজারে একদিন"
+
+
+@pytest.mark.parametrize(
+    ("reply", "title", "text"),
+    [
+        ("Title: The market\n\nBody.", "The market", "Body."),
+        ("title: **Rain**\nBody.", "Rain", "Body."),
+        ("No title line here.\nBody.", None, "No title line here.\nBody."),
+        ("Title:   \n\nBody.", None, "Body."),
+    ],
+)
+def test_the_title_line_is_split_off_the_transcription(
+    reply: str, title: str | None, text: str
+) -> None:
+    from anki_defs.services import ai
+
+    assert ai.split_title_line(reply) == (title, text)
+
+
+@pytest.mark.parametrize(
+    ("content", "title"),
+    [
+        ("Chapter one\nIt was a long day.", "Chapter one"),
+        (
+            "It was a very long day at the market and everyone was tired.",
+            "It was a very long…",
+        ),
+        ("   \n", "Untitled"),
+    ],
+)
+def test_a_pasted_text_gets_a_short_title_never_a_long_sentence(content: str, title: str) -> None:
+    assert texts_store.auto_title(content) == title

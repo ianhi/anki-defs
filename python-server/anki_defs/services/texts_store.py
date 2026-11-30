@@ -40,7 +40,9 @@ with open(DATA_DIR / "text-kinds.json", encoding="utf-8") as _f:
 
 MARK_STATES = ("lookedUp", "added")
 
-AUTO_TITLE_CHARS = 40
+# An auto-title is a short heading (first line up to this long) or the first few words.
+AUTO_TITLE_CHARS = 32
+AUTO_TITLE_WORDS = 5
 UNTITLED = "Untitled"
 # A PDF Text's title when nothing better exists (migrated without its file name).
 DEFAULT_PDF_TITLE = "PDF"
@@ -87,6 +89,7 @@ _DDL = """
         revision INTEGER NOT NULL DEFAULT 1,
         imageHash TEXT,
         imageMime TEXT,
+        titleHint TEXT,
         createdAt INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_text_pages_text ON text_pages(textId, ord);
@@ -132,7 +135,20 @@ def init(db: sqlite3.Connection) -> None:
     """Create the tables, after converting older layouts (each backed up first)."""
     _migrate_v1_texts(db)
     db.executescript(_DDL)
+    _add_columns(db)
     _migrate_stories_and_pdf_pages(db)
+
+
+def _add_columns(db: sqlite3.Connection) -> None:
+    """Columns added after a table first shipped (no data changes, so no backup)."""
+    cols = {r[1] for r in db.execute("PRAGMA table_info(text_pages)").fetchall()}
+    if "titleHint" not in cols:
+        db.execute("ALTER TABLE text_pages ADD COLUMN titleHint TEXT")
+        # Auto-titles made by the older, longer rule get the short one (a named Text keeps
+        # its name).
+        for row in db.execute("SELECT id FROM texts WHERE titleAuto = 1").fetchall():
+            _refresh_auto_title(db, row["id"])
+        db.commit()
 
 
 def _tables(db: sqlite3.Connection) -> set[str]:
@@ -205,7 +221,7 @@ def _migrate_v1_texts(db: sqlite3.Connection) -> None:
             title_auto = (
                 source in ("paste", "photo")
                 and first is not None
-                and (t["title"] == auto_title(first))
+                and (t["title"] == _v1_auto_title(first))
             )
             db.execute(
                 """INSERT INTO texts (id, language, title, titleAuto, kind, meta, lastPageId,
@@ -307,12 +323,29 @@ def _convert_pdf_pages(db: sqlite3.Connection) -> None:
 # --- Shapes ---------------------------------------------------------------------------
 
 
-def auto_title(content: str) -> str:
-    """The first line of the content, cut to a short title."""
+def _v1_auto_title(content: str) -> str:
+    """The v1 rule (first line cut at 40 characters), only to recognize v1 auto-titles."""
     first = next((ln.strip() for ln in content.splitlines() if ln.strip()), "")
-    if len(first) > AUTO_TITLE_CHARS:
-        return first[:AUTO_TITLE_CHARS].rstrip() + "…"
+    if len(first) > 40:
+        return first[:40].rstrip() + "…"
     return first or UNTITLED
+
+
+def auto_title(content: str) -> str:
+    """A short title from the content: its first line when that is short (a heading), else
+    its first few words."""
+    first = next((ln.strip() for ln in content.splitlines() if ln.strip()), "")
+    if not first:
+        return UNTITLED
+    if len(first) <= AUTO_TITLE_CHARS:
+        return first
+    words = first.split()
+    title = ""
+    for word in words[:AUTO_TITLE_WORDS]:
+        if title and len(title) + 1 + len(word) > AUTO_TITLE_CHARS:
+            break
+        title = f"{title} {word}".strip()
+    return title[:AUTO_TITLE_CHARS].rstrip(" ,;:।") + "…"
 
 
 def new_page(
@@ -471,15 +504,15 @@ def _touch(db: sqlite3.Connection, text_id: str) -> None:
 
 
 def _refresh_auto_title(db: sqlite3.Connection, text_id: str) -> None:
+    # The first page with content names the Text: its suggested title (from reading the
+    # photo) when it has one, else a short title from its text.
     row = db.execute(
-        """SELECT content FROM text_pages WHERE textId = ? AND content IS NOT NULL
+        """SELECT content, titleHint FROM text_pages WHERE textId = ? AND content IS NOT NULL
            ORDER BY ord LIMIT 1""",
         (text_id,),
     ).fetchone()
-    db.execute(
-        "UPDATE texts SET title = ? WHERE id = ? AND titleAuto = 1",
-        (auto_title(row["content"]) if row else UNTITLED, text_id),
-    )
+    title = (row["titleHint"] or auto_title(row["content"])) if row else UNTITLED
+    db.execute("UPDATE texts SET title = ? WHERE id = ? AND titleAuto = 1", (title, text_id))
 
 
 def _ords(
@@ -588,15 +621,18 @@ def update_page(
     return get_page(text_id, page_id)
 
 
-def save_read_content(text_id: str, page_id: str, content: str) -> bool:
-    """Store a page's content from the read job, only while the page is still unread."""
+def save_read_content(
+    text_id: str, page_id: str, content: str, title_hint: str | None = None
+) -> bool:
+    """Store a page's content (and the title the reader suggested) from the read job, only
+    while the page is still unread."""
     with session.DB_LOCK:
         db = session.connection()
         with db:
             cur = db.execute(
-                """UPDATE text_pages SET content = ?, revision = revision + 1
+                """UPDATE text_pages SET content = ?, titleHint = ?, revision = revision + 1
                    WHERE id = ? AND textId = ? AND content IS NULL""",
-                (content, page_id, text_id),
+                (content, title_hint, page_id, text_id),
             )
             if cur.rowcount:
                 _refresh_auto_title(db, text_id)
@@ -621,7 +657,8 @@ def set_page_image(
             )
             if clear_content and row["content"] is not None:
                 db.execute(
-                    "UPDATE text_pages SET content = NULL, revision = revision + 1 WHERE id = ?",
+                    """UPDATE text_pages SET content = NULL, titleHint = NULL,
+                       revision = revision + 1 WHERE id = ?""",
                     (page_id,),
                 )
                 _refresh_auto_title(db, text_id)

@@ -89,14 +89,10 @@ interface ReaderStore extends ReaderPersistedState {
 
 const MAX_FAILED_ATTEMPTS = 8;
 
-// Same keys the per-mount brakes use: result + passage + deck/language.
-export const translationAttemptKey = (language: string, passage: string) =>
-  `translate\u0000${language}\u0000${passage}`;
+// The same key the comprehension check's per-mount brake uses: deck + passage.
 export const comprehensibilityAttemptKey = (deck: string, passage: string) =>
   `comprehensibility\u0000${deck}\u0000${passage}`;
 
-export const TRANSLATION_FAILED_MESSAGE =
-  'Translation did not finish last time. It will not run again until you retry.';
 export const COMPREHENSIBILITY_FAILED_MESSAGE =
   'The comprehension check did not finish last time. It will not run again until you retry.';
 

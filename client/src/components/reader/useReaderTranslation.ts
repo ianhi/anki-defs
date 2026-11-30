@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_TRANSLATE_BATCH_SENTENCES } from 'shared';
 import { translateApi } from '@/lib/api/chat';
 import { createLogger } from '@/lib/logger';
+import { errorMessage } from '@/lib/utils';
 import { translatableSentences, alignTranslations } from '@/lib/tokenize';
 import type { TokenizeResult } from '@/lib/tokenize';
-import { useReaderStore, translationAttemptKey, TRANSLATION_FAILED_MESSAGE } from './readerStore';
+import { useReaderStore } from './readerStore';
 import type { TranslationMode } from './readerStore';
 
 const log = createLogger('Reader');
@@ -12,37 +13,34 @@ const log = createLogger('Reader');
 interface Options {
   passage: string;
   language: string;
-  isReading: boolean;
   sentences: TokenizeResult['sentences'];
 }
 
 /**
- * Paid auto-run: translates the passage when a translation mode is on.
- * Brakes (all required): the per-mount `translationAttemptRef`, the persisted
- * `failedAttempts` marker (mark on start, clear on success / toggle-off / Retry), and the
- * deferred setTimeout(0) start so StrictMode's mount/unmount/mount sends one request.
- * Effect deps are stable values only; the returned object is never an effect dependency.
+ * The English for the page shown. The mode (off / below / hold / parallel) only says how a
+ * translation shows; it never starts one. `translate()` is the one paid call: ONE request for
+ * the page, from a tap ("Translate page"), never on open, page turn or mode change, never
+ * retried (an error shows with its own Retry tap). Leaving the page or unmounting aborts it.
  */
-export function useReaderTranslation({ passage, language, isReading, sentences }: Options) {
+export function useReaderTranslation({ passage, language, sentences }: Options) {
   const translationMode = useReaderStore((s) => s.translationMode);
-  const setStoreMode = useReaderStore((s) => s.setTranslationMode);
+  const setMode = useReaderStore((s) => s.setTranslationMode);
   const translationCache = useReaderStore((s) => s.translationCache);
   const setTranslationCache = useReaderStore((s) => s.setTranslationCache);
-  const failedAttempts = useReaderStore((s) => s.failedAttempts);
-  const markAttemptStarted = useReaderStore((s) => s.markAttemptStarted);
-  const clearAttempt = useReaderStore((s) => s.clearAttempt);
 
   const [isTranslating, setIsTranslating] = useState(false);
-  const [translationError, setTranslationError] = useState<string | null>(null);
-  // One-attempt brake for the translation effect (see there).
-  const translationAttemptRef = useRef<string | null>(null);
-  const translateControllerRef = useRef<AbortController | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
+  // A new page (or text) drops a running request and its error.
   useEffect(() => {
+    setError(null);
     return () => {
-      translateControllerRef.current?.abort();
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setIsTranslating(false);
     };
-  }, []);
+  }, [passage, language]);
 
   const translations = useMemo<string[] | null>(() => {
     if (!translationCache) return null;
@@ -55,108 +53,57 @@ export function useReaderTranslation({ passage, language, isReading, sentences }
     );
   }, [translationCache, passage, language, sentences]);
 
-  useEffect(() => {
-    if (translationMode === 'off') {
-      // Re-enabling after a disable is a fresh, user-initiated attempt.
-      translationAttemptRef.current = null;
-      clearAttempt(translationAttemptKey(language, passage));
-      return;
-    }
-    if (translations !== null) return;
-    if (!isReading) return;
-    if (sentences.length === 0) return;
-    if (!language) {
-      setTranslationError(
-        'No language is configured for this deck. Set one in Settings before enabling translation.'
-      );
-      return;
-    }
+  const sentenceTexts = useMemo(() => translatableSentences(sentences), [sentences]);
+  // Why the page cannot be translated, before any call (null = it can).
+  const blocked = !language
+    ? 'No language is configured for this deck. Set one in Settings first.'
+    : sentenceTexts.length > MAX_TRANSLATE_BATCH_SENTENCES
+      ? `This page has ${sentenceTexts.length} sentences; the translator caps at ${MAX_TRANSLATE_BATCH_SENTENCES}.`
+      : null;
 
-    const sentenceTexts = translatableSentences(sentences);
-    if (sentenceTexts.length === 0) return;
-    if (sentenceTexts.length > MAX_TRANSLATE_BATCH_SENTENCES) {
-      setTranslationError(
-        `This passage has ${sentenceTexts.length} sentences; the translator caps at ${MAX_TRANSLATE_BATCH_SENTENCES}. Edit it shorter or split it up.`
-      );
-      return;
-    }
-
-    // One attempt per passage+language. A failed (or never-cached) run does NOT auto-retry;
-    // the user re-triggers by toggling translation off/on. The start is deferred by a timer
-    // so StrictMode's synchronous mount -> unmount -> mount sends one request.
-    // A key left in the store (failed, or the page reloaded mid-request) waits for a Retry click.
-    const attemptKey = translationAttemptKey(language, passage);
-    if (translationAttemptRef.current === attemptKey) return;
-    if (failedAttempts.includes(attemptKey)) return;
-    const timer = setTimeout(() => {
-      translationAttemptRef.current = attemptKey;
-      markAttemptStarted(attemptKey);
-      translateControllerRef.current?.abort();
-      const controller = new AbortController();
-      translateControllerRef.current = controller;
-      setIsTranslating(true);
-      setTranslationError(null);
-      translateApi
-        .passage({ sentences: sentenceTexts, passage, language }, controller.signal)
-        .then((result) => {
-          if (controller.signal.aborted) return;
-          setTranslationCache({
-            passage,
-            language,
-            sentenceTexts,
-            translations: result.translations,
-          });
-          clearAttempt(attemptKey);
-        })
-        .catch((err) => {
-          if (controller.signal.aborted) return;
-          if (err instanceof Error && err.name === 'AbortError') return;
-          log.error('Translate failed', err);
-          setTranslationError(err instanceof Error ? err.message : 'Translation failed');
-        })
-        .finally(() => {
-          if (translateControllerRef.current === controller) {
-            translateControllerRef.current = null;
-          }
-          if (!controller.signal.aborted) setIsTranslating(false);
+  const translate = () => {
+    if (controllerRef.current || blocked || sentenceTexts.length === 0) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setIsTranslating(true);
+    setError(null);
+    translateApi
+      .passage({ sentences: sentenceTexts, passage, language }, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setTranslationCache({
+          passage,
+          language,
+          sentenceTexts,
+          translations: result.translations,
         });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        log.error('Translate failed', err);
+        setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (controllerRef.current !== controller) return;
+        controllerRef.current = null;
+        setIsTranslating(false);
+      });
+  };
+
+  /** "Translate page" shows while a mode is on and this page has no translation yet. */
+  const canTranslate =
+    translationMode !== 'off' && translations === null && sentenceTexts.length > 0;
+
+  return {
     translationMode,
+    setMode: (m: TranslationMode) => setMode(m),
     translations,
-    isReading,
-    sentences,
-    passage,
-    language,
-    setTranslationCache,
-    failedAttempts,
-    markAttemptStarted,
-    clearAttempt,
-  ]);
-
-  // A marker left by an earlier mount (failed or interrupted run) shows in the same error
-  // box as a live error, with the same Retry button, so nothing shifts when it appears.
-  const notice =
-    translationError ??
-    (translationMode !== 'off' &&
-    translations === null &&
-    !isTranslating &&
-    failedAttempts.includes(translationAttemptKey(language, passage))
-      ? TRANSLATION_FAILED_MESSAGE
-      : null);
-
-  const setMode = (m: TranslationMode) => {
-    setStoreMode(m);
-    setTranslationError(null);
+    isTranslating,
+    canTranslate,
+    /** Why "Translate page" cannot run here (no call is made). */
+    blocked,
+    /** The last request's error; its Retry is another `translate()` tap. */
+    error,
+    translate,
   };
-
-  const retry = () => {
-    setTranslationError(null);
-    translationAttemptRef.current = null;
-    clearAttempt(translationAttemptKey(language, passage));
-    setTranslationCache(null);
-  };
-
-  return { translationMode, setMode, translations, isTranslating, notice, retry };
 }

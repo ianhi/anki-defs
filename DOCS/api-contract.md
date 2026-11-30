@@ -451,7 +451,7 @@ deck. Design: `PLANNING/reader-texts-v2.md`.
 
 Storage (`session.db`): `texts` (`id, language, title, titleAuto, kind, meta JSON, lastPageId,
 createdAt, updatedAt`; `meta` holds `titleTranslation` / `story` / `pdf`; `titleAuto` = the title
-follows the first page with content until the user names the Text), `text_pages` (`id` stable, `textId`,
+follows the first page with content until the user names the Text: that page's `titleHint`, the title the reader suggested from the same vision call (a `Title:` first line, split off), else a short title from its text), `text_pages` (`id` stable, `textId`,
 `ord` REAL sort key, `content` NULL until read, `origin`, `revision` +1 on every content change,
 `imageHash/imageMime` for a kept photo), `text_marks` (`textId, surface, state`), `text_recordings` and
 `text_recording_segments` (`recordingId, pageId, ord, pageRevision, startMs`). Files (PDF, page photos,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react';
 
 // The persisted store hydrates when Reader is imported, so seed storage first.
 vi.hoisted(() => {
@@ -62,8 +62,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('Reader translation effect', () => {
-  it('sends one request under StrictMode and does not retry after a failure', async () => {
+describe('Reader translation', () => {
+  it('opening a page with a mode on spends nothing; only the Translate tap does, once', async () => {
     passageApi.mockRejectedValue(new Error('boom'));
     const ui = (
       <StrictMode>
@@ -71,10 +71,18 @@ describe('Reader translation effect', () => {
       </StrictMode>
     );
     const { rerender } = render(ui, { wrapper: QueryWrapper });
-    await waitFor(() => expect(passageApi).toHaveBeenCalledTimes(1));
-    await new Promise((r) => setTimeout(r, 20));
+    const button = await screen.findByRole('button', { name: /translate page \(1 ai call\)/i });
     rerender(ui);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(passageApi).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText('boom');
     await new Promise((r) => setTimeout(r, 20));
-    expect(passageApi).toHaveBeenCalledTimes(1);
+    expect(passageApi).toHaveBeenCalledTimes(1); // no automatic retry after the failure
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(passageApi).toHaveBeenCalledTimes(2));
   });
 });

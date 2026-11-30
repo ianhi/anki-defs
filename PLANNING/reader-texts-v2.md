@@ -20,6 +20,14 @@ and its reasons.
   Photo tile is one tap per page, and Gallery takes several at once.
 - UI hints are labels, not sentences (`client/DOCS/interaction-guidelines.md` "Wording").
 
+### After Ian's first try (2026-11-29)
+
+- Translation never starts on open or a page turn: the mode only sets how it shows; "Translate
+  page (1 AI call)" is the tap.
+- Titles: the photo reader suggests one (`Title:` first line, same call, no extra cost; a few
+  words naming the page when it has no heading); pasted text gets its heading or first few
+  words. Existing auto-titles were shortened once.
+
 ### Remaining
 
 - The `speak` job: AI speech for chosen pages as `tts` recordings (estimate, confirm,

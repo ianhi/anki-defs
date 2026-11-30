@@ -162,7 +162,10 @@ def transcribe_reader_page(
     cancel: threading.Event | None = None,
     plan: ai_circuit.Plan | None = None,
 ) -> dict[str, Any]:
-    """One metered vision call: a page photo -> ``{"text": str, "usage": {...}}``.
+    """One metered vision call: a page photo -> ``{"text", "title", "usage"}``.
+
+    The model puts a short ``Title: ...`` line first (same call, no extra cost); it is split
+    off here, so ``text`` is the page alone and ``title`` is ``None`` when the line is missing.
 
     A non-vision model is rejected by the gateway's capability guard (HTTP 400 upstream).
     ``plan`` attributes the call to a bulk job's declared work plan.
@@ -176,7 +179,22 @@ def transcribe_reader_page(
         images=(gateway.ImageInput(image_base64, mime_type),),
     )
     result = gateway.call(spec, cancel, plan).as_dict()
-    return {"text": result.get("text", "").strip(), "usage": result.get("usage")}
+    title, text = split_title_line(result.get("text", ""))
+    return {"text": text, "title": title, "usage": result.get("usage")}
+
+
+_TITLE_PREFIX = "title:"
+_MAX_TITLE_CHARS = 60
+
+
+def split_title_line(reply: str) -> tuple[str | None, str]:
+    """``(title, text)`` from a transcription whose first line may be ``Title: ...``."""
+    reply = reply.strip()
+    first, _, rest = reply.partition("\n")
+    if not first.lower().startswith(_TITLE_PREFIX):
+        return None, reply
+    title = first[len(_TITLE_PREFIX) :].strip().strip("\"'`*")[:_MAX_TITLE_CHARS].strip()
+    return title or None, rest.strip()
 
 
 DISTRACTOR_COUNT = 3
