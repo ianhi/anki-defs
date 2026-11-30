@@ -159,6 +159,5 @@ def _isolated_session_db(tmp_path, monkeypatch):
 
     monkeypatch.setattr(session, "CONFIG_DIR", tmp_path)
     monkeypatch.setattr(session, "DB_FILE", tmp_path / "session.db")
-    session._db = None
     yield
     session.close()

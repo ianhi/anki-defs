@@ -46,8 +46,7 @@ def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(session_mod, "CONFIG_DIR", config_dir)
     monkeypatch.setattr(session_mod, "DB_FILE", config_dir / "session.db")
 
-    # Reset session DB singleton so each test gets a fresh DB
-    session_mod._db = None
+    # Each test's DB is a new file: connections and setup are keyed by its path.
 
     # The language lemma cache is loaded from that DB on first use; start each test empty.
     import anki_defs.services.lemma_index as lemma_index_mod

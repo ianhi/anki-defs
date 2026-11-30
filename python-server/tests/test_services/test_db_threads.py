@@ -1,0 +1,46 @@
+"""The session DB under concurrent requests (the server runs one thread per request)."""
+
+import threading
+
+from anki_defs.services import session, texts_store
+
+
+def test_concurrent_writes_from_threads_never_break_each_others_transactions():
+    text = texts_store.create_text(
+        {"language": "bn", "title": "t", "titleAuto": False, "kind": "notes"}, []
+    )
+    errors: list[BaseException] = []
+
+    def run(work):
+        try:
+            for i in range(300):
+                work(i)
+        except BaseException as err:  # noqa: BLE001 -- the test reports any failure
+            errors.append(err)
+
+    def marks(i: int) -> None:
+        texts_store.put_mark(text["id"], f"w{i}", "lookedUp")
+
+    def cards(i: int) -> None:
+        session.add_pending(
+            {
+                "id": f"p{i}",
+                "word": "w",
+                "definition": "d",
+                "nativeDefinition": "",
+                "exampleSentence": "",
+                "sentenceTranslation": "",
+                "createdAt": i,
+                "deckName": "D",
+                "modelName": "M",
+            }
+        )
+
+    threads = [threading.Thread(target=run, args=(w,)) for w in (marks, cards)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    saved = texts_store.get_text(text["id"])
+    assert saved is not None and len(saved["marks"]) == 300

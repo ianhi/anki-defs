@@ -19,24 +19,37 @@ log = logging.getLogger(__name__)
 # Ensure config dir exists
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
-_db: sqlite3.Connection | None = None
 # Held by every multi-statement write, here and in texts_store.
 DB_LOCK = threading.Lock()
+# One connection per thread: the server answers each request on its own thread, and a
+# connection shared across threads lets one request's commit end another's transaction.
+_local = threading.local()
+# DB files whose tables are created and migrated (once per process, per file).
+_ready: set[str] = set()
+_ready_lock = threading.Lock()
+# Wait this long for another connection's write instead of failing at once.
+_BUSY_TIMEOUT_S = 10.0
 
 
 def _get_db() -> sqlite3.Connection:
-    global _db
-    if _db is None:
-        _db = sqlite3.connect(str(DB_FILE), check_same_thread=False)
-        _db.row_factory = sqlite3.Row
-        _db.execute("PRAGMA journal_mode = WAL")
-        _db.execute("PRAGMA foreign_keys = ON")
-        _init_tables(_db)
-    return _db
+    path = str(DB_FILE)
+    db: sqlite3.Connection | None = getattr(_local, "db", None)
+    if db is not None and getattr(_local, "path", None) == path:
+        return db
+    db = sqlite3.connect(path, timeout=_BUSY_TIMEOUT_S)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    with _ready_lock:
+        if path not in _ready:
+            db.execute("PRAGMA journal_mode = WAL")
+            _init_tables(db)
+            _ready.add(path)
+    _local.db, _local.path = db, path
+    return db
 
 
 def connection() -> sqlite3.Connection:
-    """The shared connection (opened and migrated on first use)."""
+    """This thread's connection (the DB is created and migrated on first use)."""
     return _get_db()
 
 
@@ -525,8 +538,8 @@ def drop_legacy_deck_lemmas() -> None:
 
 
 def close() -> None:
-    """Close the database connection."""
-    global _db
-    if _db is not None:
-        _db.close()
-        _db = None
+    """Close this thread's connection (other threads' close when their thread ends)."""
+    db: sqlite3.Connection | None = getattr(_local, "db", None)
+    if db is not None:
+        db.close()
+        _local.db = None

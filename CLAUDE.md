@@ -239,6 +239,10 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   prompt (`prompt_words`), code-decided new words, output validation,
   paragraph splitting (each fits one TTS clip), CEFR level; known words come from the top-level
   deck. 1 paid call (+ ≤1 heal) per tap; the story is saved as a Text.
+- `services/session.py` — `connection()` is the calling thread's own SQLite connection (the
+  server answers each request on its own thread; a shared connection let one request's commit
+  end another's transaction). Never cache a connection across threads; hold `DB_LOCK` for a
+  multi-statement write.
 - `services/texts_store.py` + `services/routes/texts.py` + `text_files.py` — the Reader's ONE saved
   thing, a Text (kind `notes` / `pdf` / `story`, rules in `shared/data/text-kinds.json`; it names a
   language, never a deck): pages with stable ids (photos kept), per-Text word marks, recordings that name
