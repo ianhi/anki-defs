@@ -67,18 +67,19 @@ class TestValidateCardResponses:
         assert cards[0]["spellingCorrection"] == "কাদা → কাঁদা"
 
 
-class TestApplySpellingCorrection:
-    def test_basic_correction(self):
-        result = apply_spelling_correction("সে কাদছে।", "কাদছে → কাঁদছে")
-        assert result == "সে কাঁদছে।"
-
-    def test_bold_correction(self):
-        result = apply_spelling_correction("সে **কাদছে**।", "কাদছে → কাঁদছে")
-        assert result == "সে **কাঁদছে**।"
-
-    def test_no_arrow_returns_unchanged(self):
-        result = apply_spelling_correction("hello", "no arrow here")
-        assert result == "hello"
+@pytest.mark.parametrize(
+    ("sentence", "correction", "expected"),
+    [
+        ("সে কাদছে।", "কাদছে → কাঁদছে", "সে কাঁদছে।"),
+        ("সে **কাদছে**।", "কাদছে → কাঁদছে", "সে **কাঁদছে**।"),
+        ("word **word** more word", "word → fixed", "fixed **fixed** more fixed"),
+        ("hello", "no arrow here", "hello"),
+        ("hello", "", "hello"),
+    ],
+    ids=["bare", "bold", "bare-and-bold", "no-arrow", "empty"],
+)
+def test_apply_spelling_correction(sentence: str, correction: str, expected: str) -> None:
+    assert apply_spelling_correction(sentence, correction) == expected
 
 
 class TestBuildCardPreviews:

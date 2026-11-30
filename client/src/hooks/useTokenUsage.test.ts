@@ -40,25 +40,16 @@ describe('useTokenUsage store', () => {
     expect(state.lifetime.totalCost).toBeCloseTo(0.5);
   });
 
-  it('addUsage reports zero cost for unknown models', () => {
+  it.each([
+    ['an unknown model', 'unknown-model-xyz'],
+    ['no model', undefined],
+  ])('addUsage adds no cost for %s', (_label, model) => {
     const usage: TokenUsage = {
       inputTokens: 1_000_000,
       outputTokens: 1_000_000,
       provider: 'openrouter',
-      model: 'unknown-model-xyz',
+      model,
     };
-
-    useTokenUsage.getState().addUsage(usage);
-    expect(useTokenUsage.getState().lifetime.totalCost).toBe(0);
-  });
-
-  it('addUsage reports zero cost when model is undefined', () => {
-    const usage: TokenUsage = {
-      inputTokens: 500,
-      outputTokens: 200,
-      provider: 'claude',
-    };
-
     useTokenUsage.getState().addUsage(usage);
     expect(useTokenUsage.getState().lifetime.totalCost).toBe(0);
   });

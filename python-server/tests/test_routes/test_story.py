@@ -12,6 +12,7 @@ from webtest import TestApp
 from anki_defs.services import ai, ai_circuit, graded_story, tts
 from anki_defs.services.headwords import KnownWords
 from anki_defs.services.routes import common, settings, story, texts
+from tests.helpers import sse_events
 
 VALID = {"deck": "Spanish", "lengthWords": 150}
 
@@ -34,14 +35,6 @@ def _client(words: list[str], anki: FakeAnki | None = None) -> Any:
     settings.register(app)
     client: Any = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
     return client
-
-
-def _events(resp: Any) -> list[dict[str, Any]]:
-    return [
-        json.loads(line[len("data: ") :])
-        for line in resp.text.splitlines()
-        if line.startswith("data: ")
-    ]
 
 
 class _Calls:
@@ -95,7 +88,7 @@ def test_invalid_request_is_400_before_any_ai_call(calls: _Calls, body: dict[str
     resp = _client(KNOWN).post_json("/api/reader/story", body, expect_errors=True)
 
     assert resp.status_int == 400
-    [event] = _events(resp)
+    [event] = sse_events(resp)
     assert event["type"] == "error" and event["data"]
     assert calls.n == 0
 
@@ -104,7 +97,7 @@ def test_small_deck_is_400_and_makes_no_ai_call(calls: _Calls) -> None:
     resp = _client(KNOWN[:5]).post_json("/api/reader/story", VALID, expect_errors=True)
 
     assert resp.status_int == 400
-    [event] = _events(resp)
+    [event] = sse_events(resp)
     assert event["type"] == "error" and "at least" in event["data"]
     assert calls.n == 0
 
@@ -113,7 +106,7 @@ def test_story_is_one_call_saved_and_split_to_fit_tts(calls: _Calls) -> None:
     client = _client(KNOWN)
     resp = client.post_json("/api/reader/story", {**VALID, "topic": "market"})
 
-    events = _events(resp)
+    events = sse_events(resp)
     assert [e["type"] for e in events] == ["story", "usage", "done"]
     saved = events[0]["data"]
     assert calls.n == 1
@@ -138,7 +131,7 @@ def test_tripped_breaker_is_circuit_open_and_saves_nothing(
     monkeypatch.setattr(ai_circuit, "record_and_check", _trip)
     client = _client(KNOWN)
 
-    events = _events(client.post_json("/api/reader/story", VALID))
+    events = sse_events(client.post_json("/api/reader/story", VALID))
 
     assert [e["type"] for e in events] == ["circuit_open"]
     assert events[0]["data"] == trip.to_notice()
@@ -151,7 +144,7 @@ def test_unusable_reply_is_an_error_and_saves_nothing(
     calls.text = json.dumps({"title": "x", "paragraphs": []})
     client = _client(KNOWN)
 
-    events = _events(client.post_json("/api/reader/story", VALID))
+    events = sse_events(client.post_json("/api/reader/story", VALID))
 
     assert [e["type"] for e in events] == ["usage", "error"]
     assert calls.n == 1
@@ -175,14 +168,14 @@ def test_story_target_setting_is_clamped_on_save() -> None:
 def test_level_and_target_words_are_saved_and_default_from_the_setting(calls: _Calls) -> None:
     client = _client(KNOWN)
 
-    default = _events(client.post_json("/api/reader/story", VALID))[0]["data"]
+    default = sse_events(client.post_json("/api/reader/story", VALID))[0]["data"]
     assert default["story"]["level"] == "A2" and "targetWords" not in default["story"]
 
     client.put_json("/api/settings", {"storyLevel": "B1"})
-    from_setting = _events(client.post_json("/api/reader/story", VALID))[0]["data"]
+    from_setting = sse_events(client.post_json("/api/reader/story", VALID))[0]["data"]
     assert from_setting["story"]["level"] == "B1"
 
-    chosen = _events(
+    chosen = sse_events(
         client.post_json("/api/reader/story", {**VALID, "level": "C1", "targetWords": ["perro"]})
     )[0]["data"]
     assert chosen["story"]["level"] == "C1" and chosen["story"]["targetWords"] == ["perro"]
@@ -209,7 +202,7 @@ def test_code_decides_the_new_words_and_the_model_only_glosses(
     monkeypatch.setattr(ai, "get_json_completion", _Calls(json.dumps(reply)))
     studied = KNOWN + ["era", "una", "tarde", "muy", "en", "el"]
 
-    saved = _events(_client(studied).post_json("/api/reader/story", VALID))[0]["data"]
+    saved = sse_events(_client(studied).post_json("/api/reader/story", VALID))[0]["data"]
 
     assert saved["story"]["newWords"] == [
         {"word": "tranquila", "gloss": "calm"},

@@ -6,23 +6,7 @@ import pytest
 from anki_defs._services._utils import parse_json_response
 from anki_defs._services.card_extraction import (
     _note_to_card_content,
-    apply_spelling_correction,
 )
-
-
-class TestApplySpellingCorrection:
-    def test_bare_and_bold_replacement(self):
-        sentence = "word **word** more word"
-        correction = "word → fixed"
-        result = apply_spelling_correction(sentence, correction)
-        assert "**fixed**" in result
-        # bare occurrences also replaced
-        assert "word" not in result.replace("**fixed**", "")
-
-    def test_empty_correction(self):
-        sentence = "hello"
-        result = apply_spelling_correction(sentence, "")
-        assert result == sentence
 
 
 class TestNoteToExistingCard:
