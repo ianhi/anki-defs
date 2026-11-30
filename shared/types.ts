@@ -208,6 +208,15 @@ export interface TextPage {
   origin: PageOrigin;
   revision: number;
   hasImage: boolean;
+  /** The page's English, saved on the server after its one paid translate call; null until
+   *  translated, and again once the page changes. */
+  translation: PageTranslation | null;
+}
+
+/** `sentences[i]` (as sent to the translator) is translated as `translations[i]`. */
+export interface PageTranslation {
+  sentences: string[];
+  translations: string[];
 }
 
 /** A word looked up (`lookedUp`) or added to Anki (`added`) in a Text. Only upgrades. */
@@ -355,6 +364,12 @@ export interface ReadPagesRequest {
 /** POST .../read with `estimateOnly`: no AI call. */
 export interface ReadPagesEstimate {
   plannedCalls: number;
+}
+
+/** POST /api/reader/texts/:id/title-suggestion: one cheap-model call; nothing is saved. */
+export interface TitleSuggestionResponse {
+  title: string;
+  usage?: TokenUsage;
 }
 
 /** PUT /api/reader/texts/:id/marks */

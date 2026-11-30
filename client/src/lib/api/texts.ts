@@ -4,6 +4,7 @@ import type {
   MarkResponse,
   PageAfter,
   PageResponse,
+  PageTranslation,
   PutMarkRequest,
   ReadPagesEvent,
   ReadPagesRequest,
@@ -17,6 +18,7 @@ import type {
   TextPage,
   TextResponse,
   TextSummary,
+  TitleSuggestionResponse,
   TextsListResponse,
   UpdatePageRequest,
   UpdateRecordingRequest,
@@ -109,6 +111,11 @@ export const textsApi = {
     fetchJson<PageResponse>(pageUrl(id, pageId), json('PATCH', body)).then((r) => r.page),
   deletePage: (id: string, pageId: string) =>
     fetchJson<unknown>(pageUrl(id, pageId), { method: 'DELETE' }),
+  /** Keep a page's English on the server (free; the paid call is `translateApi.passage`). */
+  putPageTranslation: (id: string, pageId: string, body: PageTranslation): Promise<TextPage> =>
+    fetchJson<PageResponse>(pageUrl(id, pageId, '/translation'), json('PUT', body)).then(
+      (r) => r.page
+    ),
   /** The page photo's URL (for an <img>); `revision` busts the cache after a retake. */
   pageImageUrl: (id: string, page: TextPage) =>
     `${API_BASE}${pageUrl(id, page.id, '/image')}?r=${page.revision}`,
@@ -123,6 +130,13 @@ export const textsApi = {
    *  CONFIRM_ABOVE_CALLS pass the count the user agreed to. Never retried. */
   readPages: (id: string, body: ReadPagesRequest, signal?: AbortSignal) =>
     streamSSE<ReadPagesEvent>(url(id, '/read'), body, signal),
+
+  /** ONE paid call on the cheap model, from a tap: a title for the Text (not saved; `update`
+   *  saves the one the user keeps). Never retried. */
+  suggestTitle: (id: string): Promise<string> =>
+    fetchJson<TitleSuggestionResponse>(url(id, '/title-suggestion'), json('POST', {})).then(
+      (r) => r.title
+    ),
 
   putMark: (id: string, surface: string, state: WordMarkState): Promise<WordMark> => {
     const body: PutMarkRequest = { surface, state };

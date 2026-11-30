@@ -41,8 +41,8 @@ with open(DATA_DIR / "text-kinds.json", encoding="utf-8") as _f:
 MARK_STATES = ("lookedUp", "added")
 
 # An auto-title is a short heading (first line up to this long) or the first few words.
-AUTO_TITLE_CHARS = 32
-AUTO_TITLE_WORDS = 5
+AUTO_TITLE_CHARS = 24
+AUTO_TITLE_WORDS = 3
 UNTITLED = "Untitled"
 # A PDF Text's title when nothing better exists (migrated without its file name).
 DEFAULT_PDF_TITLE = "PDF"
@@ -90,6 +90,7 @@ _DDL = """
         imageHash TEXT,
         imageMime TEXT,
         titleHint TEXT,
+        translation TEXT,
         createdAt INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_text_pages_text ON text_pages(textId, ord);
@@ -142,6 +143,9 @@ def init(db: sqlite3.Connection) -> None:
 def _add_columns(db: sqlite3.Connection) -> None:
     """Columns added after a table first shipped (no data changes, so no backup)."""
     cols = {r[1] for r in db.execute("PRAGMA table_info(text_pages)").fetchall()}
+    if "translation" not in cols:
+        db.execute("ALTER TABLE text_pages ADD COLUMN translation TEXT")
+        db.commit()
     if "titleHint" not in cols:
         db.execute("ALTER TABLE text_pages ADD COLUMN titleHint TEXT")
         # Auto-titles made by the older, longer rule get the short one (a named Text keeps
@@ -369,7 +373,19 @@ def _page_out(row: sqlite3.Row) -> dict[str, Any]:
         "origin": row["origin"],
         "revision": row["revision"],
         "hasImage": row["imageHash"] is not None,
+        "translation": _translation_of(row),
     }
+
+
+def _translation_of(row: sqlite3.Row) -> dict[str, Any] | None:
+    """The page's saved English, only while it matches the page's current revision (an edit
+    or a retake retires it)."""
+    if not row["translation"]:
+        return None
+    saved = json.loads(row["translation"])
+    if saved.get("revision") != row["revision"]:
+        return None
+    return {"sentences": saved["sentences"], "translations": saved["translations"]}
 
 
 _META_KEYS = ("titleTranslation", "story", "pdf")
@@ -665,6 +681,28 @@ def set_page_image(
             _touch(db, text_id)
     if old[0] and old != image:
         _release([old])
+    return get_page(text_id, page_id)
+
+
+def save_translation(
+    text_id: str, page_id: str, sentences: list[str], translations: list[str]
+) -> dict[str, Any] | None:
+    """Keep a page's English (made by a paid translate call) with the page's revision."""
+    with session.DB_LOCK:
+        db = session.connection()
+        with db:
+            row = _page_row(db, text_id, page_id)
+            if row is None:
+                return None
+            saved = {
+                "revision": row["revision"],
+                "sentences": sentences,
+                "translations": translations,
+            }
+            db.execute(
+                "UPDATE text_pages SET translation = ? WHERE id = ?",
+                (json.dumps(saved, ensure_ascii=False), page_id),
+            )
     return get_page(text_id, page_id)
 
 

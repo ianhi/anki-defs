@@ -8,6 +8,7 @@ export function makePage(overrides: Partial<TextPage> = {}): TextPage {
     origin: 'paste',
     revision: 1,
     hasImage: false,
+    translation: null,
     ...overrides,
   };
 }

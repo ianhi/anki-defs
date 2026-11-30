@@ -60,6 +60,7 @@ def _load_all_prompts() -> dict[str, Any]:
         "lemmatizeBatch": _load_json("lemmatize-batch.json"),
         "gradedStory": _load_json("graded-story.json"),
         "readerTranscribe": _load_json("reader-transcribe.json"),
+        "textTitle": _load_json("text-title.json"),
         "shortenSentence": _load_json("shorten-sentence.json"),
     }
 
@@ -386,6 +387,19 @@ def build_reader_transcribe_prompt(language: dict[str, Any] | None = None) -> tu
     lang = language or get_default_language()
     template = _prompt_templates["readerTranscribe"]
     return _render_prompt(template["system"], False, lang), template["user_template"]
+
+
+TITLE_SOURCE_CHARS = 1_500
+
+
+def build_text_title_prompt(
+    text: str, language: dict[str, Any] | None = None
+) -> tuple[str, str]:
+    """The title-suggestion prompt for a Text's first page (its start only). ``(system, user)``."""
+    lang = language or get_default_language()
+    template = _prompt_templates["textTitle"]
+    user = template["user_template"].replace("{{text}}", text[:TITLE_SOURCE_CHARS])
+    return _render_prompt(template["system"], False, lang), user
 
 
 def get_translate_passage_prompt(

@@ -24,11 +24,22 @@ vi.mock('@/lib/api/chat', () => ({
   translateApi: { passage: (...a: unknown[]) => passageApi(...a) },
   chatApi: {},
 }));
+const putTranslation = vi.fn();
 vi.mock('@/lib/api/texts', () => ({
   TEXTS_QUERY_KEY: ['reader', 'texts'],
   textQueryKey: (id: string) => ['reader', 'text', id],
   textsApi: {
-    get: async () => (await import('./reader/testText')).makeText(),
+    get: async () => {
+      const { makePage, makeText } = await import('./reader/testText');
+      return makeText({
+        pages: [
+          makePage({ id: 'p1', content: 'One two. Three four.' }),
+          makePage({ id: 'p2', content: 'Five six.' }),
+        ],
+      });
+    },
+    update: () => Promise.resolve({ id: 't1' }),
+    putPageTranslation: (...a: unknown[]) => putTranslation(...a),
   },
 }));
 vi.mock('@/lib/api/anki', () => ({ ankiApi: {} }));
@@ -50,6 +61,7 @@ vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 
 import { Reader } from './Reader';
+import { useReaderStore } from './reader/readerStore';
 import { useRouter } from '@/lib/router';
 
 // Open the reading view (its route, lib/router.ts).
@@ -59,7 +71,9 @@ import { QueryWrapper } from './reader/testUtils';
 afterEach(() => {
   cleanup();
   passageApi.mockReset();
+  putTranslation.mockReset();
   localStorage.clear();
+  useReaderStore.setState({ translateArmedFor: null });
 });
 
 describe('Reader translation', () => {
@@ -85,4 +99,32 @@ describe('Reader translation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(passageApi).toHaveBeenCalledTimes(2));
   });
+
+  it('once asked, each page turned to is translated once; a page already translated is free', async () => {
+    passageApi.mockImplementation((body: { sentences: string[] }) =>
+      Promise.resolve({ translations: body.sentences.map((x) => `EN ${x}`) })
+    );
+    putTranslation.mockImplementation((_t: string, id: string, english: unknown) =>
+      Promise.resolve({ ...pageOf(id), translation: english })
+    );
+    render(<Reader />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole('button', { name: /translate page/i }));
+    await screen.findByText('EN One two.');
+    expect(putTranslation).toHaveBeenCalledTimes(1); // kept on the server
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('EN Five six.');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    await screen.findByText('EN One two.');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(passageApi).toHaveBeenCalledTimes(2); // page 1, then page 2; going back is free
+  });
+});
+
+const pageOf = (id: string) => ({
+  id,
+  content: id === 'p1' ? 'One two. Three four.' : 'Five six.',
+  origin: 'paste',
+  revision: 1,
+  hasImage: false,
 });

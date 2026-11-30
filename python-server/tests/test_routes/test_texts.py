@@ -543,10 +543,54 @@ def test_the_title_line_is_split_off_the_transcription(
         ("Chapter one\nIt was a long day.", "Chapter one"),
         (
             "It was a very long day at the market and everyone was tired.",
-            "It was a very long…",
+            "It was a…",
         ),
         ("   \n", "Untitled"),
     ],
 )
 def test_a_pasted_text_gets_a_short_title_never_a_long_sentence(content: str, title: str) -> None:
     assert texts_store.auto_title(content) == title
+
+
+def test_a_saved_translation_shows_until_the_page_changes() -> None:
+    client = _client()
+    text = _paste(client, "Hola. Adiós.")
+    base = f"/api/reader/texts/{text['id']}"
+    page_id = text["pages"][0]["id"]
+    english = {"sentences": ["Hola.", "Adiós."], "translations": ["Hi.", "Bye."]}
+
+    saved = client.put_json(f"{base}/pages/{page_id}/translation", english).json["page"]
+    assert saved["translation"] == english
+    assert client.get(base).json["text"]["pages"][0]["translation"] == english
+
+    edited = client.patch_json(f"{base}/pages/{page_id}", {"content": "Otra cosa."}).json["page"]
+    assert edited["translation"] is None  # the English of the old text is never shown
+
+
+def test_suggest_title_is_one_cheap_call_and_saves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from anki_defs.services import models
+
+    specs: list[Any] = []
+
+    def fake(spec: Any, cancel: Any = None, plan: Any = None) -> Any:
+        specs.append(spec)
+        result = {"text": ' "বাজারের দিন" ', "usage": {"inputTokens": 1}}
+        return type("R", (), {"as_dict": lambda self: result})()
+
+    monkeypatch.setattr(gateway, "call", fake)
+    client = _client()
+    text = _paste(client, "আমি আজ সকালে বাজারে গিয়ে অনেক কিছু কিনলাম।")
+    resp = client.post_json(f"/api/reader/texts/{text['id']}/title-suggestion", {})
+
+    assert resp.json["title"] == "বাজারের দিন"
+    assert len(specs) == 1 and specs[0].model == models.default_model("cheap")
+    assert client.get(f"/api/reader/texts/{text['id']}").json["text"]["title"] == text["title"]
+
+
+def test_suggest_title_needs_a_read_page_and_makes_no_call(vision: _Vision) -> None:
+    client = _client()
+    text = _photos(client, JPEG)
+    resp = client.post_json(
+        f"/api/reader/texts/{text['id']}/title-suggestion", {}, expect_errors=True
+    )
+    assert resp.status_int == 400 and vision.n == 0

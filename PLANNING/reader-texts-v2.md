@@ -24,6 +24,10 @@ and its reasons.
 
 - Translation never starts on open or a page turn: the mode only sets how it shows; "Translate
   page (1 AI call)" is the tap.
+- Translation is saved with each page on the server (free revisits, any device). Picking a
+  mode or tapping "Translate page" translates that page and every page turned to after it in
+  this visit; opening a Text never does.
+- Titles are editable (tap the title); "Suggest (1 AI call)" uses the registry's `cheap` model.
 - Titles: the photo reader suggests one (`Title:` first line, same call, no extra cost; a few
   words naming the page when it has no heading); pasted text gets its heading or first few
   words. Existing auto-titles were shortened once.

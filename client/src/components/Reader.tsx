@@ -28,6 +28,7 @@ import { createLogger } from '@/lib/logger';
 import type { WordMarkState } from 'shared';
 import { PagesSheet } from './reader/PagesSheet';
 import { AudioBar } from './reader/AudioBar';
+import { TextTitle } from './reader/TextTitle';
 import { TEXT_KIND_RULES } from 'shared';
 import { PhotoCapture } from './photo/PhotoCapture';
 import { PdfSource } from './pdf/PdfSource';
@@ -90,8 +91,11 @@ export function Reader() {
   }, [isReading, passage, language]);
 
   const translation = useReaderTranslation({
+    textId: onReadScreen ? textId : null,
+    page: currentPage,
     passage,
     language,
+    isReading,
     sentences: tokenized.sentences,
   });
   const comprehension = useComprehensibility({
@@ -255,6 +259,7 @@ export function Reader() {
             'mx-auto space-y-3'
           )}
         >
+          {!text.story && <TextTitle text={text} />}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             {canEdit ? (
               <Button variant="ghost" size="sm" onClick={handleEdit}>

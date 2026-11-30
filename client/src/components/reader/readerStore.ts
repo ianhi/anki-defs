@@ -12,13 +12,6 @@ export type ReaderView = 'home' | 'paste' | 'photo' | 'pdf' | 'story';
  */
 export type TranslationMode = 'off' | 'inline' | 'hidden' | 'parallel';
 
-interface TranslationCache {
-  passage: string;
-  language: string;
-  sentenceTexts: string[];
-  translations: string[];
-}
-
 export interface ComprehensibilityCache {
   passage: string;
   deck: string;
@@ -47,7 +40,6 @@ interface ReaderPersistedState {
   draft: string;
   target: PasteTarget;
   translationMode: TranslationMode;
-  translationCache: TranslationCache | null;
   showComprehensibility: boolean;
   comprehensibilityCache: ComprehensibilityCache | null;
   /**
@@ -63,6 +55,11 @@ interface ReaderPersistedState {
 }
 
 interface ReaderStore extends ReaderPersistedState {
+  /** The Text whose pages are translated as they are shown: set by picking a mode or tapping
+   *  "Translate page" on it, cleared when a Text is opened, so opening never translates. */
+  translateArmedFor: string | null;
+  /** Translate the open Text's pages from now on (a tap). */
+  armTranslation: () => void;
   /** Open a Text at a page (the caller navigates). A story turns highlight-unknown on. */
   openText: (id: string, kind: TextKind, pageId: string | null) => void;
   /** Show another page of the open Text. */
@@ -75,7 +72,6 @@ interface ReaderStore extends ReaderPersistedState {
   /** Start the Paste screen on one page of the open Text. */
   startEdit: (pageId: string, content: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
-  setTranslationCache: (c: TranslationCache | null) => void;
   setShowComprehensibility: (v: boolean) => void;
   setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
   /** Move one surface between new and names in the cached check (free, local). */
@@ -103,8 +99,9 @@ export const useReaderStore = create<ReaderStore>()(
       pageId: null,
       draft: '',
       target: { kind: 'new' },
+      translateArmedFor: null,
+      armTranslation: () => set((s) => ({ translateArmedFor: s.textId })),
       translationMode: 'off',
-      translationCache: null,
       showComprehensibility: false,
       comprehensibilityCache: null,
       failedAttempts: [],
@@ -116,12 +113,11 @@ export const useReaderStore = create<ReaderStore>()(
           pageId,
           showComprehensibility: kind === 'story' ? true : st.showComprehensibility,
           target: { kind: 'new' },
-          translationCache: null,
+          translateArmedFor: null,
           comprehensibilityCache: null,
           failedAttempts: [],
         })),
-      setPage: (pageId) =>
-        set({ pageId, translationCache: null, comprehensibilityCache: null, failedAttempts: [] }),
+      setPage: (pageId) => set({ pageId, comprehensibilityCache: null, failedAttempts: [] }),
       setDraft: (draft) => set({ draft }),
       startPaste: () =>
         set((s) => (s.target.kind === 'new' ? s : { draft: '', target: { kind: 'new' } })),
@@ -131,8 +127,11 @@ export const useReaderStore = create<ReaderStore>()(
         ),
       startEdit: (pageId, draft) =>
         set((s) => (s.textId ? { draft, target: { kind: 'edit', textId: s.textId, pageId } } : s)),
-      setTranslationMode: (translationMode) => set({ translationMode }),
-      setTranslationCache: (translationCache) => set({ translationCache }),
+      setTranslationMode: (translationMode) =>
+        set((s) => ({
+          translationMode,
+          translateArmedFor: translationMode === 'off' ? null : s.textId,
+        })),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
       setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
       setSurfaceIsName: (surface, isName) =>
@@ -188,7 +187,6 @@ export const useReaderStore = create<ReaderStore>()(
           draft: '',
           target: { kind: 'new' },
           translationMode: 'off',
-          translationCache: null,
           showComprehensibility: false,
           comprehensibilityCache: null,
           failedAttempts: [],
@@ -201,7 +199,8 @@ export const useReaderStore = create<ReaderStore>()(
       // v3: the free-floating `passage` / `currentStory` became the open Text (`textId`, `page`).
       // v4: the cached check gained `nameSurfaces` (none for an older cache).
       // v5: pages have ids: `page` (an index) became `pageId`; `editing` became `target`.
-      version: 5,
+      // v6: translations are saved with each page on the server; the local cache is dropped.
+      version: 6,
       migrate: (persisted, version) => {
         const state = persisted as ReaderPersistedState;
         if (version < 1 && state.comprehensibilityCache) {
@@ -229,6 +228,9 @@ export const useReaderStore = create<ReaderStore>()(
         if (version < 4 && state.comprehensibilityCache) {
           state.comprehensibilityCache.nameSurfaces = [];
         }
+        if (version < 6) {
+          delete (state as ReaderPersistedState & { translationCache?: unknown }).translationCache;
+        }
         if (version < 5) {
           const legacy = state as ReaderPersistedState & { page?: unknown; editing?: unknown };
           delete legacy.page;
@@ -244,7 +246,6 @@ export const useReaderStore = create<ReaderStore>()(
         draft: state.draft,
         target: state.target,
         translationMode: state.translationMode,
-        translationCache: state.translationCache,
         showComprehensibility: state.showComprehensibility,
         comprehensibilityCache: state.comprehensibilityCache,
         failedAttempts: state.failedAttempts,

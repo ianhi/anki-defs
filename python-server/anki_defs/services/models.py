@@ -86,7 +86,8 @@ def get_model(model_id: str) -> ModelInfo | None:
     return MODELS.get(model_id)
 
 
-def default_model(kind: Literal["text", "vision"]) -> str:
+def default_model(kind: Literal["text", "vision", "cheap"]) -> str:
+    """The registry's default model for a kind; ``cheap`` is for tiny jobs such as titles."""
     return DEFAULTS[kind]
 
 

@@ -1,7 +1,8 @@
 {
   "defaults": {
     "text": "google/gemini-3.8-flash",
-    "vision": "google/gemini-3.8-flash"
+    "vision": "google/gemini-3.8-flash",
+    "cheap": "google/gemini-2.5-flash-lite"
   },
   "models": [
     {

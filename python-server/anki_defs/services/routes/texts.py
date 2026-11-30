@@ -54,6 +54,7 @@ from ._limits import (
     MAX_TEXT_PAGE_CHARS,
     MAX_TEXT_PAGES,
     MAX_TEXT_TITLE_CHARS,
+    MAX_TRANSLATE_CHARS,
     too_large,
 )
 
@@ -186,6 +187,12 @@ def _segments(raw: Any) -> list[dict[str, Any]]:
     if len({s["pageId"] for s in out}) != len(out):
         raise ClientError(400, "a page appears twice in segments")
     return out
+
+
+def _text_list(raw: Any, what: str) -> list[str]:
+    if not isinstance(raw, list) or not all(isinstance(t, str) for t in raw):
+        raise ClientError(400, f"{what} must be a list of text")
+    return [str(t) for t in raw]
 
 
 def _label(raw: Any) -> str:
@@ -380,6 +387,22 @@ def register(app: Any) -> None:
             raise ClientError(404, "Page not found")
         return {"success": True}
 
+    @app.put("/api/reader/texts/<text_id>/pages/<page_id>/translation")
+    def put_page_translation(text_id: str, page_id: str) -> dict[str, Any]:
+        """``{sentences, translations}``: keep the page's English (free; the paid call is
+        ``/api/translate/passage``), so the page is never translated twice. Shown while the
+        page is unchanged. Returns ``{page}``."""
+        body = _json_body()
+        sentences = _text_list(body.get("sentences"), "sentences")
+        translations = _text_list(body.get("translations"), "translations")
+        size = sum(len(t) for t in sentences) + sum(len(t) for t in translations)
+        if size > MAX_TRANSLATE_CHARS * 2:
+            raise _too_big("translation", size, MAX_TRANSLATE_CHARS * 2)
+        page = texts_store.save_translation(text_id, page_id, sentences, translations)
+        if page is None:
+            raise ClientError(404, "Page not found")
+        return {"page": page}
+
     @app.get("/api/reader/texts/<text_id>/pages/<page_id>/image")
     def get_page_image(text_id: str, page_id: str) -> Any:
         """The page's photo (404 when it has none)."""
@@ -476,6 +499,28 @@ def register(app: Any) -> None:
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)
+
+    @app.post("/api/reader/texts/<text_id>/title-suggestion")
+    def suggest_title(text_id: str) -> dict[str, Any]:
+        """ONE paid call on the cheap model, from a tap: a short title for the Text from its
+        first page with content. Returns ``{title, usage}`` and saves nothing (the user
+        keeps or edits it, then ``PATCH`` saves it). Never retried."""
+        text = texts_store.get_text(text_id)
+        if text is None:
+            raise ClientError(404, "Text not found")
+        first = next((p["content"] for p in text["pages"] if p["content"]), None)
+        if not first:
+            raise ClientError(400, "Nothing to name yet: no page has been read")
+        try:
+            result = ai.suggest_text_title(first, _language_of(text))
+        except httpx.HTTPStatusError as e:
+            return _fail(e.response.status_code, format_http_error(e))
+        except (httpx.HTTPError, ValueError) as e:
+            log.error("title suggestion failed: %s", e)
+            return _fail(500, f"Could not suggest a title: {e}")
+        if not result["title"]:
+            raise ClientError(422, "No title suggested")
+        return result
 
     # --- Word marks -----------------------------------------------------------------
 

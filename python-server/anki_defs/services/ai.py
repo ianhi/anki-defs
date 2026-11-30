@@ -13,7 +13,7 @@ import threading
 from collections.abc import Iterable
 from typing import Any
 
-from . import ai_circuit, gateway, prompt_builder, tts_providers
+from . import ai_circuit, gateway, models, prompt_builder, tts_providers
 from ._utils import UsageAccumulator, parse_json_response, parse_json_with_healing
 
 log = logging.getLogger(__name__)
@@ -195,6 +195,17 @@ def split_title_line(reply: str) -> tuple[str | None, str]:
         return None, reply
     title = first[len(_TITLE_PREFIX) :].strip().strip("\"'`*")[:_MAX_TITLE_CHARS].strip()
     return title or None, rest.strip()
+
+
+def suggest_text_title(text: str, language: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One metered call on the registry's cheap model -> ``{"title", "usage"}`` (``title`` is
+    None when the reply is empty)."""
+    system_prompt, user_message = prompt_builder.build_text_title_prompt(text, language)
+    result = get_text_completion(
+        system_prompt, user_message, purpose="text-title", model=models.default_model("cheap")
+    )
+    title = result.get("text", "").strip().strip("\"'`*«»“”").strip()
+    return {"title": title[:_MAX_TITLE_CHARS].strip() or None, "usage": result.get("usage")}
 
 
 DISTRACTOR_COUNT = 3

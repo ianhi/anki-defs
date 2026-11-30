@@ -231,6 +231,11 @@
         "description": "Replace a page's photo (multipart ``image``; free). On a notes Text this is a"
       },
       {
+        "method": "PUT",
+        "path": "/api/reader/texts/:text_id/pages/:page_id/translation",
+        "description": "``{sentences, translations}``: keep the page's English (free; the paid call is"
+      },
+      {
         "method": "POST",
         "path": "/api/reader/texts/:text_id/read",
         "description": "Read unread pages from their stored photos (SSE), one vision call each."
@@ -254,6 +259,11 @@
         "method": "DELETE",
         "path": "/api/reader/texts/:text_id/recordings/:recording_id",
         "description": "Delete a recording and its audio file (when nothing else uses it)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/texts/:text_id/title-suggestion",
+        "description": "ONE paid call on the cheap model, from a tap: a short title for the Text from its"
       }
     ],
     "session": [
