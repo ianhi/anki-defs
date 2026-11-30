@@ -18,20 +18,13 @@ from .settings import get_settings
 
 log = logging.getLogger(__name__)
 
-_client: httpx.Client | None = None
-_client_url: str | None = None
+# One client for every thread (httpx clients are thread-safe). The URL is read per request,
+# so a changed setting applies at once without replacing the client under a running request.
+_client = httpx.Client(timeout=10.0)
+
 
 def _get_client() -> tuple[httpx.Client, str]:
-    global _client, _client_url
-    settings = get_settings()
-    url = settings.get("ankiConnectUrl", "http://localhost:8765")
-
-    if _client is None or _client_url != url:
-        if _client is not None:
-            _client.close()
-        _client = httpx.Client(timeout=10.0)
-        _client_url = url
-    return _client, url
+    return _client, get_settings().get("ankiConnectUrl", "http://localhost:8765")
 
 
 def _invoke(action: str, **params: Any) -> Any:

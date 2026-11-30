@@ -149,6 +149,13 @@ list doesn't include the TTS models.
 
 ## Medium Priority
 
+### Dev only: prompt reload swaps three caches one at a time (2026-11-30)
+
+With `ANKI_DEFS_DEV` set, chat/photo/PDF requests call `prompt_builder.reload_prompts()`, which
+replaces the variables, languages and templates in three steps; a request rendering at that
+moment can mix old and new files if they were edited on disk just then. Production never
+reloads. Fix by holding one immutable snapshot that each builder reads once.
+
 ### Lint: browser globals from the `globals` package (Ian, 2026-11-29)
 
 `eslint.config.js` lists browser globals by hand, so each new Web API (the Reader's

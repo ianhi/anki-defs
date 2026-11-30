@@ -42,8 +42,9 @@ export const textCache = {
     qc.setQueryData(textQueryKey(text.id), text);
     refreshLibrary(qc);
   },
+  /** Put a Text's head in; one older than the cached copy (a late reply) is ignored. */
   head(qc: QueryClient, head: TextHead) {
-    patch(qc, head.id, (t) => ({ ...t, ...head }));
+    patch(qc, head.id, (t) => (head.updatedAt < t.updatedAt ? t : { ...t, ...head }));
     refreshLibrary(qc);
   },
   /** Insert new pages after `after` (null = first, undefined = last), as the server did. */
@@ -55,8 +56,12 @@ export const textCache = {
     refreshLibrary(qc);
   },
   /** Replace one page (edit, read, retake), keeping its place. */
+  /** Put a page in; a copy older than the cached one (a late response) is ignored. */
   page(qc: QueryClient, id: string, page: TextPage) {
-    patch(qc, id, (t) => ({ ...t, pages: t.pages.map((p) => (p.id === page.id ? page : p)) }));
+    patch(qc, id, (t) => ({
+      ...t,
+      pages: t.pages.map((p) => (p.id === page.id && p.revision <= page.revision ? page : p)),
+    }));
     refreshLibrary(qc);
   },
   /** Move a page after `after` (null = first). */
@@ -81,11 +86,14 @@ export const textCache = {
     }));
     refreshLibrary(qc);
   },
+  /** A mark only upgrades (`lookedUp` → `added`), as on the server: a late reply never
+   *  downgrades it. */
   mark(qc: QueryClient, id: string, mark: WordMark) {
-    patch(qc, id, (t) => ({
-      ...t,
-      marks: [...t.marks.filter((m) => m.surface !== mark.surface), mark],
-    }));
+    patch(qc, id, (t) => {
+      const held = t.marks.find((m) => m.surface === mark.surface);
+      if (held?.state === 'added') return t;
+      return { ...t, marks: [...t.marks.filter((m) => m.surface !== mark.surface), mark] };
+    });
   },
   recording(qc: QueryClient, id: string, recording: Recording) {
     patch(qc, id, (t) => {
@@ -105,12 +113,29 @@ export const textCache = {
   },
 };
 
-/** Remember the page shown so reopening resumes there (free; a failure is only logged). */
+/** Per Text, the page to save once the save in flight is done (null: none waiting). */
+const pendingLastPage = new Map<string, string | null>();
+
+/**
+ * Remember the page shown so reopening resumes there (free; a failure is only logged). One
+ * save per Text at a time, the latest page sent last, so a page turned to earlier can never
+ * land after it.
+ */
 function saveLastPage(qc: QueryClient, id: string, pageId: string) {
+  if (pendingLastPage.has(id)) {
+    pendingLastPage.set(id, pageId);
+    return;
+  }
+  pendingLastPage.set(id, null);
   textsApi
     .update(id, { lastPageId: pageId })
     .then((head) => textCache.head(qc, head))
-    .catch((err: unknown) => log.error('Could not save the page shown', err));
+    .catch((err: unknown) => log.error('Could not save the page shown', err))
+    .finally(() => {
+      const next = pendingLastPage.get(id) ?? null;
+      pendingLastPage.delete(id);
+      if (next !== null && next !== pageId) saveLastPage(qc, id, next);
+    });
 }
 
 /** Put a Text in the Reader at `pageId` (default: where it was left) and go read it. */

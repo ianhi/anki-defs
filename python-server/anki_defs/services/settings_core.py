@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -54,21 +55,33 @@ class SettingsService:
 
     def __init__(self, store: SettingsStore) -> None:
         self._store = store
+        # Every store read and write, and each read-modify-write as a whole: requests run on
+        # their own threads, and a store file read mid-write reads as empty.
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        with self._lock:
+            return self._store.read()
+
+    def _write(self, data: dict[str, Any]) -> None:
+        with self._lock:
+            self._store.write(data)
 
     # Secrets fall back to the store itself when no keyring is available (after consent).
     def _fallback_read(self, field: str) -> str:
-        return str(self._store.read().get(field) or "")
+        return str(self._read().get(field) or "")
 
     def _fallback_write(self, field: str, value: str) -> None:
         self._set_stored(field, value or None)
 
     def _set_stored(self, field: str, value: Any) -> None:
-        data = self._store.read()
-        if value:
-            data[field] = value
-        else:
-            data.pop(field, None)
-        self._store.write(data)
+        with self._lock:
+            data = self._read()
+            if value:
+                data[field] = value
+            else:
+                data.pop(field, None)
+            self._write(data)
 
     def _stored_without_secrets(self) -> dict[str, Any]:
         """The store minus each secret the keyring holds with the same value.
@@ -77,7 +90,7 @@ class SettingsService:
         copied into the keyring (:meth:`move_store_secrets_to_keyring`); dropping it any
         earlier would lose it on the first save after a keyring appears.
         """
-        data = self._store.read()
+        data = self._read()
         for field in SECRET_FIELDS:
             if data.get(field) and settings_base.keyring_value(field) == data[field]:
                 data.pop(field)
@@ -92,16 +105,17 @@ class SettingsService:
         """
         if not keyring_available():
             return []
-        stored = self._store.read()
-        moved = [
-            field
-            for field in SECRET_FIELDS
-            if stored.get(field)
-            and settings_base.keyring_value(field) is None
-            and self._copy_to_keyring(field, str(stored[field]))
-        ]
-        if moved:
-            self._store.write(self._stored_without_secrets())
+        with self._lock:
+            stored = self._read()
+            moved = [
+                field
+                for field in SECRET_FIELDS
+                if stored.get(field)
+                and settings_base.keyring_value(field) is None
+                and self._copy_to_keyring(field, str(stored[field]))
+            ]
+            if moved:
+                self._write(self._stored_without_secrets())
         return moved
 
     def _copy_to_keyring(self, field: str, value: str) -> bool:
@@ -113,7 +127,7 @@ class SettingsService:
 
     def has_insecure_consent(self) -> bool:
         """Whether the user agreed to plain-text secret storage."""
-        return bool(self._store.read().get(_CONSENT_FIELD, False))
+        return bool(self._read().get(_CONSENT_FIELD, False))
 
     def set_insecure_consent(self, value: bool) -> None:
         self._set_stored(_CONSENT_FIELD, True if value else None)
@@ -128,33 +142,37 @@ class SettingsService:
         }
 
     def save_settings(self, updates: dict[str, Any]) -> dict[str, Any]:
-        """Apply a partial update: secrets to the keyring (or fallback), the rest to the store."""
-        for field in SECRET_FIELDS:
-            if field in updates:
-                settings_base.write_secret(field, updates[field], self._fallback_write)
-        data = self._stored_without_secrets()
-        for field in SECRET_FIELDS:  # an older store copy of a secret just saved elsewhere
-            if field in updates and data.get(field) != updates[field]:
-                if not updates[field] or settings_base.keyring_value(field) == updates[field]:
-                    data.pop(field, None)
-        data.update({k: v for k, v in updates.items() if k not in SECRET_FIELDS})
-        data["languages"] = settings_base.normalize_languages({**self._store.defaults(), **data})
-        data["deckLanguages"] = settings_base.map_language_decks({**data})
-        self._store.write(data)
+        """Apply a partial update: secrets to the keyring (or fallback), the rest to the store.
+        One save at a time, so two saves at once cannot drop each other's fields."""
+        with self._lock:
+            for field in SECRET_FIELDS:
+                if field in updates:
+                    settings_base.write_secret(field, updates[field], self._fallback_write)
+            data = self._stored_without_secrets()
+            for field in SECRET_FIELDS:  # an older store copy of a secret just saved elsewhere
+                if field in updates and data.get(field) != updates[field]:
+                    if not updates[field] or settings_base.keyring_value(field) == updates[field]:
+                        data.pop(field, None)
+            data.update({k: v for k, v in updates.items() if k not in SECRET_FIELDS})
+            defaults = self._store.defaults()
+            data["languages"] = settings_base.normalize_languages({**defaults, **data})
+            data["deckLanguages"] = settings_base.map_language_decks({**data})
+            self._write(data)
         return self.get_settings()
 
     def run_startup_migrations(self) -> bool:
         """Once-per-start data migrations (see ``settings_migration``)."""
-        moved = self.move_store_secrets_to_keyring()
-        if moved:
-            log.info("Moved %s from the settings store into the keyring", ", ".join(moved))
-        changed = bool(moved) | settings_migration.run_startup_migrations(
-            defaults=self._store.defaults(),
-            read_stored=self._store.read,
-            write_stored=self._store.write,
-            fallback_read=self._fallback_read,
-            snapshot_settings=settings_migration.dump_settings_dict(self._store.read),
-        )
+        with self._lock:
+            moved = self.move_store_secrets_to_keyring()
+            if moved:
+                log.info("Moved %s from the settings store into the keyring", ", ".join(moved))
+            changed = bool(moved) | settings_migration.run_startup_migrations(
+                defaults=self._store.defaults(),
+                read_stored=self._read,
+                write_stored=self._write,
+                fallback_read=self._fallback_read,
+                snapshot_settings=settings_migration.dump_settings_dict(self._read),
+            )
         if not self.get_settings().get("openRouterApiKey"):
             log.warning("No OpenRouter API key: AI features fail until one is added in Settings")
         return changed

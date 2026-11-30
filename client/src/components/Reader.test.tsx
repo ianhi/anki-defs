@@ -2,6 +2,7 @@
 import { StrictMode } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react';
+import type { PageTranslation } from 'shared';
 
 // The persisted store hydrates when Reader is imported, so seed storage first.
 vi.hoisted(() => {
@@ -104,8 +105,9 @@ describe('Reader translation', () => {
     passageApi.mockImplementation((body: { sentences: string[] }) =>
       Promise.resolve({ translations: body.sentences.map((x) => `EN ${x}`) })
     );
-    putTranslation.mockImplementation((_t: string, id: string, english: unknown) =>
-      Promise.resolve({ ...pageOf(id), translation: english })
+    putTranslation.mockImplementation(
+      (_t: string, id: string, { sentences, translations }: PageTranslation) =>
+        Promise.resolve({ ...pageOf(id), translation: { sentences, translations } })
     );
     render(<Reader />, { wrapper: QueryWrapper });
     fireEvent.click(await screen.findByRole('button', { name: /translate page/i }));

@@ -58,10 +58,14 @@ class _FileStore:
         return dict(self._cached)
 
     def write(self, data: dict[str, Any]) -> None:
+        # Whole or not at all: written beside the file, made owner-only, then swapped in, so
+        # a reader (or a crash) never meets a half-written file.
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        tmp = SETTINGS_FILE.with_name(f"{SETTINGS_FILE.name}.{os.getpid()}.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-        os.chmod(SETTINGS_FILE, stat.S_IRUSR | stat.S_IWUSR)
+        os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
+        os.replace(tmp, SETTINGS_FILE)
         self.reset()
 
 

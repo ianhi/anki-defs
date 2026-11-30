@@ -129,12 +129,18 @@ def test_a_saved_translation_shows_until_the_page_changes() -> None:
     page_id = text["pages"][0]["id"]
     english = {"sentences": ["Hola.", "Adiós."], "translations": ["Hi.", "Bye."]}
 
-    saved = client.put_json(f"{base}/pages/{page_id}/translation", english).json["page"]
+    url = f"{base}/pages/{page_id}/translation"
+    saved = client.put_json(url, {**english, "revision": 1}).json["page"]
     assert saved["translation"] == english
     assert client.get(base).json["text"]["pages"][0]["translation"] == english
 
     edited = client.patch_json(f"{base}/pages/{page_id}", {"content": "Otra cosa."}).json["page"]
     assert edited["translation"] is None  # the English of the old text is never shown
+
+    # English made from the old text arriving after the edit is refused, not shown.
+    late = client.put_json(url, {**english, "revision": 1}, expect_errors=True)
+    assert late.status_int == 409
+    assert client.get(base).json["text"]["pages"][0]["translation"] is None
 
 
 @pytest.mark.parametrize(

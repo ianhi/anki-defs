@@ -4,7 +4,7 @@ import type {
   MarkResponse,
   PageAfter,
   PageResponse,
-  PageTranslation,
+  SavePageTranslationRequest,
   PutMarkRequest,
   ReadPagesEvent,
   ReadPagesRequest,
@@ -112,7 +112,11 @@ export const textsApi = {
   deletePage: (id: string, pageId: string) =>
     fetchJson<unknown>(pageUrl(id, pageId), { method: 'DELETE' }),
   /** Keep a page's English on the server (free; the paid call is `translateApi.passage`). */
-  putPageTranslation: (id: string, pageId: string, body: PageTranslation): Promise<TextPage> =>
+  putPageTranslation: (
+    id: string,
+    pageId: string,
+    body: SavePageTranslationRequest
+  ): Promise<TextPage> =>
     fetchJson<PageResponse>(pageUrl(id, pageId, '/translation'), json('PUT', body)).then(
       (r) => r.page
     ),

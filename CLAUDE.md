@@ -199,7 +199,8 @@ I didn't intend? If you can't answer all four, it isn't safe to merge.
   `test_thin_adapters.py` fails if a server builds a `Bottle` or adds hooks/routes.
 - `services/settings_core.py` — `SettingsService`, the ONE settings implementation (merge
   order defaults < stored < secrets < env, keyring secrets with consented fallback, languages
-  normalization, startup migrations). `services/settings.py` (JSON file) and the add-on's
+  normalization, startup migrations). Every store read and write, and each save as a whole, runs
+  under its lock; the standalone file is written atomically. `services/settings.py` (JSON file) and the add-on's
   `settings_service.py` (Anki add-on config) only define a `_…Store` with `read`/`write`/`defaults`.
 - `services/routes/_protocol.py` — `AnkiBackend`. Routes reach Anki ONLY through the `anki`
   parameter of `register(app, anki)`; never import `anki_connect` in `services/routes/` — the
@@ -249,8 +250,11 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   their pages. `GET` returns the whole Text; every change returns only what it changed (the client patches
   its one cached copy, `reader/openText.ts` `textCache`). Everything is free except `POST .../read`, the
   one paid route: one vision call per unread photo page (`estimateOnly`, `require_confirmation`,
-  `work_plan`, cancel passed in, ≤50 pages per job). Files are content-addressed in
-  `<data dir>/files/` and removed when unreferenced.
+  `work_plan`, cancel passed in, ≤50 pages per job; a page another job is reading is skipped; a
+  read lands only on the photo that was read). Files are content-addressed in `<data dir>/files/`
+  and removed when unreferenced: a route that stores uploads saves them inside
+  `with texts_store.new_files() as save:` together with the rows that name them (and any check
+  those rows depend on), so no file goes missing and no check goes stale.
 - `services/word_cache.py` — per-deck word cache (`WordCache`, one instance per engine): the
   whole-deck set for duplicate detection (`cached_words`) and, separately, the studied set
   (`studied_words`, what the Reader treats as known). Only `refresh_for` (the comprehensibility

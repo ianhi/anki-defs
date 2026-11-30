@@ -233,3 +233,42 @@ def test_suggest_title_needs_a_read_page_and_makes_no_call(vision: _Vision) -> N
         f"/api/reader/texts/{text['id']}/title-suggestion", {}, expect_errors=True
     )
     assert resp.status_int == 400 and vision.n == 0
+
+
+def test_a_page_another_job_is_reading_is_not_paid_for_again(vision: _Vision) -> None:
+    client = _client()
+    text = _photos(client, JPEG)
+    url = f"/api/reader/texts/{text['id']}/read"
+    second: list[dict[str, Any]] = []
+    first_call = vision.__call__
+
+    def overlapping(spec: Any, cancel: Any = None, plan: Any = None) -> Any:
+        if not second:  # a second job (another device) starts while the first reads the page
+            second.extend(sse_events(client.post_json(url, {})))
+        return first_call(spec, cancel, plan)
+
+    vision.__class__ = type("_Overlap", (_Vision,), {"__call__": staticmethod(overlapping)})
+    events = sse_events(client.post_json(url, {}))
+
+    assert vision.n == 1
+    assert [e["type"] for e in second] == ["done"]
+    assert [e["type"] for e in events][-2:] == ["page_read", "done"]
+
+
+def test_a_photo_retaken_while_being_read_stays_unread(vision: _Vision) -> None:
+    client = _client()
+    text = _photos(client, JPEG)
+    page_id = text["pages"][0]["id"]
+    page_url = f"/api/reader/texts/{text['id']}/pages/{page_id}/image"
+    first_call = vision.__call__
+
+    def retake_then_answer(spec: Any, cancel: Any = None, plan: Any = None) -> Any:
+        client.put(page_url, upload_files=[("image", "new.jpg", JPEG2, "image/jpeg")])
+        return first_call(spec, cancel, plan)
+
+    vision.__class__ = type("_Retake", (_Vision,), {"__call__": staticmethod(retake_then_answer)})
+    sse_events(client.post_json(f"/api/reader/texts/{text['id']}/read", {}))
+
+    page = client.get(f"/api/reader/texts/{text['id']}").json["text"]["pages"][0]
+    assert vision.n == 1 and page["content"] is None
+    assert client.get(page_url).body == JPEG2

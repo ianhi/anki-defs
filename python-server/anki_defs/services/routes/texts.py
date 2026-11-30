@@ -138,12 +138,29 @@ def _after(present: bool, raw: Any) -> Any:
     return raw
 
 
-def _images() -> list[tuple[str, str]]:
-    """Save every uploaded photo (free); ``(hash, mime)`` in upload order."""
-    return [
-        (text_files.save(data, mime), mime)
-        for data, mime in read_photos(max_count=MAX_PAGES_PER_ADD)
-    ]
+def _photo_pages(
+    photos: list[tuple[bytes, str]], save: texts_store.SaveFile
+) -> list[dict[str, Any]]:
+    """Unread photo pages, each photo saved (free), in upload order."""
+    return [texts_store.new_page(None, "photo", save(data, mime)) for data, mime in photos]
+
+
+# Pages a read job is reading right now (page ids are unique across Texts).
+_reading: set[str] = set()
+_reading_lock = threading.Lock()
+
+
+def _claim_pages(todo: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """The pages of ``todo`` no other job is reading, now marked as this job's."""
+    with _reading_lock:
+        mine = [t for t in todo if t[0] not in _reading]
+        _reading.update(t[0] for t in mine)
+    return mine
+
+
+def _release_pages(mine: list[tuple[str, str, str]]) -> None:
+    with _reading_lock:
+        _reading.difference_update(t[0] for t in mine)
 
 
 def _text_or_404(text_id: str) -> dict[str, Any]:
@@ -242,23 +259,31 @@ def register(app: Any) -> None:
                 raise ClientError(400, "kind must be notes or pdf")
             language = _language(_form("language"))
             title = _title(_form("title"))
-            pages = [texts_store.new_page(None, "photo", image) for image in _images()]
+            photos = read_photos(max_count=MAX_PAGES_PER_ADD)
+            content = None
         else:
             body = _json_body()
             if body.get("kind") != "notes":
                 raise ClientError(400, "kind must be notes (JSON) or notes/pdf (multipart)")
             language = _language(body.get("language"))
             title = _title(body.get("title"))
-            pages = [texts_store.new_page(_content(body.get("content")), "paste")]
-        text = texts_store.create_text(
-            {
-                "language": language["code"],
-                "title": title or texts_store.UNTITLED,
-                "titleAuto": not title,
-                "kind": "notes",
-            },
-            pages,
-        )
+            photos = []
+            content = _content(body.get("content"))
+        with texts_store.new_files() as save:
+            pages = (
+                _photo_pages(photos, save)
+                if content is None
+                else [texts_store.new_page(content, "paste")]
+            )
+            text = texts_store.create_text(
+                {
+                    "language": language["code"],
+                    "title": title or texts_store.UNTITLED,
+                    "titleAuto": not title,
+                    "kind": "notes",
+                },
+                pages,
+            )
         return {"text": text}
 
     def _create_pdf() -> dict[str, Any]:
@@ -274,26 +299,29 @@ def register(app: Any) -> None:
         file_name = _form("fileName")
         title = _title(re.sub(r"\.pdf$", "", file_name, flags=re.IGNORECASE))
         title = title or texts_store.DEFAULT_PDF_TITLE
-        digest = text_files.save(data, "application/pdf")
-        pdf = {
-            "fileName": file_name,
-            "fileHash": digest,
-            "textLayer": _form("textLayer") == "true",
-            "hasFile": True,
-        }
+        text_layer = _form("textLayer") == "true"
         code = str(language["code"])
-        existing = texts_store.find_pdf_text(digest, code)
-        if existing is not None:
+        # Find-or-create under one lock: the same PDF uploaded twice at once is one Text.
+        with texts_store.new_files() as save:
+            digest, _ = save(data, "application/pdf")
+            pdf = {
+                "fileName": file_name,
+                "fileHash": digest,
+                "textLayer": text_layer,
+                "hasFile": True,
+            }
+            existing = texts_store.find_pdf_text(digest, code)
+            if existing is None:
+                return texts_store.create_text(
+                    {"language": code, "title": title, "kind": "pdf", "pdf": pdf},
+                    [texts_store.new_page(c, "pdf") for c in pages],
+                )
             if not existing["pdf"]["hasFile"]:
                 texts_store.adopt_pdf_text(existing["id"], title=title, pdf=pdf, pages=pages)
             text = texts_store.get_text(existing["id"])
-            if text is None:
-                raise sqlite3.Error("text vanished")
-            return text
-        return texts_store.create_text(
-            {"language": code, "title": title, "kind": "pdf", "pdf": pdf},
-            [texts_store.new_page(c, "pdf") for c in pages],
-        )
+        if text is None:
+            raise sqlite3.Error("text vanished")
+        return text
 
     @app.get("/api/reader/texts/<text_id>")
     def get_text(text_id: str) -> dict[str, Any]:
@@ -347,16 +375,20 @@ def register(app: Any) -> None:
         _require(head, "addPages", "Adding pages")
         if _is_multipart():
             after = _after("after" in request.forms, _form("after"))  # type: ignore[attr-defined]
-            uploads = request.files.getall("image")  # type: ignore[attr-defined]
-            _room_for(text_id, len(uploads))
-            pages = [texts_store.new_page(None, "photo", image) for image in _images()]
+            photos = read_photos(max_count=MAX_PAGES_PER_ADD)
+            contents: list[str] = []
         else:
             body = _json_body()
             after = _after("after" in body, body.get("after"))
             contents = _contents(body.get("contents"))
-            _room_for(text_id, len(contents))
-            pages = [texts_store.new_page(c, "paste") for c in contents]
-        return {"pages": texts_store.add_pages(text_id, pages, after)}
+            photos = []
+        # The room check and the insert under one lock: two adds cannot pass the cap together.
+        with texts_store.new_files() as save:
+            _room_for(text_id, len(photos) + len(contents))
+            pages = _photo_pages(photos, save) + [
+                texts_store.new_page(c, "paste") for c in contents
+            ]
+            return {"pages": texts_store.add_pages(text_id, pages, after)}
 
     @app.patch("/api/reader/texts/<text_id>/pages/<page_id>")
     def update_page(text_id: str, page_id: str) -> dict[str, Any]:
@@ -381,24 +413,26 @@ def register(app: Any) -> None:
         """Delete a page (not the last one). Recordings that covered it stay."""
         head = _text_or_404(text_id)
         _require(head, "deletePages", "Deleting pages")
-        if texts_store.page_count(text_id) <= 1:
-            raise ClientError(400, "A text keeps at least one page; delete the text instead")
         if not texts_store.delete_page(text_id, page_id):
             raise ClientError(404, "Page not found")
         return {"success": True}
 
     @app.put("/api/reader/texts/<text_id>/pages/<page_id>/translation")
     def put_page_translation(text_id: str, page_id: str) -> dict[str, Any]:
-        """``{sentences, translations}``: keep the page's English (free; the paid call is
-        ``/api/translate/passage``), so the page is never translated twice. Shown while the
-        page is unchanged. Returns ``{page}``."""
+        """``{revision, sentences, translations}``: keep the page's English (free; the paid
+        call is ``/api/translate/passage``), so the page is never translated twice. Shown
+        while the page is unchanged; ``revision`` is the one translated (409 when the page
+        changed since). Returns ``{page}``."""
         body = _json_body()
+        revision = body.get("revision")
+        if not isinstance(revision, int) or isinstance(revision, bool):
+            raise ClientError(400, "revision must be the page's revision")
         sentences = _text_list(body.get("sentences"), "sentences")
         translations = _text_list(body.get("translations"), "translations")
         size = sum(len(t) for t in sentences) + sum(len(t) for t in translations)
         if size > MAX_TRANSLATE_CHARS * 2:
             raise _too_big("translation", size, MAX_TRANSLATE_CHARS * 2)
-        page = texts_store.save_translation(text_id, page_id, sentences, translations)
+        page = texts_store.save_translation(text_id, page_id, revision, sentences, translations)
         if page is None:
             raise ClientError(404, "Page not found")
         return {"page": page}
@@ -414,19 +448,20 @@ def register(app: Any) -> None:
         retake: the page becomes unread. A PDF page takes an image only while unread (the
         client renders a scan page before reading it). Returns ``{page}``."""
         head = _text_or_404(text_id)
-        current = texts_store.get_page(text_id, page_id)
-        if current is None:
-            raise ClientError(404, "Page not found")
         rules = texts_store.KIND_RULES[head["kind"]]
         if not rules["retakePhotos"] and not rules["scanPages"]:
             raise ClientError(400, f"A {head['kind']} page has no photo")
-        if not rules["retakePhotos"] and current["content"] is not None:
-            raise ClientError(400, "This page is already read")
         ((data, mime),) = read_photos()
-        image = (text_files.save(data, mime), mime)
-        page = texts_store.set_page_image(
-            text_id, page_id, image, clear_content=rules["retakePhotos"]
-        )
+        # The unread check and the write under one lock (a read job may fill the page).
+        with texts_store.new_files() as save:
+            current = texts_store.get_page(text_id, page_id)
+            if current is None:
+                raise ClientError(404, "Page not found")
+            if not rules["retakePhotos"] and current["content"] is not None:
+                raise ClientError(400, "This page is already read")
+            page = texts_store.set_page_image(
+                text_id, page_id, save(data, mime), clear_content=rules["retakePhotos"]
+            )
         if page is None:
             raise ClientError(404, "Page not found")
         return {"page": page}
@@ -471,21 +506,28 @@ def register(app: Any) -> None:
         language = _language_of(head)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
+            # Pages another job is reading are skipped: a page is never paid for twice.
+            mine = _claim_pages(todo)
             try:
-                if planned:
+                if mine:
                     # Declared up front: admitted whole or refused before any call.
-                    with ai_circuit.work_plan(planned, "Reading pages") as plan:
-                        for page_id, digest, mime in todo:
+                    with ai_circuit.work_plan(len(mine), "Reading pages") as plan:
+                        for page_id, digest, mime in mine:
                             if cancel.is_set():
                                 return
-                            image = base64.b64encode(text_files.read(digest, mime)).decode()
+                            try:
+                                data = text_files.read(digest, mime)
+                            except FileNotFoundError:
+                                continue  # retaken or deleted since the job began; nothing spent
+                            image = base64.b64encode(data).decode()
                             result = ai.transcribe_reader_page(image, mime, language, cancel, plan)
                             if result["usage"]:
                                 q.put(sse_event({"type": "usage", "data": result["usage"]}))
                             content = str(result["text"]).strip()
                             if content:
+                                # Kept only if the page still has the photo that was read.
                                 texts_store.save_read_content(
-                                    text_id, page_id, content, result.get("title")
+                                    text_id, page_id, digest, content, result.get("title")
                                 )
                             page = texts_store.get_page(text_id, page_id)
                             if page is not None:  # None: deleted while being read
@@ -497,6 +539,8 @@ def register(app: Any) -> None:
             except (ValueError, OSError, sqlite3.Error) as e:
                 log.error("read job failed: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
+            finally:
+                _release_pages(mine)
 
         return sse_stream(response, worker)
 
@@ -572,15 +616,15 @@ def register(app: Any) -> None:
             text_files.sniff_audio,
             "not an audio file this app can store",
         )
-        digest = text_files.save(data, mime)
-        recording = texts_store.add_recording(
-            text_id,
-            kind=kind,
-            label=label,
-            file=(digest, mime),
-            duration_ms=int(duration),
-            segments=segments,
-        )
+        with texts_store.new_files() as save:
+            recording = texts_store.add_recording(
+                text_id,
+                kind=kind,
+                label=label,
+                file=save(data, mime),
+                duration_ms=int(duration),
+                segments=segments,
+            )
         if recording is None:
             raise ClientError(404, "Text not found")
         return {"recording": recording}

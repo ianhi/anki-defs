@@ -25,7 +25,7 @@ import json
 import logging
 import sqlite3
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -638,17 +638,18 @@ def update_page(
 
 
 def save_read_content(
-    text_id: str, page_id: str, content: str, title_hint: str | None = None
+    text_id: str, page_id: str, image_hash: str, content: str, title_hint: str | None = None
 ) -> bool:
     """Store a page's content (and the title the reader suggested) from the read job, only
-    while the page is still unread."""
+    while the page is still unread and still has the photo that was read (``image_hash``;
+    a retake during the read keeps the new photo unread)."""
     with session.DB_LOCK:
         db = session.connection()
         with db:
             cur = db.execute(
                 """UPDATE text_pages SET content = ?, titleHint = ?, revision = revision + 1
-                   WHERE id = ? AND textId = ? AND content IS NULL""",
-                (content, title_hint, page_id, text_id),
+                   WHERE id = ? AND textId = ? AND content IS NULL AND imageHash = ?""",
+                (content, title_hint, page_id, text_id, image_hash),
             )
             if cur.rowcount:
                 _refresh_auto_title(db, text_id)
@@ -685,17 +686,20 @@ def set_page_image(
 
 
 def save_translation(
-    text_id: str, page_id: str, sentences: list[str], translations: list[str]
+    text_id: str, page_id: str, revision: int, sentences: list[str], translations: list[str]
 ) -> dict[str, Any] | None:
-    """Keep a page's English (made by a paid translate call) with the page's revision."""
+    """Keep a page's English (made by a paid translate call) for page ``revision``, the one
+    translated: ``ClientError`` (409) when the page has changed since."""
     with session.DB_LOCK:
         db = session.connection()
         with db:
             row = _page_row(db, text_id, page_id)
             if row is None:
                 return None
+            if row["revision"] != revision:
+                raise ClientError(409, "The page changed while it was translated")
             saved = {
-                "revision": row["revision"],
+                "revision": revision,
                 "sentences": sentences,
                 "translations": translations,
             }
@@ -707,13 +711,16 @@ def save_translation(
 
 
 def delete_page(text_id: str, page_id: str) -> bool:
-    """Delete a page (its recording segments go with it; the recordings stay)."""
+    """Delete a page (its recording segments go with it; the recordings stay). A Text keeps
+    at least one page: ``ClientError`` (400) for its last."""
     with session.DB_LOCK:
         db = session.connection()
         with db:
             row = _page_row(db, text_id, page_id)
             if row is None:
                 return False
+            if _page_count(db, text_id) <= 1:
+                raise ClientError(400, "A text keeps at least one page; delete the text instead")
             db.execute("DELETE FROM text_pages WHERE id = ?", (page_id,))
             db.execute(
                 "UPDATE texts SET lastPageId = NULL WHERE id = ? AND lastPageId = ?",
@@ -946,13 +953,13 @@ def get_head(text_id: str) -> dict[str, Any] | None:
     return _text_head(row) if row else None
 
 
-def page_count(text_id: str) -> int:
-    row = (
-        session.connection()
-        .execute("SELECT COUNT(*) AS n FROM text_pages WHERE textId = ?", (text_id,))
-        .fetchone()
-    )
+def _page_count(db: sqlite3.Connection, text_id: str) -> int:
+    row = db.execute("SELECT COUNT(*) AS n FROM text_pages WHERE textId = ?", (text_id,)).fetchone()
     return int(row["n"])
+
+
+def page_count(text_id: str) -> int:
+    return _page_count(session.connection(), text_id)
 
 
 def get_text(text_id: str) -> dict[str, Any] | None:
@@ -1069,13 +1076,39 @@ def files_in_use(digests: Sequence[str]) -> set[str]:
 
 
 def _release(files: list[tuple[str, str]]) -> None:
-    """Remove each file no row names any more (a failure is logged; the row is gone)."""
+    """Remove each file no row names any more (a failure is logged; the row is gone).
+    Under the lock, so a file cannot go while a write that names it is under way."""
     unique = set(files)
-    in_use = files_in_use([d for d, _ in unique])
-    for digest, mime in unique:
-        if digest in in_use:
-            continue
+    with session.DB_LOCK:
+        in_use = files_in_use([d for d, _ in unique])
+        for digest, mime in unique:
+            if digest in in_use:
+                continue
+            try:
+                text_files.remove(digest, mime)
+            except (OSError, ValueError) as e:
+                log.error("Could not remove an unused Text file: %s", e)
+
+
+SaveFile = Callable[[bytes, str], tuple[str, str]]
+
+
+@contextmanager
+def new_files() -> Iterator[SaveFile]:
+    """The scope of a write that stores uploaded files: yields ``save(data, mime) -> (hash,
+    mime)``. The lock is held throughout, so the file cannot be removed (another Text
+    letting go of the same file) before the row naming it is written, and checks made
+    inside hold until the write. On exit, any file saved here that no row names (the write
+    failed or was refused) is removed."""
+    saved: list[tuple[str, str]] = []
+
+    def save(data: bytes, mime: str) -> tuple[str, str]:
+        file = (text_files.save(data, mime), mime)
+        saved.append(file)
+        return file
+
+    with session.DB_LOCK:
         try:
-            text_files.remove(digest, mime)
-        except (OSError, ValueError) as e:
-            log.error("Could not remove an unused Text file: %s", e)
+            yield save
+        finally:
+            _release(saved)

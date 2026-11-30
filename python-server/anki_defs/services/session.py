@@ -19,8 +19,9 @@ log = logging.getLogger(__name__)
 # Ensure config dir exists
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Held by every multi-statement write, here and in texts_store.
-DB_LOCK = threading.Lock()
+# Held by every multi-statement write, here and in texts_store (reentrant: a write that
+# saves files holds it across the store calls it makes).
+DB_LOCK = threading.RLock()
 # One connection per thread: the server answers each request on its own thread, and a
 # connection shared across threads lets one request's commit end another's transaction.
 _local = threading.local()

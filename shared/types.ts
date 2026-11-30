@@ -219,6 +219,12 @@ export interface PageTranslation {
   translations: string[];
 }
 
+/** Keep a page's English: `revision` is the page's revision that was translated (409 when
+ *  the page changed since). */
+export interface SavePageTranslationRequest extends PageTranslation {
+  revision: number;
+}
+
 /** A word looked up (`lookedUp`) or added to Anki (`added`) in a Text. Only upgrades. */
 export type WordMarkState = 'lookedUp' | 'added';
 

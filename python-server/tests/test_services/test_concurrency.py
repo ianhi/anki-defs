@@ -1,8 +1,8 @@
-"""The session DB under concurrent requests (the server runs one thread per request)."""
+"""Shared state under concurrent requests (the server answers each on its own thread)."""
 
 import threading
 
-from anki_defs.services import session, texts_store
+from anki_defs.services import session, settings, texts_store
 
 
 def test_concurrent_writes_from_threads_never_break_each_others_transactions():
@@ -44,3 +44,24 @@ def test_concurrent_writes_from_threads_never_break_each_others_transactions():
     assert errors == []
     saved = texts_store.get_text(text["id"])
     assert saved is not None and len(saved["marks"]) == 300
+
+
+def test_settings_saved_at_once_from_threads_all_persist():
+    errors: list[BaseException] = []
+
+    def save(prefix: str) -> None:
+        try:
+            for i in range(40):
+                settings.save_settings({f"{prefix}{i}": i})
+                assert settings.get_settings().get(f"{prefix}{i}") == i
+        except BaseException as err:  # noqa: BLE001 -- the test reports any failure
+            errors.append(err)
+
+    threads = [threading.Thread(target=save, args=(p,)) for p in ("a", "b")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    stored = settings.get_settings()
+    assert all(stored.get(f"{p}{i}") == i for p in "ab" for i in range(40))

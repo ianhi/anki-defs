@@ -3,7 +3,8 @@
 The data dir is ``config.CONFIG_DIR`` as the session DB sees it (``~/.config/anki-defs`` for
 the web server, the add-on's ``user_files`` inside Anki), so both backends share this one
 helper. A file is named by its content hash, so equal content is stored once; whether a file
-is still referenced is the Text store's question (``texts_store.release_files``).
+is still referenced is the Text store's question (``texts_store.new_files`` saves under
+its lock; ``_release`` removes what no row names).
 
 The media type of an upload is decided here by sniffing its bytes, never by the
 client-supplied Content-Type, because the file is served back with that type.
@@ -15,6 +16,7 @@ import hashlib
 import os
 import re
 import stat
+import uuid
 from pathlib import Path
 
 from . import session
@@ -94,7 +96,7 @@ def save(data: bytes, mime: str) -> str:
     if path.exists():
         return digest
     path.parent.mkdir(parents=True, exist_ok=True, mode=stat.S_IRWXU)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")  # one per writer
     tmp.write_bytes(data)
     os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
     tmp.replace(path)

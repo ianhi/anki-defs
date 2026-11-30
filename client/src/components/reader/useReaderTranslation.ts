@@ -94,7 +94,7 @@ export function useReaderTranslation({
         textCache.page(queryClient, textId, { ...page, translation: english });
         // Keeping it is free; a failure only means a later visit translates again.
         textsApi
-          .putPageTranslation(textId, page.id, english)
+          .putPageTranslation(textId, page.id, { ...english, revision: page.revision })
           .then((p) => textCache.page(queryClient, textId, p))
           .catch((err: unknown) => log.error('Could not save the translation', err));
       })
