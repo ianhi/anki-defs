@@ -243,7 +243,7 @@ export function PhotoCapture({ mode }: { mode: PhotoMode }) {
         {/* Header */}
         <div className="flex items-center gap-2 px-3 py-2 border-b border-border flex-shrink-0">
           <h2 className="font-medium text-sm">
-            {mode === 'cloze' ? 'Cards from exercises' : 'Cards from a word list'}
+            {mode === 'cloze' ? 'Fill-in-the-blanks → cards' : 'Vocabulary list → cards'}
           </h2>
 
           <Button variant="ghost" size="sm" onClick={handleReset} className="ml-auto text-xs">

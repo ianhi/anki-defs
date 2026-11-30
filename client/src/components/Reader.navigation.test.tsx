@@ -73,7 +73,7 @@ async function pickPhoto() {
     target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
   });
   const read = (await screen.findByRole('button', {
-    name: /read this page/i,
+    name: /^read it$/i,
   })) as HTMLButtonElement;
   await waitFor(() => expect(read.disabled).toBe(false));
   return read;

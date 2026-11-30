@@ -10,9 +10,27 @@ import { showText } from './openText';
 import { usePhotoSource } from './sourceStore';
 import { useCardDestination } from '@/hooks/useCardDestination';
 
+/** What the photo can become. The one without `to` is the vision call made on this screen. */
+const PHOTO_ACTIONS: ReadonlyArray<{ label: string; hint: string; to?: string }> = [
+  {
+    label: 'Read it',
+    hint: 'Turn the photo into text to read and tap words in. 1 AI call.',
+  },
+  {
+    label: 'Vocabulary list → cards',
+    hint: 'The photo is a list of words: pick which ones become cards. From 1 AI call.',
+    to: '/reader/photo/words',
+  },
+  {
+    label: 'Fill-in-the-blanks → cards',
+    hint: 'The photo is a fill-in-the-blank exercise: each sentence becomes a cloze card. From 2 AI calls.',
+    to: '/reader/photo/exercises',
+  },
+];
+
 /**
  * `/reader/photo`: one picker (free, compressed on the device), then what to do with the
- * photo. Each button is one paid action and shows its cost: "Read this page" is the single
+ * photo. Each button is one paid action and shows its cost: "Read it" is the single
  * vision call made here (never retried); it saves the page as a photo Text and opens it; the two card buttons open their own screens, which
  * make no call until their own button is tapped. The preview box and the status row have a
  * fixed height so nothing shifts.
@@ -77,27 +95,22 @@ export function PhotoSource() {
           <img src={previewUrl} alt="Photo preview" className="h-full w-full object-contain" />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={!language || isBusy} onClick={() => void onRead()}>
-          {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Read this page (1 AI call)
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isBusy}
-          onClick={() => navigate('/reader/photo/words')}
-        >
-          Cards from a word list (from 1 AI call)
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isBusy}
-          onClick={() => navigate('/reader/photo/exercises')}
-        >
-          Cards from exercises (from 2 AI calls)
-        </Button>
+      <div className="space-y-2">
+        {PHOTO_ACTIONS.map((action) => (
+          <div key={action.label} className="flex items-start gap-3">
+            <Button
+              size="sm"
+              variant={action.to ? 'outline' : 'default'}
+              className="w-44 shrink-0"
+              disabled={action.to ? isBusy : !language || isBusy}
+              onClick={() => (action.to ? navigate(action.to) : void onRead())}
+            >
+              {!action.to && isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {action.label}
+            </Button>
+            <p className="pt-1.5 text-xs text-muted-foreground">{action.hint}</p>
+          </div>
+        ))}
         <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => setBlob(null)}>
           Change photo
         </Button>
