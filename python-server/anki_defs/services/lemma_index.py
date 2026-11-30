@@ -227,11 +227,6 @@ def pending_calls(deck: str) -> int:
     return _pending.get(deck, 0)
 
 
-def planned_calls(deck: str, surfaces: set[str]) -> int:
-    """AI calls indexing ``surfaces`` would take now. Pure: no AI, no I/O."""
-    return math.ceil(len(_uncached(deck, surfaces)) / _LEMMATIZE_CHUNK)
-
-
 def _uncached(
     deck: str, surfaces: Iterable[str], language: dict[str, Any] | None = None
 ) -> list[str]:

@@ -413,13 +413,6 @@ export function getSectionText(outline: ExtractedOutline, sectionId: string): st
   });
 }
 
-/** SHA-256 of the file's bytes as lowercase hex: the key under which the server keeps a
- *  PDF's transcribed pages. */
-export async function pdfFileHash(file: Blob): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /** Characters below this on a page count as "no embedded text" (page numbers, stray marks). */
 const MIN_PAGE_CHARS = 20;
 

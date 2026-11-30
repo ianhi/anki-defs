@@ -156,19 +156,6 @@ replaces the variables, languages and templates in three steps; a request render
 moment can mix old and new files if they were edited on disk just then. Production never
 reloads. Fix by holding one immutable snapshot that each builder reads once.
 
-### Lint: browser globals from the `globals` package (Ian, 2026-11-29)
-
-`eslint.config.js` lists browser globals by hand, so each new Web API (the Reader's
-`MediaRecorder`, `Audio`, `navigator`) needs a config edit. Spread `globals.browser` (the package
-is already installed), or turn `no-undef` off for TS files as typescript-eslint recommends
-(tsc already checks it), and drop the hand list.
-
-### Routes: move the remaining try/except sqlite3.Error into the plugin
-
-`common.py`'s plugin maps `ClientError` and uncaught `sqlite3.Error` for every route (2026-11-29).
-`routes/session.py` and others still wrap each handler in their own `try/except sqlite3.Error`;
-those can go, and their body-returning refusals can raise `ClientError`.
-
 ### Unmarked sentence mode (auto-detect unknown words)
 
 - Paste a sentence → auto-detect which words are NOT in Anki
@@ -193,6 +180,14 @@ those can go, and their body-returning refusals can raise `ClientError`.
 - `eng-disambig` and `bangla-disambig` fields for homonyms
 
 ## Recently Completed
+
+- **Concurrency (2026-11-30)**: one SQLite connection per thread; Text files saved under the store
+  lock with the rows that name them; check-then-write under the lock; read jobs never pay twice for
+  a page nor land on a retaken photo; translations tagged with the revision translated (409 when
+  stale); settings reads/writes under one lock with an atomic file write; client caches ignore late
+  replies. Cleanup: ESLint `no-undef` off for TS (tsc checks names; no hand-kept globals list);
+  session routes rely on the shared error plugin; dead `reader_deck`, `planned_calls`,
+  `pdfFileHash`, `ReadPagesEstimate` removed.
 
 - Architecture overhaul merged to `main` (2026-10-15): OpenRouter-only transport, model registry,
   Tailscale-safe request guard, cancellation, contract-as-code, prompt engine, work plans

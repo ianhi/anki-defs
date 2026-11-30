@@ -175,16 +175,25 @@ def get_state() -> dict[str, Any]:
     }
 
 
+_CARD_FIELDS = (
+    "id",
+    "word",
+    "definition",
+    "nativeDefinition",
+    "exampleSentence",
+    "sentenceTranslation",
+    "createdAt",
+    "noteId",
+    "deckName",
+    "modelName",
+)
+_INSERT_CARD = f"""INSERT OR REPLACE INTO cards ({", ".join(_CARD_FIELDS)})
+    VALUES ({", ".join(":" + f for f in _CARD_FIELDS)})"""
+
+
 def add_card(card: dict[str, Any]) -> None:
     db = _get_db()
-    db.execute(
-        """INSERT OR REPLACE INTO cards
-        (id, word, definition, nativeDefinition, exampleSentence, sentenceTranslation,
-         createdAt, noteId, deckName, modelName)
-        VALUES (:id, :word, :definition, :nativeDefinition, :exampleSentence,
-                :sentenceTranslation, :createdAt, :noteId, :deckName, :modelName)""",
-        card,
-    )
+    db.execute(_INSERT_CARD, card)
     db.commit()
 
 
@@ -216,42 +225,25 @@ def remove_pending(card_id: str) -> bool:
 
 
 def promote_pending(pending_id: str, note_id: int) -> dict[str, Any] | None:
-    db = _get_db()
-    row = db.execute("SELECT * FROM pending WHERE id = ?", (pending_id,)).fetchone()
-    if row is None:
-        return None
-    pending = dict(row)
-
-    db.execute("DELETE FROM pending WHERE id = ?", (pending_id,))
-    card = {
-        "id": pending["id"],
-        "createdAt": pending["createdAt"],
-        "word": pending["word"],
-        "definition": pending["definition"],
-        "nativeDefinition": pending["nativeDefinition"],
-        "exampleSentence": pending["exampleSentence"],
-        "sentenceTranslation": pending["sentenceTranslation"],
-        "deckName": pending["deckName"],
-        "modelName": pending["modelName"],
-        "noteId": note_id,
-    }
-    db.execute(
-        """INSERT OR REPLACE INTO cards
-        (id, word, definition, nativeDefinition, exampleSentence, sentenceTranslation,
-         createdAt, noteId, deckName, modelName)
-        VALUES (:id, :word, :definition, :nativeDefinition, :exampleSentence,
-                :sentenceTranslation, :createdAt, :noteId, :deckName, :modelName)""",
-        card,
-    )
-    db.commit()
+    """Move a pending card to the cards (one transaction); None when it is not pending."""
+    with DB_LOCK:
+        db = _get_db()
+        row = db.execute("SELECT * FROM pending WHERE id = ?", (pending_id,)).fetchone()
+        if row is None:
+            return None
+        card = {**{k: row[k] for k in _CARD_FIELDS if k != "noteId"}, "noteId": note_id}
+        with db:
+            db.execute("DELETE FROM pending WHERE id = ?", (pending_id,))
+            db.execute(_INSERT_CARD, card)
     return card
 
 
 def clear_all() -> None:
-    db = _get_db()
-    db.execute("DELETE FROM cards")
-    db.execute("DELETE FROM pending")
-    db.commit()
+    with DB_LOCK:
+        db = _get_db()
+        with db:
+            db.execute("DELETE FROM cards")
+            db.execute("DELETE FROM pending")
 
 
 # --- Usage tracking ---

@@ -190,7 +190,6 @@ class TestLemmaIndexBackoff:
         assert calls["n"] == 2  # an explicit Retry runs inside the backoff
 
         big = {f"w{i}" for i in range((ai_circuit.CONFIRM_ABOVE_CALLS + 1) * 150)}
-        assert lemma_index.planned_calls("big", big) > ai_circuit.CONFIRM_ABOVE_CALLS
         lemma_index.lemmatize_new_surfaces("big", big, None, retry=True)
         assert calls["n"] == 2  # still waiting for confirmation: no paid call
         assert lemma_index.pending_calls("big") > ai_circuit.CONFIRM_ABOVE_CALLS

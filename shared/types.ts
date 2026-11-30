@@ -368,10 +368,6 @@ export interface ReadPagesRequest {
 }
 
 /** POST .../read with `estimateOnly`: no AI call. */
-export interface ReadPagesEstimate {
-  plannedCalls: number;
-}
-
 /** POST /api/reader/texts/:id/title-suggestion: one cheap-model call; nothing is saved. */
 export interface TitleSuggestionResponse {
   title: string;

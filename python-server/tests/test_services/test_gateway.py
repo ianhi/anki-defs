@@ -271,7 +271,6 @@ def test_large_index_build_waits_for_confirmation_then_runs_in_a_plan(
     fake.texts = ['{"lemmas": {}}'] * 20
     surfaces = {f"w{i}" for i in range(7 * 150)}  # 7 calls: above the confirm threshold
 
-    assert lemma_index.planned_calls("BigDeck", surfaces) == 7
     assert lemma_index.lemmatize_new_surfaces("BigDeck", surfaces, None) == {}
     assert fake.calls == []  # estimated, not spent
     assert lemma_index.pending_calls("BigDeck") == 7

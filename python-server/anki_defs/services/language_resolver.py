@@ -139,12 +139,6 @@ def chat_deck(settings: dict[str, Any], code: str | None = None) -> str:
     return str(_entry(settings, code or primary_language_code(settings)).get("chatDeck") or "")
 
 
-def reader_deck(settings: dict[str, Any], code: str | None = None) -> str:
-    """The deck Reader cards go to for language *code*: its Reader deck, else its Chat deck."""
-    code = code or primary_language_code(settings)
-    return str(_entry(settings, code).get("readerDeck") or "") or chat_deck(settings, code)
-
-
 def language_root_decks(deck: str) -> list[str]:
     """Top-level decks that hold the language of *deck*, *deck*'s own root first.
 

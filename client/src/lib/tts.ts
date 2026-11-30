@@ -5,7 +5,6 @@
  * each language code, otherwise we look up the best available system voice.
  * Pinned voices persist in localStorage.
  */
-/* global speechSynthesis, SpeechSynthesisVoice, SpeechSynthesisUtterance */
 
 import { createLogger } from './logger';
 

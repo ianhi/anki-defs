@@ -1,4 +1,5 @@
 import type {
+  AddPagesRequest,
   AddPagesResponse,
   CreatePasteRequest,
   MarkResponse,
@@ -99,7 +100,10 @@ export const textsApi = {
   addPastedPages: (id: string, contents: string[], after?: PageAfter): Promise<TextPage[]> =>
     fetchJson<AddPagesResponse>(
       url(id, '/pages'),
-      json('POST', after === undefined ? { contents } : { contents, after })
+      json(
+        'POST',
+        (after === undefined ? { contents } : { contents, after }) satisfies AddPagesRequest
+      )
     ).then((r) => r.pages),
   /** Unread photo pages (no AI call). */
   addPhotoPages: (id: string, blobs: Blob[], after?: PageAfter): Promise<TextPage[]> => {
