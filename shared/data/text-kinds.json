@@ -1,0 +1,5 @@
+{
+  "notes": { "addPages": true, "editPages": true, "movePages": true, "deletePages": true },
+  "pdf": { "addPages": false, "editPages": false, "movePages": false, "deletePages": false },
+  "story": { "addPages": false, "editPages": false, "movePages": false, "deletePages": false }
+}

@@ -201,14 +201,59 @@
         "description": "The PDF kept for a Text (404 when it has none)."
       },
       {
-        "method": "POST",
-        "path": "/api/reader/texts/:text_id/pages/:index/transcribe",
-        "description": "Read one page from its image (multipart ``image``): ONE vision call, saved."
+        "method": "PUT",
+        "path": "/api/reader/texts/:text_id/marks",
+        "description": "``{surface, state}``: a word looked up (``lookedUp``) or added (``added``) in this"
       },
       {
         "method": "POST",
-        "path": "/api/reader/texts/:text_id/transcribe-all",
-        "description": "Read unread pages from their images (SSE), one vision call each."
+        "path": "/api/reader/texts/:text_id/pages",
+        "description": "Add pages (free): JSON ``{contents: [text\u2026], after?}`` (pasted) or multipart"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/reader/texts/:text_id/pages/:page_id",
+        "description": "``{content?, after?}``: edit the page and/or move it after page ``after`` (null ="
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/reader/texts/:text_id/pages/:page_id",
+        "description": "Delete a page (not the last one). Recordings that covered it stay."
+      },
+      {
+        "method": "GET",
+        "path": "/api/reader/texts/:text_id/pages/:page_id/image",
+        "description": "The page's photo (404 when it has none)."
+      },
+      {
+        "method": "PUT",
+        "path": "/api/reader/texts/:text_id/pages/:page_id/image",
+        "description": "Replace a page's photo (multipart ``image``; free). On a notes Text this is a"
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/texts/:text_id/read",
+        "description": "Read unread pages from their stored photos (SSE), one vision call each."
+      },
+      {
+        "method": "POST",
+        "path": "/api/reader/texts/:text_id/recordings",
+        "description": "Multipart ``audio``, ``kind`` (self/native/upload), ``label?``, ``durationMs``,"
+      },
+      {
+        "method": "GET",
+        "path": "/api/reader/texts/:text_id/recordings/:recording_id",
+        "description": "The recording's audio (byte ranges supported, so the player can seek)."
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/reader/texts/:text_id/recordings/:recording_id",
+        "description": "``{label?, segments?: [{pageId, startMs}]}``. Segments replace the list; a page"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/reader/texts/:text_id/recordings/:recording_id",
+        "description": "Delete a recording and its audio file (when nothing else uses it)."
       }
     ],
     "session": [

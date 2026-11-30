@@ -5,17 +5,14 @@ Matches Express session.ts schema and API exactly. Uses stdlib sqlite3.
 
 from __future__ import annotations
 
-import json
 import logging
 import sqlite3
 import threading
 import time
-import uuid
 from collections.abc import Iterable
 from typing import Any
 
 from ..config import CONFIG_DIR, DB_FILE
-from . import settings_migration
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +21,8 @@ CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 _db: sqlite3.Connection | None = None
 _db_lock = threading.Lock()
+# Held by every multi-statement write, here and in texts_store.
+DB_LOCK = _db_lock
 
 
 def _get_db() -> sqlite3.Connection:
@@ -35,6 +34,11 @@ def _get_db() -> sqlite3.Connection:
         _db.execute("PRAGMA foreign_keys = ON")
         _init_tables(_db)
     return _db
+
+
+def connection() -> sqlite3.Connection:
+    """The shared connection (opened and migrated on first use)."""
+    return _get_db()
 
 
 def _init_tables(db: sqlite3.Connection) -> None:
@@ -97,27 +101,6 @@ def _init_tables(db: sqlite3.Connection) -> None:
             createdAt INTEGER NOT NULL
         );
 
-        CREATE TABLE IF NOT EXISTS texts (
-            id TEXT PRIMARY KEY,
-            language TEXT NOT NULL,
-            title TEXT NOT NULL,
-            source TEXT NOT NULL,
-            meta TEXT NOT NULL DEFAULT '{}',
-            pageCount INTEGER NOT NULL,
-            position INTEGER NOT NULL DEFAULT 0,
-            createdAt INTEGER NOT NULL,
-            updatedAt INTEGER NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_texts_updated ON texts(updatedAt);
-
-        CREATE TABLE IF NOT EXISTS text_pages (
-            textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
-            idx INTEGER NOT NULL,
-            content TEXT,
-            PRIMARY KEY (textId, idx)
-        );
-
         CREATE TABLE IF NOT EXISTS app_meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -158,7 +141,9 @@ def _init_tables(db: sqlite3.Connection) -> None:
     # Index on nativeDefinition (created after migration to handle renamed column)
     db.execute("CREATE INDEX IF NOT EXISTS idx_cards_native_def ON cards(nativeDefinition)")
 
-    _migrate_stories_and_pdf_pages(db)
+    from . import texts_store  # lazy: texts_store imports this module
+
+    texts_store.init(db)
 
 
 def _rows_to_list(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
@@ -434,348 +419,6 @@ def search_history(
 
     return {"items": _rows_to_list(items), "total": total}
 
-
-# --- Texts (the Reader's one saved thing: pasted, photographed, PDF or story) ---
-#
-# ``texts`` holds the common columns plus a ``meta`` JSON column for the optional fields of a
-# source (``titleTranslation`` and ``story`` for a story, ``pdf`` for a PDF). ``text_pages``
-# holds one row per page; ``content`` is NULL until a page has been read.
-
-# A PDF Text's title when nothing better exists (migrated without its file name).
-DEFAULT_PDF_TITLE = "PDF"
-MIGRATION_BACKUP_NAME = "pre-texts"
-
-
-def _text_from_row(row: sqlite3.Row) -> dict[str, Any]:
-    text: dict[str, Any] = {
-        "id": row["id"],
-        "language": row["language"],
-        "title": row["title"],
-        "source": row["source"],
-        "pageCount": row["pageCount"],
-        "position": row["position"],
-        "createdAt": row["createdAt"],
-        "updatedAt": row["updatedAt"],
-    }
-    text.update(json.loads(row["meta"]))
-    return text
-
-
-def add_text(text: dict[str, Any], pages: list[str | None]) -> None:
-    """Insert a Text and its pages (``pageCount`` = ``len(pages)``) in one transaction.
-
-    ``text`` carries the common fields plus any of ``titleTranslation`` / ``story`` / ``pdf``.
-    """
-    meta = {k: text[k] for k in ("titleTranslation", "story", "pdf") if k in text}
-    with _db_lock:
-        db = _get_db()
-        with db:
-            db.execute(
-                """INSERT INTO texts
-                (id, language, title, source, meta, pageCount, position, createdAt, updatedAt)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    text["id"],
-                    text["language"],
-                    text["title"],
-                    text["source"],
-                    json.dumps(meta, ensure_ascii=False),
-                    len(pages),
-                    text.get("position", 0),
-                    text["createdAt"],
-                    text["updatedAt"],
-                ),
-            )
-            db.executemany(
-                "INSERT INTO text_pages (textId, idx, content) VALUES (?, ?, ?)",
-                [(text["id"], i, c) for i, c in enumerate(pages)],
-            )
-
-
-_SUMMARY_FIELDS = (
-    "id", "language", "title", "source", "pageCount", "position", "createdAt", "updatedAt",
-)
-
-
-def list_texts() -> list[dict[str, Any]]:
-    """Library summaries (a Text without pages, plus ``readPages`` and a story's ``level``),
-    most recently updated first."""
-    db = _get_db()
-    rows = db.execute(
-        """SELECT t.*, (SELECT COUNT(content) FROM text_pages p WHERE p.textId = t.id) AS readPages
-           FROM texts t ORDER BY t.updatedAt DESC, t.rowid DESC"""
-    ).fetchall()
-    out: list[dict[str, Any]] = []
-    for row in rows:
-        text = _text_from_row(row)
-        summary = {k: text[k] for k in _SUMMARY_FIELDS}
-        summary["readPages"] = row["readPages"]
-        if "story" in text:
-            summary["level"] = text["story"]["level"]
-        out.append(summary)
-    return out
-
-
-def get_text(text_id: str) -> dict[str, Any] | None:
-    """One Text with its ``pages`` (``[{index, content}]``), or None."""
-    db = _get_db()
-    row = db.execute("SELECT * FROM texts WHERE id = ?", (text_id,)).fetchone()
-    if row is None:
-        return None
-    text = _text_from_row(row)
-    pages = db.execute(
-        "SELECT idx, content FROM text_pages WHERE textId = ? ORDER BY idx", (text_id,)
-    ).fetchall()
-    text["pages"] = [{"index": p["idx"], "content": p["content"]} for p in pages]
-    return text
-
-
-def get_page(text_id: str, index: int) -> tuple[bool, str | None]:
-    """``(exists, content)`` of one page."""
-    row = (
-        _get_db()
-        .execute("SELECT content FROM text_pages WHERE textId = ? AND idx = ?", (text_id, index))
-        .fetchone()
-    )
-    return (False, None) if row is None else (True, row["content"])
-
-
-def null_page_indexes(text_id: str) -> list[int]:
-    """Indexes of the pages not read yet."""
-    rows = (
-        _get_db()
-        .execute(
-            "SELECT idx FROM text_pages WHERE textId = ? AND content IS NULL ORDER BY idx",
-            (text_id,),
-        )
-        .fetchall()
-    )
-    return [r["idx"] for r in rows]
-
-
-def find_pdf_text(file_hash: str, language: str) -> dict[str, Any] | None:
-    """The PDF Text of this file in this language, or None."""
-    rows = _get_db().execute(
-        "SELECT * FROM texts WHERE source = 'pdf' AND language = ? ORDER BY rowid",
-        (language,),
-    ).fetchall()
-    for row in rows:
-        text = _text_from_row(row)
-        if text.get("pdf", {}).get("fileHash") == file_hash:
-            return text
-    return None
-
-
-def pdf_hash_in_use(file_hash: str) -> bool:
-    """Whether any PDF Text still names this file."""
-    rows = _get_db().execute("SELECT meta FROM texts WHERE source = 'pdf'").fetchall()
-    return any(json.loads(r["meta"]).get("pdf", {}).get("fileHash") == file_hash for r in rows)
-
-
-def adopt_pdf_text(
-    text_id: str,
-    *,
-    title: str,
-    pdf: dict[str, Any],
-    pages: list[str | None],
-) -> None:
-    """Attach the file to a PDF Text that was migrated without one.
-
-    Sets the title (when it is still the placeholder), the ``pdf`` fields and the
-    page count, and fills pages that are still unread with the embedded ``pages`` text.
-    """
-    with _db_lock:
-        db = _get_db()
-        with db:
-            row = db.execute("SELECT * FROM texts WHERE id = ?", (text_id,)).fetchone()
-            if row is None:
-                return
-            meta = json.loads(row["meta"])
-            meta["pdf"] = pdf
-            db.execute(
-                """UPDATE texts SET title = ?, meta = ?, pageCount = ?, updatedAt = ?
-                   WHERE id = ?""",
-                (
-                    title if row["title"] == DEFAULT_PDF_TITLE else row["title"],
-                    json.dumps(meta, ensure_ascii=False),
-                    max(row["pageCount"], len(pages)),
-                    now_ms(),
-                    text_id,
-                ),
-            )
-            for i, content in enumerate(pages):
-                db.execute(
-                    "INSERT OR IGNORE INTO text_pages (textId, idx, content) VALUES (?, ?, NULL)",
-                    (text_id, i),
-                )
-                if content is not None:
-                    db.execute(
-                        "UPDATE text_pages SET content = ? "
-                        "WHERE textId = ? AND idx = ? AND content IS NULL",
-                        (content, text_id, i),
-                    )
-
-
-def update_text(
-    text_id: str, *, title: str | None = None, position: int | None = None
-) -> dict[str, Any] | None:
-    """Change the title and/or the page shown; bumps ``updatedAt``. Position is clamped to
-    the page range. Returns the Text with pages, or None when missing."""
-    with _db_lock:
-        db = _get_db()
-        row = db.execute("SELECT pageCount FROM texts WHERE id = ?", (text_id,)).fetchone()
-        if row is None:
-            return None
-        if title is not None:
-            db.execute("UPDATE texts SET title = ? WHERE id = ?", (title, text_id))
-        if position is not None:
-            clamped = max(0, min(position, row["pageCount"] - 1))
-            db.execute("UPDATE texts SET position = ? WHERE id = ?", (clamped, text_id))
-        db.execute("UPDATE texts SET updatedAt = ? WHERE id = ?", (now_ms(), text_id))
-        db.commit()
-    return get_text(text_id)
-
-
-def set_page_content(text_id: str, index: int, content: str) -> bool:
-    """Save a page's content (a page read, or a pasted text edited); bumps ``updatedAt``."""
-    with _db_lock:
-        db = _get_db()
-        cursor = db.execute(
-            "UPDATE text_pages SET content = ? WHERE textId = ? AND idx = ?",
-            (content, text_id, index),
-        )
-        if cursor.rowcount:
-            db.execute("UPDATE texts SET updatedAt = ? WHERE id = ?", (now_ms(), text_id))
-        db.commit()
-        return cursor.rowcount > 0
-
-
-def delete_text(text_id: str) -> dict[str, Any] | None:
-    """Delete a Text and its pages; returns the deleted Text (None when missing)."""
-    with _db_lock:
-        db = _get_db()
-        row = db.execute("SELECT * FROM texts WHERE id = ?", (text_id,)).fetchone()
-        if row is None:
-            return None
-        db.execute("DELETE FROM texts WHERE id = ?", (text_id,))
-        db.commit()
-    return _text_from_row(row)
-
-
-def _migrate_stories_and_pdf_pages(db: sqlite3.Connection) -> None:
-    """Convert the old ``stories`` / ``pdf_pages`` tables into Texts, then drop them.
-
-    Runs on every open and does nothing once the old tables are gone. A copy of the DB is
-    taken first (``<config dir>/backups/pre-texts-<timestamp>/session.db``); if that fails
-    nothing is changed and the migration retries on the next start. Each story becomes a
-    story Text (same id, its deck replaced by the deck's language code); the saved pages of one
-    PDF hash become one PDF Text titled "PDF" with no file, which opening the same file later adopts
-    (:func:`adopt_pdf_text`).
-    """
-    tables = {
-        r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
-    }
-    old = tables & {"stories", "pdf_pages"}
-    if not old:
-        return
-    try:
-        dest = settings_migration.new_backup_dir(
-            CONFIG_DIR / settings_migration.BACKUP_DIRNAME, MIGRATION_BACKUP_NAME
-        )
-        settings_migration.copy_db(db, dest / settings_migration.DB_BACKUP_NAME)
-    except (OSError, sqlite3.Error):
-        log.error(
-            "Texts migration skipped: could not back up the session DB "
-            "(nothing was changed; will retry next start)",
-            exc_info=True,
-        )
-        return
-    log.info("Backed up the session DB to %s before migrating stories and PDF pages", dest)
-
-    with db:
-        if "stories" in old:
-            _convert_stories(db)
-            db.execute("DROP TABLE stories")
-        if "pdf_pages" in old:
-            _convert_pdf_pages(db)
-            db.execute("DROP TABLE pdf_pages")
-
-
-def _convert_stories(db: sqlite3.Connection) -> None:
-    from . import language_resolver  # lazy: the resolver reads settings
-
-    cols = {r[1] for r in db.execute("PRAGMA table_info(stories)").fetchall()}
-    for row in db.execute("SELECT * FROM stories ORDER BY createdAt").fetchall():
-        story: dict[str, Any] = {
-            "lengthWords": row["lengthWords"],
-            "targetKnownPct": row["targetKnownPct"],
-            # Stories saved before levels existed were written for A2.
-            "level": row["level"] if "level" in cols else "A2",
-            "newWords": json.loads(row["newWords"]),
-        }
-        if row["topic"]:
-            story["topic"] = row["topic"]
-        target_words = json.loads(row["targetWords"]) if "targetWords" in cols else []
-        if target_words:
-            story["targetWords"] = target_words
-        meta: dict[str, Any] = {"story": story}
-        if row["titleTranslation"]:
-            meta["titleTranslation"] = row["titleTranslation"]
-        language = _language_code(language_resolver, row["deck"])
-        _insert_converted(
-            db,
-            (row["id"], language, row["title"], "story", meta),
-            ["\n\n".join(json.loads(row["paragraphs"]))],
-            row["createdAt"],
-            row["createdAt"],
-        )
-
-
-def _language_code(resolver: Any, deck: str) -> str:
-    return str(resolver.get_language_for_deck(deck).get("code", ""))
-
-
-def _convert_pdf_pages(db: sqlite3.Connection) -> None:
-    by_hash: dict[str, list[sqlite3.Row]] = {}
-    for row in db.execute("SELECT * FROM pdf_pages ORDER BY createdAt").fetchall():
-        by_hash.setdefault(row["pdfHash"], []).append(row)
-    for file_hash, rows in by_hash.items():
-        pages: list[str | None] = [None] * max(r["page"] for r in rows)
-        for r in rows:  # oldest first, so the latest transcription of a page wins
-            pages[r["page"] - 1] = r["text"]
-        language = max(rows, key=lambda r: r["createdAt"])["language"]
-        pdf = {"fileName": "", "fileHash": file_hash, "textLayer": False, "hasFile": False}
-        _insert_converted(
-            db,
-            (uuid.uuid4().hex, language, DEFAULT_PDF_TITLE, "pdf", {"pdf": pdf}),
-            pages,
-            min(r["createdAt"] for r in rows),
-            max(r["createdAt"] for r in rows),
-        )
-
-
-def _insert_converted(
-    db: sqlite3.Connection,
-    head: tuple[str, str, str, str, dict[str, Any]],
-    pages: list[str | None],
-    created_at: int,
-    updated_at: int,
-) -> None:
-    """Insert one migrated Text; ``head`` is ``(id, language, title, source, meta)``."""
-    text_id, language, title, source, meta = head
-    db.execute(
-        """INSERT OR IGNORE INTO texts
-        (id, language, title, source, meta, pageCount, position, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)""",
-        (
-            text_id, language, title, source, json.dumps(meta, ensure_ascii=False), len(pages),
-            created_at, updated_at,
-        ),
-    )
-    db.executemany(
-        "INSERT OR IGNORE INTO text_pages (textId, idx, content) VALUES (?, ?, ?)",
-        [(text_id, i, c) for i, c in enumerate(pages)],
-    )
 
 # --- Word cache persistence ---
 

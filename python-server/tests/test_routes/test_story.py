@@ -117,7 +117,7 @@ def test_story_is_one_call_saved_and_split_to_fit_tts(calls: _Calls) -> None:
     assert [e["type"] for e in events] == ["story", "usage", "done"]
     saved = events[0]["data"]
     assert calls.n == 1
-    assert saved["source"] == "story" and saved["language"] and saved["pageCount"] == 1
+    assert saved["kind"] == "story" and saved["language"] and len(saved["pages"]) == 1
     assert saved["story"]["lengthWords"] == 150
     assert saved["story"]["targetKnownPct"] == 90  # the setting's default
     assert saved["story"]["topic"] == "market"

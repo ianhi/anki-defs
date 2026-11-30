@@ -11,15 +11,13 @@ import logging
 import queue
 import sqlite3
 import threading
-import uuid
 from collections.abc import Iterator
 from typing import Any
 
 import httpx
 from bottle import request, response
 
-from .. import ai, graded_story, known_check, language_resolver, lemma_index
-from .. import session as session_service
+from .. import ai, graded_story, known_check, language_resolver, lemma_index, texts_store
 from ..settings import get_settings
 from ..settings_base import (
     STORY_LEVELS,
@@ -197,23 +195,19 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     story["topic"] = rq.topic
                 if rq.target_words:
                     story["targetWords"] = rq.target_words
-                now = session_service.now_ms()
-                text = {
-                    "id": uuid.uuid4().hex,
+                text: dict[str, Any] = {
                     "language": lemma_code,
                     "title": content["title"],
-                    "source": "story",
-                    "position": 0,
-                    "createdAt": now,
-                    "updatedAt": now,
+                    "kind": "story",
                     "story": story,
                 }
                 if content["titleTranslation"]:
                     text["titleTranslation"] = content["titleTranslation"]
                 # One page: the paragraphs stay blank-line separated, so per-paragraph audio
                 # splits them again.
-                session_service.add_text(text, ["\n\n".join(content["paragraphs"])])
-                saved = session_service.get_text(text["id"])
+                saved = texts_store.create_text(
+                    text, [texts_store.new_page("\n\n".join(content["paragraphs"]), "story")]
+                )
                 q.put(sse_event({"type": "story", "data": saved}))
                 if usage:
                     q.put(sse_event({"type": "usage", "data": usage}))

@@ -29,7 +29,12 @@ MAX_TEXT_PAGES = 2_000  # POST /api/reader/texts: pages of one PDF
 MAX_TEXT_PAGE_CHARS = 100_000  # one page's content (create, edit)
 MAX_TEXT_TITLE_CHARS = 200  # a Text's title
 MAX_NAME_SURFACE_CHARS = 100  # PUT /api/reader/names surface
-MAX_TRANSCRIBE_BATCH_PAGES = 10  # POST .../transcribe-all: page images per request
+MAX_PAGE_IMAGE_BYTES = 10_000_000  # one page photo (create, add pages, retake)
+MAX_PAGES_PER_ADD = 30  # POST /api/reader/texts (photos) and .../pages: pages per request
+MAX_READ_JOB_PAGES = 50  # POST .../read: pages one job reads (one vision call each)
+MAX_MARK_SURFACE_CHARS = 100  # PUT .../marks surface
+MAX_RECORDING_BYTES = 60_000_000  # POST .../recordings audio file
+MAX_RECORDING_LABEL_CHARS = 80  # a recording's label
 # POST /api/anki/comprehensibility: unique passage words. Most are free (studied, deck or
 # cached); the paid lookups are bounded separately by lemma_index.lemmatize (chunks, plan).
 MAX_COMPREHENSIBILITY_FORMS = 5_000

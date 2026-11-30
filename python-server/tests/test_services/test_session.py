@@ -238,18 +238,64 @@ def test_old_stories_and_pdf_pages_become_texts_after_a_backup_and_are_dropped()
     old.commit()
     old.close()
 
-    texts = {t["source"]: t for t in session.list_texts()}
+    from anki_defs.services import texts_store
+
+    texts = {t["kind"]: t for t in texts_store.list_texts()}
     session._init_tables(session._get_db())  # idempotent
 
-    story = session.get_text("old")
-    assert story is not None
+    story = texts_store.get_text("old")
+    assert story is not None and story["kind"] == "story"
     assert story["language"] == language_resolver.get_language_for_deck("Bangla")["code"]
     assert story["titleTranslation"] == "T" and story["story"]["level"] == "A2"
-    assert story["pages"] == [{"index": 0, "content": "p1\n\np2"}]
-    pdf = session.get_text(texts["pdf"]["id"])
+    assert [(p["content"], p["origin"]) for p in story["pages"]] == [("p1\n\np2", "story")]
+    pdf = texts_store.get_text(texts["pdf"]["id"])
     assert pdf is not None and pdf["title"] == "PDF" and pdf["language"] == "bn-IN"
     assert [p["content"] for p in pdf["pages"]] == ["a", None, "c"]
     assert pdf["pdf"]["fileHash"] == "h" and not pdf["pdf"]["hasFile"]
     tables = {r[0] for r in session._get_db().execute("SELECT name FROM sqlite_master")}
     assert not tables & {"stories", "pdf_pages"}
     assert list((session.CONFIG_DIR / "backups").glob("pre-texts-*/session.db"))
+
+
+def test_v1_texts_get_stable_pages_after_a_backup_and_lose_nothing():
+    import sqlite3
+
+    from anki_defs.services import session, texts_store
+
+    old = sqlite3.connect(str(session.DB_FILE))
+    old.executescript(
+        """CREATE TABLE texts (id TEXT PRIMARY KEY, language TEXT NOT NULL, title TEXT NOT NULL,
+             source TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '{}', pageCount INTEGER NOT NULL,
+             position INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL,
+             updatedAt INTEGER NOT NULL);
+           CREATE INDEX idx_texts_updated ON texts(updatedAt);
+           CREATE TABLE text_pages (textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
+             idx INTEGER NOT NULL, content TEXT, PRIMARY KEY (textId, idx));
+           INSERT INTO texts VALUES ('ph', 'bn-IN', 'আমি ভাত খাই', 'photo', '{}', 1, 0, 1, 2);
+           INSERT INTO texts VALUES ('pd', 'es-MX', 'book', 'pdf',
+             '{"pdf": {"fileName": "book.pdf", "fileHash": "h", "textLayer": false,
+                       "hasFile": true}}', 3, 2, 3, 4);
+           INSERT INTO text_pages VALUES ('ph', 0, 'আমি ভাত খাই\nআরও');
+           INSERT INTO text_pages VALUES ('pd', 0, 'uno'), ('pd', 1, NULL), ('pd', 2, 'tres');"""
+    )
+    old.commit()
+    old.close()
+
+    photo = texts_store.get_text("ph")
+    pdf = texts_store.get_text("pd")
+    session._init_tables(session._get_db())  # idempotent
+
+    assert photo is not None and pdf is not None
+    assert photo["kind"] == "notes" and photo["title"] == "আমি ভাত খাই"
+    assert [(p["content"], p["origin"], p["revision"]) for p in photo["pages"]] == [
+        ("আমি ভাত খাই\nআরও", "photo", 1)
+    ]
+    assert pdf["kind"] == "pdf" and pdf["pdf"]["fileName"] == "book.pdf"
+    assert [p["content"] for p in pdf["pages"]] == ["uno", None, "tres"]
+    assert pdf["lastPageId"] == pdf["pages"][2]["id"]  # position 2
+    assert (photo["createdAt"], photo["updatedAt"]) == (1, 2)
+    assert texts_store.get_text("ph") == photo  # ids are stable across opens
+    # The migrated auto-title keeps following the first page.
+    texts_store.update_page("ph", photo["pages"][0]["id"], content="নতুন লাইন")
+    assert texts_store.get_head("ph")["title"] == "নতুন লাইন"  # type: ignore[index]
+    assert list((session.CONFIG_DIR / "backups").glob("pre-texts-v2-*/session.db"))

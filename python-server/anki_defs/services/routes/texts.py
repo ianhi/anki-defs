@@ -1,72 +1,203 @@
-"""Reader texts: the one saved thing behind pasted text, photos, PDFs and stories.
+"""Reader Texts: the one saved thing behind pasted text, photos, PDFs and stories.
 
-A Text has pages; a page's ``content`` is NULL until it has been read. One route family:
+Storage is :mod:`texts_store`; what each kind allows is ``texts_store.KIND_RULES``. Four
+resources, each change answering with only what it changed:
 
-- ``GET/POST /api/reader/texts``, ``GET/PATCH/DELETE /api/reader/texts/<id>``,
-  ``GET /api/reader/texts/<id>/file`` (the stored PDF);
-- ``POST .../pages/<index>/transcribe``: one vision call for one unread page;
-- ``POST .../transcribe-all``: a bulk SSE job for unread pages.
+- ``/api/reader/texts`` (list, create) and ``/<id>`` (get the whole Text, rename, remember
+  the page shown, delete), ``/<id>/file`` (a PDF's file);
+- ``/<id>/pages`` (add), ``/<id>/pages/<pageId>`` (edit and/or move, delete),
+  ``/<id>/pages/<pageId>/image`` (the page photo; replace it);
+- ``/<id>/marks`` (a word looked up or added);
+- ``/<id>/recordings`` (add) and ``/<id>/recordings/<recId>`` (play, relabel and relink,
+  delete).
 
-Cost safety: creating a pasted text or a PDF is free. A photo is ONE vision call made by the
-create request; a page transcribe is ONE call, and none at all for a page already read.
-``transcribe-all`` estimates first (``estimateOnly``), refuses an unconfirmed count above
-``CONFIRM_ABOVE_CALLS``, declares an ``ai_circuit.work_plan`` for its calls, passes the
-request's cancel event into every call, saves each page as it lands and never retries.
+Cost safety: everything above is free. Photos are stored as unread pages; the ONE paid route
+is ``POST /<id>/read``, which reads unread pages from their stored images: one vision call
+per page, ``estimateOnly`` first, a confirmed count above ``CONFIRM_ABOVE_CALLS``, one
+``ai_circuit.work_plan`` for the job, the request's cancel event passed into every call,
+each page saved as it lands, never retried.
 """
 
 from __future__ import annotations
 
+import base64
+import functools
 import json
 import logging
 import queue
 import re
 import sqlite3
 import threading
-import uuid
 from collections.abc import Iterator
 from typing import Any
 
 import httpx
 from bottle import request, response, static_file
 
-from .. import ai, ai_circuit, language_resolver, text_files
-from .. import session as session_service
-from ._helpers import (
-    format_http_error,
-    read_image_upload,
-    require_confirmation,
-    sse_event,
-    sse_stream,
-)
+from .. import ai, ai_circuit, language_resolver, text_files, texts_store
+from ._helpers import format_http_error, require_confirmation, sse_event, sse_stream
 from ._limits import (
     MAX_LANGUAGE_CODE_CHARS,
+    MAX_MARK_SURFACE_CHARS,
+    MAX_PAGE_IMAGE_BYTES,
+    MAX_PAGES_PER_ADD,
     MAX_PDF_FILE_BYTES,
+    MAX_READ_JOB_PAGES,
+    MAX_RECORDING_BYTES,
+    MAX_RECORDING_LABEL_CHARS,
     MAX_TEXT_PAGE_CHARS,
     MAX_TEXT_PAGES,
     MAX_TEXT_TITLE_CHARS,
-    MAX_TRANSCRIBE_BATCH_PAGES,
     too_large,
 )
 
 log = logging.getLogger(__name__)
 
-_AUTO_TITLE_CHARS = 40
-_PAGE_FIELD = re.compile(r"page-(\d+)")
-# Sources whose single page the user may edit in place.
-_EDITABLE_SOURCES = ("paste", "photo")
+UNSET = texts_store.UNSET
+_UPLOAD_KINDS = ("self", "native", "upload")  # "tts" recordings come from the speak job
+_DEFAULT_LABELS = {"self": "Me", "native": "Native speaker", "upload": "Audio file"}
 
 
-def _auto_title(content: str) -> str:
-    """The first line of the content, cut to a short title."""
-    first = next((ln.strip() for ln in content.splitlines() if ln.strip()), "")
-    if len(first) > _AUTO_TITLE_CHARS:
-        return first[:_AUTO_TITLE_CHARS].rstrip() + "…"
-    return first or "Untitled"
+class _Refused(Exception):
+    """A 4xx answer decided while parsing; :func:`_guard` turns it into the JSON body."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
 
 
 def _fail(status: int, message: str) -> dict[str, str]:
     response.status = status
     return {"error": message}
+
+
+def _guard(fn: Any) -> Any:
+    """Turn ``_Refused`` into its status and ``sqlite3.Error`` / ``OSError`` into a 500."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return fn(*args, **kwargs)
+        except _Refused as e:
+            return _fail(e.status, e.message)
+        except texts_store.UnknownPage as e:
+            return _fail(400, f"not a page of this text: {e.args[0]}")
+        except sqlite3.Error as e:
+            log.error("Text storage error in %s: %s", fn.__name__, e, exc_info=True)
+            return _fail(500, "Failed to save or read the text")
+        except OSError as e:
+            log.error("Text file error in %s: %s", fn.__name__, e, exc_info=True)
+            return _fail(500, "Failed to store or read a file")
+
+    return wrapper
+
+
+# --- Parsing --------------------------------------------------------------------------
+
+
+def _json_body() -> dict[str, Any]:
+    body = request.json
+    if not isinstance(body, dict):
+        raise _Refused(400, "request body must be a JSON object")
+    return body
+
+
+def _form(name: str) -> str:
+    return str(request.forms.get(name, "")).strip()  # type: ignore[attr-defined]
+
+
+def _is_multipart() -> bool:
+    return request.get_header("Content-Type", "").startswith("multipart/")
+
+
+def _language(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, str) or not raw.strip():
+        raise _Refused(400, "language is required")
+    code = raw.strip()
+    if len(code) > MAX_LANGUAGE_CODE_CHARS:
+        raise _Refused(400, too_large("language", len(code), MAX_LANGUAGE_CODE_CHARS)["error"])
+    language = language_resolver.get_language_by_code(code)
+    if language is None:
+        raise _Refused(400, f"unknown language: {code}")
+    return language
+
+
+def _title(raw: Any) -> str:
+    """A title the user typed ('' when none)."""
+    title = raw.strip() if isinstance(raw, str) else ""
+    if len(title) > MAX_TEXT_TITLE_CHARS:
+        raise _Refused(400, too_large("title", len(title), MAX_TEXT_TITLE_CHARS)["error"])
+    return title
+
+
+def _content(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        raise _Refused(400, "content must be non-empty text")
+    if len(raw) > MAX_TEXT_PAGE_CHARS:
+        raise _Refused(400, too_large("text", len(raw), MAX_TEXT_PAGE_CHARS)["error"])
+    return raw
+
+
+def _contents(raw: Any) -> list[str]:
+    if not isinstance(raw, list) or not raw:
+        raise _Refused(400, "contents must be a non-empty list of page texts")
+    if len(raw) > MAX_PAGES_PER_ADD:
+        raise _Refused(400, too_large("pages", len(raw), MAX_PAGES_PER_ADD, "pages")["error"])
+    return [_content(c) for c in raw]
+
+
+def _after(present: bool, raw: Any) -> Any:
+    """``after`` of a page placement: UNSET when absent (last), None for first, else an id."""
+    if not present:
+        return UNSET
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str):
+        raise _Refused(400, "after must be a page id or null")
+    return raw
+
+
+def _images(field: str = "image") -> list[tuple[str, str]]:
+    """Save every uploaded image under ``field`` (free); ``(hash, mime)`` in upload order.
+    Each is checked (size, a real JPEG/PNG/WebP) before anything is saved."""
+    uploads = request.files.getall(field)  # type: ignore[attr-defined]
+    if not uploads:
+        raise _Refused(400, f"{field} file is required")
+    if len(uploads) > MAX_PAGES_PER_ADD:
+        raise _Refused(
+            400, too_large("photos", len(uploads), MAX_PAGES_PER_ADD, "photos")["error"]
+        )
+    checked: list[tuple[bytes, str]] = []
+    for upload in uploads:
+        data = upload.file.read(MAX_PAGE_IMAGE_BYTES + 1)
+        if len(data) > MAX_PAGE_IMAGE_BYTES:
+            raise _Refused(
+                400, too_large("photo", len(data), MAX_PAGE_IMAGE_BYTES, "bytes")["error"]
+            )
+        mime = text_files.sniff_image(data)
+        if mime is None:
+            raise _Refused(400, "each photo must be a JPEG, PNG or WebP image")
+        checked.append((data, mime))
+    return [(text_files.save(data, mime), mime) for data, mime in checked]
+
+
+def _text_or_404(text_id: str) -> dict[str, Any]:
+    head = texts_store.get_head(text_id)
+    if head is None:
+        raise _Refused(404, "Text not found")
+    return head
+
+
+def _require(head: dict[str, Any], rule: str, what: str) -> None:
+    if not texts_store.KIND_RULES[head["kind"]][rule]:
+        raise _Refused(400, f"{what} is not possible for a {head['kind']} text")
+
+
+def _room_for(text_id: str, adding: int) -> None:
+    total = texts_store.page_count(text_id) + adding
+    if total > MAX_TEXT_PAGES:
+        raise _Refused(400, too_large("text", total, MAX_TEXT_PAGES, "pages")["error"])
 
 
 def _language_of(text: dict[str, Any]) -> dict[str, Any]:
@@ -76,409 +207,453 @@ def _language_of(text: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _form(name: str) -> str:
-    return str(request.forms.get(name, "")).strip()  # type: ignore[attr-defined]
+def _segments(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list) or len(raw) > MAX_TEXT_PAGES:
+        raise _Refused(400, "segments must be a list of {pageId, startMs}")
+    out: list[dict[str, Any]] = []
+    for seg in raw:
+        if not isinstance(seg, dict) or not isinstance(seg.get("pageId"), str):
+            raise _Refused(400, "each segment needs a pageId")
+        start = seg.get("startMs")
+        if start is not None and (not isinstance(start, int) or isinstance(start, bool)
+                                  or start < 0):
+            raise _Refused(400, "startMs must be a non-negative integer or null")
+        out.append({"pageId": seg["pageId"], "startMs": start})
+    if len({s["pageId"] for s in out}) != len(out):
+        raise _Refused(400, "a page appears twice in segments")
+    return out
 
 
-def _parse_language(raw: Any) -> dict[str, Any] | dict[str, str]:
-    """The language a create request names (a language code), or the 400 body."""
-    if not isinstance(raw, str) or not raw.strip():
-        return _fail(400, "language is required")
-    code = raw.strip()
-    if len(code) > MAX_LANGUAGE_CODE_CHARS:
-        return _fail(400, too_large("language", len(code), MAX_LANGUAGE_CODE_CHARS)["error"])
-    language = language_resolver.get_language_by_code(code)
-    return language or _fail(400, f"unknown language: {code}")
+def _label(raw: Any, fallback: str) -> str:
+    label = raw.strip() if isinstance(raw, str) else ""
+    if len(label) > MAX_RECORDING_LABEL_CHARS:
+        raise _Refused(
+            400, too_large("label", len(label), MAX_RECORDING_LABEL_CHARS)["error"]
+        )
+    return label or fallback
 
 
-def _parse_title(raw: Any, fallback: str) -> str | dict[str, str]:
-    title = raw.strip() if isinstance(raw, str) else ""
-    if len(title) > MAX_TEXT_TITLE_CHARS:
-        return _fail(400, too_large("title", len(title), MAX_TEXT_TITLE_CHARS)["error"])
-    return title or fallback
-
-
-def _parse_content(raw: Any) -> str | dict[str, str]:
-    if not isinstance(raw, str) or not raw.strip():
-        return _fail(400, "content is required")
-    if len(raw) > MAX_TEXT_PAGE_CHARS:
-        return _fail(400, too_large("text", len(raw), MAX_TEXT_PAGE_CHARS)["error"])
-    return raw
-
-
-def _transcribe(
-    image_base64: str, mime_type: str, language: dict[str, Any]
-) -> dict[str, Any]:
-    """ONE vision call for a route that makes a single call. The result, or the error body
-    (status set). The breaker and capability errors are left to the route plugin (429/400)."""
+def _serve(file: tuple[str, str] | None, missing: str) -> Any:
+    if file is None:
+        return _fail(404, missing)
     try:
-        return ai.transcribe_reader_page(image_base64, mime_type, language)
-    except httpx.HTTPStatusError as e:
-        log.error("reader transcribe HTTP error: %s", e)
-        return _fail(e.response.status_code, format_http_error(e))
-    except (httpx.HTTPError, ValueError, OSError) as e:
-        log.error("reader transcribe failed: %s", e, exc_info=True)
-        return _fail(500, f"Failed to transcribe image: {e}")
-
-
-def _new_text(
-    language: str, title: str, source: str, **optional: Any
-) -> dict[str, Any]:
-    now = session_service.now_ms()
-    return {
-        "id": uuid.uuid4().hex,
-        "language": language,
-        "title": title,
-        "source": source,
-        "position": 0,
-        "createdAt": now,
-        "updatedAt": now,
-        **optional,
-    }
-
-
-def _saved(text_id: str) -> dict[str, Any]:
-    """The stored Text with its pages (just written, so it exists)."""
-    text = session_service.get_text(text_id)
-    if text is None:
-        raise sqlite3.Error("text vanished after insert")
-    return text
+        path = text_files.path_for(*file)
+    except ValueError:
+        return _fail(404, missing)
+    if not path.is_file():
+        return _fail(404, missing)
+    return static_file(path.name, root=str(path.parent), mimetype=file[1])
 
 
 def register(app: Any) -> None:
-    @app.get("/api/reader/texts")
-    def list_texts() -> dict[str, Any]:
-        """Every Text as a summary (no pages), most recently updated first."""
-        try:
-            return {"texts": session_service.list_texts()}
-        except sqlite3.Error as e:
-            log.error("Error listing texts: %s", e)
-            return _fail(500, "Failed to list texts")
+    # --- Texts ----------------------------------------------------------------------
 
-    @app.get("/api/reader/texts/<text_id>")
-    def get_text(text_id: str) -> dict[str, Any]:
-        """One Text with its pages (404 when missing)."""
-        try:
-            text = session_service.get_text(text_id)
-        except sqlite3.Error as e:
-            log.error("Error reading text: %s", e)
-            return _fail(500, "Failed to read text")
-        if text is None:
-            return _fail(404, "Text not found")
-        return {"text": text}
+    @app.get("/api/reader/texts")
+    @_guard
+    def list_texts() -> dict[str, Any]:
+        """Every Text as a library row, most recently updated first."""
+        return {"texts": texts_store.list_texts()}
 
     @app.post("/api/reader/texts")
+    @_guard
     def create_text() -> dict[str, Any]:
-        """Create a Text.
+        """Create a Text (free). Returns ``{text}``, the whole Text.
 
-        JSON ``{source: "paste", language, content, title?}``: free. Multipart ``source=photo``
-        (``language``, ``image``): ONE vision call, then the Text is saved with that page. Multipart
-        ``source=pdf`` (``language``, ``file``, ``fileName``, ``pages`` = JSON list of each page's
-        embedded text or null, ``textLayer``): free; a Text of the same file in the same language
-        is returned instead of a duplicate.
+        - JSON ``{kind: "notes", language, content, title?}``: one pasted page.
+        - Multipart ``kind=notes``, ``language``, ``title?``, one or more ``image``: one
+          unread photo page per image, in order (read them with ``POST .../read``).
+        - Multipart ``kind=pdf``, ``language``, ``file``, ``fileName``, ``pages`` (JSON list
+          of each page's embedded text or null), ``textLayer``: a Text of the same file in
+          the same language is returned instead of a duplicate.
         """
-        try:
-            if request.get_header("Content-Type", "").startswith("multipart/"):
-                source = _form("source")
-                if source == "photo":
-                    return _create_photo()
-                if source == "pdf":
-                    return _create_pdf()
-                return _fail(400, "source must be paste, photo or pdf")
-            return _create_paste()
-        except sqlite3.Error as e:
-            log.error("Error creating text: %s", e)
-            return _fail(500, "Failed to save the text")
-        except OSError as e:
-            log.error("Error storing the PDF: %s", e)
-            return _fail(500, "Failed to store the PDF")
-
-    def _create_paste() -> dict[str, Any]:
-        body = request.json
-        if not isinstance(body, dict) or body.get("source") != "paste":
-            return _fail(400, "source must be paste, photo or pdf")
-        language = _parse_language(body.get("language"))
-        if "error" in language:
-            return language
-        content = _parse_content(body.get("content"))
-        if isinstance(content, dict):
-            return content
-        title = _parse_title(body.get("title"), _auto_title(content))
-        if isinstance(title, dict):
-            return title
-        text = _new_text(str(language["code"]), title, "paste")
-        session_service.add_text(text, [content])
-        return {"text": _saved(text["id"])}
-
-    def _create_photo() -> dict[str, Any]:
-        language = _parse_language(_form("language"))
-        if "error" in language:
-            return language
-        image = read_image_upload()
-        if isinstance(image, dict):
-            return image
-        result = _transcribe(image[0], image[1], language)
-        if "error" in result:
-            return result
-        content = str(result["text"])
-        if not content.strip():
-            return _fail(422, "No text found")
-        text = _new_text(str(language["code"]), _auto_title(content), "photo")
-        try:
-            session_service.add_text(text, [content])
-        except sqlite3.Error as e:
-            log.error("Error saving photo text: %s", e)
-            return _fail(500, "Failed to save the text")
-        return {"text": _saved(text["id"]), "usage": result["usage"]}
+        if not _is_multipart():
+            body = _json_body()
+            if body.get("kind") != "notes":
+                raise _Refused(400, "kind must be notes (JSON) or notes/pdf (multipart)")
+            language = _language(body.get("language"))
+            content = _content(body.get("content"))
+            title = _title(body.get("title"))
+            text = texts_store.create_text(
+                {"language": language["code"], "title": title or texts_store.UNTITLED,
+                 "titleAuto": not title, "kind": "notes"},
+                [texts_store.new_page(content, "paste")],
+            )
+            return {"text": text}
+        kind = _form("kind")
+        if kind == "pdf":
+            return {"text": _create_pdf()}
+        if kind != "notes":
+            raise _Refused(400, "kind must be notes or pdf")
+        language = _language(_form("language"))
+        title = _title(_form("title"))
+        images = _images()
+        text = texts_store.create_text(
+            {"language": language["code"], "title": title or texts_store.UNTITLED,
+             "titleAuto": not title, "kind": "notes"},
+            [texts_store.new_page(None, "photo", image) for image in images],
+        )
+        return {"text": text}
 
     def _create_pdf() -> dict[str, Any]:
-        language = _parse_language(_form("language"))
-        if "error" in language:
-            return language
+        language = _language(_form("language"))
         upload = request.files.get("file")  # type: ignore[attr-defined]
         if not upload:
-            return _fail(400, "file is required")
+            raise _Refused(400, "file is required")
         data = upload.file.read(MAX_PDF_FILE_BYTES + 1)
         if len(data) > MAX_PDF_FILE_BYTES:
-            return _fail(400, too_large("PDF", len(data), MAX_PDF_FILE_BYTES, "bytes")["error"])
+            raise _Refused(
+                400, too_large("PDF", len(data), MAX_PDF_FILE_BYTES, "bytes")["error"]
+            )
         if not data.startswith(b"%PDF"):
-            return _fail(400, "file is not a PDF")
-        pages = _parse_pdf_pages(_form("pages"))
-        if isinstance(pages, dict):
-            return pages
+            raise _Refused(400, "file is not a PDF")
+        pages = _pdf_pages(_form("pages"))
         file_name = _form("fileName")
-        title = _parse_title(re.sub(r"\.pdf$", "", file_name, flags=re.IGNORECASE), "PDF")
-        if isinstance(title, dict):
-            return title
-        digest = text_files.file_hash(data)
+        title = _title(re.sub(r"\.pdf$", "", file_name, flags=re.IGNORECASE))
+        title = title or texts_store.DEFAULT_PDF_TITLE
+        digest = text_files.save(data, "application/pdf")
         pdf = {
             "fileName": file_name,
             "fileHash": digest,
             "textLayer": _form("textLayer") == "true",
             "hasFile": True,
         }
-        text_files.save(digest, data)
-        existing = session_service.find_pdf_text(digest, str(language["code"]))
+        code = str(language["code"])
+        existing = texts_store.find_pdf_text(digest, code)
         if existing is not None:
             if not existing["pdf"]["hasFile"]:
-                session_service.adopt_pdf_text(
-                    existing["id"], title=title, pdf=pdf, pages=pages
-                )
-            return {"text": _saved(existing["id"])}
-        text = _new_text(str(language["code"]), title, "pdf", pdf=pdf)
-        session_service.add_text(text, pages)
-        return {"text": _saved(text["id"])}
+                texts_store.adopt_pdf_text(existing["id"], title=title, pdf=pdf, pages=pages)
+            text = texts_store.get_text(existing["id"])
+            if text is None:
+                raise sqlite3.Error("text vanished")
+            return text
+        return texts_store.create_text(
+            {"language": code, "title": title, "kind": "pdf", "pdf": pdf},
+            [texts_store.new_page(c, "pdf") for c in pages],
+        )
+
+    @app.get("/api/reader/texts/<text_id>")
+    @_guard
+    def get_text(text_id: str) -> dict[str, Any]:
+        """The whole Text: pages in order, marks, recordings (404 when missing)."""
+        text = texts_store.get_text(text_id)
+        if text is None:
+            raise _Refused(404, "Text not found")
+        return {"text": text}
 
     @app.patch("/api/reader/texts/<text_id>")
+    @_guard
     def update_text(text_id: str) -> dict[str, Any]:
-        """Change ``title``, ``position`` (the page shown) and, for a pasted or photographed
-        text, its ``content``. Returns the Text with pages."""
-        body = request.json
-        if not isinstance(body, dict):
-            return _fail(400, "request body must be a JSON object")
-        title = body.get("title")
-        if title is not None:
-            title = _parse_title(title, "")
-            if isinstance(title, dict):
-                return title
+        """``{title?, lastPageId?}``. A title names the Text (it stops following its first
+        page). Returns ``{text}`` without pages, marks or recordings."""
+        body = _json_body()
+        title = None
+        if "title" in body:
+            title = _title(body["title"])
             if not title:
-                return _fail(400, "title must not be empty")
-        position = body.get("position")
-        if position is not None and (
-            not isinstance(position, int) or isinstance(position, bool) or position < 0
-        ):
-            return _fail(400, "position must be a page number from 0")
-        content = body.get("content")
-        if content is not None:
-            content = _parse_content(content)
-            if isinstance(content, dict):
-                return content
-        try:
-            current = session_service.get_text(text_id)
-            if current is None:
-                return _fail(404, "Text not found")
-            if content is not None:
-                if current["source"] not in _EDITABLE_SOURCES:
-                    return _fail(400, "Only pasted or photographed text can be edited")
-                old = current["pages"][0]["content"] or ""
-                # A title derived from the old text follows the edit; a chosen one stays.
-                if title is None and current["title"] == _auto_title(old):
-                    title = _auto_title(content)
-                session_service.set_page_content(text_id, 0, content)
-            updated = session_service.update_text(text_id, title=title, position=position)
-        except sqlite3.Error as e:
-            log.error("Error updating text: %s", e)
-            return _fail(500, "Failed to update the text")
-        return {"text": updated}
+                raise _Refused(400, "title must not be empty")
+        last = body.get("lastPageId", UNSET)
+        if last is not UNSET and last is not None and not isinstance(last, str):
+            raise _Refused(400, "lastPageId must be a page id or null")
+        head = texts_store.update_text(text_id, title=title, last_page_id=last)
+        if head is None:
+            raise _Refused(404, "Text not found")
+        return {"text": head}
 
     @app.delete("/api/reader/texts/<text_id>")
+    @_guard
     def delete_text(text_id: str) -> dict[str, Any]:
-        """Delete a Text, its pages and its PDF file (404 when missing)."""
-        try:
-            removed = session_service.delete_text(text_id)
-        except sqlite3.Error as e:
-            log.error("Error deleting text: %s", e)
-            return _fail(500, "Failed to delete the text")
-        if removed is None:
-            return _fail(404, "Text not found")
-        pdf = removed.get("pdf")
-        if pdf and pdf.get("hasFile"):
-            try:
-                text_files.remove(pdf["fileHash"])
-            except OSError as e:
-                log.error("Could not remove the PDF file of a deleted text: %s", e)
+        """Delete a Text with its pages, marks, recordings and every file only it used."""
+        if not texts_store.delete_text(text_id):
+            raise _Refused(404, "Text not found")
         return {"success": True}
 
     @app.get("/api/reader/texts/<text_id>/file")
+    @_guard
     def get_file(text_id: str) -> Any:
         """The PDF kept for a Text (404 when it has none)."""
-        try:
-            text = session_service.get_text(text_id)
-        except sqlite3.Error as e:
-            log.error("Error reading text: %s", e)
-            return _fail(500, "Failed to read text")
-        pdf = (text or {}).get("pdf")
+        pdf = _text_or_404(text_id).get("pdf")
         if not pdf or not pdf.get("hasFile"):
             return _fail(404, "No file")
-        path = text_files.path_for(pdf["fileHash"])
-        if not path.is_file():
-            return _fail(404, "No file")
-        return static_file(path.name, root=str(path.parent), mimetype="application/pdf")
+        return _serve((pdf["fileHash"], "application/pdf"), "No file")
 
-    @app.post("/api/reader/texts/<text_id>/pages/<index:int>/transcribe")
-    def transcribe_page(text_id: str, index: int) -> dict[str, Any]:
-        """Read one page from its image (multipart ``image``): ONE vision call, saved.
+    # --- Pages ----------------------------------------------------------------------
 
-        A page that already has content returns it with no call (``cached: true``). A missing
-        or oversize image is a 400 before any call; nothing here retries.
-        """
-        try:
-            text = session_service.get_text(text_id)
-            if text is None:
-                return _fail(404, "Text not found")
-            exists, content = session_service.get_page(text_id, index)
-        except sqlite3.Error as e:
-            log.error("Error reading page: %s", e)
-            return _fail(500, "Failed to read the page")
-        if not exists:
-            return _fail(404, "Page not found")
-        if content is not None:
-            return {"text": content, "cached": True}
-        image = read_image_upload()
-        if isinstance(image, dict):
-            return image
-        result = _transcribe(image[0], image[1], _language_of(text))
-        if "error" in result:
-            return result
-        if result["text"]:
-            try:
-                session_service.set_page_content(text_id, index, result["text"])
-            except sqlite3.Error as e:
-                # The text was paid for: return it even though it could not be kept.
-                log.error("Error saving page: %s", e)
-        return {"text": result["text"], "usage": result["usage"]}
+    @app.post("/api/reader/texts/<text_id>/pages")
+    @_guard
+    def add_pages(text_id: str) -> dict[str, Any]:
+        """Add pages (free): JSON ``{contents: [text…], after?}`` (pasted) or multipart
+        ``image`` × n + ``after?`` (unread photo pages). ``after`` is a page id, null/empty
+        for first; absent = last. Returns ``{pages}``, the new pages in order."""
+        head = _text_or_404(text_id)
+        _require(head, "addPages", "Adding pages")
+        if _is_multipart():
+            after = _after("after" in request.forms, _form("after"))  # type: ignore[attr-defined]
+            uploads = request.files.getall("image")  # type: ignore[attr-defined]
+            _room_for(text_id, len(uploads))
+            pages = [texts_store.new_page(None, "photo", image) for image in _images()]
+        else:
+            body = _json_body()
+            after = _after("after" in body, body.get("after"))
+            contents = _contents(body.get("contents"))
+            _room_for(text_id, len(contents))
+            pages = [texts_store.new_page(c, "paste") for c in contents]
+        return {"pages": texts_store.add_pages(text_id, pages, after)}
 
-    @app.post("/api/reader/texts/<text_id>/transcribe-all")
-    def transcribe_all(text_id: str) -> Iterator[str] | dict[str, Any]:
-        """Read unread pages from their images (SSE), one vision call each.
+    @app.patch("/api/reader/texts/<text_id>/pages/<page_id>")
+    @_guard
+    def update_page(text_id: str, page_id: str) -> dict[str, Any]:
+        """``{content?, after?}``: edit the page and/or move it after page ``after`` (null =
+        first). Returns ``{page}``."""
+        head = _text_or_404(text_id)
+        body = _json_body()
+        content = UNSET
+        if "content" in body:
+            _require(head, "editPages", "Editing pages")
+            content = _content(body["content"])
+        after = _after("after" in body, body.get("after"))
+        if after is not UNSET:
+            _require(head, "movePages", "Moving pages")
+        page = texts_store.update_page(text_id, page_id, content=content, after=after)
+        if page is None:
+            raise _Refused(404, "Page not found")
+        return {"page": page}
 
-        Multipart form: ``page-<index>`` image files (at most ``MAX_TRANSCRIBE_BATCH_PAGES``;
-        the client sends a long text in batches), ``confirmedCalls`` and ``estimateOnly``.
-        ``estimateOnly=true`` returns ``{plannedCalls}`` (the Text's unread pages, or the
-        sent images that are unread) and makes no call. Above ``CONFIRM_ABOVE_CALLS`` the
-        request must carry ``confirmedCalls`` >= its own count, else 409. Pages that already
-        have content are skipped without a call. Events: ``page_read`` per page, ``usage``,
-        ``done``; ``error`` stops the job (pages already read stay saved); ``circuit_open``.
-        """
-        try:
-            text = session_service.get_text(text_id)
-            unread = set(session_service.null_page_indexes(text_id)) if text else set()
-        except sqlite3.Error as e:
-            log.error("Error reading text: %s", e)
-            return _fail(500, "Failed to read the text")
-        if text is None:
-            return _fail(404, "Text not found")
+    @app.delete("/api/reader/texts/<text_id>/pages/<page_id>")
+    @_guard
+    def delete_page(text_id: str, page_id: str) -> dict[str, Any]:
+        """Delete a page (not the last one). Recordings that covered it stay."""
+        head = _text_or_404(text_id)
+        _require(head, "deletePages", "Deleting pages")
+        if texts_store.page_count(text_id) <= 1:
+            raise _Refused(400, "A text keeps at least one page; delete the text instead")
+        if not texts_store.delete_page(text_id, page_id):
+            raise _Refused(404, "Page not found")
+        return {"success": True}
 
-        names = [n for n in request.files.keys() if _PAGE_FIELD.fullmatch(n)]  # type: ignore[attr-defined]
-        if _form("estimateOnly") == "true":
-            return {"plannedCalls": len(unread) if not names else _count_unread(names, unread)}
-        if len(names) > MAX_TRANSCRIBE_BATCH_PAGES:
-            return _fail(
-                400, f"too many pages (got {len(names)}, max {MAX_TRANSCRIBE_BATCH_PAGES})"
-            )
-        todo: list[tuple[int, str, str]] = []
-        for name in sorted(names, key=lambda n: int(n.split("-")[1])):
-            index = int(name.split("-")[1])
-            if index not in unread:
-                continue
-            image = read_image_upload(name)
-            if isinstance(image, dict):
-                return image
-            todo.append((index, image[0], image[1]))
-        planned = len(todo)
-        confirmed = _form("confirmedCalls")
-        refusal = require_confirmation(
-            {"confirmedCalls": int(confirmed)} if confirmed.isdigit() else {}, planned
+    @app.get("/api/reader/texts/<text_id>/pages/<page_id>/image")
+    @_guard
+    def get_page_image(text_id: str, page_id: str) -> Any:
+        """The page's photo (404 when it has none)."""
+        return _serve(texts_store.page_image(text_id, page_id), "No image")
+
+    @app.put("/api/reader/texts/<text_id>/pages/<page_id>/image")
+    @_guard
+    def put_page_image(text_id: str, page_id: str) -> dict[str, Any]:
+        """Replace a page's photo (multipart ``image``; free). On a notes Text this is a
+        retake: the page becomes unread. A PDF page takes an image only while unread (the
+        client renders a scan page before reading it). Returns ``{page}``."""
+        head = _text_or_404(text_id)
+        current = texts_store.get_page(text_id, page_id)
+        if current is None:
+            raise _Refused(404, "Page not found")
+        if head["kind"] == "story":
+            raise _Refused(400, "A story page has no photo")
+        if head["kind"] == "pdf" and current["content"] is not None:
+            raise _Refused(400, "This page is already read")
+        if len(request.files.getall("image")) != 1:  # type: ignore[attr-defined]
+            raise _Refused(400, "send exactly one image")
+        (image,) = _images()
+        page = texts_store.set_page_image(
+            text_id, page_id, image, clear_content=head["kind"] == "notes"
         )
+        if page is None:
+            raise _Refused(404, "Page not found")
+        return {"page": page}
+
+    # --- Reading pages (the one paid route) ------------------------------------------
+
+    @app.post("/api/reader/texts/<text_id>/read")
+    @_guard
+    def read_pages(text_id: str) -> Iterator[str] | dict[str, Any]:
+        """Read unread pages from their stored photos (SSE), one vision call each.
+
+        JSON ``{pageIds?, estimateOnly?, confirmedCalls?}``. The job is the unread pages
+        with a photo (only those in ``pageIds`` when given), at most ``MAX_READ_JOB_PAGES``.
+        ``estimateOnly`` returns ``{plannedCalls}`` and makes no call. Above
+        ``CONFIRM_ABOVE_CALLS`` the request must carry ``confirmedCalls`` >= that count,
+        else 409. Events: ``page_read`` ``{pageId, content}`` per page (content null when
+        the photo had no text; the page stays unread), ``usage``, ``done``; ``error`` stops
+        the job (pages already read stay saved); ``circuit_open``.
+        """
+        head = _text_or_404(text_id)
+        body = _json_body()
+        wanted = body.get("pageIds")
+        if wanted is not None and (
+            not isinstance(wanted, list) or not all(isinstance(p, str) for p in wanted)
+        ):
+            raise _Refused(400, "pageIds must be a list of page ids")
+        todo = texts_store.unread_image_pages(text_id)
+        if wanted is not None:
+            todo = [t for t in todo if t[0] in set(wanted)]
+        planned = len(todo)
+        if body.get("estimateOnly") is True:
+            return {"plannedCalls": planned}
+        if planned > MAX_READ_JOB_PAGES:
+            raise _Refused(
+                400,
+                f"too many pages for one job (got {planned}, max {MAX_READ_JOB_PAGES}); "
+                "send pageIds",
+            )
+        refusal = require_confirmation(body, planned)
         if refusal:
             return refusal
-        language = _language_of(text)
+        language = _language_of(head)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
                 if planned:
                     # Declared up front: admitted whole or refused before any call.
                     with ai_circuit.work_plan(planned, "Reading pages") as plan:
-                        for index, image_base64, mime_type in todo:
+                        for page_id, digest, mime in todo:
                             if cancel.is_set():
                                 return
+                            image = base64.b64encode(text_files.read(digest, mime)).decode()
                             result = ai.transcribe_reader_page(
-                                image_base64, mime_type, language, cancel, plan
+                                image, mime, language, cancel, plan
                             )
                             if result["usage"]:
                                 q.put(sse_event({"type": "usage", "data": result["usage"]}))
-                            content = result["text"] or None
+                            content = str(result["text"]).strip() or None
                             if content:
-                                session_service.set_page_content(text_id, index, content)
+                                texts_store.save_read_content(text_id, page_id, content)
                             q.put(
                                 sse_event(
                                     {
                                         "type": "page_read",
-                                        "data": {"index": index, "content": content},
+                                        "data": {"pageId": page_id, "content": content},
                                     }
                                 )
                             )
                 q.put(sse_event({"type": "done", "data": None}))
             except httpx.HTTPError as e:
-                log.error("transcribe-all HTTP error: %s", e)
+                log.error("read job HTTP error: %s", e)
                 q.put(sse_event({"type": "error", "data": format_http_error(e)}))
             except (ValueError, OSError, sqlite3.Error) as e:
-                log.error("transcribe-all failed: %s", e, exc_info=True)
+                log.error("read job failed: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)
 
+    # --- Word marks -----------------------------------------------------------------
 
-def _count_unread(field_names: list[str], unread: set[int]) -> int:
-    return sum(1 for n in field_names if int(n.split("-")[1]) in unread)
+    @app.put("/api/reader/texts/<text_id>/marks")
+    @_guard
+    def put_mark(text_id: str) -> dict[str, Any]:
+        """``{surface, state}``: a word looked up (``lookedUp``) or added (``added``) in this
+        Text. A mark only upgrades. Returns ``{mark}`` as stored."""
+        body = _json_body()
+        surface = body.get("surface")
+        if not isinstance(surface, str) or not surface.strip():
+            raise _Refused(400, "surface is required")
+        surface = surface.strip().lower()
+        if len(surface) > MAX_MARK_SURFACE_CHARS:
+            raise _Refused(
+                400, too_large("surface", len(surface), MAX_MARK_SURFACE_CHARS)["error"]
+            )
+        state = body.get("state")
+        if state not in texts_store.MARK_STATES:
+            raise _Refused(400, "state must be lookedUp or added")
+        mark = texts_store.put_mark(text_id, surface, str(state))
+        if mark is None:
+            raise _Refused(404, "Text not found")
+        return {"mark": mark}
+
+    # --- Recordings -----------------------------------------------------------------
+
+    @app.post("/api/reader/texts/<text_id>/recordings")
+    @_guard
+    def add_recording(text_id: str) -> dict[str, Any]:
+        """Multipart ``audio``, ``kind`` (self/native/upload), ``label?``, ``durationMs``,
+        ``pageIds`` (JSON list, the pages it covers in order; may be empty). Free. Returns
+        ``{recording}``."""
+        _text_or_404(text_id)
+        kind = _form("kind")
+        if kind not in _UPLOAD_KINDS:
+            raise _Refused(400, "kind must be self, native or upload")
+        label = _label(_form("label"), _DEFAULT_LABELS[kind])
+        duration = _form("durationMs")
+        if not duration.isdigit():
+            raise _Refused(400, "durationMs must be a whole number")
+        try:
+            page_ids = json.loads(_form("pageIds") or "[]")
+        except json.JSONDecodeError:
+            raise _Refused(400, "pageIds must be a JSON list") from None
+        if not isinstance(page_ids, list):
+            raise _Refused(400, "pageIds must be a JSON list")
+        segments = _segments([{"pageId": p} for p in page_ids])
+        upload = request.files.get("audio")  # type: ignore[attr-defined]
+        if not upload:
+            raise _Refused(400, "audio file is required")
+        data = upload.file.read(MAX_RECORDING_BYTES + 1)
+        if len(data) > MAX_RECORDING_BYTES:
+            raise _Refused(
+                400, too_large("recording", len(data), MAX_RECORDING_BYTES, "bytes")["error"]
+            )
+        mime = text_files.sniff_audio(data)
+        if mime is None:
+            raise _Refused(400, "not an audio file this app can store")
+        digest = text_files.save(data, mime)
+        recording = texts_store.add_recording(
+            text_id,
+            kind=kind,
+            label=label,
+            file=(digest, mime),
+            duration_ms=int(duration),
+            segments=segments,
+        )
+        if recording is None:
+            raise _Refused(404, "Text not found")
+        return {"recording": recording}
+
+    @app.get("/api/reader/texts/<text_id>/recordings/<recording_id>")
+    @_guard
+    def get_recording_audio(text_id: str, recording_id: str) -> Any:
+        """The recording's audio (byte ranges supported, so the player can seek)."""
+        return _serve(texts_store.recording_file(text_id, recording_id), "Recording not found")
+
+    @app.patch("/api/reader/texts/<text_id>/recordings/<recording_id>")
+    @_guard
+    def update_recording(text_id: str, recording_id: str) -> dict[str, Any]:
+        """``{label?, segments?: [{pageId, startMs}]}``. Segments replace the list; a page
+        it already covered keeps the revision it was recorded at. Returns ``{recording}``."""
+        body = _json_body()
+        label = None
+        if "label" in body:
+            label = _label(body["label"], "")
+            if not label:
+                raise _Refused(400, "label must not be empty")
+        segments = _segments(body["segments"]) if "segments" in body else None
+        recording = texts_store.update_recording(
+            text_id, recording_id, label=label, segments=segments
+        )
+        if recording is None:
+            raise _Refused(404, "Recording not found")
+        return {"recording": recording}
+
+    @app.delete("/api/reader/texts/<text_id>/recordings/<recording_id>")
+    @_guard
+    def delete_recording(text_id: str, recording_id: str) -> dict[str, Any]:
+        """Delete a recording and its audio file (when nothing else uses it)."""
+        if not texts_store.delete_recording(text_id, recording_id):
+            raise _Refused(404, "Recording not found")
+        return {"success": True}
 
 
-def _parse_pdf_pages(raw: str) -> list[str | None] | dict[str, str]:
-    """A PDF's ``pages`` form field: a JSON list of each page's embedded text (null or blank
-    for none), or the 400 body."""
+def _pdf_pages(raw: str) -> list[str | None]:
+    """A PDF's ``pages`` form field: each page's embedded text (null or blank for none)."""
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        return _fail(400, "pages must be a JSON list")
+        raise _Refused(400, "pages must be a JSON list") from None
     if not isinstance(parsed, list) or not parsed:
-        return _fail(400, "pages must be a non-empty JSON list")
+        raise _Refused(400, "pages must be a non-empty JSON list")
     if len(parsed) > MAX_TEXT_PAGES:
-        return _fail(400, too_large("PDF", len(parsed), MAX_TEXT_PAGES, "pages")["error"])
+        raise _Refused(400, too_large("PDF", len(parsed), MAX_TEXT_PAGES, "pages")["error"])
     pages: list[str | None] = []
     for item in parsed:
         if item is not None and not isinstance(item, str):
-            return _fail(400, "each page must be text or null")
+            raise _Refused(400, "each page must be text or null")
         if isinstance(item, str) and len(item) > MAX_TEXT_PAGE_CHARS:
-            return _fail(400, too_large("a page", len(item), MAX_TEXT_PAGE_CHARS)["error"])
+            raise _Refused(400, too_large("a page", len(item), MAX_TEXT_PAGE_CHARS)["error"])
         pages.append(item if isinstance(item, str) and item.strip() else None)
     return pages
