@@ -1,0 +1,109 @@
+{
+  "name": "session-card-lifecycle",
+  "description": "A pending card is promoted to a session card with its note id, shows in the state and history, and can be removed; bad bodies and unknown ids are refused",
+  "steps": [
+    {
+      "name": "queue a pending card",
+      "request": {
+        "method": "POST",
+        "path": "/api/session/pending",
+        "json": {
+          "id": "p1",
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার বই নতুন",
+          "sentenceTranslation": "My book is new",
+          "createdAt": 1000,
+          "deckName": "Bangla::Chat",
+          "modelName": "Basic"
+        }
+      },
+      "expect": { "status": 200, "body": { "success": true } }
+    },
+    {
+      "name": "a pending card without a word is refused",
+      "request": {
+        "method": "POST",
+        "path": "/api/session/pending",
+        "json": { "id": "p2", "word": "" }
+      },
+      "expect": { "status": 400, "body": { "error": { "$any": "string" } } }
+    },
+    {
+      "name": "promote without a note id is refused",
+      "request": { "method": "POST", "path": "/api/session/pending/p1/promote", "json": {} },
+      "expect": { "status": 400, "body": { "error": "noteId is required" } }
+    },
+    {
+      "name": "promote an unknown pending card",
+      "request": {
+        "method": "POST",
+        "path": "/api/session/pending/nope/promote",
+        "json": { "noteId": 1 }
+      },
+      "expect": { "status": 404, "body": { "error": "Pending card not found" } }
+    },
+    {
+      "name": "promote the pending card",
+      "request": {
+        "method": "POST",
+        "path": "/api/session/pending/p1/promote",
+        "json": { "noteId": 500 }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "card": {
+            "id": "p1",
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার বই নতুন",
+            "sentenceTranslation": "My book is new",
+            "createdAt": 1000,
+            "noteId": 500,
+            "deckName": "Bangla::Chat",
+            "modelName": "Basic"
+          }
+        }
+      }
+    },
+    {
+      "name": "the state has the card and an empty queue",
+      "request": { "method": "GET", "path": "/api/session" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "cards": [{ "id": "p1", "noteId": 500 }], "pendingQueue": [] }
+      }
+    },
+    {
+      "name": "history finds the card by its definition",
+      "request": { "method": "GET", "path": "/api/session/history?q=book" },
+      "expect": { "status": 200, "bodySubset": { "total": 1, "items": [{ "id": "p1" }] } }
+    },
+    {
+      "name": "history ignores a limit that is not a number",
+      "request": { "method": "GET", "path": "/api/session/history?limit=many" },
+      "expect": { "status": 200, "bodySubset": { "total": 1 } }
+    },
+    {
+      "name": "remove the card",
+      "request": { "method": "DELETE", "path": "/api/session/cards/p1" },
+      "expect": { "status": 200, "body": { "success": true } }
+    },
+    {
+      "name": "removing it again finds nothing",
+      "request": { "method": "DELETE", "path": "/api/session/cards/p1" },
+      "expect": { "status": 200, "body": { "success": false } }
+    },
+    {
+      "name": "clear everything",
+      "request": { "method": "POST", "path": "/api/session/clear" },
+      "expect": { "status": 200, "body": { "success": true } }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

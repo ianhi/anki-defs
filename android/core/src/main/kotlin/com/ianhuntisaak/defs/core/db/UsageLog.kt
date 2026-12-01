@@ -146,6 +146,9 @@ class UsageLog(
     /** Deletes every usage row (the reset marker stays). */
     suspend fun clear() = db.write { it.execute("DELETE FROM usage_log") }
 
+    /** The log's clock reading, so a dashboard and its window agree. */
+    fun now(): Instant = clock.now()
+
     private fun nowMs(): Long = clock.now().toEpochMilliseconds()
 
     private fun localMidnightMs(): Long =

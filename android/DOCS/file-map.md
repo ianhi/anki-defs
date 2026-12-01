@@ -29,6 +29,12 @@
 | `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
 | `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` refuses `mcCloze` with 501 (its distractors are a paid call) and adds no audio (Phase 2) |
+| `core/.../core/server/RequestBody.kt` | `receiveJson<T>()`: a request body decoded once into a typed model (empty body is `{}`, malformed is a 400) |
+| `core/.../core/server/routes/Settings.kt` | `GET`/`PUT /api/settings`: masked keys, no `apiToken`, `_keyringAvailable`/`_insecureStorageConsent`, `_ttsEffective` (empty until TTS is ported) |
+| `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |
+| `core/.../core/server/routes/Usage.kt` | `/api/ai/circuit`, `/api/ai/circuit/reset`, `/api/usage/series`, `/api/models/prices` |
+| `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
+| `core/.../core/server/routes/Anki.kt` | `/api/anki/decks`, `/api/anki/status` (more as ported) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `CardTemplate` |
 | `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), `deleteNote` (sealed `NoteDeletion`), note-type checks. Blocking: call on `Dispatchers.IO` |

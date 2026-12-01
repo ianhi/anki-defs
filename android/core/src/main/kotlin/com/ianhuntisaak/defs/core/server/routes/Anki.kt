@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.server.receiveJson
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardType
@@ -26,10 +27,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 @Serializable
 private data class DecksResponse(val decks: List<String>)
@@ -89,19 +87,6 @@ private data class UpdateTemplatesRequest(
     val css: String? = null,
 )
 
-private val requestJson = Json { ignoreUnknownKeys = true }
-
-/** The JSON request body as [T]; an empty body is [empty]. A malformed one is a 400. */
-private suspend fun <T> ApplicationCall.receiveJson(serializer: KSerializer<T>, empty: T): T {
-    val text = receiveText()
-    if (text.isBlank()) return empty
-    return try {
-        requestJson.decodeFromString(serializer, text)
-    } catch (e: SerializationException) {
-        throw ClientError(400, "Invalid JSON: ${e.message}")
-    }
-}
-
 /** Runs Anki work off the request thread; an unreachable collection is a 500 with its message, as in Python. */
 private suspend fun <T> onAnki(block: suspend () -> T): T = withContext(Dispatchers.IO) {
     try {
@@ -128,13 +113,13 @@ fun Route.ankiRoutes(anki: AnkiEngine, languages: LanguageResolver) {
     }
 
     post("/api/anki/search") {
-        val query = call.receiveJson(SearchRequest.serializer(), SearchRequest()).query
+        val query = call.receiveJson<SearchRequest>().query
         if (query.isEmpty()) throw ClientError(400, "Query is required")
         call.respondJson(NotesResponse(onAnki { anki.searchNotes(query) }))
     }
 
     post("/api/anki/notes") {
-        val request = call.receiveJson(CreateNoteRequest.serializer(), CreateNoteRequest())
+        val request = call.receiveJson<CreateNoteRequest>()
         val type = request.validated()
         val migrations = if (request.approveMigration) emptyList() else onAnki { anki.pendingMigrations(request.deck, listOf(type)) }
         if (migrations.isNotEmpty()) {
@@ -171,7 +156,7 @@ fun Route.ankiRoutes(anki: AnkiEngine, languages: LanguageResolver) {
     get("/api/anki/health-check") { call.respondJson(IssuesResponse(onAnki { anki.templateIssues() })) }
 
     post("/api/anki/update-templates") {
-        val request = call.receiveJson(UpdateTemplatesRequest.serializer(), UpdateTemplatesRequest())
+        val request = call.receiveJson<UpdateTemplatesRequest>()
         if (request.modelName.isEmpty()) throw ClientError(400, "modelName is required")
         val update = onAnki { anki.updateTemplates(request.modelName, request.templates.orEmpty(), request.css) }
         when (update) {

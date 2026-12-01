@@ -1,0 +1,77 @@
+{
+  "name": "usage-breaker-and-series",
+  "description": "The breaker status shows a trip and a manual reset closes it without any paid call; the usage series answers a valid range and refuses an unknown one",
+  "breaker": { "trip": "short" },
+  "steps": [
+    {
+      "name": "the status shows the open breaker",
+      "request": { "method": "GET", "path": "/api/ai/circuit" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "open": true, "latched": false, "notice": { "$ignore": true } }
+      }
+    },
+    {
+      "name": "reset closes it",
+      "request": { "method": "POST", "path": "/api/ai/circuit/reset" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "ok": true, "status": { "open": false, "notice": null } }
+      }
+    },
+    {
+      "name": "the status stays closed",
+      "request": { "method": "GET", "path": "/api/ai/circuit" },
+      "expect": { "status": 200, "bodySubset": { "open": false } }
+    },
+    {
+      "name": "an empty week",
+      "request": { "method": "GET", "path": "/api/usage/series?range=week" },
+      "expect": {
+        "status": 200,
+        "body": {
+          "range": "week",
+          "bucketMs": 21600000,
+          "windowMs": 604800000,
+          "nowMs": { "$any": "number" },
+          "series": [],
+          "breakdown": [],
+          "totals": {
+            "requestCount": 0,
+            "inputTokens": 0,
+            "cachedInputTokens": 0,
+            "outputTokens": 0,
+            "cost": 0,
+            "unpricedCount": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown range",
+      "request": { "method": "GET", "path": "/api/usage/series?range=year" },
+      "expect": {
+        "status": 400,
+        "body": { "error": "invalid range 'year'", "valid": ["hour", "day", "week", "month"] }
+      }
+    },
+    {
+      "name": "the header totals start at zero",
+      "request": { "method": "GET", "path": "/api/session/usage" },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "today": { "requestCount": 0, "totalCost": 0 },
+          "lifetime": { "requestCount": 0 }
+        }
+      }
+    },
+    {
+      "name": "resetting the totals",
+      "request": { "method": "POST", "path": "/api/session/usage/reset" },
+      "expect": { "status": 200, "body": { "success": true } }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

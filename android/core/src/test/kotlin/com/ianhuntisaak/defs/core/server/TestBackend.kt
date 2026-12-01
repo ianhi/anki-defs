@@ -11,15 +11,19 @@ import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.Path
 
 /**
  * A [Backend] over [transport] built by the app's own composition root: the repo's `shared/`, a
  * temp data dir, in-memory secrets, and a provider that fails the test on any paid call.
  */
-fun testBackend(transport: FakeTransport = FakeTransport()): Backend = runBlocking {
+fun testBackend(
+    transport: FakeTransport = FakeTransport(),
+    dataDir: Path = Files.createTempDirectory("backend"),
+): Backend = runBlocking {
     val platform = Platform(
         assets = DirectoryAssetSource(File(System.getProperty("defs.repoRoot"))),
-        dataDir = Files.createTempDirectory("backend"),
+        dataDir = dataDir,
         secrets = InMemorySecretStore(),
         anki = transport,
     )
