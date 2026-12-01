@@ -3,6 +3,7 @@
 | Path                                                        | Purpose                                                                    |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `settings.gradle.kts`, `build.gradle.kts`                   | Gradle project (`:app`, `:core`), plugin aliases only                      |
+| `route-status.json` | Contract routes Kotlin does not register: `excluded` (reason) and `pending` (only shrinks; `frozen` at parity) |
 | `gradle/libs.versions.toml`                                 | Version catalog: AGP, Kotlin, Ktor, OkHttp, serialization, SQLite, JUnit   |
 | `gradle/wrapper/`, `gradlew`, `gradlew.bat`                 | Gradle 9.6.0 wrapper                                                       |
 | `gradle.properties`                                         | Daemon heap caps (`-Xmx2g`, Kotlin `-Xmx1g`)                               |
@@ -20,6 +21,7 @@
 | `core/src/test/kotlin/com/ianhuntisaak/defs/core/` | JVM tests (`server/WebAppTest`, `server/AnkiRoutesTest`, `anki/FakeTransport`) |
 | `core/src/test/kotlin/.../core/conformance/` | Conformance runner: every `shared/conformance` fixture against the Kotlin ports (`shared/DOCS/conformance.md`) |
 | `core/src/test/resources/conformance-pending.json` | Functions with fixtures but no port yet; only shrinks, `frozen` at parity |
+| `core/src/test/kotlin/.../core/enforcement/` | `RouteParityTest` (routes = contract − `route-status.json`), `EnforcementTest` + `SourceRules` (gateway-only providers, okhttp only in providers, no broad catch, breaker caught only in `Sse.kt`/`WebApp.kt`, search syntax only in `Headwords.kt`) |
 | `app/build.gradle.kts` | Android app; depends on `:core`; `buildClient` (npm, incremental) + `stageAssets` copy `shared/{prompts,languages,defaults,data,schema}` → `assets/shared/`, `client/dist` → `assets/web/` (generated, nothing in `src/`) |
 | `app/src/main/AndroidManifest.xml` | `INTERNET`, `DefsApp`, one launcher activity, label "Defs" |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind failure) |

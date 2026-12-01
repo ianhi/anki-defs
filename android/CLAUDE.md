@@ -21,7 +21,13 @@ Two Gradle modules:
 
 - **Same API, same client.** Routes, request and response shapes, and SSE events match
   `shared/api-routes.json`, `shared/types.ts` and `client/src/shared/events.ts`. A route
-  parity test fails the build on drift.
+  parity test fails the build on drift; a route not yet ported is listed in
+  `android/route-status.json` (`pending`), and porting one removes it from there. Path
+  parameters use the Python names (`{text_id}`).
+- **Enforced by `:core:test`** (`enforcement/SourceRules.kt`): only `Gateway.kt` uses the provider
+  packages, `okhttp3` only inside them, no `catch (e: Exception)`/`Throwable`/`runCatching`,
+  `AiCircuitTripped` handled only in `Sse.kt` and `WebApp.kt`, Anki search syntax only in
+  `Headwords.kt`.
 - **Shared data is bundled as-is.** Prompts, languages, defaults, the model registry and
   text-kind rules come from `shared/` at build time. Never copy or hand-edit them under `android/`.
 - **Conformance fixtures.** Pure logic shared with `python-server` (tokenizing, known/new

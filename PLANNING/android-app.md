@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2 and D4 done; next D7, then Python string semantics for Kotlin (D10).
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4 and D7 done; next D10 (Python string semantics for Kotlin), D8, D9.
 
 ## Start here (handoff for the next coordinator)
 
@@ -42,6 +42,10 @@ scrcpy window, and there are also `--status` and `--stop`.
   coordinator starts or stops the emulator.
 - **Gradle daemons are shared.** `./gradlew --stop` stops every agent's daemon. Agents build with
   `--no-daemon` or leave daemons running; the coordinator stops them at the end of a session.
+- **Check what is staged before every commit** (`git diff --cached --stat`): `git rm` stages at
+  once, and a deletion meant for one task once landed in an unrelated commit (2026-11-30).
+- **`scripts/build-addon.sh` rewrites Ian's dev install** (copies instead of symlinks). After
+  running it, run `scripts/install-dev.sh`.
 - **Ask before writing to AnkiDroid's collection** unless the task says so (an agent rightly
   refused to add test cards on its own). Writing test notes on the emulator is fine when a task
   states it.
@@ -269,7 +273,7 @@ request on its own thread. Coroutines hop threads, so Kotlin uses **one connecti
 | ------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------- |
 | ~~KGP 2.4.21 + AGP 9.5.3 + a `kotlin.jvm` module build cleanly~~ verified K0.2 | K0.2      | —                                                                         |
 | Ktor CIO runs on Android 8 (API 26)                                            | K0.5      | Only the emulator (36.1) and the Pixel are tested; raise minSdk if needed |
-| `RoutingRoot.getAllRoutes()` lists method + path for the parity test           | D7        | Register routes through one helper that records them                      |
+| ~~`getAllRoutes()`~~ absent in Ktor 3.6.1; the parity test walks selectors     | D7        | —                                                                         |
 | `notes_v2` selection `id in (...)` works for batched `notes_info`              | M9a       | `notes/<id>` per id                                                       |
 | AnkiDroid accepts a `type=1` model insert before the cloze template is written | M9c       | Insert as type 0, write the templates, then update `type=1`               |
 | `media` insert maps `audio/mpeg` → `.mp3`                                      | Parity 5  | —                                                                         |
@@ -870,6 +874,14 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
       the headword-field picker; see Questions 9).
 - Accept: `./gradlew :core:test`. A temporary `import okhttp3.OkHttpClient` in
   `routes/Common.kt` fails the build, and so does a temporary extra route (revert both).
+- **Status: done.** Ktor 3.6.1 has no `getAllRoutes()`: `RouteParityTest` walks the routing tree
+  through its public selectors and fails on a selector it does not know. Kotlin path parameters
+  use the Python names (`{text_id}` ↔ `:text_id`). `route-status.json`: 71 contract routes, 4
+  ported, 2 excluded, 65 pending. The rules are pure functions in `enforcement/SourceRules.kt`
+  over a small lexer (`KotlinSource.kt`: code with comments and strings blanked, string literals
+  separately); `SourceRulesTest` shows each rule firing (it found a lookbehind bug that let
+  `-is:new` through). Broad catches are banned in all main code, not only around gateway calls.
+  Both live checks (an `okhttp3` import in `Common.kt`, an extra route) failed the build.
 
 **D8 Scripts + CI** (haiku)
 
