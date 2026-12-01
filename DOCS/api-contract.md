@@ -782,14 +782,3 @@ Allowlisted hostnames: `localhost`, `127.0.0.1`, `::1`, the machine's hostname, 
 CGNAT IPs, `*.ts.net` names that resolve only to loopback/Tailscale addresses, and entries in
 the `ANKI_DEFS_ALLOWED_HOSTS` env var (comma-separated). `OPTIONS` preflights get the Host and
 Origin checks only. `Access-Control-Allow-Origin` echoes an allowlisted Origin, never `*`.
-
-## Data and asset path overrides (environment)
-
-Set before the server starts; each is read once by `python-server/anki_defs/config.py`. An
-unset or blank variable keeps the default. Derived paths follow the override.
-
-| Variable               | Default               | Moves                                                           |
-| ---------------------- | --------------------- | --------------------------------------------------------------- |
-| `ANKI_DEFS_DATA_DIR`   | `~/.config/anki-defs` | `CONFIG_DIR`: `settings.json`, `session.db`                     |
-| `ANKI_DEFS_SHARED_DIR` | repo `shared/`        | prompts, languages, defaults and `data/` (model registry, etc.) |
-| `ANKI_DEFS_WEB_DIR`    | repo `client/dist/`   | `CLIENT_DIST`, the static client the server serves              |
