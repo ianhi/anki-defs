@@ -14,14 +14,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class InMemorySecretStore : SecretStore {
-    val values = mutableMapOf<SecretField, String>()
-    override fun read(field: SecretField): String? = values[field]
-    override fun write(field: SecretField, value: String?) {
-        if (value == null) values.remove(field) else values[field] = value
-    }
-}
-
 class SettingsServiceTest {
     private val file: Path = Files.createTempDirectory("settings").resolve("settings.json")
     private val secrets = InMemorySecretStore()

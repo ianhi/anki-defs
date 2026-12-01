@@ -1,7 +1,6 @@
 package com.ianhuntisaak.defs.core.cost
 
 import com.ianhuntisaak.defs.core.ai.AiRequestException
-import com.ianhuntisaak.defs.core.ai.providers.CompletionProvider
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
 import com.ianhuntisaak.defs.core.db.Database
@@ -23,31 +22,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
-
-/** A provider that answers from a script and counts what reached it. */
-private class ScriptedProvider(
-    private val reply: suspend (CompletionRequest) -> CompletionReply = { CompletionReply("ok", PRICED) },
-) : CompletionProvider {
-    val requests = mutableListOf<CompletionRequest>()
-    var priceRequests = 0
-    var prices: Map<String, PricePerMillion> = mapOf("acme/new" to PricePerMillion(1.0, 2.0))
-    var priceFailure: AiRequestException? = null
-
-    override suspend fun complete(request: CompletionRequest, key: ApiKey): CompletionReply {
-        requests += request
-        return reply(request)
-    }
-
-    override suspend fun modelPrices(): Map<String, PricePerMillion> {
-        priceRequests++
-        priceFailure?.let { throw it }
-        return prices
-    }
-
-    companion object {
-        val PRICED = com.ianhuntisaak.defs.core.cost.RawUsage(100, 0, 20, "google/gemini-3.8-flash", "openrouter", cost = 0.01)
-    }
-}
 
 private class FakeConfig(var text: String? = null, var vision: String? = null, var key: ApiKey? = ApiKey("sk-secret")) : AiConfig {
     override fun chosenModel(kind: DefaultModelKind) = when (kind) {
