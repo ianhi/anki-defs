@@ -12,7 +12,7 @@ shared/conformance/
   <area>/<function>.json     pure-function fixtures, one file per function (this document)
   routes/                    HTTP route scenarios (format added with task D6)
   schema/                    the fresh-database dump (task D5)
-  port-map.json              Python module → Kotlin file(s) (task D9)
+  port-map.json              Python module → Kotlin file(s), fixtures, status (see below)
 ```
 
 `<area>` is the Python module (`headwords`, `known_check`, …). Top-level files and the `routes/`
@@ -100,6 +100,15 @@ uv run --project python-server python scripts/conformance.py --write   # fill ex
 - **Android first**: write `expected` by hand; `--check` then shows where Python must change.
 
 `--write` changes only `expected`/`error` and formats the changed files with Prettier.
+
+## Port map
+
+`port-map.json` lists every module under `python-server/anki_defs/services/` with its Kotlin
+file(s) (`$core/…`, `$app/…`), the fixture files that specify it and a status: `ported` (all
+files exist), `partial` (some), `pending` (none yet) or `excluded` (with a `reason`). A new
+Python module fails pytest until it has an entry; a Kotlin file that appears for a `pending`
+module fails `:core:test` until the status says `partial` or `ported`. Every fixture file
+belongs to exactly one module.
 
 ## Runners
 

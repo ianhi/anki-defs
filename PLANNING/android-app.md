@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7, D8 and D10 done; next D9, then D3\*, D5, D6.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7–D10 done; next D3\* (fixture sets), D5, D6.
 
 ## Start here (handoff for the next coordinator)
 
@@ -916,6 +916,13 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 - Do: every `anki_defs/services/**/*.py` module → `{kotlin: [...], fixtures: [...], status}`.
   Statuses come from the tables in this plan.
 - Accept: both test suites pass. A new empty `services/foo.py` fails pytest (then revert).
+- **Status: done.** 57 modules. Statuses gained **`partial`** (some Kotlin files exist: honest
+  for half-ported modules such as `headwords`). Kotlin paths use `$core/` and `$app/`.
+  `python-server/tests/test_port_map.py`: every module mapped, no stale entry, excluded needs a
+  reason, every fixture file owned by exactly one module. `PortMapTest`: `ported` = all files
+  exist, `partial` = some, `pending` = none (so a landed port must update its status). Both
+  guards verified. Found on the way: `:core:test` did not declare the files it reads as inputs,
+  so Gradle skipped it after a fixture-only edit (fixed, a1109ad).
 
 ### Phase 1 (MVP): add a card from Chat on the phone
 
@@ -1282,3 +1289,4 @@ All answered 2026-11-30:
 10. **Separate data**: yes, separate. Desktop ↔ phone sync is a **long-term want, not a need**
     (Ian): never let it shape or delay this plan. Noted in `PLANNING/next-steps.md`.
     | 2026-11-30 | OkHttp 5.4.0 instead of 5.5.1 (guidance) | 5.5.x needs compileSdk 37; move up when platform 37 is installed |
+    | 2026-11-30 | Port-map status `partial`; Python string semantics from a generated table (`PyStr`, D10); `python-server` pinned to 3.12 (guidance) | Half-ported modules are common during the MVP; the JVM lacks `casefold` and Android's Unicode data varies; the table follows Python's Unicode version |

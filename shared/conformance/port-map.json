@@ -1,0 +1,257 @@
+{
+  "description": "Every python-server/anki_defs/services module -> its Kotlin file(s), its conformance fixtures and a status: ported (all files exist), partial (some), pending (none yet), excluded (with a reason). $core = android/core/src/main/kotlin/com/ianhuntisaak/defs/core, $app = android/app/src/main/kotlin/com/ianhuntisaak/defs. Checked by python-server/tests/test_port_map.py and android/core PortMapTest.",
+  "modules": {
+    "_utils.py": {
+      "kotlin": ["$core/cost/Usage.kt"],
+      "status": "pending"
+    },
+    "ai.py": {
+      "kotlin": ["$core/ai/Ai.kt"],
+      "status": "pending"
+    },
+    "ai_circuit.py": {
+      "kotlin": ["$core/cost/AiCircuit.kt"],
+      "status": "pending"
+    },
+    "anki_connect.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "Desktop AnkiConnect transport; Android's transport is $app/AnkiDroidTransport.kt (anki_engine.py)"
+    },
+    "anki_engine.py": {
+      "kotlin": [
+        "$core/anki/AnkiEngine.kt",
+        "$core/anki/AnkiTransport.kt",
+        "$app/AnkiDroidTransport.kt"
+      ],
+      "status": "partial",
+      "note": "getDecks/getStatus and the transport interface; the rest in M8/M9"
+    },
+    "api_token.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "On Android the host owns the token (Keystore + cookie, M14); no CLI"
+    },
+    "card_extraction.py": {
+      "kotlin": ["$core/cards/CardExtraction.kt"],
+      "status": "pending"
+    },
+    "gateway.py": {
+      "kotlin": ["$core/cost/Gateway.kt"],
+      "status": "pending"
+    },
+    "graded_story.py": {
+      "kotlin": ["$core/reader/GradedStory.kt"],
+      "status": "pending"
+    },
+    "headwords.py": {
+      "kotlin": ["$core/anki/Headwords.kt"],
+      "status": "partial",
+      "fixtures": ["headwords/normalize_word.json"],
+      "note": "normalize_word"
+    },
+    "http_errors.py": {
+      "kotlin": ["$core/server/Errors.kt"],
+      "status": "ported"
+    },
+    "known_check.py": {
+      "kotlin": ["$core/reader/KnownCheck.kt"],
+      "status": "pending"
+    },
+    "language_resolver.py": {
+      "kotlin": ["$core/shared/LanguageResolver.kt"],
+      "status": "pending"
+    },
+    "languages.py": {
+      "kotlin": ["$core/shared/Languages.kt"],
+      "status": "pending"
+    },
+    "lemma_index.py": {
+      "kotlin": ["$core/reader/LemmaIndex.kt"],
+      "status": "pending"
+    },
+    "limits.py": {
+      "kotlin": ["$core/shared/Limits.kt"],
+      "status": "pending",
+      "note": "Kotlin reads shared/data/limits.json and settings-fields.json"
+    },
+    "log_redaction.py": {
+      "kotlin": ["$core/server/LogRedaction.kt"],
+      "status": "pending"
+    },
+    "models.py": {
+      "kotlin": ["$core/shared/Models.kt"],
+      "status": "pending"
+    },
+    "note_type_sync.py": {
+      "kotlin": ["$core/anki/NoteTypeSync.kt", "$core/anki/NoteTypeStore.kt"],
+      "status": "partial",
+      "note": "the NoteTypeStore interface"
+    },
+    "note_types.py": {
+      "kotlin": ["$core/anki/NoteTypes.kt"],
+      "status": "pending"
+    },
+    "prompt_builder.py": {
+      "kotlin": ["$core/prompts/PromptBuilder.kt"],
+      "status": "pending"
+    },
+    "providers/openrouter.py": {
+      "kotlin": ["$core/ai/providers/OpenRouter.kt"],
+      "status": "pending"
+    },
+    "request_guard.py": {
+      "kotlin": ["$core/server/RequestGuard.kt"],
+      "status": "pending",
+      "note": "Host/Origin/Sec-Fetch-Site and the always-token rule; DNS, Tailscale and ANKI_DEFS_ALLOWED_HOSTS are excluded on a phone"
+    },
+    "routes/_helpers.py": {
+      "kotlin": ["$core/server/Sse.kt", "$core/server/RouteHelpers.kt"],
+      "status": "pending"
+    },
+    "routes/_limits.py": {
+      "kotlin": ["$core/server/InputLimits.kt"],
+      "status": "pending"
+    },
+    "routes/_protocol.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "A typing protocol for the Python routes; Kotlin routes take AnkiEngine directly"
+    },
+    "routes/anki.py": {
+      "kotlin": ["$core/server/routes/Anki.kt"],
+      "status": "partial",
+      "note": "decks, status"
+    },
+    "routes/auth.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "/api/auth/token: the Android host owns the token (android/route-status.json)"
+    },
+    "routes/chat.py": {
+      "kotlin": ["$core/server/routes/Chat.kt"],
+      "status": "pending"
+    },
+    "routes/common.py": {
+      "kotlin": ["$core/server/routes/Common.kt", "$core/server/WebApp.kt"],
+      "status": "partial",
+      "note": "health, platform; models/prices and the 429 handler pending"
+    },
+    "routes/names.py": {
+      "kotlin": ["$core/server/routes/Names.kt"],
+      "status": "pending"
+    },
+    "routes/pdf.py": {
+      "kotlin": ["$core/server/routes/Pdf.kt"],
+      "status": "pending"
+    },
+    "routes/photo.py": {
+      "kotlin": ["$core/server/routes/Photo.kt"],
+      "status": "pending"
+    },
+    "routes/prompts.py": {
+      "kotlin": ["$core/server/routes/Prompts.kt"],
+      "status": "pending"
+    },
+    "routes/session.py": {
+      "kotlin": ["$core/server/routes/Session.kt"],
+      "status": "pending"
+    },
+    "routes/settings.py": {
+      "kotlin": ["$core/server/routes/Settings.kt"],
+      "status": "pending"
+    },
+    "routes/story.py": {
+      "kotlin": ["$core/server/routes/Story.kt"],
+      "status": "pending"
+    },
+    "routes/texts.py": {
+      "kotlin": ["$core/server/routes/Texts.kt"],
+      "status": "pending"
+    },
+    "routes/translate.py": {
+      "kotlin": ["$core/server/routes/Translate.kt"],
+      "status": "pending"
+    },
+    "routes/usage.py": {
+      "kotlin": ["$core/server/routes/Usage.kt"],
+      "status": "pending"
+    },
+    "secure_files.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "Android app storage is private to the app"
+    },
+    "session.py": {
+      "kotlin": ["$core/db/Session.kt", "$core/db/Database.kt"],
+      "status": "pending",
+      "note": "legacy schema migrations excluded"
+    },
+    "settings.py": {
+      "kotlin": ["$core/settings/JsonFileSettingsStore.kt"],
+      "status": "pending"
+    },
+    "settings_base.py": {
+      "kotlin": ["$core/settings/SettingsBase.kt"],
+      "status": "pending",
+      "note": "the keyring insecure-consent fallback is excluded (Keystore is always present)"
+    },
+    "settings_core.py": {
+      "kotlin": ["$core/settings/SettingsCore.kt"],
+      "status": "pending"
+    },
+    "settings_migration.py": {
+      "kotlin": [],
+      "status": "excluded",
+      "reason": "Migrates legacy desktop settings; the Android app starts on the current schema"
+    },
+    "shared_files.py": {
+      "kotlin": ["$core/shared/SharedFiles.kt", "$core/shared/AssetSource.kt"],
+      "status": "partial",
+      "note": "AssetSource; the snapshot loader in M1. No dev reload: APK assets never change"
+    },
+    "text_files.py": {
+      "kotlin": ["$core/db/TextFiles.kt"],
+      "status": "pending"
+    },
+    "texts_store.py": {
+      "kotlin": ["$core/db/TextsStore.kt"],
+      "status": "pending"
+    },
+    "tts.py": {
+      "kotlin": ["$core/tts/Tts.kt"],
+      "status": "pending"
+    },
+    "tts_providers/base.py": {
+      "kotlin": ["$core/tts/providers/TtsProvider.kt"],
+      "status": "pending"
+    },
+    "tts_providers/google.py": {
+      "kotlin": ["$core/tts/providers/GoogleTts.kt"],
+      "status": "pending"
+    },
+    "tts_providers/kurdishtts.py": {
+      "kotlin": ["$core/tts/providers/KurdishTts.kt"],
+      "status": "pending",
+      "note": "Ian: not now (question 8)"
+    },
+    "tts_providers/openrouter.py": {
+      "kotlin": ["$core/tts/providers/OpenRouterTts.kt"],
+      "status": "pending"
+    },
+    "tts_providers/stubs.py": {
+      "kotlin": ["$core/tts/providers/Stubs.kt"],
+      "status": "pending",
+      "note": "the provider slots the settings UI lists"
+    },
+    "web_app.py": {
+      "kotlin": ["$core/server/WebApp.kt"],
+      "status": "partial",
+      "note": "buildServer, errors, SPA; the guard (M14)"
+    },
+    "word_cache.py": {
+      "kotlin": ["$core/anki/WordCache.kt"],
+      "status": "pending"
+    }
+  }
+}
