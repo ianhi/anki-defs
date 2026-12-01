@@ -78,7 +78,7 @@
       ]
     },
     {
-      "name": "null and non-string values go through Python str()",
+      "name": "a text field that is not a string reads as absent",
       "input": {
         "parsed": {
           "word": "x",
@@ -91,10 +91,10 @@
       "expected": [
         {
           "word": "x",
-          "definition": "None",
-          "nativeDefinition": "5",
-          "exampleSentence": "True",
-          "sentenceTranslation": "1.5"
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": ""
         }
       ]
     },

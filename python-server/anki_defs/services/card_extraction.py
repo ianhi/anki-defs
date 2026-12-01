@@ -11,6 +11,12 @@ from typing import Any
 MAX_SPELLING_CANDIDATES = 3
 
 
+def _text(item: dict[str, Any], key: str) -> str:
+    """A text field of a model reply: its string, or ``""`` when absent or not a string."""
+    value = item.get(key)
+    return value if isinstance(value, str) else ""
+
+
 def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
     """Normalize the model's ``spellingCandidates`` into ``[{word, meaning}]`` (max 3).
 
@@ -23,10 +29,10 @@ def _parse_spelling_candidates(raw: Any) -> list[dict[str, str]]:
     for c in raw:
         if not isinstance(c, dict):
             continue
-        word = str(c.get("word", "")).strip()
+        word = _text(c, "word").strip()
         if not word or any(o["word"] == word for o in out):
             continue
-        out.append({"word": word, "meaning": str(c.get("meaning", "")).strip()})
+        out.append({"word": word, "meaning": _text(c, "meaning").strip()})
     return out[:MAX_SPELLING_CANDIDATES] if len(out) >= 2 else []
 
 
@@ -36,8 +42,8 @@ def usable_shortening(item: dict[str, Any], full: str) -> tuple[str, str] | None
     Usable means both are present, the shortened sentence still bolds the word,
     and it has fewer words than the full sentence ``full``.
     """
-    short = str(item.get("shortenedSentence") or "").strip()
-    translation = str(item.get("shortenedTranslation") or "").strip()
+    short = _text(item, "shortenedSentence").strip()
+    translation = _text(item, "shortenedTranslation").strip()
     if not short or not translation or "**" not in short:
         return None
     if len(short.split()) >= len(full.split()):
@@ -46,13 +52,16 @@ def usable_shortening(item: dict[str, Any], full: str) -> tuple[str, str] | None
 
 
 def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
-    """Validate and coerce a parsed AI response into card dicts. Raises if unrecoverable."""
+    """Validate a parsed AI response into card dicts. Raises if unrecoverable.
+
+    A text field that is not a string (a number, ``null``, a list) reads as absent.
+    """
     items = parsed if isinstance(parsed, list) else [parsed]
     cards = []
     for i, item in enumerate(items):
         if not isinstance(item, dict):
             raise ValueError(f"Card {i}: expected object, got {type(item).__name__}")
-        word = str(item.get("word", "")).strip()
+        word = _text(item, "word").strip()
         # The model may omit meaningFound; only an explicit false means "not found".
         candidates = _parse_spelling_candidates(item.get("spellingCandidates"))
         # Ambiguous misspelling: never build a card from a guess.
@@ -61,19 +70,19 @@ def validate_card_responses(parsed: Any) -> list[dict[str, Any]]:
             raise ValueError(f'Card {i}: missing "word" field')
         card: dict[str, Any] = {
             "word": word,
-            "definition": str(item.get("definition", "")),
-            "nativeDefinition": str(item.get("nativeDefinition", "")),
-            "exampleSentence": str(item.get("exampleSentence", "")),
-            "sentenceTranslation": str(item.get("sentenceTranslation", "")),
+            "definition": _text(item, "definition"),
+            "nativeDefinition": _text(item, "nativeDefinition"),
+            "exampleSentence": _text(item, "exampleSentence"),
+            "sentenceTranslation": _text(item, "sentenceTranslation"),
         }
         if not found:
             card["meaningFound"] = False
         if candidates:
             card["spellingCandidates"] = candidates
-            card["misspelledWord"] = str(item.get("misspelledWord") or word).strip()
-        spelling = item.get("spellingCorrection")
+            card["misspelledWord"] = (_text(item, "misspelledWord") or word).strip()
+        spelling = _text(item, "spellingCorrection")
         if spelling:
-            card["spellingCorrection"] = str(spelling)
+            card["spellingCorrection"] = spelling
         shortened = usable_shortening(item, card["exampleSentence"])
         if shortened:
             card["shortenedSentence"], card["shortenedTranslation"] = shortened
