@@ -2,8 +2,8 @@
   "description": "Every python-server/anki_defs/services module -> its Kotlin file(s), its conformance fixtures and a status: ported (all files exist), partial (some), pending (none yet), excluded (with a reason). $core = android/core/src/main/kotlin/com/ianhuntisaak/defs/core, $app = android/app/src/main/kotlin/com/ianhuntisaak/defs. Checked by python-server/tests/test_port_map.py and android/core PortMapTest.",
   "modules": {
     "_utils.py": {
-      "kotlin": ["$core/cost/Usage.kt"],
-      "status": "pending",
+      "kotlin": ["$core/cost/Usage.kt", "$core/cards/ModelJson.kt"],
+      "status": "partial",
       "fixtures": [
         "_utils/parse_json_response.json",
         "_utils/price_tokens.json",
@@ -46,8 +46,13 @@
       "reason": "On Android the host owns the token (Keystore + cookie, M14); no CLI"
     },
     "card_extraction.py": {
-      "kotlin": ["$core/cards/CardExtraction.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/cards/CardExtraction.kt",
+        "$core/cards/CardValidation.kt",
+        "$core/cards/CardPreviews.kt",
+        "$core/cards/ValidatedCard.kt"
+      ],
+      "status": "ported",
       "fixtures": [
         "card_extraction/apply_spelling_correction.json",
         "card_extraction/build_card_previews.json",
@@ -159,8 +164,8 @@
       "note": "the NoteTypeStore interface"
     },
     "note_types.py": {
-      "kotlin": ["$core/anki/NoteTypes.kt"],
-      "status": "pending",
+      "kotlin": ["$core/anki/NoteTypes.kt", "$core/anki/CardFields.kt"],
+      "status": "ported",
       "fixtures": [
         "note_types/build_card_fields.json",
         "note_types/cloze_text.json",
