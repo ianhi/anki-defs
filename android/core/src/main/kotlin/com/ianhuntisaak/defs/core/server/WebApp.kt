@@ -1,7 +1,10 @@
 package com.ianhuntisaak.defs.core.server
 
 import com.ianhuntisaak.defs.core.Backend
+import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
+import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
+import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
@@ -18,6 +21,7 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.serialization.Serializable
 
 /** Everything the server needs from its host. */
 class ServerDeps(
@@ -41,16 +45,23 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         settingsRoutes(deps.backend)
         sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog)
         usageRoutes(deps.backend)
+        chatRoutes(deps.backend)
         spa(deps.assets)
     }
 }
 
 private fun Application.installErrors() {
     install(StatusPages) {
+        // The other report of a breaker trip is the stream's (`Sse.kt`): plain routes answer 429.
+        exception<AiCircuitTripped> { call, e -> call.respondJson(BreakerRefusal(e.notice.message, e.notice), HttpStatusCode.TooManyRequests) }
         exception<ClientError> { call, e -> call.respondError(HttpStatusCode.fromValue(e.status), e.message) }
         status(HttpStatusCode.NotFound) { call, _ -> call.respondError(HttpStatusCode.NotFound, "Not Found") }
     }
 }
+
+/** The 429 body of a tripped breaker: the message and the full notice. Matches the breaker plugin of `routes/common.py`. */
+@Serializable
+private class BreakerRefusal(val error: String, val notice: CircuitNotice)
 
 /** A file of the built client and the path it was found under. */
 private class WebFile(val path: String, val bytes: ByteArray)

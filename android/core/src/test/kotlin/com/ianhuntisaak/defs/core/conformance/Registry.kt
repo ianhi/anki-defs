@@ -3,6 +3,7 @@ package com.ianhuntisaak.defs.core.conformance
 import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.server.tooLarge
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import com.ianhuntisaak.defs.core.shared.ModelCapability
 import com.ianhuntisaak.defs.core.shared.ModelCapabilityError
@@ -51,6 +52,15 @@ object Registry {
         // cost: ai_circuit
         "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
         "ai_circuit.timeline" to ::runTimeline,
+        // server/InputLimits.kt (_limits.py)
+        "_limits.too_large" to { i ->
+            val o = i.jsonObject
+            val refusal = tooLarge(
+                i.str("what"), o.getValue("size").jsonPrimitive.int, o.getValue("limit").jsonPrimitive.int,
+                o["unit"]?.jsonPrimitive?.content ?: "characters",
+            )
+            buildJsonObject { put("error", JsonPrimitive(refusal.message)) }
+        },
     ) + promptFunctions { shared } + SettingsFixtures.functions + gatewayFunctions + cardFunctions +
         LanguageFixtures.functions { shared.languages } + HeadwordsFixtures.functions
 

@@ -2,7 +2,6 @@
   "frozen": false,
   "pending": [
     "_helpers.strip_article",
-    "_limits.too_large",
     "graded_story.clean_story",
     "graded_story.prompt_words",
     "graded_story.split_paragraph",
