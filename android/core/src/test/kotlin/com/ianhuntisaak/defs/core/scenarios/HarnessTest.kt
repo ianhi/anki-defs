@@ -127,7 +127,7 @@ class HarnessTest {
 
     @Test
     fun theWorldWiresGatewayUsageAndBreakerToTheScript() = runBlocking {
-        val text = """{"name": "world", "description": "x", "breaker": {"trip": "short"},
+        val text = """{"name": "world", "description": "x", "settings": {"openRouterApiKey": "sk-or-v1-scenario0000"}, "breaker": {"trip": "short"},
             "ai": [{"text": "hi", "usage": {"inputTokens": 3, "outputTokens": 4, "provider": "p", "model": "m", "cost": 0.5}}],
             "steps": [{"name": "s", "request": {"method": "GET", "path": "/api/health"},
                        "expect": {"status": 200, "body": {"status": "ok"}}}]}"""

@@ -173,9 +173,8 @@ private class SettingsAiConfig(private val settings: SettingsService) : AiConfig
         }
     }
 
-    // The scripted provider ignores the key, and the Python harness replaces the call after its key
-    // check, so a scenario that saved none still reaches the provider.
-    override fun openRouterKey(): ApiKey = ApiKey(settings.settings().openRouterApiKey.ifEmpty { "scenario-key" })
+    // A paid scenario saves its own (fake) key, so both backends see the same settings.
+    override fun openRouterKey(): ApiKey? = settings.settings().openRouterApiKey.takeIf { it.isNotEmpty() }?.let(::ApiKey)
 }
 
 private fun AnkiSpec.toTransport(): FakeTransport {

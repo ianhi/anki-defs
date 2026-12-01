@@ -2,9 +2,17 @@
   "name": "chat-stream-one-word",
   "description": "One word in Chat is one paid call: the stream carries the usage, one card preview and done, the provider saw the exact word prompt, and one usage row was recorded",
   "settings": {
-    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
   },
-  "anki": { "decks": ["Bangla::Chat"] },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
   "ai": [
     {
       "text": "{\"word\": \"বই\", \"definition\": \"book\", \"nativeDefinition\": \"পুস্তক\", \"exampleSentence\": \"আমার **বই** নতুন\", \"sentenceTranslation\": \"My **book** is new\", \"meaningFound\": true}",
@@ -21,7 +29,13 @@
   "steps": [
     {
       "name": "send one word",
-      "request": { "method": "POST", "path": "/api/chat/stream", "json": { "newMessage": "বই" } },
+      "request": {
+        "method": "POST",
+        "path": "/api/chat/stream",
+        "json": {
+          "newMessage": "বই"
+        }
+      },
       "expect": {
         "status": 200,
         "events": [
@@ -48,7 +62,10 @@
               "alreadyExists": false
             }
           },
-          { "type": "done", "data": null }
+          {
+            "type": "done",
+            "data": null
+          }
         ]
       }
     }
