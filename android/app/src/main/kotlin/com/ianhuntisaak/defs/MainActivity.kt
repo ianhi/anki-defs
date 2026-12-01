@@ -1,16 +1,180 @@
 package com.ianhuntisaak.defs
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
+/**
+ * The WebView host: a splash until the backend answers `/api/health`, then the client.
+ * Back goes up one level in the client; at the root it backgrounds the app (never `finish()`:
+ * leaving must not drop paid work).
+ */
 class MainActivity : Activity() {
+    private val main = Handler(Looper.getMainLooper())
+    private var webView: WebView? = null
+    private var lastRendererRecovery = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "Defs started")
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        showMessage("Starting…")
+        useDarkBarIcons() // needs the decor view that setContentView creates
+        registerBack()
+        Thread(::waitForServer, "defs-health-wait").start()
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        webView?.destroy()
+        webView = null
+        super.onDestroy()
+    }
+
+    /** Polls the free health route, at most [HEALTH_TIMEOUT_MS]; never any other route. */
+    private fun waitForServer() {
+        val app = application as DefsApp
+        val deadline = SystemClock.elapsedRealtime() + HEALTH_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            when (val state = app.serverState) {
+                is DefsApp.ServerState.Failed -> {
+                    main.post { showMessage(state.message) }
+                    return
+                }
+                DefsApp.ServerState.Running -> if (healthOk()) {
+                    main.post(::showClient)
+                    return
+                }
+                DefsApp.ServerState.Starting -> Unit
+            }
+            SystemClock.sleep(HEALTH_POLL_MS)
+        }
+        main.post { showMessage("The Defs server did not start. Close and reopen the app.") }
+    }
+
+    private fun healthOk(): Boolean {
+        val conn = URL("${DefsApp.ORIGIN}/api/health").openConnection() as HttpURLConnection
+        return try {
+            conn.connectTimeout = 1000
+            conn.readTimeout = 1000
+            conn.responseCode == 200
+        } catch (_: IOException) {
+            false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Android 15+ draws apps edge to edge; pad our content by the system bars, the display
+     * cutout and the keyboard so the client lays out inside the visible area. A WebView ignores
+     * its own padding, so the padding goes on a container around [view].
+     */
+    private fun fitInsets(view: View): View = FrameLayout(this).apply {
+        addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+                val i = insets.getInsets(types)
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+    }
+
+    /** The client's background is light, so the status and navigation bar icons are dark. */
+    private fun useDarkBarIcons() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(light, light)
+        }
+    }
+
+    private fun showMessage(text: String) {
+        setContentView(TextView(this).apply {
+            this.text = text
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+        }.let(::fitInsets))
+    }
+
+    private fun showClient() {
+        if (isDestroyed) return
+        val view = newWebView()
+        webView = view
+        setContentView(fitInsets(view))
+        view.loadUrl("${DefsApp.ORIGIN}/")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun newWebView(): WebView = WebView(this).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        webViewClient = HostClient()
+    }
+
+    private inner class HostClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+            // Only our own origin loads inside the app.
+            !request.url.toString().startsWith(DefsApp.ORIGIN)
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            Log.w(TAG, "WebView renderer gone (crashed=${detail.didCrash()})")
+            if (view === webView) webView = null
+            view.destroy()
+            val now = SystemClock.elapsedRealtime()
+            // At most one recovery a minute, so a crashing page cannot loop.
+            if (lastRendererRecovery == 0L || now - lastRendererRecovery > RENDERER_RECOVERY_MS) {
+                lastRendererRecovery = now
+                showClient()
+            } else {
+                showMessage("The page stopped twice in a minute. Close and reopen the app.")
+            }
+            return true
+        }
+    }
+
+    private fun registerBack() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::handleBack)
+        }
+    }
+
+    @Deprecated("Back before Android 13; see registerBack")
+    override fun onBackPressed() = handleBack()
+
+    private fun handleBack() {
+        val view = webView
+        if (view != null && view.canGoBack()) view.goBack() else moveTaskToBack(true)
     }
 
     private companion object {
         const val TAG = "AnkiDefs"
+        const val HEALTH_TIMEOUT_MS = 15_000L
+        const val HEALTH_POLL_MS = 200L
+        const val RENDERER_RECOVERY_MS = 60_000L
     }
 }

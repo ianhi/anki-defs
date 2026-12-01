@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.4 done; next K0.5/K0.6 and D1/D4.
+Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.5 done; next K0.6, K0.7 and D1/D4.
 
 ## Start here (handoff for the next coordinator)
 
@@ -605,6 +605,13 @@ AnkiDroid deck list arrives through the Kotlin transport.
   - `logcat -s chromium` shows no uncaught errors other than failed calls to routes not yet
     ported.
 - Must not touch: `client/`, `:core` (except an `AssetSource` fix, reported).
+- **Status: done.** Verified on the emulator: the client renders, `curl /api/health` → ok, Back at
+  the root backgrounds the app with the same pid, and the only console errors are 404s from routes
+  not yet ported. Findings: Android 15+ enforces edge to edge for targetSdk 36, so the WebView sits
+  in a `FrameLayout` padded by the system-bar, cutout and IME insets (a WebView ignores its own
+  padding), with `adjustResize` and dark bar icons. Predictive Back is on
+  (`enableOnBackInvokedCallback`; `onBackPressed` covers API < 33). `configChanges` keeps the
+  WebView across rotation.
 
 **K0.6 AnkiDroid deck list** (sonnet)
 

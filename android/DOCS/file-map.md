@@ -15,5 +15,8 @@
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
 | `core/src/test/kotlin/com/ianhuntisaak/defs/core/` | JVM tests (`server/WebAppTest`) |
 | `app/build.gradle.kts` | Android app; depends on `:core`; `buildClient` (npm, incremental) + `stageAssets` copy `shared/{prompts,languages,defaults,data,schema}` → `assets/shared/`, `client/dist` → `assets/web/` (generated, nothing in `src/`) |
-| `app/src/main/AndroidManifest.xml`                          | Single launcher activity, label "Defs"                                     |
-| `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | Logs "Defs started" (skeleton; the WebView host comes in K0.5)             |
+| `app/src/main/AndroidManifest.xml` | `INTERNET`, `DefsApp`, one launcher activity, label "Defs" |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind failure) |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/AndroidAssetSource.kt` | `AssetSource` over APK assets |
+| `app/src/main/res/xml/network_security_config.xml` | Cleartext only to `127.0.0.1` |
