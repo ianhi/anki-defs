@@ -12,4 +12,6 @@ class AndroidAssetSource(private val assets: AssetManager) : AssetSource {
         } catch (_: FileNotFoundException) {
             null
         }
+
+    override fun list(directory: String): List<String> = assets.list(directory)?.sorted().orEmpty()
 }
