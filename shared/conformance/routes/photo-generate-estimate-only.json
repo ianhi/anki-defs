@@ -1,0 +1,127 @@
+{
+  "name": "photo-generate-estimate-only",
+  "description": "A photo job is estimated without any AI call; above the confirm threshold the job itself is refused (409) until the client confirms; a non-image upload is a 400 before any AI call",
+  "comment": "estimateOnly lives on POST /api/photo/generate (JSON), not on POST /api/photo/extract, which makes exactly one call per tap. 26 pairs are 6 chunks of 5, above confirmAboveCalls (5).",
+  "settings": {
+    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+  },
+  "anki": { "decks": ["Bangla::Chat"] },
+  "ai": [],
+  "steps": [
+    {
+      "name": "estimate three pairs",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "deck": "Bangla::Chat",
+          "estimateOnly": true,
+          "pairs": [
+            { "word": "a", "definition": "one" },
+            { "word": "b", "definition": "two" },
+            { "word": "c", "definition": "three" }
+          ]
+        }
+      },
+      "expect": { "status": 200, "body": { "plannedCalls": 1 } }
+    },
+    {
+      "name": "estimate 26 pairs",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "deck": "Bangla::Chat",
+          "estimateOnly": true,
+          "pairs": [
+            { "word": "w1", "definition": "d" },
+            { "word": "w2", "definition": "d" },
+            { "word": "w3", "definition": "d" },
+            { "word": "w4", "definition": "d" },
+            { "word": "w5", "definition": "d" },
+            { "word": "w6", "definition": "d" },
+            { "word": "w7", "definition": "d" },
+            { "word": "w8", "definition": "d" },
+            { "word": "w9", "definition": "d" },
+            { "word": "w10", "definition": "d" },
+            { "word": "w11", "definition": "d" },
+            { "word": "w12", "definition": "d" },
+            { "word": "w13", "definition": "d" },
+            { "word": "w14", "definition": "d" },
+            { "word": "w15", "definition": "d" },
+            { "word": "w16", "definition": "d" },
+            { "word": "w17", "definition": "d" },
+            { "word": "w18", "definition": "d" },
+            { "word": "w19", "definition": "d" },
+            { "word": "w20", "definition": "d" },
+            { "word": "w21", "definition": "d" },
+            { "word": "w22", "definition": "d" },
+            { "word": "w23", "definition": "d" },
+            { "word": "w24", "definition": "d" },
+            { "word": "w25", "definition": "d" },
+            { "word": "w26", "definition": "d" }
+          ]
+        }
+      },
+      "expect": { "status": 200, "body": { "plannedCalls": 6 } }
+    },
+    {
+      "name": "start 26 pairs without confirming",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "deck": "Bangla::Chat",
+          "pairs": [
+            { "word": "w1", "definition": "d" },
+            { "word": "w2", "definition": "d" },
+            { "word": "w3", "definition": "d" },
+            { "word": "w4", "definition": "d" },
+            { "word": "w5", "definition": "d" },
+            { "word": "w6", "definition": "d" },
+            { "word": "w7", "definition": "d" },
+            { "word": "w8", "definition": "d" },
+            { "word": "w9", "definition": "d" },
+            { "word": "w10", "definition": "d" },
+            { "word": "w11", "definition": "d" },
+            { "word": "w12", "definition": "d" },
+            { "word": "w13", "definition": "d" },
+            { "word": "w14", "definition": "d" },
+            { "word": "w15", "definition": "d" },
+            { "word": "w16", "definition": "d" },
+            { "word": "w17", "definition": "d" },
+            { "word": "w18", "definition": "d" },
+            { "word": "w19", "definition": "d" },
+            { "word": "w20", "definition": "d" },
+            { "word": "w21", "definition": "d" },
+            { "word": "w22", "definition": "d" },
+            { "word": "w23", "definition": "d" },
+            { "word": "w24", "definition": "d" },
+            { "word": "w25", "definition": "d" },
+            { "word": "w26", "definition": "d" }
+          ]
+        }
+      },
+      "expect": { "status": 409, "body": { "error": { "$any": "string" }, "estimatedCalls": 6 } }
+    },
+    {
+      "name": "extract from a file that is not an image",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": { "deck": "Bangla::Chat" },
+          "files": [
+            { "field": "image", "filename": "notes.jpg", "contentBase64": "bm90IGFuIGltYWdl" }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": { "error": "each photo must be a JPEG, PNG or WebP image" }
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

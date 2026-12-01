@@ -1,0 +1,79 @@
+{
+  "name": "chat-stream-one-word",
+  "description": "One word in Chat is one paid call: the stream carries the usage, one card preview and done, the provider saw the exact word prompt, and one usage row was recorded",
+  "settings": {
+    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+  },
+  "anki": { "decks": ["Bangla::Chat"] },
+  "ai": [
+    {
+      "text": "{\"word\": \"বই\", \"definition\": \"book\", \"nativeDefinition\": \"পুস্তক\", \"exampleSentence\": \"আমার **বই** নতুন\", \"sentenceTranslation\": \"My **book** is new\", \"meaningFound\": true}",
+      "usage": {
+        "inputTokens": 1200,
+        "cachedInputTokens": 200,
+        "outputTokens": 90,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0004
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "send one word",
+      "request": { "method": "POST", "path": "/api/chat/stream", "json": { "newMessage": "বই" } },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1200,
+              "cachedInputTokens": 200,
+              "outputTokens": 90,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0004,
+              "priced": true
+            }
+          },
+          {
+            "type": "card_preview",
+            "data": {
+              "word": "বই",
+              "definition": "book",
+              "nativeDefinition": "পুস্তক",
+              "exampleSentence": "আমার **বই** নতুন",
+              "sentenceTranslation": "My **book** is new",
+              "alreadyExists": false
+            }
+          },
+          { "type": "done", "data": null }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "chat-cards",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_system_prompts.json#bn-IN, transliteration off",
+        "$path": "word"
+      },
+      "user": "বই"
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1200,
+      "cachedInputTokens": 200,
+      "outputTokens": 90,
+      "cost": 0.0004,
+      "priced": true
+    }
+  ]
+}

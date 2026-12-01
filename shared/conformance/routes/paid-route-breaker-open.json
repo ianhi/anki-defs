@@ -1,0 +1,33 @@
+{
+  "name": "paid-route-breaker-open",
+  "description": "A plain (non-SSE) paid route answers 429 with the actionable notice while the breaker is open, and makes no provider call",
+  "settings": {
+    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+  },
+  "anki": { "decks": ["Bangla::Chat"] },
+  "breaker": { "trip": "short" },
+  "ai": [],
+  "steps": [
+    {
+      "name": "relemmatize a word",
+      "request": { "method": "POST", "path": "/api/chat/relemmatize", "json": { "word": "বই" } },
+      "expect": {
+        "status": 429,
+        "body": {
+          "error": { "$any": "string" },
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": { "$any": "string" },
+            "advice": { "$ignore": true },
+            "severity": "warning",
+            "retryAfter": { "$any": "number" },
+            "latched": false,
+            "window": "short"
+          }
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}
