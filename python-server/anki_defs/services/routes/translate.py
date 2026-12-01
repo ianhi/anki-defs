@@ -28,16 +28,16 @@ def register(app: Any) -> None:
         passage: str = body.get("passage", "")
         language_code: str | None = body.get("language")
 
-        if not isinstance(sentences, list) or not sentences or not all(
-            isinstance(s, str) for s in sentences
+        if (
+            not isinstance(sentences, list)
+            or not sentences
+            or not all(isinstance(s, str) for s in sentences)
         ):
             response.status = 400
             return {"error": "sentences must be a non-empty list of strings"}
         if len(sentences) > MAX_BATCH:
             response.status = 400
-            return {
-                "error": f"too many sentences (got {len(sentences)}, max {MAX_BATCH})"
-            }
+            return {"error": f"too many sentences (got {len(sentences)}, max {MAX_BATCH})"}
 
         total_chars = len(passage) + sum(len(s) for s in sentences)
         if total_chars > MAX_TRANSLATE_CHARS:

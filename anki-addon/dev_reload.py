@@ -150,7 +150,9 @@ class DevReloader:
             self._start_server()
             log.info(
                 "dev reload ok (%d modules purged, %d links added, %d removed)",
-                len(purged), added, removed,
+                len(purged),
+                added,
+                removed,
             )
             self._set(state="ok", reloadedAt=_now(), error=None, traceback=None)
         except Exception as exc:  # noqa: BLE001 - see comment above the try
@@ -158,7 +160,12 @@ class DevReloader:
             # WARNING, not ERROR: ERROR reaches stderr, which Anki shows as a dialog;
             # the failure is reported by GET /api/dev/reload/status instead.
             log.warning("dev reload failed: %s", exc)
-            self._set(state="failed", reloadedAt=_now(), error=f"{type(exc).__name__}: {exc}", traceback=tb)
+            self._set(
+                state="failed",
+                reloadedAt=_now(),
+                error=f"{type(exc).__name__}: {exc}",
+                traceback=tb,
+            )
             self._start_fallback()
 
     def _start_fallback(self) -> None:
@@ -197,7 +204,12 @@ class DevReloader:
                 elif self.path == STATUS_PATH:
                     self._send(200, reloader.status())
                 else:
-                    self._send(404, {"error": "anki-defs reload fallback: only dev reload routes are available"})
+                    self._send(
+                        404,
+                        {
+                            "error": "anki-defs reload fallback: only dev reload routes are available"
+                        },
+                    )
 
             def do_POST(self) -> None:
                 if not self._allowed():

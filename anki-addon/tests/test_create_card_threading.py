@@ -57,7 +57,9 @@ def events(monkeypatch):
 
 
 def test_tts_runs_off_main_and_collection_work_on_main(events):
-    note_id, model = anki_service.engine.create_card("Deck", "vocab", "hola", "def", "", "ejemplo", "tr")
+    note_id, model = anki_service.engine.create_card(
+        "Deck", "vocab", "hola", "def", "", "ejemplo", "tr"
+    )
 
     assert (note_id, model) == (42, "model")
     on_main = {name for name, main in events if main}

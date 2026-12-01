@@ -28,7 +28,6 @@ Done (each task's status line below has the details):
 - Left out of fixtures as not pure: `SettingsService`, most of `language_resolver`,
   `_helpers.require_confirmation` (sets Bottle's `response.status`), `lemma_index.language_code`
   with `None` (reads settings), `graded_story.code_new_words` (database).
-- `ruff format .` is not clean on `main` (about 37 old files): format them in one commit.
 
 To register a new fixture set after merging it: add each new file to its module's `fixtures` in
 `port-map.json` and its function to `conformance-pending.json` (sorted), then Prettier both.
@@ -55,8 +54,7 @@ blocked by Ian's OpenCode region setting). Coordinator reviews every result.
 stray `*`; empty-word textbook match; the breaker banner never shows a TTS trip; plan usage can
 read 400/300 after a restart; the TTS character limit is 99,999. From D3g: list-of-parts content
 and a 200 reply with an error body both read as empty text. From D3e/D3f: redaction misses,
-IPv6 Tailscale, `strip_article`'s 20-particle cap, and more. `ruff format tests` is not clean on
-`main` (10 old test files): format them in one commit.
+IPv6 Tailscale, `strip_article`'s 20-particle cap, and more.
 
 **Ian's test key:** not entered yet. When M2a/M2b/M11 land, he types it into the app's Settings
 on the emulator. Never in `.env` (the desktop server loads `.env` and the key would override his

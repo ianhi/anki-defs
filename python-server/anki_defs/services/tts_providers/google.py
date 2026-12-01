@@ -62,9 +62,7 @@ class GoogleTtsProvider(TtsProvider):
         except httpx.HTTPError as exc:
             return {"available": False, "error": format_http_error(exc)}
 
-    def list_voices(
-        self, settings: dict[str, Any], locale: str
-    ) -> list[dict[str, Any]]:
+    def list_voices(self, settings: dict[str, Any], locale: str) -> list[dict[str, Any]]:
         """Fetch + normalize voices from the Cloud TTS ``/v1/voices`` endpoint.
 
         Filters by the requested locale (server-side via ``languageCode``)
@@ -124,9 +122,7 @@ class GoogleTtsProvider(TtsProvider):
                 "sampleRateHertz": 24000,
             },
         }
-        resp = self._get_client().post(
-            _SYNTHESIZE_URL, params={"key": api_key}, json=body
-        )
+        resp = self._get_client().post(_SYNTHESIZE_URL, params={"key": api_key}, json=body)
         resp.raise_for_status()
         audio_b64 = resp.json()["audioContent"]
         return base64.b64decode(audio_b64)

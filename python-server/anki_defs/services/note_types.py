@@ -81,10 +81,7 @@ def render_note_type(
     model_name = f"{note_type_prefix}-{code}{suffix}"
 
     version = definition.get("version", 0)
-    tag = (
-        f"<!-- card-template:v{version}"
-        " \u2014 do not delete, used for auto-updating -->\n"
-    )
+    tag = f"<!-- card-template:v{version} \u2014 do not delete, used for auto-updating -->\n"
 
     templates: list[dict[str, str]] = []
     for tmpl in definition["templates"]:

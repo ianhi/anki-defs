@@ -165,7 +165,9 @@ class OpenRouterTtsProvider(TtsProvider):
         if chosen not in model.voices:
             log.warning(
                 "Voice %r is not offered by %s; using its default %r",
-                chosen, model.id, model.default_voice,
+                chosen,
+                model.id,
+                model.default_voice,
             )
             chosen = model.default_voice
         resp = self._get_client().post(

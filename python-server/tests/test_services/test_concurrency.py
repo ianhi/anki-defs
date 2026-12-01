@@ -109,4 +109,3 @@ def test_a_prompt_edit_never_reaches_a_request_already_running(tmp_path, monkeyp
         worker.join()
         assert handed_off == ["old"]  # and so does work it hands to another thread
     assert seen == ["new"]  # a request that starts after the edit gets it
-

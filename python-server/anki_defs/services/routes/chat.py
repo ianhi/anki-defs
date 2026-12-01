@@ -32,6 +32,7 @@ from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
+
 def register(app: Any, anki: AnkiBackend) -> None:
     @app.post("/api/chat/stream")
     def stream() -> Iterator[str]:
@@ -80,9 +81,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                     )
                     return
 
-                _json_pipeline(
-                    q, anki, selection, target_deck, highlighted_words, cancel, model
-                )
+                _json_pipeline(q, anki, selection, target_deck, highlighted_words, cancel, model)
             except (RuntimeError, ValueError, OSError) as e:
                 log.error("Stream worker error: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
@@ -247,9 +246,7 @@ def _json_pipeline(
 
     words_to_check: list[str] = []
     if not is_english_to_target:
-        words_to_check = (
-            (highlighted_words or []) if has_highlighted else [selection.user_message]
-        )
+        words_to_check = (highlighted_words or []) if has_highlighted else [selection.user_message]
 
     anki_results: dict[str, Any | None] = {}
     if words_to_check:
@@ -275,10 +272,14 @@ def _json_pipeline(
         try:
             cards = parse_cards_with_healing(raw_response, _emit_usage, cancel=cancel)
         except (json.JSONDecodeError, ValueError):
-            q.put(sse_event({
-                "type": "error",
-                "data": "Failed to parse AI response as JSON",
-            }))
+            q.put(
+                sse_event(
+                    {
+                        "type": "error",
+                        "data": "Failed to parse AI response as JSON",
+                    }
+                )
+            )
             q.put(sse_event({"type": "done", "data": None}))
             return
 
@@ -291,18 +292,12 @@ def _json_pipeline(
             q.put(sse_event({"type": "not_found", "data": notice}))
 
         new_words = [
-            c.get("word", "")
-            for c in cards
-            if c.get("word") and c["word"] not in anki_results
+            c.get("word", "") for c in cards if c.get("word") and c["word"] not in anki_results
         ]
         if new_words:
-            anki_results.update(
-                check_words_parallel(anki, new_words, target_deck)
-            )
+            anki_results.update(check_words_parallel(anki, new_words, target_deck))
 
-        previews = card_extraction.build_card_previews(
-            cards, target_deck, anki_results
-        )
+        previews = card_extraction.build_card_previews(cards, target_deck, anki_results)
         for preview in previews:
             q.put(sse_event({"type": "card_preview", "data": preview}))
 

@@ -155,9 +155,7 @@ def _note_to_card_content(note: dict[str, Any]) -> dict[str, str]:
                     return value
         return ""
 
-    return {
-        key: get_field(*names) for key, names in _STANDARD_FIELDS.items()
-    }
+    return {key: get_field(*names) for key, names in _STANDARD_FIELDS.items()}
 
 
 def inject_textbook_definitions(

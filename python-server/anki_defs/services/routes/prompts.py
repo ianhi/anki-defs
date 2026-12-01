@@ -23,9 +23,7 @@ def register(app: Any) -> None:
             return {"error": "newMessage is required"}
 
         settings = get_settings()
-        prompts = prompt_builder.get_system_prompts(
-            settings.get("showTransliteration", False)
-        )
+        prompts = prompt_builder.get_system_prompts(settings.get("showTransliteration", False))
 
         selection = prompt_builder.select_prompt(
             prompts,

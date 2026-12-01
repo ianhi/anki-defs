@@ -40,6 +40,7 @@ from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
+
 def register(app: Any, anki: AnkiBackend) -> None:
     @app.post("/api/photo/extract")
     def extract() -> dict:
@@ -52,9 +53,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             deck or language_resolver.chat_deck(get_settings())
         )
         try:
-            result = ai.get_vision_extraction(
-                image_base64, mime_type, instructions, language
-            )
+            result = ai.get_vision_extraction(image_base64, mime_type, instructions, language)
             usage = result.get("usage")
 
             pairs = result["pairs"]
@@ -69,9 +68,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                         if existing is None:
                             stripped = strip_article(word, language)
                             if stripped:
-                                existing = anki.search_word(
-                                    stripped, target_deck
-                                )
+                                existing = anki.search_word(stripped, target_deck)
                         if existing is not None:
                             pair["alreadyExists"] = True
                             fields = existing.get("fields", {})
@@ -80,9 +77,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                                 "Definitions 1",
                                 "Back",
                             ):
-                                val = (
-                                    fields.get(fname, {}).get("value", "")
-                                )
+                                val = fields.get(fname, {}).get("value", "")
                                 if val:
                                     pair["existingDefinition"] = val
                                     break
@@ -142,9 +137,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
             system_prompt, user_message = prompt_builder.build_cloze_extract_prompt(
                 transcription, language, transliteration
             )
-            result = ai.get_json_completion(
-                system_prompt, user_message, purpose="cloze-extract"
-            )
+            result = ai.get_json_completion(system_prompt, user_message, purpose="cloze-extract")
             raw = result.get("text", "")
             acc = UsageAccumulator()
             acc.add(result.get("usage"))
@@ -182,9 +175,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         if not pairs:
             response.status = 400
-            return iter(
-                [sse_event({"type": "error", "data": "pairs is required"})]
-            )
+            return iter([sse_event({"type": "error", "data": "pairs is required"})])
 
         CHUNK_SIZE = 5
         n_chunks = math.ceil(len(pairs) / CHUNK_SIZE)
@@ -206,10 +197,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
             plan: ai_circuit.Plan,
         ) -> None:
             try:
-                system_prompt, user_message = (
-                    prompt_builder.build_photo_generate_prompt(
-                        chunk, language, transliteration
-                    )
+                system_prompt, user_message = prompt_builder.build_photo_generate_prompt(
+                    chunk, language, transliteration
                 )
                 result = ai.get_json_completion(
                     system_prompt,
@@ -227,25 +216,15 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 def _emit_usage(u: dict[str, Any]) -> None:
                     q.put(sse_event({"type": "usage", "data": u}))
 
-                cards = parse_cards_with_healing(
-                    raw, _emit_usage, cancel=cancel, plan=plan
-                )
+                cards = parse_cards_with_healing(raw, _emit_usage, cancel=cancel, plan=plan)
                 card_extraction.inject_textbook_definitions(cards, chunk)
 
-                card_words = [
-                    c.get("word", "") for c in cards if c.get("word")
-                ]
-                anki_results = check_words_parallel(
-                    anki, card_words, target_deck
-                )
+                card_words = [c.get("word", "") for c in cards if c.get("word")]
+                anki_results = check_words_parallel(anki, card_words, target_deck)
 
-                previews = card_extraction.build_card_previews(
-                    cards, target_deck, anki_results
-                )
+                previews = card_extraction.build_card_previews(cards, target_deck, anki_results)
                 for preview in previews:
-                    q.put(
-                        sse_event({"type": "card_preview", "data": preview})
-                    )
+                    q.put(sse_event({"type": "card_preview", "data": preview}))
 
             except (
                 httpx.HTTPError,
@@ -255,35 +234,30 @@ def register(app: Any, anki: AnkiBackend) -> None:
             ) as e:
                 words = ", ".join(p.get("word", "?") for p in chunk)
                 log.error("Error generating chunk [%s]: %s", words, e)
-                q.put(sse_event({
-                    "type": "error",
-                    "data": f"Failed to generate cards for: {words}",
-                }))
+                q.put(
+                    sse_event(
+                        {
+                            "type": "error",
+                            "data": f"Failed to generate cards for: {words}",
+                        }
+                    )
+                )
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
                 settings = get_settings()
                 target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)
-                transliteration = settings.get(
-                    "showTransliteration", False
-                )
+                transliteration = settings.get("showTransliteration", False)
 
-                chunks = [
-                    pairs[i : i + CHUNK_SIZE]
-                    for i in range(0, len(pairs), CHUNK_SIZE)
-                ]
+                chunks = [pairs[i : i + CHUNK_SIZE] for i in range(0, len(pairs), CHUNK_SIZE)]
 
                 from concurrent.futures import ThreadPoolExecutor
 
                 # Declared up front: admitted whole or refused before any call.
                 # Bounded workers keep the rate inside the allowance.
-                with ai_circuit.work_plan(
-                    ai_circuit.padded(n_chunks), "Generating cards"
-                ) as plan:
-                    with ThreadPoolExecutor(
-                        max_workers=ai_circuit.BULK_WORKERS
-                    ) as pool:
+                with ai_circuit.work_plan(ai_circuit.padded(n_chunks), "Generating cards") as plan:
+                    with ThreadPoolExecutor(max_workers=ai_circuit.BULK_WORKERS) as pool:
                         # A worker that raises sets ``failed``; chunks not yet started
                         # then return without spending (running ones finish).
                         failed = threading.Event()
@@ -312,9 +286,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
                 q.put(sse_event({"type": "done", "data": None}))
             except (RuntimeError, ValueError, OSError) as e:
-                log.error(
-                    "Photo generate worker error: %s", e, exc_info=True
-                )
+                log.error("Photo generate worker error: %s", e, exc_info=True)
                 q.put(sse_event({"type": "error", "data": str(e)}))
 
         return sse_stream(response, worker)

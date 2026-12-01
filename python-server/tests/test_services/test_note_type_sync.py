@@ -112,14 +112,20 @@ class TestPendingMigrations:
         assert store.writes == []
 
     def test_new_models_and_ensured_models_are_not_pending(self, store):
-        assert note_type_sync.check_pending_migrations(
-            store, {}, LANG, "anki-defs", "bn-IN", ["vocab"]
-        ) == []
+        assert (
+            note_type_sync.check_pending_migrations(
+                store, {}, LANG, "anki-defs", "bn-IN", ["vocab"]
+            )
+            == []
+        )
         store.add_current_vocab(drop_field="Word")
         ensured = {("anki-defs", "bn-IN", "vocab"): MODEL}
-        assert note_type_sync.check_pending_migrations(
-            store, ensured, LANG, "anki-defs", "bn-IN", ["vocab"]
-        ) == []
+        assert (
+            note_type_sync.check_pending_migrations(
+                store, ensured, LANG, "anki-defs", "bn-IN", ["vocab"]
+            )
+            == []
+        )
 
 
 class TestTemplateVersions:

@@ -50,9 +50,7 @@ class AnkiBackend(Protocol):
 
     def search_notes(self, query: str) -> list[dict[str, Any]]: ...
 
-    def search_word(
-        self, word: str, deck_name: str
-    ) -> dict[str, Any] | None: ...
+    def search_word(self, word: str, deck_name: str) -> dict[str, Any] | None: ...
 
     def known_words(self, deck: str, recent_first: bool = True) -> KnownWords:
         """Studied vocabulary of ``deck`` (and subdecks): notes with a card out of the new queue.

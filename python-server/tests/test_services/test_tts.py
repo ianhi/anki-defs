@@ -160,7 +160,6 @@ def test_supports_language() -> None:
     assert WildcardProvider().supports_language("anything-XX")
 
 
-
 # ---------------------------------------------------------------------------
 # Multi-voice selection (deterministic per note)
 # ---------------------------------------------------------------------------

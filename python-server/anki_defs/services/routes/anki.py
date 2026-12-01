@@ -24,9 +24,7 @@ from ._protocol import AnkiBackend, WordCacheBackend
 log = logging.getLogger(__name__)
 
 
-def register(
-    app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = None
-) -> None:
+def register(app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = None) -> None:
     @app.get("/api/anki/decks")
     def get_decks() -> dict:
         try:
@@ -222,7 +220,10 @@ def register(
         prefix = settings.get("noteTypePrefix", "anki-defs")
         try:
             result = anki.update_model_templates(
-                model_name, prefix, template_overrides, css_override,
+                model_name,
+                prefix,
+                template_overrides,
+                css_override,
             )
             return result
         except ValueError as e:
@@ -330,21 +331,21 @@ def register(
             return iter([sse_event({"type": "error", "data": msg})])
         if len(forms) > MAX_COMPREHENSIBILITY_FORMS:
             response.status = 400
-            return iter([
-                sse_event({
-                    "type": "error",
-                    "data": f"too many forms (got {len(forms)}, max {MAX_COMPREHENSIBILITY_FORMS})",
-                })
-            ])
+            msg = f"too many forms (got {len(forms)}, max {MAX_COMPREHENSIBILITY_FORMS})"
+            return iter([sse_event({"type": "error", "data": msg})])
 
         if word_cache is None:
             response.status = 501
-            return iter([
-                sse_event({
-                    "type": "error",
-                    "data": "Comprehensibility is not available in the Anki add-on yet.",
-                })
-            ])
+            return iter(
+                [
+                    sse_event(
+                        {
+                            "type": "error",
+                            "data": "Comprehensibility is not available in the Anki add-on yet.",
+                        }
+                    )
+                ]
+            )
 
         cache_backend = word_cache  # narrowed for the worker closure
         settings = get_settings()
@@ -393,18 +394,22 @@ def register(
                     return
 
                 total = len(forms)
-                q.put(sse_event({
-                    "type": "cache_check",
-                    "data": {
-                        "total": total,
-                        "cacheKnown": total - len(forms_needing_ai),
-                        "needingAi": len(forms_needing_ai),
-                        "lemmaIndexDegraded": degraded,
-                        # Set only when a deck index build is waiting for the
-                        # user to confirm its AI-call count.
-                        **({"indexBuildCalls": index_calls} if index_calls else {}),
-                    },
-                }))
+                q.put(
+                    sse_event(
+                        {
+                            "type": "cache_check",
+                            "data": {
+                                "total": total,
+                                "cacheKnown": total - len(forms_needing_ai),
+                                "needingAi": len(forms_needing_ai),
+                                "lemmaIndexDegraded": degraded,
+                                # Set only when a deck index build is waiting for the
+                                # user to confirm its AI-call count.
+                                **({"indexBuildCalls": index_calls} if index_calls else {}),
+                            },
+                        }
+                    )
+                )
 
                 known, unknown = dict(result.known), dict(result.unknown)
                 names = list(result.names)
@@ -424,18 +429,24 @@ def register(
 
                 unknown_surfaces = [s for s in by_surface if s in unknown]
                 lemmas = {**known, **unknown}
-                q.put(sse_event({
-                    "type": "done",
-                    "data": {
-                        "total": total - len(names),
-                        "knownCount": total - len(names) - len(unknown_surfaces),
-                        "unknownSurfaces": unknown_surfaces,
-                        "nameSurfaces": [s for s in by_surface if s in names],
-                        "newWords": known_check.new_words(unknown_surfaces, lemmas, glosses),
-                        "lemmas": lemmas,
-                        "usage": usage,
-                    },
-                }))
+                q.put(
+                    sse_event(
+                        {
+                            "type": "done",
+                            "data": {
+                                "total": total - len(names),
+                                "knownCount": total - len(names) - len(unknown_surfaces),
+                                "unknownSurfaces": unknown_surfaces,
+                                "nameSurfaces": [s for s in by_surface if s in names],
+                                "newWords": known_check.new_words(
+                                    unknown_surfaces, lemmas, glosses
+                                ),
+                                "lemmas": lemmas,
+                                "usage": usage,
+                            },
+                        }
+                    )
+                )
             except httpx.HTTPError as e:
                 log.error("comprehensibility HTTP error: %s", e)
                 q.put(sse_event({"type": "error", "data": format_http_error(e)}))

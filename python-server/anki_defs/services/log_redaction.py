@@ -67,9 +67,7 @@ class _ModeRotatingFileHandler(RotatingFileHandler):
         return stream
 
 
-def install_for_namespace(
-    name: str, log_file: Path | None = None, file_mode: int = 0o600
-) -> None:
+def install_for_namespace(name: str, log_file: Path | None = None, file_mode: int = 0o600) -> None:
     """Give logger ``name`` (and children) its own filtered handlers.
 
     Used by the add-on, which must not touch Anki's root logger or handlers:

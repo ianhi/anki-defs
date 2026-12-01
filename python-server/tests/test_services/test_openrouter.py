@@ -115,8 +115,12 @@ def test_gateway_vision_uses_vision_model_setting_and_sends_image(
     mock_or: MockOpenRouter,
 ) -> None:
     mock_or.response = _fixture("vision_extract.json")
-    save_settings({"openRouterModel": "deepseek/deepseek-v3.2",
-                   "openRouterVisionModel": "google/gemma-4-31b-it"})
+    save_settings(
+        {
+            "openRouterModel": "deepseek/deepseek-v3.2",
+            "openRouterVisionModel": "google/gemma-4-31b-it",
+        }
+    )
     spec = gateway.CallSpec(
         "vision_json", "s", "u", "t", images=(gateway.ImageInput("QUJD", "image/jpeg"),)
     )

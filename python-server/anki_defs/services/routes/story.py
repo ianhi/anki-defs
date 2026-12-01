@@ -148,7 +148,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if studied < graded_story.MIN_KNOWN_WORDS:
             return _error_stream(
                 400,
-                f'{language["name"]} has {studied} studied words; a story needs at least '
+                f"{language['name']} has {studied} studied words; a story needs at least "
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",
             )
 

@@ -85,9 +85,7 @@ class TestEnsureLanguageModels:
 class TestCreateCardVocab:
     def test_builds_fields_and_calls_addnote(self, patched, monkeypatch):
         # Stub the language resolver so we don't depend on settings state.
-        monkeypatch.setattr(
-            language_resolver, "get_language_for_deck", lambda deck: BN_LANG
-        )
+        monkeypatch.setattr(language_resolver, "get_language_for_deck", lambda deck: BN_LANG)
         # Stub settings for noteTypePrefix + vocabCardTemplates defaults.
         monkeypatch.setattr(
             anki_connect,
@@ -126,11 +124,10 @@ class TestCreateCardVocab:
         create_calls = [c for c in patched.calls if c[0] == "createModel"]
         assert len(create_calls) == 1
 
+
 class TestCreateCardCloze:
     def test_cloze_builds_text_and_uses_cloze_model(self, patched, monkeypatch):
-        monkeypatch.setattr(
-            language_resolver, "get_language_for_deck", lambda deck: BN_LANG
-        )
+        monkeypatch.setattr(language_resolver, "get_language_for_deck", lambda deck: BN_LANG)
         monkeypatch.setattr(
             anki_connect,
             "get_settings",
@@ -168,8 +165,7 @@ class TestKnownWords:
                 return [3, 4] if "rated:7" in params["query"] else [1, 2, 3, 4, 5]
             if action == "notesInfo":
                 return [
-                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]}
-                    for n in params["notes"]
+                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]} for n in params["notes"]
                 ]
             raise AssertionError(action)
 
@@ -199,8 +195,7 @@ class TestKnownWords:
                 return [1, 2]
             if action == "notesInfo":
                 return [
-                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]}
-                    for n in params["notes"]
+                    {"noteId": n, "modelName": "M", "tags": [], **notes[n]} for n in params["notes"]
                 ]
             raise AssertionError(action)
 

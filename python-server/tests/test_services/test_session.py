@@ -1,4 +1,3 @@
-
 """Tests for session service."""
 
 from __future__ import annotations

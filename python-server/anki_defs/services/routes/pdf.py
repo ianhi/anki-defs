@@ -42,6 +42,7 @@ from ._protocol import AnkiBackend
 
 log = logging.getLogger(__name__)
 
+
 def _normalize_tags(tags: list[str]) -> list[str]:
     """Deduplicate, strip whitespace, keep order."""
     seen: set[str] = set()
@@ -105,40 +106,41 @@ def register(app: Any, anki: AnkiBackend) -> None:
             # Merge scout classifications back onto original sections.
             # If the AI truncated and missed some sections, default them
             # to prose / not-worth-extracting so they still appear in the UI.
-            classified = {
-                e["id"]: e
-                for e in scouted_raw
-                if isinstance(e, dict) and e.get("id")
-            }
+            classified = {e["id"]: e for e in scouted_raw if isinstance(e, dict) and e.get("id")}
             merged: list[dict[str, Any]] = []
             for original in sections:
                 entry = classified.get(original["id"])
                 if entry:
-                    merged.append({
-                        **original,
-                        "contentType": entry.get("contentType", "prose"),
-                        "suggestedTags": entry.get("suggestedTags", []),
-                        "worthExtracting": bool(entry.get("worthExtracting", False)),
-                        "confidence": float(entry.get("confidence", 0.0)),
-                        "relatedTo": entry.get("relatedTo", []),
-                    })
+                    merged.append(
+                        {
+                            **original,
+                            "contentType": entry.get("contentType", "prose"),
+                            "suggestedTags": entry.get("suggestedTags", []),
+                            "worthExtracting": bool(entry.get("worthExtracting", False)),
+                            "confidence": float(entry.get("confidence", 0.0)),
+                            "relatedTo": entry.get("relatedTo", []),
+                        }
+                    )
                 else:
                     # AI truncated — default to prose, show in UI but unchecked
-                    merged.append({
-                        **original,
-                        "contentType": "prose",
-                        "suggestedTags": [],
-                        "worthExtracting": False,
-                        "confidence": 0.0,
-                        "relatedTo": [],
-                    })
+                    merged.append(
+                        {
+                            **original,
+                            "contentType": "prose",
+                            "suggestedTags": [],
+                            "worthExtracting": False,
+                            "confidence": 0.0,
+                            "relatedTo": [],
+                        }
+                    )
 
             n_classified = len(classified)
             n_total = len(sections)
             if n_classified < n_total:
                 log.warning(
                     "Scout classified %d/%d sections (AI output truncated)",
-                    n_classified, n_total,
+                    n_classified,
+                    n_total,
                 )
             return {"sections": merged, "usage": acc.total()}
         except httpx.HTTPStatusError as e:
@@ -162,21 +164,25 @@ def register(app: Any, anki: AnkiBackend) -> None:
         primary_text = primary.get("text", "")
         if not content_type or not primary_text:
             response.status = 400
-            return iter([
-                sse_event({"type": "error", "data": "primary.contentType and text required"})
-            ])
+            return iter(
+                [sse_event({"type": "error", "data": "primary.contentType and text required"})]
+            )
 
         if content_type == "exercise" and not _prompt_exists("pdf-cloze-extract.json"):
             response.status = 400
-            return iter([
-                sse_event({
-                    "type": "error",
-                    "data": (
-                        "Cloze extraction prompt (pdf-cloze-extract.json) is not yet "
-                        "available. Exercise sections cannot be extracted yet."
-                    ),
-                })
-            ])
+            return iter(
+                [
+                    sse_event(
+                        {
+                            "type": "error",
+                            "data": (
+                                "Cloze extraction prompt (pdf-cloze-extract.json) is not yet "
+                                "available. Exercise sections cannot be extracted yet."
+                            ),
+                        }
+                    )
+                ]
+            )
 
         glossary_text = _join_supporting_text(supporting, ("glossary", "vocab"))
         for what, text in (("primary text", primary_text), ("supporting text", glossary_text)):
@@ -200,10 +206,14 @@ def register(app: Any, anki: AnkiBackend) -> None:
                 transliteration = settings.get("showTransliteration", False)
 
                 if content_type not in ("vocab", "glossary", "passage"):
-                    q.put(sse_event({
-                        "type": "skipped",
-                        "data": f"Skipped: contentType '{content_type}' not extractable",
-                    }))
+                    q.put(
+                        sse_event(
+                            {
+                                "type": "skipped",
+                                "data": f"Skipped: contentType '{content_type}' not extractable",
+                            }
+                        )
+                    )
                     return
 
                 # Declared up front: admitted whole or refused before any call.

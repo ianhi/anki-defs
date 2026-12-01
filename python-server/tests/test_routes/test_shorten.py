@@ -51,8 +51,6 @@ def test_oversized_input_is_rejected_before_any_call(
     client: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = _reply(monkeypatch, "{}")
-    resp = client.post_json(
-        "/api/chat/shorten", {**BODY, "note": "x" * 301}, expect_errors=True
-    )
+    resp = client.post_json("/api/chat/shorten", {**BODY, "note": "x" * 301}, expect_errors=True)
     assert resp.status_int == 400
     assert calls == []

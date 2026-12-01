@@ -58,11 +58,7 @@ def register(app: Any) -> None:
         if consent_flag is not None:
             set_insecure_consent(bool(consent_flag))
 
-        if (
-            has_new_secrets(updates)
-            and not keyring_available()
-            and not has_insecure_consent()
-        ):
+        if has_new_secrets(updates) and not keyring_available() and not has_insecure_consent():
             response.status = 409
             return {
                 "error": (
@@ -78,12 +74,7 @@ def register(app: Any) -> None:
             response.status = 500
             return {"error": str(e)}
 
-        if any(
-            k in updates
-            for k in (
-                "openRouterApiKey",
-            )
-        ):
+        if any(k in updates for k in ("openRouterApiKey",)):
             ai.reset_clients()
 
         return _response_settings(updated)
@@ -101,9 +92,7 @@ def register(app: Any) -> None:
         """
         provider_id = request.query.get("provider") or None
         language_code = request.query.get("language") or None
-        return tts.check_available(
-            provider_id=provider_id, language_code=language_code
-        )
+        return tts.check_available(provider_id=provider_id, language_code=language_code)
 
     @app.get("/api/tts/providers")
     def list_tts_providers() -> dict:

@@ -25,7 +25,7 @@ def test_batched_passage_heal_retries_are_attributed_to_the_plan(
     def fake_json(*_a: Any, **kw: Any) -> dict[str, Any]:
         seen.append(kw.get("plan"))
         # Malformed on the primary call, valid on the heal retry.
-        text = "not json" if len(seen) % 2 else '[]'
+        text = "not json" if len(seen) % 2 else "[]"
         return {"text": text, "usage": None}
 
     monkeypatch.setattr(ai, "get_json_completion", fake_json)

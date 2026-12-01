@@ -84,9 +84,7 @@ def resolve_provider(
     return pid, None
 
 
-def select_provider_id(
-    settings: dict[str, Any], language_code: str | None
-) -> str | None:
+def select_provider_id(settings: dict[str, Any], language_code: str | None) -> str | None:
     """Pick the provider id for *language_code*, or ``None`` for browser voice only.
 
     The single source of truth for provider routing (see ``resolve_provider``).
@@ -106,11 +104,7 @@ def resolve_locale(settings: dict[str, Any], code: str) -> str:
     """
     entry = language_entry(settings, code)
     file_language = languages.file_language(code)
-    locale = (
-        (entry or {}).get("ttsLocale")
-        or (file_language or {}).get("ttsLocale")
-        or code
-    )
+    locale = (entry or {}).get("ttsLocale") or (file_language or {}).get("ttsLocale") or code
     return str(locale).replace("_", "-")
 
 
@@ -157,9 +151,7 @@ def get_voices(settings: dict[str, Any], language_code: str) -> list[str]:
     return [v for v in (voices or []) if isinstance(v, str) and v.strip()]
 
 
-def pick_voice(
-    settings: dict[str, Any], language_code: str, seed: str = ""
-) -> str | None:
+def pick_voice(settings: dict[str, Any], language_code: str, seed: str = "") -> str | None:
     """Choose one voice from the configured pool by *seed*, or ``None`` if empty.
 
     Deterministic: ``sha256(seed) % len(pool)``. Callers pass the note's

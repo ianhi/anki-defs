@@ -75,9 +75,7 @@ class TtsProvider(ABC):
         self, settings: dict[str, Any], language_code: str | None = None
     ) -> dict[str, Any]: ...
 
-    def list_voices(
-        self, settings: dict[str, Any], locale: str
-    ) -> list[dict[str, Any]]:
+    def list_voices(self, settings: dict[str, Any], locale: str) -> list[dict[str, Any]]:
         """Available voices for *locale* as ``[{id, displayName, gender, category}]``.
 
         Default: empty list. Providers with a discovery endpoint (Google
@@ -104,9 +102,7 @@ class TtsProvider(ABC):
         selection (or ignore it) can leave the param unused.
         """
 
-    def usage_for(
-        self, text: str, settings: dict[str, Any], voice: str | None
-    ) -> TtsUsage:
+    def usage_for(self, text: str, settings: dict[str, Any], voice: str | None) -> TtsUsage:
         """Model label and cost to record after a successful synthesis.
 
         Default: unpriced (``cost=None``), model column carries the voice.
@@ -176,9 +172,7 @@ class StubTtsProvider(TtsProvider):
         settings: dict[str, Any],
         voice: str | None = None,
     ) -> bytes:
-        raise NotImplementedError(
-            f"{self.DISPLAY_NAME} provider is not wired up yet."
-        )
+        raise NotImplementedError(f"{self.DISPLAY_NAME} provider is not wired up yet.")
 
 
 def audio_filename(

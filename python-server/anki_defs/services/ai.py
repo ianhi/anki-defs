@@ -299,12 +299,14 @@ def get_vision_extraction(
             lower_def = definition.lower()
             for article in ("the ", "a ", "an "):
                 if lower_def.startswith(article):
-                    definition = definition[len(article):]
+                    definition = definition[len(article) :]
                     break
-            validated.append({
-                "word": str(item["word"]).strip(),
-                "definition": definition,
-            })
+            validated.append(
+                {
+                    "word": str(item["word"]).strip(),
+                    "definition": definition,
+                }
+            )
 
     return {"pairs": validated, "usage": result.get("usage")}
 

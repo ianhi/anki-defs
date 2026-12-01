@@ -61,9 +61,7 @@ class AnkiTransport(NoteTypeStore, Protocol):
         existing note, in ``note_ids`` order; missing ids are skipped."""
         ...
 
-    def add_note(
-        self, deck: str, model_name: str, fields: dict[str, str], tags: list[str]
-    ) -> int:
+    def add_note(self, deck: str, model_name: str, fields: dict[str, str], tags: list[str]) -> int:
         """Add a note (duplicates allowed: the user already confirmed) and return its id."""
         ...
 

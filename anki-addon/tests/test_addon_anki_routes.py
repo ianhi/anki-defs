@@ -41,9 +41,11 @@ class FakeCol:
     def __init__(self):
         self.queries = []
         self.models = types.SimpleNamespace(
-            get=lambda mid: {"name": "Vocab", "flds": [{"name": "Word"}, {"name": "English"}]}
-            if mid == 1
-            else {"name": "Basic", "flds": [{"name": "Front"}]}
+            get=lambda mid: (
+                {"name": "Vocab", "flds": [{"name": "Word"}, {"name": "English"}]}
+                if mid == 1
+                else {"name": "Basic", "flds": [{"name": "Front"}]}
+            )
         )
         self.db = types.SimpleNamespace(all=self._all)
 

@@ -39,7 +39,15 @@ TTS_PROVIDERS_DIR = PKG_ROOT / "services" / "tts_providers"
 HTTP_ALLOWED = (PROVIDERS_DIR, TTS_PROVIDERS_DIR, PKG_ROOT / "services" / "anki_connect.py")
 
 _HTTPX_FUNCS = {
-    "Client", "AsyncClient", "post", "get", "put", "patch", "delete", "request", "stream",
+    "Client",
+    "AsyncClient",
+    "post",
+    "get",
+    "put",
+    "patch",
+    "delete",
+    "request",
+    "stream",
 }
 _FIX = (
     "Route paid calls through anki_defs/services/gateway.py "
@@ -102,14 +110,14 @@ def _violations(modules: dict[Path, str]) -> list[str]:
         tree = ast.parse(source, filename=str(path))
         rel = path.relative_to(PKG_ROOT) if PKG_ROOT in path.parents else path
         if not _under(path, PROVIDERS_DIR):
-            out += [f"{rel}:{ln}: imports services.providers (AI network code)"
-                    for ln in _imports_providers(tree)]
+            out += [
+                f"{rel}:{ln}: imports services.providers (AI network code)"
+                for ln in _imports_providers(tree)
+            ]
         if not _under(path, TTS_PROVIDERS_DIR):
-            out += [f"{rel}:{ln}: calls .synthesize() (paid TTS)"
-                    for ln in _synthesize_calls(tree)]
+            out += [f"{rel}:{ln}: calls .synthesize() (paid TTS)" for ln in _synthesize_calls(tree)]
         if not any(_under(path, allowed) for allowed in HTTP_ALLOWED):
-            out += [f"{rel}:{ln}: creates/uses a raw httpx client"
-                    for ln in _raw_http_calls(tree)]
+            out += [f"{rel}:{ln}: creates/uses a raw httpx client" for ln in _raw_http_calls(tree)]
     return out
 
 

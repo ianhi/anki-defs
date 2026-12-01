@@ -74,9 +74,7 @@ class KurdishTtsProvider(TtsProvider):
 
     @staticmethod
     def _default_voice_for(locale: str) -> str:
-        return _DEFAULT_VOICE_BY_DIALECT.get(
-            locale.split("-", 1)[0], "kurmanji_236"
-        )
+        return _DEFAULT_VOICE_BY_DIALECT.get(locale.split("-", 1)[0], "kurmanji_236")
 
     def config_schema(self) -> list[ConfigField]:
         return [

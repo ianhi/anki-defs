@@ -93,6 +93,7 @@ def _rows_to_list(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
 
 # --- Session state ---
 
+
 def get_state() -> dict[str, Any]:
     db = _get_db()
     cards = db.execute("SELECT * FROM cards ORDER BY createdAt").fetchall()
@@ -176,6 +177,7 @@ def clear_all() -> None:
 
 # --- Usage tracking ---
 
+
 def now_ms() -> int:
     """Current wall-clock time in epoch milliseconds (matches usage_log)."""
     return int(time.time() * 1000)
@@ -248,16 +250,20 @@ def _local_midnight_ms(now: float | None = None) -> int:
 
 
 def _usage_sum(since_ms: int) -> dict[str, Any]:
-    row = _get_db().execute(
-        """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
+    row = (
+        _get_db()
+        .execute(
+            """SELECT COALESCE(SUM(inputTokens), 0) as totalInputTokens,
                   COALESCE(SUM(cachedInputTokens), 0) as totalCachedInputTokens,
                   COALESCE(SUM(outputTokens), 0) as totalOutputTokens,
                   COALESCE(SUM(cost), 0) as totalCost,
                   COUNT(*) as requestCount,
                   COALESCE(SUM(1 - priced), 0) as unpricedCount
            FROM usage_log WHERE createdAt >= ?""",
-        (since_ms,),
-    ).fetchone()
+            (since_ms,),
+        )
+        .fetchone()
+    )
     return dict(row)
 
 
@@ -323,6 +329,7 @@ def clear_usage() -> None:
 
 # --- History search ---
 
+
 def search_history(
     query: str | None = None,
     limit: int = 50,
@@ -354,6 +361,7 @@ def search_history(
 
 
 # --- Word cache persistence ---
+
 
 def load_word_cache() -> dict[str, set[str]]:
     db = _get_db()
@@ -387,6 +395,7 @@ def replace_deck_cache(deck: str, words: set[str]) -> None:
 # Maps a surface form to its dictionary lemma, per language (not per deck): what a surface
 # lemmatizes to does not depend on the deck it is read in. Every paid lemmatize call writes
 # here and every lemmatize path reads here first (see lemma_index).
+
 
 def load_lemma_cache() -> dict[str, dict[str, str]]:
     """Load the persisted surface→lemma map, grouped by language code."""

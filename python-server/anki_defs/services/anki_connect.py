@@ -70,9 +70,7 @@ class _Transport:
             if n  # AnkiConnect returns {} (or null) for a missing id
         ]
 
-    def add_note(
-        self, deck: str, model_name: str, fields: dict[str, str], tags: list[str]
-    ) -> int:
+    def add_note(self, deck: str, model_name: str, fields: dict[str, str], tags: list[str]) -> int:
         note_id = _invoke(
             "addNote",
             note={
@@ -133,9 +131,7 @@ class _Transport:
             _invoke("modelFieldAdd", modelName=model_name, fieldName=name, index=index)
             index += 1
 
-    def write_templates_and_css(
-        self, model_name: str, templates: TemplateTexts, css: str
-    ) -> None:
+    def write_templates_and_css(self, model_name: str, templates: TemplateTexts, css: str) -> None:
         payload = {n: {"Front": f, "Back": b} for n, (f, b) in templates.items()}
         _invoke("updateModelTemplates", model={"name": model_name, "templates": payload})
         log.info("Updating CSS on model %s", model_name)
