@@ -349,8 +349,11 @@ def normalize_story_level(value: Any) -> str:
 
 
 def normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
-    """Validate/clamp client-supplied settings before they are saved (both backends)."""
-    result = dict(updates)
+    """Validate/clamp client-supplied settings before they are saved (both backends).
+
+    A ``null`` value means "unchanged", like a missing key: clearing a secret takes ``""``.
+    """
+    result = {k: v for k, v in updates.items() if v is not None}
     if "storyTargetKnownPct" in result:
         result["storyTargetKnownPct"] = clamp_story_pct(result["storyTargetKnownPct"])
     if "storyLevel" in result:

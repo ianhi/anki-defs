@@ -104,6 +104,20 @@
       "expected": {
         "languages": []
       }
+    },
+    {
+      "name": "a null value means unchanged, for a setting and for a secret",
+      "comment": "Clearing a secret takes an empty string; null never deletes or stores null",
+      "input": {
+        "updates": {
+          "openRouterModel": null,
+          "kurdishttsApiKey": null,
+          "leftHanded": true
+        }
+      },
+      "expected": {
+        "leftHanded": true
+      }
     }
   ]
 }

@@ -250,6 +250,9 @@ added language. Implemented once, in `services/tts.resolve_provider` / `select_p
 short sentence ("no provider set", "no OpenRouter key", "Kurdish TTS does not support bn-IN"). `locale` is
 `tts.resolve_locale`; `sample` is the language file's `ttsSample` (or null). `PUT` ignores `_ttsEffective`.
 
+`PUT /api/settings` is a partial update: a missing key or a `null` value leaves that setting unchanged;
+clearing a secret takes `""`.
+
 ### Session Routes (`/api/session`)
 
 | Method | Endpoint               | Description                                    |
