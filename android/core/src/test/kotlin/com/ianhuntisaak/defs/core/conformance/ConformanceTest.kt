@@ -1,7 +1,5 @@
 package com.ianhuntisaak.defs.core.conformance
 
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -22,7 +20,7 @@ class ConformanceTest {
                 val fn = Registry.functions[case.function]
                 Assumptions.assumeTrue(fn != null || case.function !in pending.functions, "pending: ${case.function}")
                 checkNotNull(fn) { "${case.function} is neither registered nor pending" }
-                mismatch(case, run(fn, case.input))?.let { fail("${fixture.file.name} / ${case.name}: $it") }
+                mismatch(case, Registry.run(fn, case.input))?.let { fail("${fixture.file.name} / ${case.name}: $it") }
             }
         }
     }
@@ -55,28 +53,17 @@ class ConformanceTest {
         if (pending.functions.isNotEmpty()) println("conformance: ${pending.functions.size} function(s) pending: ${pending.functions.sorted()}")
     }
 
-    private sealed interface Outcome {
-        data class Value(val value: JsonElement) : Outcome
-        data class Error(val error: JsonObject) : Outcome
-    }
-
-    /** An exception listed in [Registry.errors] becomes its neutral form; any other propagates. */
-    private fun run(fn: (JsonElement) -> JsonElement, input: JsonElement): Outcome =
-        try {
-            Outcome.Value(fn(input))
-        } catch (e: Exception) {
-            val mapper = Registry.errors.firstOrNull { it.first.isInstance(e) }?.second ?: throw e
-            Outcome.Error(mapper(e))
+    private fun mismatch(case: Fixtures.Case, outcome: Registry.Outcome): String? =
+        when (val expected = case.expectation) {
+            is Fixtures.Expectation.Value -> when (outcome) {
+                is Registry.Outcome.Value ->
+                    "expected ${expected.value}, got ${outcome.value}".takeUnless { expected.value.equivalentTo(outcome.value) }
+                is Registry.Outcome.Error -> "expected ${expected.value}, got error ${outcome.error}"
+            }
+            is Fixtures.Expectation.Error -> when (outcome) {
+                is Registry.Outcome.Value -> "expected error ${expected.error}, got ${outcome.value}"
+                is Registry.Outcome.Error ->
+                    "expected error ${expected.error}, got error ${outcome.error}".takeUnless { expected.error.equivalentTo(outcome.error) }
+            }
         }
-
-    private fun mismatch(case: Fixtures.Case, outcome: Outcome): String? = when {
-        case.expected != null -> when (outcome) {
-            is Outcome.Error -> "expected ${case.expected}, got error ${outcome.error}"
-            is Outcome.Value -> if (JsonCompare.equal(case.expected, outcome.value)) null else "expected ${case.expected}, got ${outcome.value}"
-        }
-        else -> when (outcome) {
-            is Outcome.Value -> "expected error ${case.error}, got ${outcome.value}"
-            is Outcome.Error -> if (JsonCompare.equal(case.error!!, outcome.error)) null else "expected error ${case.error}, got error ${outcome.error}"
-        }
-    }
 }

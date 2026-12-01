@@ -41,7 +41,7 @@ class FormatTest {
 
     @Test
     fun jsonEqualityRules() {
-        fun eq(a: String, b: String) = JsonCompare.equal(Json.parseToJsonElement(a), Json.parseToJsonElement(b))
+        fun eq(a: String, b: String) = Json.parseToJsonElement(a).equivalentTo(Json.parseToJsonElement(b))
         assertTrue(eq("0.30000000000000004", "0.3"))
         assertTrue(eq("1", "1.0"))
         assertFalse(eq("true", "1"))

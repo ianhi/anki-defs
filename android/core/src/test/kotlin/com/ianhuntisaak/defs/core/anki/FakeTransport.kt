@@ -5,15 +5,15 @@ package com.ianhuntisaak.defs.core.anki
  * [unavailable] makes every call fail as an unreachable collection does.
  */
 class FakeTransport(
-    var decks: MutableList<String> = mutableListOf("Default"),
+    val decks: MutableList<String> = mutableListOf("Default"),
     var unavailable: Boolean = false,
 ) : AnkiTransport {
-    private fun check() {
+    private fun requireReachable() {
         if (unavailable) throw AnkiUnavailable("AnkiDroid is not reachable")
     }
 
-    override fun deckNames(): List<String> { check(); return decks.toList() }
-    override fun isConnected(): Boolean { check(); return true }
+    override fun deckNames(): List<String> = decks.toList().also { requireReachable() }
+    override fun isConnected(): Boolean = true.also { requireReachable() }
 
     override fun findNotes(query: String): List<Long> = TODO("M8")
     override fun notesInfo(noteIds: List<Long>): List<NoteInfo> = TODO("M8")

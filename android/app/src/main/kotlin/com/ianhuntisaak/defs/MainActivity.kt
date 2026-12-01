@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -124,11 +125,12 @@ class MainActivity : Activity() {
     }
 
     private fun showMessage(text: String) {
-        setContentView(TextView(this).apply {
+        val label = TextView(this).apply {
             this.text = text
             gravity = Gravity.CENTER
             setPadding(48, 48, 48, 48)
-        }.let(::fitInsets))
+        }
+        setContentView(fitInsets(label))
     }
 
     private fun showClient() {
@@ -149,7 +151,7 @@ class MainActivity : Activity() {
     }
 
     private inner class HostClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             // Only our own origin loads inside the app.
             !request.url.toString().startsWith(DefsApp.ORIGIN)
 

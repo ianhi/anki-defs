@@ -1,7 +1,6 @@
 package com.ianhuntisaak.defs.core.text
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,7 +17,7 @@ object PyStr {
         val text = checkNotNull(PyStr::class.java.getResource("/defs/python-unicode.json")) {
             "defs/python-unicode.json missing from :core resources"
         }.readText()
-        val raw = Json.parseToJsonElement(text) as JsonObject
+        val raw = Json.parseToJsonElement(text).jsonObject
         Table(
             casefold = raw.getValue("casefold").jsonObject.entries.associate { (cp, folded) ->
                 cp.toInt(16) to folded.jsonPrimitive.content
@@ -48,8 +47,16 @@ object PyStr {
     fun strip(s: String): String {
         var start = 0
         var end = s.length
-        while (start < end && isSpace(s.codePointAt(start))) start += Character.charCount(s.codePointAt(start))
-        while (end > start && isSpace(s.codePointBefore(end))) end -= Character.charCount(s.codePointBefore(end))
+        while (start < end) {
+            val cp = s.codePointAt(start)
+            if (!isSpace(cp)) break
+            start += Character.charCount(cp)
+        }
+        while (end > start) {
+            val cp = s.codePointBefore(end)
+            if (!isSpace(cp)) break
+            end -= Character.charCount(cp)
+        }
         return s.substring(start, end)
     }
 }

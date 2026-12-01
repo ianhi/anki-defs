@@ -1,5 +1,8 @@
 package com.ianhuntisaak.defs.core.enforcement
 
+/** The contents of one string literal and the line it starts on. */
+data class StringLiteral(val line: Int, val text: String)
+
 /**
  * A Kotlin file split into what the enforcement rules look at: [code] (comments and string
  * literals blanked) and [strings] (literal contents, with their line). Blanking keeps line
@@ -8,11 +11,11 @@ package com.ianhuntisaak.defs.core.enforcement
  */
 class KotlinSource(val path: String, text: String) {
     val code: String
-    val strings: List<Pair<Int, String>>
+    val strings: List<StringLiteral>
 
     init {
         val code = StringBuilder(text.length)
-        val strings = mutableListOf<Pair<Int, String>>()
+        val strings = mutableListOf<StringLiteral>()
         var line = 1
         var i = 0
         fun blank(c: Char) = code.append(if (c == '\n') '\n' else ' ')
@@ -30,7 +33,7 @@ class KotlinSource(val path: String, text: String) {
                 }
                 text.startsWith("\"\"\"", i) -> {
                     val end = text.indexOf("\"\"\"", i + 3).let { if (it < 0) text.length else it + 3 }
-                    strings += line to text.substring(i + 3, maxOf(i + 3, end - 3))
+                    strings += StringLiteral(line, text.substring(i + 3, maxOf(i + 3, end - 3)))
                     while (i < end) { if (text[i] == '\n') line++; blank(text[i]); i++ }
                     continue
                 }
@@ -39,7 +42,7 @@ class KotlinSource(val path: String, text: String) {
                     i++
                     while (i < text.length && text[i] != c && text[i] != '\n') i += if (text[i] == '\\') 2 else 1
                     i = minOf(i + 1, text.length)
-                    if (c == '"') strings += line to text.substring(start + 1, maxOf(start + 1, i - 1))
+                    if (c == '"') strings += StringLiteral(line, text.substring(start + 1, maxOf(start + 1, i - 1)))
                     repeat(i - start) { code.append(' ') }
                     continue
                 }

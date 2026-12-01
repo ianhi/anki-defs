@@ -50,8 +50,8 @@ object SourceRules {
     /** Anki search syntax is built only in `Headwords.kt` (transports and routes pass it through). */
     fun searchSyntax(source: KotlinSource): List<Violation> =
         if (fileName(source.path) == "Headwords.kt") emptyList()
-        else source.strings.filter { (_, s) -> SEARCH_SYNTAX.containsMatchIn(s) }
-            .map { (line, _) -> Violation(source.path, line, "Anki search syntax only in Headwords.kt") }
+        else source.strings.filter { SEARCH_SYNTAX.containsMatchIn(it.text) }
+            .map { Violation(source.path, it.line, "Anki search syntax only in Headwords.kt") }
 
     val ALL: List<(KotlinSource) -> List<Violation>> =
         listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax)
