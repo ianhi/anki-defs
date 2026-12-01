@@ -818,6 +818,13 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   Hazards: the 30-character word test counts code points, `split()` splits on NBSP, the title cut
   is by code point, `json.dumps(indent=2, ensure_ascii=False)` in the scout prompt. Builders
   called without a language fall back to settings (`get_default_language`): route scenarios.
+  **D3c done** (15 files, 92 cases: `card_extraction`, `note_types`, `_utils`). Hazards: Python
+  `str()` of model values (`null` → `"None"`, `true` → `"True"`), `$` before a trailing newline,
+  `\d` matching Bangla digits, NBSP in `split()`, duplicate JSON keys (last wins), float
+  operation order in `price_tokens`; `embed_audio_fields` pins which texts reach TTS, in order.
+  Two quirks recorded in `next-steps.md` (cloze blanking with a stray `*`, empty-word textbook
+  match). Not pure, left to route scenarios: `parse_json_with_healing` (AI heal),
+  `format_http_error` (httpx errors).
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 

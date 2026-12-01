@@ -163,6 +163,16 @@ list doesn't include the TTS models.
 
 ## Lower Priority
 
+### Card-building quirks found by the conformance fixtures (2026-11-30)
+
+Both are pinned as current behavior in `shared/conformance/`; fixing one means changing the
+fixture and both backends together.
+
+- `note_types.cloze_text`: in `**a*b** **c**` (a single `*` inside model-bolded text), the
+  `[^*]+` regex blanks the space between the spans (`**a*b{{c1:: }}c**`).
+- `card_extraction.inject_textbook_definitions`: a card with an empty `word` takes the first
+  textbook definition (`""` is a substring of every word).
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`

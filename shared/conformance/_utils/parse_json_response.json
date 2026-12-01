@@ -1,0 +1,83 @@
+{
+  "function": "_utils.parse_json_response",
+  "description": "Strip one markdown fence and parse JSON",
+  "cases": [
+    {
+      "name": "plain object",
+      "input": {
+        "raw": "{\"a\": 1}"
+      },
+      "expected": {
+        "a": 1
+      }
+    },
+    {
+      "name": "json fence",
+      "input": {
+        "raw": "```json\n[1, 2]\n```"
+      },
+      "expected": [1, 2]
+    },
+    {
+      "name": "bare fence with trailing spaces",
+      "input": {
+        "raw": "```\n{\"a\": \"b\"}\n```   "
+      },
+      "expected": {
+        "a": "b"
+      }
+    },
+    {
+      "name": "surrounding whitespace",
+      "input": {
+        "raw": "  \n{\"a\": true}\n  "
+      },
+      "expected": {
+        "a": true
+      }
+    },
+    {
+      "name": "duplicate keys: the last wins",
+      "input": {
+        "raw": "{\"a\": 1, \"a\": 2}"
+      },
+      "expected": {
+        "a": 2
+      }
+    },
+    {
+      "name": "escaped surrogate pair",
+      "input": {
+        "raw": "\"\\ud83d\\ude00\""
+      },
+      "expected": "😀"
+    },
+    {
+      "name": "trailing text is refused",
+      "input": {
+        "raw": "{\"a\": 1} done"
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "broken JSON is refused",
+      "input": {
+        "raw": "```json\n{a: 1}\n```"
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "empty is refused",
+      "input": {
+        "raw": ""
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "function": "note_types.embed_audio_fields",
+  "description": "Which texts get TTS (in order) and where the [sound:] refs go; 'audio' maps text -> ref, missing = failure",
+  "cases": [
+    {
+      "name": "vocab: word then example",
+      "input": {
+        "cardType": "vocab",
+        "fields": {
+          "WordAudio": "",
+          "ExampleAudio": ""
+        },
+        "word": "বই",
+        "example": "আমার বই",
+        "audio": {
+          "বই": "[sound:a.mp3]",
+          "আমার বই": "[sound:b.mp3]"
+        }
+      },
+      "expected": {
+        "fields": {
+          "WordAudio": "[sound:a.mp3]",
+          "ExampleAudio": "[sound:b.mp3]"
+        },
+        "ttsCalls": ["বই", "আমার বই"]
+      }
+    },
+    {
+      "name": "vocab: a failed clip leaves the field",
+      "input": {
+        "cardType": "vocab",
+        "fields": {
+          "WordAudio": "",
+          "ExampleAudio": ""
+        },
+        "word": "বই",
+        "example": "x",
+        "audio": {
+          "বই": "[sound:a.mp3]"
+        }
+      },
+      "expected": {
+        "fields": {
+          "WordAudio": "[sound:a.mp3]",
+          "ExampleAudio": ""
+        },
+        "ttsCalls": ["বই", "x"]
+      }
+    },
+    {
+      "name": "cloze: the full sentence",
+      "input": {
+        "cardType": "cloze",
+        "fields": {
+          "FullSentence": "আমার বই",
+          "FullSentenceAudio": ""
+        },
+        "word": "বই",
+        "example": "আমার **বই**",
+        "audio": {
+          "আমার বই": "[sound:s.mp3]"
+        }
+      },
+      "expected": {
+        "fields": {
+          "FullSentence": "আমার বই",
+          "FullSentenceAudio": "[sound:s.mp3]"
+        },
+        "ttsCalls": ["আমার বই"]
+      }
+    },
+    {
+      "name": "mcCloze: sentence then answer",
+      "input": {
+        "cardType": "mcCloze",
+        "fields": {
+          "FullSentence": "s",
+          "Answer": "a"
+        },
+        "word": "a",
+        "example": "**a**",
+        "audio": {
+          "s": "[sound:s.mp3]",
+          "a": "[sound:a.mp3]"
+        }
+      },
+      "expected": {
+        "fields": {
+          "FullSentence": "s",
+          "Answer": "a",
+          "FullSentenceAudio": "[sound:s.mp3]",
+          "AnswerAudio": "[sound:a.mp3]"
+        },
+        "ttsCalls": ["s", "a"]
+      }
+    }
+  ]
+}

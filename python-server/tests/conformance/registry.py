@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from anki_defs.services import headwords, known_check
+from anki_defs.services import _utils, card_extraction, headwords, known_check, note_types
 from anki_defs.services import prompt_builder as pb
 from anki_defs.services.http_errors import ClientError
 
@@ -157,6 +157,83 @@ _PROMPTS: dict[str, Function] = {
 }
 
 
+def _inject(i: Json) -> Json:
+    cards = i["cards"]
+    card_extraction.inject_textbook_definitions(cards, i["pairs"])
+    return cards
+
+
+def _split_not_found(i: Json) -> Json:
+    found, notices = card_extraction.split_not_found(
+        i["cards"], i["inputs"], english_input=i["englishInput"]
+    )
+    return {"found": found, "notices": notices}
+
+
+def _build_card_fields(i: Json) -> Json:
+    return note_types.build_card_fields(
+        i["cardType"],
+        word=i["word"],
+        definition=i["definition"],
+        native_definition=i["nativeDefinition"],
+        example=i["example"],
+        translation=i["translation"],
+        vocab_templates=i.get("vocabTemplates"),
+        distractors=i.get("distractors"),
+    )
+
+
+def _embed_audio(i: Json) -> Json:
+    fields, calls = dict(i["fields"]), []
+
+    def generate(text: str) -> str | None:
+        calls.append(text)
+        return i["audio"].get(text)
+
+    note_types.embed_audio_fields(fields, i["cardType"], i["word"], i["example"], generate)
+    return {"fields": fields, "ttsCalls": calls}
+
+
+def _usage(i: Json) -> Json:
+    acc = _utils.UsageAccumulator()
+    for usage in i["adds"]:
+        acc.add(usage)
+    return acc.total()
+
+
+_CARDS: dict[str, Function] = {
+    "card_extraction.validate_card_responses": lambda i: card_extraction.validate_card_responses(
+        i["parsed"]
+    ),
+    "card_extraction.usable_shortening": lambda i: card_extraction.usable_shortening(
+        i["item"], i["full"]
+    ),
+    "card_extraction.split_not_found": _split_not_found,
+    "card_extraction.apply_spelling_correction": lambda i: (
+        card_extraction.apply_spelling_correction(i["sentence"], i["correction"])
+    ),
+    "card_extraction.inject_textbook_definitions": _inject,
+    "card_extraction.build_card_previews": lambda i: card_extraction.build_card_previews(
+        i["cards"], i["deck"], i["ankiResults"]
+    ),
+    "note_types.locale_for_anki": lambda i: note_types.locale_for_anki(i["locale"]),
+    "note_types.render_note_type": lambda i: note_types.render_note_type(
+        i["cardType"], _language(i["language"]), i["prefix"], i["ttsLocale"]
+    ),
+    "note_types.extract_template_version": lambda i: note_types.extract_template_version(i["text"]),
+    "note_types.cloze_text": lambda i: note_types.cloze_text(
+        i["word"], i["example"], single_card=i.get("singleCard", False)
+    ),
+    "note_types.build_card_fields": _build_card_fields,
+    "note_types.embed_audio_fields": _embed_audio,
+    "_utils.price_tokens": lambda i: _utils.price_tokens(
+        i["model"], i["inputTokens"], i["outputTokens"]
+    ),
+    "_utils.UsageAccumulator": _usage,
+    "_utils.parse_json_response": lambda i: _utils.parse_json_response(i["raw"]),
+}
+
+
 FUNCTIONS: dict[str, Function] = {
     # headwords
     "headwords.normalize_word": lambda i: headwords.normalize_word(i["text"]),
@@ -186,6 +263,7 @@ FUNCTIONS: dict[str, Function] = {
         i["surfaces"], i["lemmas"], i["glosses"]
     ),
     **_PROMPTS,
+    **_CARDS,
 }
 
 # First match wins: list subclasses before their bases. ``value_error`` stays last because

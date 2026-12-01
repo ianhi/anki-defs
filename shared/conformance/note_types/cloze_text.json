@@ -1,0 +1,57 @@
+{
+  "function": "note_types.cloze_text",
+  "description": "The Text field of a cloze note: ready cloze markup kept, else each **bold** span blanked",
+  "cases": [
+    {
+      "name": "bold spans become c1, c2",
+      "input": {
+        "word": "বই",
+        "example": "আমার **বই** আর **কলম**"
+      },
+      "expected": "আমার {{c1::বই}} আর {{c2::কলম}}"
+    },
+    {
+      "name": "single card: every blank is c1",
+      "input": {
+        "word": "বই",
+        "example": "আমার **বই** আর **কলম**",
+        "singleCard": true
+      },
+      "expected": "আমার {{c1::বই}} আর {{c1::কলম}}"
+    },
+    {
+      "name": "ready markup in the example wins",
+      "input": {
+        "word": "x",
+        "example": "a {{c1::b}} c"
+      },
+      "expected": "a {{c1::b}} c"
+    },
+    {
+      "name": "ready markup sent as the word (photo cloze)",
+      "input": {
+        "word": "a {{c1::b::hint}} c",
+        "example": "a b c"
+      },
+      "expected": "a {{c1::b::hint}} c"
+    },
+    {
+      "name": "nothing marked is refused",
+      "input": {
+        "word": "বই",
+        "example": "আমার বই"
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "quirk: an asterisk inside bold pairs the wrong markers and blanks the space between spans",
+      "input": {
+        "word": "a",
+        "example": "**a*b** **c**"
+      },
+      "expected": "**a*b{{c1:: }}c**"
+    }
+  ]
+}

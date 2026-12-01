@@ -1,0 +1,145 @@
+{
+  "function": "card_extraction.split_not_found",
+  "description": "Separate meaningFound=false cards into notices ({word, message[, spellingSuggestion]})",
+  "cases": [
+    {
+      "name": "found cards pass through",
+      "input": {
+        "cards": [
+          {
+            "word": "a"
+          }
+        ],
+        "inputs": ["a"],
+        "englishInput": false
+      },
+      "expected": {
+        "found": [
+          {
+            "word": "a"
+          }
+        ],
+        "notices": []
+      }
+    },
+    {
+      "name": "not found, blank word falls back to the input",
+      "input": {
+        "cards": [
+          {
+            "word": "a"
+          },
+          {
+            "word": "",
+            "meaningFound": false
+          }
+        ],
+        "inputs": ["a", "zzq"],
+        "englishInput": false
+      },
+      "expected": {
+        "found": [
+          {
+            "word": "a"
+          }
+        ],
+        "notices": [
+          {
+            "word": "zzq",
+            "message": "Couldn't find a meaning for “zzq” — no card generated."
+          }
+        ]
+      }
+    },
+    {
+      "name": "not found, no input left",
+      "input": {
+        "cards": [
+          {
+            "word": "",
+            "meaningFound": false
+          }
+        ],
+        "inputs": [],
+        "englishInput": false
+      },
+      "expected": {
+        "found": [],
+        "notices": [
+          {
+            "word": "",
+            "message": "Couldn't find a meaning for “” — no card generated."
+          }
+        ]
+      }
+    },
+    {
+      "name": "english input wording",
+      "input": {
+        "cards": [
+          {
+            "word": "serendipity",
+            "meaningFound": false
+          }
+        ],
+        "inputs": ["serendipity"],
+        "englishInput": true
+      },
+      "expected": {
+        "found": [],
+        "notices": [
+          {
+            "word": "serendipity",
+            "message": "“serendipity” doesn't have a natural equivalent — no card generated."
+          }
+        ]
+      }
+    },
+    {
+      "name": "spelling suggestion",
+      "input": {
+        "cards": [
+          {
+            "word": "boi",
+            "meaningFound": false,
+            "misspelledWord": "boi",
+            "spellingCandidates": [
+              {
+                "word": "বই",
+                "meaning": "book"
+              },
+              {
+                "word": "বৌ",
+                "meaning": "wife"
+              }
+            ]
+          }
+        ],
+        "inputs": ["boi"],
+        "englishInput": false
+      },
+      "expected": {
+        "found": [],
+        "notices": [
+          {
+            "word": "boi",
+            "message": "“boi” isn't a recognized word.",
+            "spellingSuggestion": {
+              "misspelled": "boi",
+              "candidates": [
+                {
+                  "word": "বই",
+                  "meaning": "book"
+                },
+                {
+                  "word": "বৌ",
+                  "meaning": "wife"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

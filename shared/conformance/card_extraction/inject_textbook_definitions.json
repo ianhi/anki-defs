@@ -1,0 +1,146 @@
+{
+  "function": "card_extraction.inject_textbook_definitions",
+  "description": "Textbook definitions replace model definitions: exact word, else either contains the other (lowercased)",
+  "cases": [
+    {
+      "name": "exact",
+      "input": {
+        "cards": [
+          {
+            "word": "ascensor",
+            "definition": "lift"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "ascensor",
+            "definition": "elevator"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "ascensor",
+          "definition": "elevator"
+        }
+      ]
+    },
+    {
+      "name": "lemmatized word contained in the textbook form",
+      "input": {
+        "cards": [
+          {
+            "word": "ascensor",
+            "definition": "lift"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "Ascensores",
+            "definition": "elevators"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "ascensor",
+          "definition": "elevators"
+        }
+      ]
+    },
+    {
+      "name": "empty textbook definition keeps the model's",
+      "input": {
+        "cards": [
+          {
+            "word": "a",
+            "definition": "m"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "a",
+            "definition": ""
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "a",
+          "definition": "m"
+        }
+      ]
+    },
+    {
+      "name": "no match",
+      "input": {
+        "cards": [
+          {
+            "word": "perro",
+            "definition": "dog"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "gato",
+            "definition": "cat"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "perro",
+          "definition": "dog"
+        }
+      ]
+    },
+    {
+      "name": "first fuzzy match wins",
+      "input": {
+        "cards": [
+          {
+            "word": "casa",
+            "definition": "x"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "casas",
+            "definition": "houses"
+          },
+          {
+            "word": "casa grande",
+            "definition": "mansion"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "casa",
+          "definition": "houses"
+        }
+      ]
+    },
+    {
+      "name": "quirk: an empty card word is a substring of every textbook word",
+      "input": {
+        "cards": [
+          {
+            "definition": "x"
+          }
+        ],
+        "pairs": [
+          {
+            "word": "a",
+            "definition": "A"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "definition": "A"
+        }
+      ]
+    }
+  ]
+}

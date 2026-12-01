@@ -1,0 +1,27 @@
+{
+  "function": "note_types.locale_for_anki",
+  "description": "BCP-47 locale to Anki's underscore form",
+  "cases": [
+    {
+      "name": "bn-IN",
+      "input": {
+        "locale": "bn-IN"
+      },
+      "expected": "bn_IN"
+    },
+    {
+      "name": "three parts",
+      "input": {
+        "locale": "zh-Hant-TW"
+      },
+      "expected": "zh_Hant_TW"
+    },
+    {
+      "name": "no region",
+      "input": {
+        "locale": "es"
+      },
+      "expected": "es"
+    }
+  ]
+}

@@ -1,0 +1,471 @@
+{
+  "function": "card_extraction.validate_card_responses",
+  "description": "Validate and coerce parsed AI JSON into cards (Python str() of each value; spelling candidates; usable shortening)",
+  "cases": [
+    {
+      "name": "one object becomes a list of one",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "a list of cards",
+      "input": {
+        "parsed": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          },
+          {
+            "word": "কলম",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        },
+        {
+          "word": "কলম",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "missing fields become empty strings, word trimmed",
+      "input": {
+        "parsed": {
+          "word": "  বই "
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": ""
+        }
+      ]
+    },
+    {
+      "name": "null and non-string values go through Python str()",
+      "input": {
+        "parsed": {
+          "word": "x",
+          "definition": null,
+          "nativeDefinition": 5,
+          "exampleSentence": true,
+          "sentenceTranslation": 1.5
+        }
+      },
+      "expected": [
+        {
+          "word": "x",
+          "definition": "None",
+          "nativeDefinition": "5",
+          "exampleSentence": "True",
+          "sentenceTranslation": "1.5"
+        }
+      ]
+    },
+    {
+      "name": "a non-object item is refused",
+      "input": {
+        "parsed": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          },
+          "oops"
+        ]
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "missing word on a found card is refused",
+      "input": {
+        "parsed": {
+          "definition": "d"
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "meaningFound false allows a blank word",
+      "input": {
+        "parsed": {
+          "word": "",
+          "meaningFound": false
+        }
+      },
+      "expected": [
+        {
+          "word": "",
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": "",
+          "meaningFound": false
+        }
+      ]
+    },
+    {
+      "name": "meaningFound null still counts as found",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "meaningFound": null
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "two spelling candidates: never a card from a guess",
+      "input": {
+        "parsed": {
+          "word": "boi",
+          "spellingCandidates": [
+            {
+              "word": "বই",
+              "meaning": "book"
+            },
+            {
+              "word": "বৌ",
+              "meaning": "wife"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "word": "boi",
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": "",
+          "meaningFound": false,
+          "spellingCandidates": [
+            {
+              "word": "বই",
+              "meaning": "book"
+            },
+            {
+              "word": "বৌ",
+              "meaning": "wife"
+            }
+          ],
+          "misspelledWord": "boi"
+        }
+      ]
+    },
+    {
+      "name": "misspelledWord kept when given",
+      "input": {
+        "parsed": {
+          "word": "boi",
+          "misspelledWord": " bOi ",
+          "spellingCandidates": [
+            {
+              "word": "বই"
+            },
+            {
+              "word": "বৌ"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "word": "boi",
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": "",
+          "meaningFound": false,
+          "spellingCandidates": [
+            {
+              "word": "বই",
+              "meaning": ""
+            },
+            {
+              "word": "বৌ",
+              "meaning": ""
+            }
+          ],
+          "misspelledWord": "bOi"
+        }
+      ]
+    },
+    {
+      "name": "one usable candidate is not uncertainty",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "spellingCandidates": [
+            {
+              "word": "বই"
+            },
+            {
+              "word": " "
+            },
+            "x",
+            {
+              "word": "বই"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "at most three candidates, duplicates dropped",
+      "input": {
+        "parsed": {
+          "word": "a",
+          "spellingCandidates": [
+            {
+              "word": "b"
+            },
+            {
+              "word": "c"
+            },
+            {
+              "word": "b"
+            },
+            {
+              "word": "d"
+            },
+            {
+              "word": "e"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "word": "a",
+          "definition": "",
+          "nativeDefinition": "",
+          "exampleSentence": "",
+          "sentenceTranslation": "",
+          "meaningFound": false,
+          "spellingCandidates": [
+            {
+              "word": "b",
+              "meaning": ""
+            },
+            {
+              "word": "c",
+              "meaning": ""
+            },
+            {
+              "word": "d",
+              "meaning": ""
+            }
+          ],
+          "misspelledWord": "a"
+        }
+      ]
+    },
+    {
+      "name": "candidates not a list are ignored",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "spellingCandidates": "b, c"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "spelling correction kept as a string",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "spellingCorrection": "বোই → বই"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "spellingCorrection": "বোই → বই"
+        }
+      ]
+    },
+    {
+      "name": "usable shortening",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার নতুন **বই** আজ সকালে বাজার থেকে কিনেছি",
+          "sentenceTranslation": "My **book** is new",
+          "shortenedSentence": "আমার নতুন **বই**",
+          "shortenedTranslation": "My new book"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার নতুন **বই** আজ সকালে বাজার থেকে কিনেছি",
+          "sentenceTranslation": "My **book** is new",
+          "shortenedSentence": "আমার নতুন **বই**",
+          "shortenedTranslation": "My new book"
+        }
+      ]
+    },
+    {
+      "name": "shortening without bold is dropped",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a b c d **e**",
+          "sentenceTranslation": "My **book** is new",
+          "shortenedSentence": "a e",
+          "shortenedTranslation": "t"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a b c d **e**",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "shortening not shorter is dropped",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a **b**",
+          "sentenceTranslation": "My **book** is new",
+          "shortenedSentence": "a **b**",
+          "shortenedTranslation": "t"
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a **b**",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    },
+    {
+      "name": "shortening without translation is dropped",
+      "input": {
+        "parsed": {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a b c **d**",
+          "sentenceTranslation": "My **book** is new",
+          "shortenedSentence": "**d**",
+          "shortenedTranslation": ""
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "a b c **d**",
+          "sentenceTranslation": "My **book** is new"
+        }
+      ]
+    }
+  ]
+}

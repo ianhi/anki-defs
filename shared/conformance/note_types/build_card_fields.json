@@ -1,0 +1,204 @@
+{
+  "function": "note_types.build_card_fields",
+  "description": "Anki field map for a card type from a card payload",
+  "cases": [
+    {
+      "name": "vocab with default templates",
+      "input": {
+        "cardType": "vocab",
+        "word": "বই",
+        "definition": "book",
+        "nativeDefinition": "পুস্তক",
+        "example": "আমার **বই**",
+        "translation": "my **book**"
+      },
+      "expected": {
+        "Word": "বই",
+        "Definition": "book",
+        "NativeDefinition": "পুস্তক",
+        "Example": "আমার <b>বই</b>",
+        "Translation": "my <b>book</b>",
+        "Image": "",
+        "WordAudio": "",
+        "ExampleAudio": "",
+        "EnableRecognition": "1",
+        "EnableProduction": "",
+        "EnableListening": "1"
+      }
+    },
+    {
+      "name": "vocab with templates set",
+      "input": {
+        "cardType": "vocab",
+        "word": "বই",
+        "definition": "",
+        "nativeDefinition": "",
+        "example": "",
+        "translation": "",
+        "vocabTemplates": {
+          "recognition": false,
+          "production": true
+        }
+      },
+      "expected": {
+        "Word": "বই",
+        "Definition": "",
+        "NativeDefinition": "",
+        "Example": "",
+        "Translation": "",
+        "Image": "",
+        "WordAudio": "",
+        "ExampleAudio": "",
+        "EnableRecognition": "",
+        "EnableProduction": "1",
+        "EnableListening": "1"
+      }
+    },
+    {
+      "name": "cloze",
+      "input": {
+        "cardType": "cloze",
+        "word": "বই",
+        "definition": "book",
+        "nativeDefinition": "",
+        "example": "আমার **বই** নতুন",
+        "translation": "my **book** is new"
+      },
+      "expected": {
+        "Text": "আমার {{c1::বই}} নতুন",
+        "English": "my <b>book</b> is new",
+        "FullSentence": "আমার বই নতুন",
+        "ShowEnglish": "",
+        "Tense": "",
+        "Image": "",
+        "FullSentenceAudio": ""
+      }
+    },
+    {
+      "name": "mcCloze with two distractors",
+      "input": {
+        "cardType": "mcCloze",
+        "word": "বই",
+        "definition": "book",
+        "nativeDefinition": "explain",
+        "example": "আমার **বই**",
+        "translation": "",
+        "distractors": [
+          {
+            "word": "কলম",
+            "definition": "pen"
+          },
+          {
+            "word": "খাতা"
+          }
+        ]
+      },
+      "expected": {
+        "Text": "আমার {{c1::বই}}",
+        "FullSentence": "আমার বই",
+        "Answer": "বই",
+        "AnswerDef": "book",
+        "Distractor1": "কলম",
+        "Distractor1Def": "pen",
+        "Distractor2": "খাতা",
+        "Distractor2Def": "",
+        "Distractor3": "",
+        "Distractor3Def": "",
+        "Explanation": "explain",
+        "SentenceAnalysis": "",
+        "Level": "",
+        "Focus": "",
+        "TatoebaID": "",
+        "FullSentenceAudio": "",
+        "AnswerAudio": "",
+        "Distractor1Audio": "",
+        "Distractor2Audio": "",
+        "Distractor3Audio": ""
+      }
+    },
+    {
+      "name": "mcCloze with five distractors keeps three",
+      "input": {
+        "cardType": "mcCloze",
+        "word": "a",
+        "definition": "",
+        "nativeDefinition": "",
+        "example": "**a** b",
+        "translation": "",
+        "distractors": [
+          {
+            "word": "0"
+          },
+          {
+            "word": "1"
+          },
+          {
+            "word": "2"
+          },
+          {
+            "word": "3"
+          },
+          {
+            "word": "4"
+          }
+        ]
+      },
+      "expected": {
+        "Text": "{{c1::a}} b",
+        "FullSentence": "a b",
+        "Answer": "a",
+        "AnswerDef": "",
+        "Distractor1": "0",
+        "Distractor1Def": "",
+        "Distractor2": "1",
+        "Distractor2Def": "",
+        "Distractor3": "2",
+        "Distractor3Def": "",
+        "Explanation": "",
+        "SentenceAnalysis": "",
+        "Level": "",
+        "Focus": "",
+        "TatoebaID": "",
+        "FullSentenceAudio": "",
+        "AnswerAudio": "",
+        "Distractor1Audio": "",
+        "Distractor2Audio": "",
+        "Distractor3Audio": ""
+      }
+    },
+    {
+      "name": "cloze from ready markup: full sentence has the answer",
+      "input": {
+        "cardType": "cloze",
+        "word": "x",
+        "example": "a {{c1::b::hint}} **c**",
+        "definition": "",
+        "nativeDefinition": "",
+        "translation": ""
+      },
+      "expected": {
+        "Text": "a {{c1::b::hint}} **c**",
+        "English": "",
+        "FullSentence": "a b c",
+        "ShowEnglish": "",
+        "Tense": "",
+        "Image": "",
+        "FullSentenceAudio": ""
+      }
+    },
+    {
+      "name": "unknown card type",
+      "input": {
+        "cardType": "basic",
+        "word": "a",
+        "definition": "",
+        "nativeDefinition": "",
+        "example": "",
+        "translation": ""
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    }
+  ]
+}

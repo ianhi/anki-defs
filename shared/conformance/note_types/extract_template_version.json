@@ -1,0 +1,48 @@
+{
+  "function": "note_types.extract_template_version",
+  "description": "The version in a card-template comment, or null",
+  "cases": [
+    {
+      "name": "current tag",
+      "input": {
+        "text": "<!-- card-template:v7 — do not delete -->\n{{Front}}"
+      },
+      "expected": 7
+    },
+    {
+      "name": "spaces and later in the text",
+      "input": {
+        "text": "x\n<!--   card-template:v12-->"
+      },
+      "expected": 12
+    },
+    {
+      "name": "no tag",
+      "input": {
+        "text": "{{Front}}"
+      },
+      "expected": null
+    },
+    {
+      "name": "v followed by a letter is not a version",
+      "input": {
+        "text": "<!-- card-template:v3a -->"
+      },
+      "expected": null
+    },
+    {
+      "name": "first tag wins",
+      "input": {
+        "text": "<!-- card-template:v2 --><!-- card-template:v9 -->"
+      },
+      "expected": 2
+    },
+    {
+      "name": "non-ASCII digits are digits to Python \\d",
+      "input": {
+        "text": "<!-- card-template:v৩ -->"
+      },
+      "expected": 3
+    }
+  ]
+}

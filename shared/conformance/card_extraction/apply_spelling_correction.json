@@ -1,0 +1,62 @@
+{
+  "function": "card_extraction.apply_spelling_correction",
+  "description": "Apply 'input → standard' to a sentence (every occurrence, bold kept)",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "sentence": "আমার **বোই** নতুন বোই",
+        "correction": "বোই → বই"
+      },
+      "expected": "আমার **বই** নতুন বই"
+    },
+    {
+      "name": "no arrow: unchanged",
+      "input": {
+        "sentence": "a b",
+        "correction": "b -> c"
+      },
+      "expected": "a b"
+    },
+    {
+      "name": "spaces around the arrow are optional",
+      "input": {
+        "sentence": "colour colour",
+        "correction": "colour→color"
+      },
+      "expected": "color color"
+    },
+    {
+      "name": "phrase on the left",
+      "input": {
+        "sentence": "a big dog",
+        "correction": "big dog → large dog"
+      },
+      "expected": "a large dog"
+    },
+    {
+      "name": "a trailing newline is allowed by $",
+      "input": {
+        "sentence": "x",
+        "correction": "x → y\n"
+      },
+      "expected": "y"
+    },
+    {
+      "name": "a newline before the arrow is whitespace to \\s*, so it still matches",
+      "input": {
+        "sentence": "x",
+        "correction": "x\n → y"
+      },
+      "expected": "y"
+    },
+    {
+      "name": "Unicode spaces around the arrow",
+      "input": {
+        "sentence": "x",
+        "correction": "x →　y"
+      },
+      "expected": "y"
+    }
+  ]
+}

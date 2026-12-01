@@ -1,0 +1,150 @@
+{
+  "function": "_utils.UsageAccumulator",
+  "description": "Sum of usage dicts added in order (provider/model from the first; any unpriced makes the total unpriced)",
+  "cases": [
+    {
+      "name": "nothing added",
+      "input": {
+        "adds": []
+      },
+      "expected": null
+    },
+    {
+      "name": "null and empty usage are ignored",
+      "input": {
+        "adds": [null, {}]
+      },
+      "expected": null
+    },
+    {
+      "name": "two calls add up",
+      "input": {
+        "adds": [
+          {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "provider": "openrouter",
+            "model": "m",
+            "cost": 0.1,
+            "priced": true
+          },
+          {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "provider": "openrouter",
+            "model": "m2",
+            "cost": 0.2,
+            "priced": true,
+            "cachedInputTokens": 4
+          }
+        ]
+      },
+      "expected": {
+        "inputTokens": 20,
+        "cachedInputTokens": 4,
+        "outputTokens": 10,
+        "provider": "openrouter",
+        "model": "m",
+        "cost": 0.30000000000000004,
+        "priced": true
+      }
+    },
+    {
+      "name": "one unpriced call makes the total unpriced",
+      "input": {
+        "adds": [
+          {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "provider": "openrouter",
+            "model": "m",
+            "cost": 0.1,
+            "priced": true
+          },
+          {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "provider": "openrouter",
+            "model": "m",
+            "cost": null,
+            "priced": false
+          }
+        ]
+      },
+      "expected": {
+        "inputTokens": 20,
+        "cachedInputTokens": 0,
+        "outputTokens": 10,
+        "provider": "openrouter",
+        "model": "m",
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "cost without priced key counts as priced",
+      "input": {
+        "adds": [
+          {
+            "inputTokens": 1,
+            "cost": 0.5
+          }
+        ]
+      },
+      "expected": {
+        "inputTokens": 1,
+        "cachedInputTokens": 0,
+        "outputTokens": 0,
+        "provider": "",
+        "model": "",
+        "cost": 0.5,
+        "priced": true
+      }
+    },
+    {
+      "name": "priced false with a cost is unpriced",
+      "input": {
+        "adds": [
+          {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "provider": "openrouter",
+            "model": "m",
+            "cost": 0.1,
+            "priced": false
+          }
+        ]
+      },
+      "expected": {
+        "inputTokens": 10,
+        "cachedInputTokens": 0,
+        "outputTokens": 5,
+        "provider": "openrouter",
+        "model": "m",
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "null token counts are zero",
+      "input": {
+        "adds": [
+          {
+            "inputTokens": null,
+            "outputTokens": null,
+            "cost": 0
+          }
+        ]
+      },
+      "expected": {
+        "inputTokens": 0,
+        "cachedInputTokens": 0,
+        "outputTokens": 0,
+        "provider": "",
+        "model": "",
+        "cost": 0.0,
+        "priced": true
+      }
+    }
+  ]
+}

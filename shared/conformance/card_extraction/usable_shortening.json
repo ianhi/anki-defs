@@ -1,0 +1,50 @@
+{
+  "function": "card_extraction.usable_shortening",
+  "description": "The model's (shortenedSentence, shortenedTranslation) when present, bolded and fewer words (str.split) than the full sentence",
+  "cases": [
+    {
+      "name": "usable",
+      "input": {
+        "item": {
+          "shortenedSentence": " **x** y ",
+          "shortenedTranslation": " t "
+        },
+        "full": "a b **x** y"
+      },
+      "expected": ["**x** y", "t"]
+    },
+    {
+      "name": "word count splits on NBSP too",
+      "input": {
+        "item": {
+          "shortenedSentence": "**x** y",
+          "shortenedTranslation": "t"
+        },
+        "full": "a **x** y"
+      },
+      "expected": ["**x** y", "t"]
+    },
+    {
+      "name": "null values",
+      "input": {
+        "item": {
+          "shortenedSentence": null,
+          "shortenedTranslation": null
+        },
+        "full": "a b"
+      },
+      "expected": null
+    },
+    {
+      "name": "equal word count",
+      "input": {
+        "item": {
+          "shortenedSentence": "**a** b",
+          "shortenedTranslation": "t"
+        },
+        "full": "a  b"
+      },
+      "expected": null
+    }
+  ]
+}

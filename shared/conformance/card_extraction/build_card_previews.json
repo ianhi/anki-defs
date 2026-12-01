@@ -1,0 +1,178 @@
+{
+  "function": "card_extraction.build_card_previews",
+  "description": "Card previews from validated cards and duplicate-check results (word -> note or null)",
+  "cases": [
+    {
+      "name": "new card",
+      "input": {
+        "cards": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          }
+        ],
+        "deck": "Bangla",
+        "ankiResults": {
+          "বই": null
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "alreadyExists": false
+        }
+      ]
+    },
+    {
+      "name": "existing note shows its content",
+      "input": {
+        "cards": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          }
+        ],
+        "deck": "Bangla",
+        "ankiResults": {
+          "বই": {
+            "noteId": 42,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Front": {
+                "value": "বই",
+                "order": 0
+              },
+              "Definition": {
+                "value": "old",
+                "order": 1
+              },
+              "Example": {
+                "value": "",
+                "order": 2
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "alreadyExists": true,
+          "existingCard": {
+            "word": "বই",
+            "definition": "old",
+            "nativeDefinition": "",
+            "exampleSentence": "",
+            "sentenceTranslation": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline stub (noteId 0) exists but has no content",
+      "input": {
+        "cards": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          }
+        ],
+        "deck": "Bangla",
+        "ankiResults": {
+          "বই": {
+            "noteId": 0,
+            "modelName": "",
+            "tags": [],
+            "fields": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "alreadyExists": true
+        }
+      ]
+    },
+    {
+      "name": "word missing from the results",
+      "input": {
+        "cards": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বই** নতুন",
+            "sentenceTranslation": "My **book** is new"
+          }
+        ],
+        "deck": "Bangla",
+        "ankiResults": {}
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই** নতুন",
+          "sentenceTranslation": "My **book** is new",
+          "alreadyExists": false
+        }
+      ]
+    },
+    {
+      "name": "spelling correction applied to both sentences",
+      "input": {
+        "cards": [
+          {
+            "word": "বই",
+            "definition": "book",
+            "nativeDefinition": "পুস্তক",
+            "exampleSentence": "আমার **বোই**",
+            "sentenceTranslation": "My **book** is new",
+            "spellingCorrection": "বোই → বই",
+            "shortenedSentence": "**বোই**",
+            "shortenedTranslation": "book"
+          }
+        ],
+        "deck": "Bangla",
+        "ankiResults": {}
+      },
+      "expected": [
+        {
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "exampleSentence": "আমার **বই**",
+          "sentenceTranslation": "My **book** is new",
+          "alreadyExists": false,
+          "spellingCorrection": "বোই → বই",
+          "shortenedSentence": "**বই**",
+          "shortenedTranslation": "book"
+        }
+      ]
+    }
+  ]
+}

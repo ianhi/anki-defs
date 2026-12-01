@@ -3,7 +3,12 @@
   "modules": {
     "_utils.py": {
       "kotlin": ["$core/cost/Usage.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "_utils/parse_json_response.json",
+        "_utils/price_tokens.json",
+        "_utils/usage_accumulator.json"
+      ]
     },
     "ai.py": {
       "kotlin": ["$core/ai/Ai.kt"],
@@ -34,7 +39,15 @@
     },
     "card_extraction.py": {
       "kotlin": ["$core/cards/CardExtraction.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "card_extraction/apply_spelling_correction.json",
+        "card_extraction/build_card_previews.json",
+        "card_extraction/inject_textbook_definitions.json",
+        "card_extraction/split_not_found.json",
+        "card_extraction/usable_shortening.json",
+        "card_extraction/validate_card_responses.json"
+      ]
     },
     "gateway.py": {
       "kotlin": ["$core/cost/Gateway.kt"],
@@ -115,7 +128,15 @@
     },
     "note_types.py": {
       "kotlin": ["$core/anki/NoteTypes.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "note_types/build_card_fields.json",
+        "note_types/cloze_text.json",
+        "note_types/embed_audio_fields.json",
+        "note_types/extract_template_version.json",
+        "note_types/locale_for_anki.json",
+        "note_types/render_note_type.json"
+      ]
     },
     "prompt_builder.py": {
       "kotlin": ["$core/prompts/PromptBuilder.kt"],
