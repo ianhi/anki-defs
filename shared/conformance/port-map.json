@@ -288,8 +288,16 @@
       "reason": "Android app storage is private to the app"
     },
     "session.py": {
-      "kotlin": ["$core/db/Session.kt", "$core/db/Database.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/db/Database.kt",
+        "$core/db/Sql.kt",
+        "$core/db/SessionCards.kt",
+        "$core/db/UsageLog.kt",
+        "$core/db/WordCacheStore.kt",
+        "$core/db/LanguageLexicon.kt",
+        "$core/db/AppMeta.kt"
+      ],
+      "status": "ported",
       "note": "legacy schema migrations excluded"
     },
     "settings.py": {
