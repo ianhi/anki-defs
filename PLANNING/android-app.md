@@ -1,70 +1,102 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ and Phase D done (2026-12-01); idiomatic-Kotlin fix-ups, then Phase 1.** See "Start here".
+Status: **Phase 0′ and Phase D done; pre-Phase-1 cleanup done (2026-12-01). Next: Phase 1 wave 1.** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-01.** Branch `android/phase-d`; local `main` points at the same commit
-(fast-forwarded after every task). **Nothing is pushed.** No worker is in flight.
+**Handoff 2026-12-01 (end of session).** Branch `android/phase-d`; local `main` points at the same
+commit. **Nothing is pushed.** No worker is in flight. Tree clean. Checks green:
+`npm run check:py` (pytest 1103, conformance **742/742** agree, schema dump, unicode table),
+`npm run check:android` (`:core:test`), `./gradlew :app:lintDebug`. The emulator may still be
+running (`scripts/android-emulator.sh --status`).
 
-Done (each task's status line below has the details):
+### State in one screen
 
-- Phase 0′ K0.1–K0.7: Kotlin server in the app, client in the WebView, AnkiDroid decks; results
-  in "Phase 0′ results".
-- Phase D: D1, D2, D4, D5, D6, D7, D8, D9, D10 (infrastructure) and fixture sets D3a–D3g:
-  **728 cases agree with Python**, all pending on the Kotlin side (`conformance-pending.json`).
-  Only `headwords.normalize_word` is ported. The schema dump and 6 route scenarios also pass.
-- D5 merged: the DDL lives in `shared/schema/*.sql`; `session._init_tables` upgrades old columns
-  before running it (a `banglaDefinition` DB is now renamed correctly; a copy of Ian's real
-  session DB migrated cleanly).
-- D6 merged: route scenarios, format in `shared/DOCS/conformance.md` ("Route scenarios"). For
-  M10: the provider seam is the gateway's one provider call (sees purpose and capability); the
-  fake Anki search subset (quoted `deck:`, `Field:value`, `-is:new`, `rated:` ignored) must match
-  exactly in Kotlin; `usage_log` has no `purpose`, so usage rows are checked by meter only.
-- OpenCode trial (D3f, `kimi-k3.1-pro`): good. It followed the brief, labeled quirks, and its
-  cases found a real bug (fixed in 85de1a2: long story paragraphs lost closing quotes). It did
-  not Prettier-format one fixture; check that on every OpenCode result.
-- Fixes found by fixtures: 4bb7af4 (usage without token counts was a silent $0), 85de1a2.
-- Left out of fixtures as not pure: `SettingsService`, most of `language_resolver`,
-  `_helpers.require_confirmation` (sets Bottle's `response.status`), `lemma_index.language_code`
-  with `None` (reads settings), `graded_story.code_new_words` (database).
+| Area                  | State                                                                                                                                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0′ (K0.1–K0.7)  | Done. The APK runs a Ktor server on `127.0.0.1:28737`, serves the client in a WebView, lists AnkiDroid decks. Routes live: `/api/health`, `/api/platform`, `/api/anki/decks`, `/api/anki/status` (verified on the emulator 2026-12-01). |
+| Phase D (anti-drift)  | Done: D1–D10, fixture sets D3a–D3g. 742 fixture cases, the fresh-DB schema dump (`shared/schema/*.sql`), 6 route scenarios (`shared/conformance/routes/`), port map, route parity, enforcement rules, CI job.                           |
+| Kotlin ported         | Only `headwords.normalize_word` (`anki/Headwords.kt`), `PyStr`, the typed Anki transport/note-type interfaces (stubs in `:app`), and `cost/Meter.kt`. Every other fixture function is in `conformance-pending.json`.                    |
+| Idiomatic-Kotlin rule | In force (Ian, 2026-12-01): see "Shared acceptance for every `:core` port task" and the decision log. Existing Kotlin was cleaned to it. Phase 1 task texts state behavior, with Python as the reference.                               |
+| Python side           | `ruff format`-clean; pure pytests moved into fixtures; fixtures name only public functions.                                                                                                                                             |
 
-To register a new fixture set after merging it: add each new file to its module's `fixtures` in
-`port-map.json` and its function to `conformance-pending.json` (sorted), then Prettier both.
+### Decisions already made for Phase 1 (don't let workers re-decide them)
 
-**Idiomatic-Kotlin fix-ups (Ian, 2026-12-01).** Ports are idiomatic translations, not Python
-transliterations (rule under "Shared acceptance for every `:core` port task"). Done: the Anki
-transport and note-type store take typed `NoteInfo` / `CardTemplate` instead of JSON maps.
-Also done: the five fixtures on private Python helpers now name public functions
-(`headwords.field_text`, `language_resolver.code_for_deck` / `custom_language`,
-`models.parse_registry`, `prompt_builder.render_prompt`); `shared/DOCS/conformance.md` says a
-fixture id names a behavior, never a Kotlin API. The Phase 1 task texts below describe behavior,
-fixtures and invariants, with the Python module as the reference implementation.
+- **Clock:** `kotlin.time.Clock` (stable on the pinned Kotlin 2.4.21; checked 2026-12-01),
+  injected; tests use a settable fake. Never `System.currentTimeMillis()` in logic.
+- **Meter:** `cost/Meter.kt` (`Meter.Ai` / `Meter.Tts`, `wire` = `"ai"`/`"tts"`) is the one enum
+  for the breaker, usage rows and the gateway.
+- **Breaker seed input** is the breaker's own small type (meter, age in seconds, cost USD), as
+  Python's `seed`. M3 returns typed usage rows; M5 adapts one to the other. M3 and M4 therefore
+  never import each other.
+- **Language resolution is split** so M1 and M2a stay parallel: M1 owns the shared snapshot,
+  the model registry and typed language _files_; M2a owns `Settings` and the settings-only
+  language rules (`code_for_deck`, `custom_language`, `primary_language_code`, `chat_deck`);
+  **M2c** joins them (deck or code → language definition) after both.
 
-- Brief every worker on the idiomatic rule explicitly, and point it at the task's "Reference".
-- Review every port against the rule, not only against the fixtures.
+### Next: Phase 1 in waves
 
-**Cleanup done (2026-12-01):** the existing Kotlin is idiomatic (typed responses, no grab-bag
-objects, sealed outcomes in the test runner; checked on the emulator); `lintDebug` passes; Python
-is `ruff format`-clean; 97 pure pytests were deleted as fixture duplicates or moved into fixtures
-(pytest 1186 → 1103, conformance 728 → 742). Candidate fixture functions not written yet:
+Each worker gets the "Worker brief for port tasks" (end of this file) plus its task text. One
+task per worktree, one commit per task, reviewed and merged by you before its dependents start.
+
+1. **Wave 1 (parallel, disjoint packages):** M1 (`shared/`), M2a (`settings/`), M3 (`db/`),
+   M4 (`cost/AiCircuit*`). Optionally M10 (test-only harness) in the same wave.
+2. **Wave 2:** M2c, then M5 (gateway; needs M1, M3, M4), M6 (prompts; M2c), M7 (cards; M1),
+   M8 (engine; M3). M2b and M9a/b/c (`:app`, emulator) can run beside any wave, **one at a
+   time**: M9a/b/c all edit `AnkiDroidTransport.kt`.
+3. **Wave 3:** M11, M12, M13 (routes), M14 (guard), then M15–M17.
+
+Before briefing a task, add any fixture function it needs that doesn't exist yet (candidates:
 `prompt_builder.render_user_template`, `tts.resolve_provider` / `effective_providers` /
-`get_voices`, `language_resolver.get_language_for_deck`, `ai.parse_names`; add each before the
-port that needs it.
+`get_voices`, `language_resolver.get_language_for_deck` for M2c, `ai.parse_names`). Add them
+Python-first with `scripts/conformance.py --write`, register them (below), then brief.
 
-**Next:** the MVP (Phase 1), starting with M1, M2a, M3 and M4 in parallel. Delegate per memory "delegate to cheap workers":
-haiku for fixtures, sonnet for ports, OpenCode `kimi-k3.1-pro` as a cheap option (DeepSeek is
-blocked by Ian's OpenCode region setting). Coordinator reviews every result.
+**Review checklist for every port** (run it yourself, don't trust the report):
 
-**Open findings for Ian** (all in `PLANNING/next-steps.md`, low priority): cloze blanking with a
-stray `*`; empty-word textbook match; the breaker banner never shows a TTS trip; plan usage can
-read 400/300 after a restart; the TTS character limit is 99,999. From D3g: list-of-parts content
-and a 200 reply with an error body both read as empty text. From D3e/D3f: redaction misses,
-IPv6 Tailscale, `strip_article`'s 20-particle cap, and more.
+- `git log -1` in the worktree first: agent worktrees start from an old commit; the brief
+  tells the worker to `git merge --ff-only main`, and **you must fast-forward `main` after
+  every merge** (forgetting this once sent three workers off an old base).
+- `npm run check:android` and `npm run check:py` green; the pending list only shrank, and by
+  exactly the task's functions.
+- Read the Kotlin against the idiomatic rule: typed models, no `Map<String, Any?>`/`JsonObject`
+  through `:core`, enums/sealed types, Kotlin names, no grab-bag `object`, no broad catch,
+  injected `Clock`. A port that passes fixtures but mirrors Python fails review: send it back.
+- Cost-safety tasks (M4, M5, M13): read every path to a provider yourself.
+- Anything that changes `:app` or server startup: install on the emulator and curl the routes
+  (`android/DOCS/emulator.md`).
+
+**Registering a new fixture set** after merging it: add each new file to its module's `fixtures`
+in `port-map.json` and its function to `conformance-pending.json` (sorted), then Prettier both
+(`npx prettier --write`, not chained after a failing `--check`).
+
+### History of this session (2026-12-01), for context
+
+- Merged D3e (settings/guard/resolver/redaction fixtures), D3f (graded story/TTS/limits/helpers;
+  OpenCode `kimi-k3.1-pro`, good quality, check Prettier on its output), D5 (shared DDL; a copy
+  of Ian's real session DB migrated cleanly), D6 (route scenarios).
+- Fixed: 85de1a2 long story paragraphs lost closing quotes at TTS split points (found by D3f).
+  Earlier: 4bb7af4 usage without token counts was a silent $0.
+- Ian reversed "mirror Python's structure": ports are idiomatic Kotlin, equal or better
+  behavior; a Python quirk Kotlin would beat is fixed in Python and the fixture together.
+- Cleanup: existing Kotlin made idiomatic (typed responses, `normalizeWord` top-level, sealed
+  test outcomes); `GestureBackNavigation` lint explained and suppressed (Android 13+ uses
+  `OnBackInvokedDispatcher`); `ruff format` on python-server and the add-on; 97 pure pytests
+  deleted as fixture duplicates or moved into fixtures (+14 cases).
+- Left out of fixtures as not pure: `SettingsService`, the file-backed parts of
+  `language_resolver`, `_helpers.require_confirmation` (sets Bottle's status),
+  `lemma_index.language_code(None)`, `graded_story.code_new_words` (database). Route scenarios
+  cover them later.
+
+**Open findings for Ian** (all in `PLANNING/next-steps.md`, low priority, none blocks Phase 1):
+cloze blanking with a stray `*` (also in `tts.spoken_text`); empty-word textbook match; the
+breaker banner never shows a TTS trip; plan usage can read 400/300 after a restart; the TTS
+character limit is 99,999; list-of-parts content and a 200 reply with an error body read as empty
+text; redaction misses a bare `Bearer` token and `?apikey=`; IPv6 Tailscale peers need the
+token; `strip_article` reads only 20 particles. Each fix changes a fixture and both backends.
 
 **Ian's test key:** not entered yet. When M2a/M2b/M11 land, he types it into the app's Settings
 on the emulator. Never in `.env` (the desktop server loads `.env` and the key would override his
-real one).
+real one). Agents never type, read or log a key.
 
 **Emulator.** Use `scripts/android-emulator.sh` to start it **headless**; `--view` opens a
 scrcpy window, and there are also `--status` and `--stop`.
@@ -75,14 +107,16 @@ scrcpy window, and there are also `--status` and `--stop`.
   `android/DOCS/emulator.md`.
 - `adb` is at `~/Android/Sdk/platform-tools/adb`.
 - AnkiDroid 2.25.3 is already installed and onboarded.
+- Only the coordinator starts or stops it; workers install and launch only the app.
 
 **What to do first.**
 
 1. Read root `CLAUDE.md`, `PLANNING/team-workflow.md`, `android/CLAUDE.md` and this file's "Fixed
    vs guidance".
-2. Phase 0′ and Phase D are done. Next is in "Start here".
-3. Ian answered every question (end of this file). For M16, ask him to enter his separate
-   low-limit key in the emulator.
+2. `git status` (clean), `git log --oneline -5`, `git worktree list` (only the stale
+   `agent-a14eb9…` worktree from 2026-11-14 should exist; it belongs to old reader work, leave
+   it).
+3. Start wave 1 per "Next" above.
 
 **Coordinator lessons from the first session (2026-11-30).**
 
@@ -1046,13 +1080,14 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 
 | id  | Task                                                                                  | Model  | Deps                | ∥             |
 | --- | ------------------------------------------------------------------------------------- | ------ | ------------------- | ------------- |
-| M1  | Shared data snapshot, model registry, language resolution                             | sonnet | K0.3, D2, D3e       | ∥ M2a, M3, M4 |
-| M2a | Settings: typed model, merge, secret-store interface, JSON store                      | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
+| M1  | Shared data snapshot, model registry, typed language files                            | sonnet | K0.3, D2            | ∥ M2a, M3, M4 |
+| M2a | Settings: typed model, merge, settings-only language rules, secret-store interface    | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
+| M2c | Language resolution: deck or code → language definition                               | sonnet | M1, M2a             | ∥ M5, M7, M8  |
 | M2b | `KeystoreSecretStore` (app)                                                           | sonnet | K0.2                | ∥ everything  |
 | M3  | Database (bundled SQLite, shared DDL) + session store                                 | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
 | M4  | AI circuit breaker                                                                    | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
 | M5  | Gateway, OpenRouter provider, usage, chat AI calls                                    | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
-| M6  | Prompt building (all builders)                                                        | sonnet | M1, D3b             | ∥ M5, M7      |
+| M6  | Prompt building (all builders)                                                        | sonnet | M2c, D3b            | ∥ M5, M7      |
 | M7  | Card extraction, note types, JSON healing                                             | sonnet | M1, D3c             | ∥ M5, M6      |
 | M8  | Headwords, Anki engine, note-type sync, word cache (dup set)                          | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
 | M9a | `AnkiDroidTransport` reads                                                            | sonnet | K0.6                | ∥ M9b, M9c    |
@@ -1107,11 +1142,10 @@ Shared acceptance for every `:core` port task:
     Android assets never change, so there is no per-request pinning and no reload.
   - The model registry (capabilities, limits, pricing, live-price override) is a typed model,
     with the capability guard (a vision route with a non-vision model is a 400-class error).
-  - A deck or language code resolves to a language definition by the rules in the
-    `language_resolver` and `models` fixtures.
-- Natural shape: `@Serializable` data classes parsed once at load, a `ModelCapability` enum,
-  `null` for "no such language".
-- Accept: the `models` and `language_resolver` fixtures leave pending.
+  - The built-in language files (`shared/languages/*.json`) load as typed language definitions,
+    keyed by code. Settings-dependent resolution is M2a and M2c, not here.
+- Natural shape: `@Serializable` data classes parsed once at load, a `ModelCapability` enum.
+- Accept: the `models` fixtures leave pending.
 
 **M2a Settings** (sonnet)
 
@@ -1124,13 +1158,30 @@ Shared acceptance for every `:core` port task:
     `settings-fields.json`, never literals.
   - Every store read and write, and each save as a whole, runs under one lock. The file is
     written atomically (tmp + `ATOMIC_MOVE`). Secrets go only to `SecretStore`.
+  - The settings-only language rules over `Settings` (a deck's language by its own mapping or
+    nearest mapped ancestor, a custom language entry, the primary language code, a language's
+    chat deck) as the `language_resolver` fixtures say. They need no language files.
   - The keyring "insecure consent" fallback is **excluded** (Keystore is always present): mark it
     in the port map.
   - The I/O boundary: a small store interface for the JSON file and the `SecretStore` interface.
 - Natural shape: a typed `Settings` data class (a kotlinx.serialization model) with a pure merge
   function, a list of language configs, and updates as a typed patch. JSON maps appear only in
   the fixture adapter and for genuinely open fields.
-- Accept: fixtures plus a test that a secret is never written to `settings.json`.
+- Accept: the `settings_base` and `language_resolver` fixtures leave pending, plus a test that a
+  secret is never written to `settings.json`.
+
+**M2c Language resolution** (sonnet; after M1 and M2a)
+
+- Scope: `core/.../shared/` or a `language/` package (the worker picks), tests.
+- Reference: `language_resolver.py` (`get_language_for_deck`, `get_language_by_code`,
+  `_resolve_language`, `get_available_languages`).
+- Achieve: a deck or a language code resolves to one language definition: built-in file,
+  custom language from settings, settings overrides (TTS locale, names), the primary-language
+  fallback. Pure over M1's snapshot and M2a's `Settings`.
+- Before briefing: add a `language_resolver.get_language_for_deck` fixture (and one for code
+  lookup) Python-first, with settings and deck as explicit inputs; this may need a small public
+  Python function taking settings explicitly (one spec).
+- Accept: those fixtures leave pending.
 
 **M2b KeystoreSecretStore** (sonnet)
 
@@ -1157,7 +1208,9 @@ Shared acceptance for every `:core` port task:
     search, word cache, language lemmas and names, app meta.
   - Legacy migrations are excluded.
 - Natural shape: a `Database` wrapper with `suspend` `read`/`write` blocks, small repositories
-  per concern, typed row classes (`UsageRow`, a `Meter` enum), no raw `Map` rows.
+  per concern, typed row classes (`UsageRow` using `cost/Meter.kt`), no raw `Map` rows. Times
+  come from the injected `kotlin.time.Clock`. Does not import the breaker (M5 adapts usage rows
+  to the breaker's seed input).
 - Accept: the schema-dump test equals `shared/conformance/schema/fresh-db.json` (texts tables
   included, created but unused until P1). Session round-trip tests pass.
 
@@ -1168,9 +1221,11 @@ Shared acceptance for every `:core` port task:
 - Achieve: the whole breaker behavior in "Cost safety port": storm windows and latches, work
   plans, TTS windows and the character budget, seeding from usage rows, status, reset and the
   notice payload. Constants come from `limits.json`. An injected `Clock`. Thread-safe.
-- Natural shape: a `Meter` enum, a `Window` data class, a `sealed interface` check result, and
-  an `AiCircuitTripped` that carries the notice (kept outside the exception families routes
-  catch; see "Cost safety port").
+- Natural shape: `cost/Meter.kt` (exists), a `Window` data class, a `sealed interface` check
+  result, a seed input type of its own (meter, age seconds, cost USD; it does not import `db/`),
+  and an `AiCircuitTripped` that carries the notice (kept outside the exception families routes
+  catch; see "Cost safety port"). `kotlin.time.Clock` injected; the timeline fixtures' `at`
+  drives a fake clock.
 - Accept: every `ai_circuit` fixture passes.
 
 **M5 Gateway, OpenRouter provider, usage, chat AI calls** (sonnet)
@@ -1553,3 +1608,77 @@ counts. Do not push.
 **Report** (your final message): files and case counts, each quirk found (function, input, what
 happens, why you think it is a bug), functions skipped as not pure and why, existing pytest
 tests your fixtures fully cover, anything you were unsure about.
+
+## Worker brief for port tasks
+
+Give this to each Phase 1 (and later) `:core`/`:app` worker, after its task text from "Phase 1"
+copied verbatim and a line naming the packages it owns. Fill in `<task>`.
+
+### How port tasks work in this repo (read all of it)
+
+You are writing part of the **Kotlin backend** of the Android app (`android/core` pure JVM,
+`android/app` Android). It is a second implementation of the Python services in
+`python-server/anki_defs/services/`, serving the same HTTP API to the same React client. The
+two are kept equal by shared JSON fixtures, not by matching code.
+
+**First**, check your base: `git log --oneline -1` must contain the current `main`
+(`git merge-base --is-ancestor main HEAD`); if not, `git merge --ff-only main`. Make sure
+`android/local.properties` exists (`sdk.dir=/home/ian/Android/Sdk`; it is gitignored). Then read:
+root `CLAUDE.md`, `android/CLAUDE.md`, `PLANNING/android-app.md` sections "Fixed vs guidance",
+"Library choices", "Cost safety port", "Shared acceptance for every `:core` port task" and your
+task, and `shared/DOCS/conformance.md` (format and "Porting hazards").
+
+**The rule that decides review: idiomatic Kotlin, not a transliteration** (Ian, 2026-12-01).
+
+- The goal is **equal or better behavior**. The fixtures decide behavior; nothing decides code
+  shape except good Kotlin. Read the task's "Reference" Python module for behavior and edge
+  cases, then design the Kotlin a Kotlin developer would write.
+- Typed models (`@Serializable` data classes, enums, `sealed interface` results), parsed once at
+  the edge. No `Map<String, Any?>` or `JsonObject` passed through `:core`; only the fixture
+  adapter speaks JSON. Null safety instead of `get(..., default)` chains. Immutable collections,
+  `when`, extensions, top-level functions; no module-named grab-bag `object`. Kotlin names
+  (`decks()`, not `getDecks()`; no snake_case concepts).
+- Split the code the way that is natural for Kotlin; Python's module layout and private helpers
+  are not a template. `shared/conformance/port-map.json` lists whichever Kotlin files cover each
+  Python module: update its `kotlin` list (and `status`) for what you create.
+- If natural Kotlin would beat a Python quirk, **stop and report it**; the coordinator fixes
+  Python and the fixture together. Never make one side differ silently, and never edit a
+  fixture's `expected` to make Kotlin pass.
+- Time from an injected `kotlin.time.Clock`; `cost/Meter.kt` is the one meter enum.
+- No `catch (e: Exception)`, `Throwable` or `runCatching` (enforced). A KDoc line names the
+  Python reference (“Matches `module.function`”).
+
+**Fixtures.** Wire each ported function into
+`android/core/src/test/kotlin/com/ianhuntisaak/defs/core/conformance/Registry.kt`: an adapter
+that turns the case's JSON `input` into a typed call and the typed result back into JSON (see
+`headwords.normalize_word`). Errors map through `Registry.run` (specific exception types →
+`{"kind": ...}`). Remove each function you register from
+`android/core/src/test/resources/conformance-pending.json`: the list only shrinks, by exactly
+your task's functions. All its cases must pass.
+
+**Invariants you must not weaken:** cost safety (only `Gateway.kt` reaches a provider; nothing
+auto-retries; the breaker is checked before every paid call; `AiCircuitTripped` is never caught
+except where the enforcement rules allow), the request guard, secrets only in `SecretStore`.
+The enforcement tests in `core/src/test/.../enforcement/` encode these; if your design renames a
+file they name, update the rule in the same commit with the same meaning.
+
+**Scope.** Touch only the packages your task owns, its tests, `Registry.kt`, the pending list and
+`port-map.json`. Not `PLANNING/`, not Python, not `shared/` data or fixtures (if a fixture is
+missing or wrong, report it). Do not start or stop the emulator; `:app` tasks may install and
+launch only `com.ianhuntisaak.defs` on the running one. Leave Gradle daemons running (never
+`./gradlew --stop`).
+
+**Cost.** You make zero paid AI calls. Tests use scripted providers only.
+
+**Checks before you commit:** `cd android && ./gradlew :core:test --console=plain` (and
+`:app:compileDebugKotlin` if you touched `:app`), and from `python-server/`
+`uv run pytest tests/test_port_map.py -q`.
+
+**Commit** once at the end: `git add` specific files (never `-A`/`.`), never `--no-verify`.
+Message `feat(android): <what> (<task>)` with a body listing the fixture functions now
+registered and the main types you introduced. End it with your `Co-Authored-By` line. Do not
+push.
+
+**Report** (your final message): commit hash and branch; the functions that left pending (and
+their case counts); the main types and files, one line each, and why that shape; any Python
+quirk you'd rather fix than copy; anything you were unsure about; checks you ran.

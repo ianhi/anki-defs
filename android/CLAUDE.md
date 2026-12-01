@@ -19,6 +19,14 @@ Two Gradle modules:
 
 ## Invariants (changing one needs Ian)
 
+- **Idiomatic Kotlin, not a transliteration** (Ian, 2026-12-01). The Python services are the
+  reference for behavior, never a template for code: equal or better behavior, Kotlin naming,
+  typed models (`@Serializable` data classes, enums, sealed results) instead of JSON maps, and
+  the code split the way that is natural for Kotlin. A Python quirk Kotlin would beat is fixed in
+  Python and the fixture together, never by letting the backends differ. Time comes from an
+  injected `kotlin.time.Clock`. Details: `PLANNING/android-app.md` "Shared acceptance for every
+  `:core` port task" and "Worker brief for port tasks".
+
 - **Same API, same client.** Routes, request and response shapes, and SSE events match
   `shared/api-routes.json`, `shared/types.ts` and `client/src/shared/events.ts`. A route
   parity test fails the build on drift; a route not yet ported is listed in
@@ -43,7 +51,7 @@ Two Gradle modules:
   `/api/*` request needs the app's token (set by the WebView host), unlike on the desktop.
 - **AnkiDroid I/O stays thin.** Reading and writing go through AnkiDroid's ContentProvider in
   one small class; decisions (duplicate query, known words, delete guard, card building) live
-  in the backend logic, mirroring `anki_engine.py`.
+  in the backend logic (the Anki engine; reference `anki_engine.py`).
 - **Python string semantics.** Where Python calls `casefold()`, `strip()` or `isspace()`, Kotlin
   calls `text/PyStr` (generated from Python's Unicode data), never `lowercase()`/`trim()`: they
   differ on `ß`, final sigma, dotless i and several spaces. Code-point counts (`len()`) and
