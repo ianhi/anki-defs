@@ -153,6 +153,13 @@ class TestTemplateVersions:
         assert issue["missingFields"] == ["Word"]
         assert issue["cssOutdated"] and issue["currentCss"] == ".custom {}"
 
+    def test_multiple_choice_cloze_is_checked(self, store):
+        """``-mc-cloze`` also ends with ``-cloze``: the longer suffix decides the card type."""
+        (model,) = _ensure(store, {}, ("mcCloze",)).values()
+        store.models[model]["css"] = ".custom {}"
+        (issue,) = note_type_sync.check_template_versions(store, SETTINGS, "anki-defs")
+        assert issue["modelName"] == model and issue["cardType"] == "mcCloze"
+
     def test_ignores_other_prefixes_and_unknown_languages(self, store):
         store.models["other-bn-IN"] = {"fields": [], "templates": {}, "css": ""}
         store.models["anki-defs-xx-NOPE"] = {"fields": [], "templates": {}, "css": ""}

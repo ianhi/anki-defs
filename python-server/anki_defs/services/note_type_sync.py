@@ -179,9 +179,13 @@ def _parse_model_name(model_name: str, note_type_prefix: str) -> tuple[CardType,
     """``(card_type, language_code)`` encoded in an auto-created note type's name."""
     remainder = model_name[len(note_type_prefix + "-") :]
     card_type: CardType = "vocab"  # no suffix = vocab
-    for ct in note_types.all_card_types():
-        suffix = note_types.get_note_type_definition(ct).get("modelNameSuffix", "")
-        if suffix and remainder.endswith(suffix):
+    # Longest suffix first: "-mc-cloze" also ends with "-cloze".
+    suffixes: dict[CardType, str] = {
+        ct: note_types.get_note_type_definition(ct).get("modelNameSuffix", "")
+        for ct in note_types.all_card_types()
+    }
+    for ct in sorted(suffixes, key=lambda ct: len(suffixes[ct]), reverse=True):
+        if suffixes[ct] and remainder.endswith(suffixes[ct]):
             card_type = ct
             break
     suffix = note_types.get_note_type_definition(card_type).get("modelNameSuffix", "")

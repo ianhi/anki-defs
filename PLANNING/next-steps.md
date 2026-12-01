@@ -205,6 +205,29 @@ Pinned in `shared/conformance/{_helpers,graded_story,tts}/`.
 - `tts.spoken_text` has the same stray-`*` bold-matching quirk as `note_types.cloze_text`:
   `**a*b** and **good**` speaks as `**a*b and good**`.
 
+### Quirks found by the Kotlin Phase 1 ports (2026-12-01)
+
+Fixed in both backends this session: an unknown bare language code is unknown
+(`known_language`); a `null` in a settings update means unchanged; a non-string field in a
+model reply reads as absent (cards). Still open, low priority (each fix changes Python, a
+fixture and Kotlin together):
+
+- History search: `%` and `_` in the query act as `LIKE` wildcards (needs `ESCAPE`).
+- `models.json`: a duplicate model id silently keeps the last one; it should be an error.
+  Python skips a malformed language file with a log line; Kotlin fails at startup.
+- `DEFAULT_LANGUAGE_CODE = "bn-IN"` is a literal in Python, the client and Kotlin: move it to
+  `shared/data`. Gateway constants (default max tokens 4096/16384, price max age 1 h, price retry
+  5 min, HTTP timeouts 60/120/15 s) are literals in both backends: same.
+- A provider reply that was billed but failed to parse records no usage row (both backends).
+  An unpriced row would be more honest; decide with Ian.
+- Python's gateway checks the API key and a vision call's image after the breaker (a refused
+  call spends a breaker slot); Kotlin checks them first. Move Python's checks before the breaker.
+- `has_new_secrets` serves only the keyring-consent 409 (desktop); fine to keep.
+- `normalize_languages` accepts malformed entries (numeric codes, non-object `tts`); Kotlin
+  reads them leniently at the edge to match. Rejecting them on save would be simpler.
+- `json.loads` accepts `NaN`/`Infinity`; Kotlin's parser rejects them (a heal call in Kotlin
+  where Python parses). Not covered by a fixture.
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`
