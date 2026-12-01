@@ -1,5 +1,8 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.settings.SettingsPatch
+import com.ianhuntisaak.defs.core.cost.ScriptedProvider
+import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.anki.FakeModel
 import io.ktor.client.request.get
@@ -60,11 +63,31 @@ class AnkiRoutesTest {
         assertTrue(transport.models.isEmpty())
     }
 
+    private val mcCloze = """{"deck":"Default","cardType":"mcCloze","word":"w","definition":"d","example":"a **w**"}"""
+
+    private fun withReply(text: String): Pair<ServerDeps, ScriptedProvider> {
+        val provider = ScriptedProvider { CompletionReply(text, ScriptedProvider.PRICED) }
+        val deps = testDeps(transport, provider = provider)
+        deps.backend.settings.save(SettingsPatch(openRouterApiKey = "sk-or-v1-test0000"))
+        return deps to provider
+    }
+
     @Test
-    fun multipleChoiceNeedsAiAndIsRefusedWithoutSpending() = testApplication {
-        application(buildServer(deps()))
-        val response = client.postJson("/api/anki/notes", """{"deck":"Default","cardType":"mcCloze","word":"w","definition":"d","example":"a **w**"}""")
-        assertEquals(HttpStatusCode.NotImplemented, response.status)
+    fun multipleChoiceMakesOnePaidCallBeforeTheNote() = testApplication {
+        val (deps, provider) = withReply("""{"distractors":[{"word":"a","definition":"1"},{"word":"b","definition":"2"},{"word":"c","definition":"3"}]}""")
+        application(buildServer(deps))
+        assertEquals(HttpStatusCode.OK, client.postJson("/api/anki/notes", mcCloze).status)
+        assertEquals(1, provider.requests.size)
+        val fields = transport.notes.values.single().fields
+        assertEquals(listOf("a", "b", "c"), listOf(1, 2, 3).map { fields.getValue("Distractor$it") })
+    }
+
+    @Test
+    fun unusableDistractorsAreA502AndWriteNothing() = testApplication {
+        val (deps, provider) = withReply("""{"distractors":[{"word":"a","definition":"1"}]}""")
+        application(buildServer(deps))
+        assertEquals(HttpStatusCode.BadGateway, client.postJson("/api/anki/notes", mcCloze).status)
+        assertEquals(1, provider.requests.size)
         assertTrue(transport.notes.isEmpty())
     }
 

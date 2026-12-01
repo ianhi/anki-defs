@@ -1,10 +1,10 @@
 package com.ianhuntisaak.defs.core.ai
 
+import com.ianhuntisaak.defs.core.anki.Distractor
 import com.ianhuntisaak.defs.core.cards.ModelJson
 import com.ianhuntisaak.defs.core.cards.parseModelJson
 import com.ianhuntisaak.defs.core.prompts.PromptPair
 import com.ianhuntisaak.defs.core.text.PyStr
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -12,10 +12,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** Wrong answers a multiple-choice card needs. */
 const val DISTRACTOR_COUNT = 3
-
-/** One wrong answer: a word and its definition. Wire shape of `POST /api/chat/distractors`. */
-@Serializable
-data class Distractor(val word: String, val definition: String)
 
 /** The result of asking for distractors. */
 sealed interface DistractorOutcome {

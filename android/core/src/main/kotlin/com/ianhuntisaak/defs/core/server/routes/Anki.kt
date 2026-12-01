@@ -1,5 +1,11 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.anki.Distractor
+import com.ianhuntisaak.defs.core.ai.userMessage
+import com.ianhuntisaak.defs.core.ai.distractors
+import com.ianhuntisaak.defs.core.ai.DistractorOutcome
+import com.ianhuntisaak.defs.core.ai.AiRequestException
+import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.server.receiveJson
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
@@ -102,7 +108,9 @@ private fun ApplicationCall.noteId(): Long = parameters["id"]?.toLongOrNull() ?:
  * The Anki routes; matches `routes/anki.py` except `comprehensibility` and `merge-templates`
  * (both paid; see `android/route-status.json`).
  */
-fun Route.ankiRoutes(anki: AnkiEngine, languages: LanguageResolver) {
+fun Route.ankiRoutes(backend: Backend) {
+    val anki = backend.anki
+    val languages = backend.languages
     get("/api/anki/decks") { call.respondJson(DecksResponse(onAnki { anki.decks() })) }
 
     get("/api/anki/models") { call.respondJson(ModelsResponse(onAnki { anki.models() })) }
@@ -126,7 +134,7 @@ fun Route.ankiRoutes(anki: AnkiEngine, languages: LanguageResolver) {
             call.respondJson(MigrationRequiredResponse(migrations), HttpStatusCode.Conflict)
             return@post
         }
-        call.respondJson(onAnki { addCard(anki, request, type) })
+        call.respondJson(addCard(backend, request, type))
     }
 
     get("/api/anki/notes/{id}") {
@@ -178,22 +186,44 @@ private fun CreateNoteRequest.validated(): CardType {
 }
 
 /**
- * Adds the card. A multiple-choice cloze needs distractors from a paid AI call, which this backend
- * does not make yet, so it is refused with 501 after the checks that precede the paid call.
- * Audio is left out (`AudioClips` is a Phase 2 seam).
+ * Adds the card, in Python's order: a cloze sentence with nothing to blank is refused first, then
+ * a multiple-choice cloze makes its one paid distractor call, then the note is written. Audio is
+ * left out (`AudioClips` is a Phase 2 seam).
  */
-private suspend fun addCard(anki: AnkiEngine, request: CreateNoteRequest, type: CardType): CreatedCard {
+private suspend fun addCard(backend: Backend, request: CreateNoteRequest, type: CardType): CreatedCard {
     try {
+        // Refuse a sentence with nothing to blank out before paying for distractors.
         if (type != CardType.Vocab) clozeText(request.word, request.example)
-        if (type == CardType.McCloze) throw ClientError(501, "Multiple-choice cards need AI-made wrong options, which this app cannot make yet.")
-        return anki.createCard(
-            deck = request.deck,
-            type = type,
-            content = request.content,
-            vocabTemplates = request.vocabTemplates,
-            tags = request.tags.orEmpty(),
-        )
+        val distractors = if (type == CardType.McCloze) distractorsFor(backend, request) else emptyList()
+        return onAnki {
+            backend.anki.createCard(
+                deck = request.deck,
+                type = type,
+                content = request.content,
+                vocabTemplates = request.vocabTemplates,
+                distractors = distractors,
+                tags = request.tags.orEmpty(),
+            )
+        }
     } catch (e: IllegalArgumentException) {
         throw ClientError(400, e.message ?: "Invalid card")
+    }
+}
+
+/**
+ * A multiple-choice card's wrong options: one paid call, made before the note exists, never
+ * retried. A failed or unusable reply is a 502 and no note is written.
+ */
+private suspend fun distractorsFor(backend: Backend, request: CreateNoteRequest): List<Distractor> {
+    val language = backend.languages.forDeck(request.deck, backend.settings.settings().languageSettings)
+    val prompt = backend.prompts.distractors(request.word, request.example, request.definition, language)
+    val outcome = try {
+        backend.ai.distractors(prompt, request.word)
+    } catch (e: AiRequestException) {
+        throw ClientError(502, e.userMessage())
+    }
+    return when (outcome) {
+        is DistractorOutcome.Ready -> outcome.distractors
+        is DistractorOutcome.Unusable -> throw ClientError(502, "Could not generate distractors: ${outcome.reason}")
     }
 }

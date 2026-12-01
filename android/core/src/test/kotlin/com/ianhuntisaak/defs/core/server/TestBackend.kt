@@ -35,5 +35,11 @@ fun testBackend(
 }
 
 /** Server dependencies for a route test: [testBackend] plus the client files in [assets]. */
-fun testDeps(transport: FakeTransport = FakeTransport(), assets: AssetSource = AssetSource { null }) =
-    ServerDeps("android", assets, testBackend(transport))
+fun testDeps(
+    transport: FakeTransport = FakeTransport(),
+    assets: AssetSource = AssetSource { null },
+    provider: ScriptedProvider? = null,
+): ServerDeps {
+    val backend = if (provider == null) testBackend(transport) else testBackend(transport, provider)
+    return ServerDeps("android", assets, backend)
+}

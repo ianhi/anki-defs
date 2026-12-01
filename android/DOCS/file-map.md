@@ -33,7 +33,7 @@
 | `core/.../core/server/routes/{Chat,ChatStream}.kt` | `/api/chat/{stream,shorten,distractors,relemmatize}`; `ChatStream` is the stream's pipeline (duplicate check, one call, one repair at most) |
 | `core/.../core/ai/{JsonHeal,Relemmatize,Shorten,Distractors,AiErrorText}.kt` | The chat-feature calls over `Ai` (typed outcomes), the one JSON repair call, and `AiRequestException.userMessage()` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
-| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` refuses `mcCloze` with 501 (its distractors are a paid call) and adds no audio (Phase 2) |
+| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds no audio (Phase 2) |
 | `core/.../core/server/RequestBody.kt` | `receiveJson<T>()`: a request body decoded once into a typed model (empty body is `{}`, malformed is a 400) |
 | `core/.../core/server/routes/Settings.kt` | `GET`/`PUT /api/settings`: masked keys, no `apiToken`, `_keyringAvailable`/`_insecureStorageConsent`, `_ttsEffective` (empty until TTS is ported) |
 | `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |

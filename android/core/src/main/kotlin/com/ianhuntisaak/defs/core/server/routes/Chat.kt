@@ -3,7 +3,7 @@ package com.ianhuntisaak.defs.core.server.routes
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.DistractorOutcome
-import com.ianhuntisaak.defs.core.ai.Distractor
+import com.ianhuntisaak.defs.core.anki.Distractor
 import com.ianhuntisaak.defs.core.ai.ShortenOutcome
 import com.ianhuntisaak.defs.core.ai.distractors
 import com.ianhuntisaak.defs.core.ai.relemmatize

@@ -41,7 +41,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     installErrors()
     routing {
         commonRoutes(deps.platform)
-        ankiRoutes(deps.backend.anki, deps.backend.languages)
+        ankiRoutes(deps.backend)
         settingsRoutes(deps.backend)
         sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog)
         usageRoutes(deps.backend)

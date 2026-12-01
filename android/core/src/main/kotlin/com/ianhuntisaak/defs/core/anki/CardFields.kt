@@ -18,7 +18,8 @@ data class NoteContent(
 @Serializable
 data class VocabTemplates(val recognition: Boolean = true, val production: Boolean = false, val listening: Boolean = true)
 
-/** A wrong answer for a multiple-choice cloze, with its gloss. */
+/** A wrong answer for a multiple-choice cloze, with its gloss (wire shape of `POST /api/chat/distractors`). */
+@Serializable
 data class Distractor(val word: String, val definition: String = "")
 
 /** The fields a multiple-choice cloze note has for wrong answers. */
