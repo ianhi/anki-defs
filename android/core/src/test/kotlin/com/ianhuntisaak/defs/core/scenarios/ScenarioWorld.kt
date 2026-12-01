@@ -1,38 +1,24 @@
 package com.ianhuntisaak.defs.core.scenarios
 
-import com.ianhuntisaak.defs.core.db.WordCacheStore
-import com.ianhuntisaak.defs.core.language.LanguageResolver
-import com.ianhuntisaak.defs.core.shared.DataFile
-import com.ianhuntisaak.defs.core.anki.NoteTypeCatalog
+import com.ianhuntisaak.defs.core.Backend
+import com.ianhuntisaak.defs.core.Platform
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
-import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.FakeTransport
-import com.ianhuntisaak.defs.core.conformance.SettingsFixtures
 import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
-import com.ianhuntisaak.defs.core.cost.AiConfig
-import com.ianhuntisaak.defs.core.cost.ApiKey
 import com.ianhuntisaak.defs.core.cost.FakeClock
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.Meter
 import com.ianhuntisaak.defs.core.cost.ScriptedProvider
-import com.ianhuntisaak.defs.core.cost.circuitOn
 import com.ianhuntisaak.defs.core.cost.realLimits
-import com.ianhuntisaak.defs.core.db.Database
-import com.ianhuntisaak.defs.core.db.UsageLog
 import com.ianhuntisaak.defs.core.db.query
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.settings.InMemorySecretStore
-import com.ianhuntisaak.defs.core.settings.JsonFileSettingsStore
 import com.ianhuntisaak.defs.core.settings.SecretField
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
-import com.ianhuntisaak.defs.core.settings.SettingsService
 import com.ianhuntisaak.defs.core.settings.settingsJson
-import com.ianhuntisaak.defs.core.shared.DefaultModelKind
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
-import com.ianhuntisaak.defs.core.shared.ModelPrices
-import com.ianhuntisaak.defs.core.shared.SharedFiles
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -48,50 +34,29 @@ import kotlin.test.assertFailsWith
  * data directory with its own settings file and database, a fresh breaker and an empty usage log.
  * Nothing is shared between worlds, so scenarios cannot affect each other.
  *
- * Every dependency a scenario needs is built here and handed to the app by [serverDeps]. A route
- * task that adds a dependency to `ServerDeps` (M11 settings and usage, M12 the engine's other
- * services, M13 the gateway) adds it to [serverDeps] and nowhere else.
+ * The services come from [Backend.open], the app's own composition root, with only the provider
+ * scripted. A route task that adds a dependency to `ServerDeps` takes it from [backend] in
+ * [serverDeps] and nowhere else.
  */
 class ScenarioWorld private constructor(
     private val scenario: Scenario,
     private val dataDir: Path,
-    private val database: Database,
+    private val secrets: InMemorySecretStore,
+    private val replies: ArrayDeque<ScriptedReply>,
+    val transport: FakeTransport,
+    val provider: ScriptedProvider,
+    private val backend: Backend,
 ) : AutoCloseable {
-    private val repoRoot = File(System.getProperty("defs.repoRoot"))
-    private val clock = FakeClock()
-    private val secrets = InMemorySecretStore()
-    private val replies = ArrayDeque(scenario.ai)
-
-    val transport: FakeTransport = scenario.anki.toTransport()
-    val circuit = circuitOn(clock)
-    val usageLog = UsageLog(database, clock)
-    val settings = SettingsService(
-        JsonFileSettingsStore(dataDir.resolve("settings.json")),
-        secrets,
-        SettingsFixtures.defaults,
-        SettingsFixtures.story,
-        SettingsFixtures.ttsVoices,
-    )
-    val provider = ScriptedProvider(::nextReply)
-
-    private val shared = SharedFiles.load(DirectoryAssetSource(repoRoot))
-    val gateway = Gateway(
-        provider, SettingsAiConfig(settings), shared.models, ModelPrices(shared.models, clock),
-        circuit, usageLog, realLimits(), clock,
-    )
+    val circuit = backend.circuit
+    val usageLog = backend.usageLog
+    val settings = backend.settings
+    val gateway = backend.gateway
 
     /** What the app is built from; the one place a route task wires in its dependencies. */
     fun serverDeps() = ServerDeps(
         platform = "android",
         assets = { null },
-        anki = AnkiEngine(
-            transport,
-            NoteTypeCatalog.parse(shared.data(DataFile.NoteTypes)),
-            LanguageResolver(shared.languages),
-            WordCacheStore(database),
-            settings::settings,
-            clock,
-        ),
+        anki = backend.anki,
     )
 
     /** Saves the scenario's settings and opens its breaker, as the scenario's setup asks. */
@@ -104,7 +69,7 @@ class ScenarioWorld private constructor(
     fun aiRequests(): List<ProviderCall> = provider.requests.map { it.facts() }
 
     /** The `usage_log` rows, oldest first, as JSON objects with the columns `expectUsage` names. */
-    suspend fun usageRows(): List<JsonObject> = database.read { conn ->
+    suspend fun usageRows(): List<JsonObject> = backend.database.read { conn ->
         conn.query(
             "SELECT meter, provider, model, inputTokens, cachedInputTokens, outputTokens, cost, priced FROM usage_log ORDER BY id",
         ) { row ->
@@ -122,17 +87,9 @@ class ScenarioWorld private constructor(
     }
 
     override fun close() {
-        database.close()
+        backend.close()
         dataDir.toFile().deleteRecursively()
     }
-
-    private fun nextReply(request: CompletionRequest): CompletionReply =
-        when (val reply = replies.removeFirstOrNull() ?: error("no scripted reply left for a ${request.facts().capability} request")) {
-            is ScriptedReply.Text -> CompletionReply(reply.text, reply.usage.toRaw())
-            is ScriptedReply.Failure -> when (reply.error) {
-                ProviderFailure.Http500 -> throw AiRequestException.Rejected(500, "upstream failure")
-            }
-        }
 
     /** A server-owned `apiToken` goes straight to the secret store, as only the host may set it. */
     private fun saveSettings(raw: JsonObject) {
@@ -150,13 +107,24 @@ class ScenarioWorld private constructor(
     }
 
     companion object {
+        /** A world built by the app's own composition root, with the provider scripted. */
         suspend fun create(scenario: Scenario): ScenarioWorld {
             val dataDir = Files.createTempDirectory("scenario-${scenario.name}")
-            val database = Database.open(
-                dataDir.resolve("session.db").toString(),
-                DirectoryAssetSource(File(System.getProperty("defs.repoRoot"))),
+            val secrets = InMemorySecretStore()
+            val replies = ArrayDeque(scenario.ai)
+            val transport = scenario.anki.toTransport()
+            val provider = ScriptedProvider { request -> replies.next(request) }
+            val platform = Platform(
+                assets = DirectoryAssetSource(File(System.getProperty("defs.repoRoot"))),
+                dataDir = dataDir,
+                secrets = secrets,
+                anki = transport,
+                clock = FakeClock(),
             )
-            return ScenarioWorld(scenario, dataDir, database)
+            val backend = Backend.open(platform) { parts ->
+                with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, clock) }
+            }
+            return ScenarioWorld(scenario, dataDir, secrets, replies, transport, provider, backend)
         }
     }
 }
@@ -175,20 +143,17 @@ private fun CompletionRequest.facts() = ProviderCall(
     user = user,
 )
 
-/** The gateway's view of the settings: the chosen models and the saved key. */
-private class SettingsAiConfig(private val settings: SettingsService) : AiConfig {
-    override fun chosenModel(kind: DefaultModelKind): String? = with(settings.settings()) {
-        when (kind) {
-            DefaultModelKind.Vision -> openRouterVisionModel
-            else -> openRouterModel
-        }
-    }
-
-    // A paid scenario saves its own (fake) key, so both backends see the same settings.
-    override fun openRouterKey(): ApiKey? = settings.settings().openRouterApiKey.takeIf { it.isNotEmpty() }?.let(::ApiKey)
-}
 
 private fun AnkiSpec.toTransport(): FakeTransport {
     check(models.isEmpty() && notes.isEmpty()) { "FakeTransport cannot be seeded with models or notes yet (M8, M12)" }
     return FakeTransport(decks.toMutableList())
 }
+
+/** The next scripted reply for [request]; running out is a scenario error (an unexpected paid call). */
+private fun ArrayDeque<ScriptedReply>.next(request: CompletionRequest): CompletionReply =
+    when (val reply = removeFirstOrNull() ?: error("no scripted reply left for a ${request.facts().capability} request")) {
+        is ScriptedReply.Text -> CompletionReply(reply.text, reply.usage.toRaw())
+        is ScriptedReply.Failure -> when (reply.error) {
+            ProviderFailure.Http500 -> throw AiRequestException.Rejected(500, "upstream failure")
+        }
+    }

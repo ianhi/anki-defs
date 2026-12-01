@@ -1,7 +1,6 @@
 package com.ianhuntisaak.defs.core.cost
 
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -17,18 +16,9 @@ private val sharedDir = File(System.getProperty("defs.sharedDir"))
 /** The real `shared/data/limits.json`, so no test restates a threshold. */
 fun realLimits(): AiBreakerLimits = parseAiBreakerLimits(File(sharedDir, "data/limits.json").readText())
 
-@Serializable
-private class TtsModels(val models: List<Model>) {
-    @Serializable
-    class Model(val pricePerChar: Double)
-}
-
-private val ttsJson = Json { ignoreUnknownKeys = true }
-
 /** The registry's highest TTS price per character, from the real `shared/data/tts-models.json`. */
 fun realMaxTtsPricePerChar(): Double =
-    ttsJson.decodeFromString<TtsModels>(File(sharedDir, "data/tts-models.json").readText())
-        .models.maxOf { it.pricePerChar }
+    TtsVoiceCatalog.parse(File(sharedDir, "data/tts-models.json").readText()).maxPricePerChar
 
 fun circuitOn(clock: Clock) = AiCircuit(realLimits(), realMaxTtsPricePerChar(), clock)
 

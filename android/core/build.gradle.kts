@@ -24,7 +24,8 @@ dependencies {
     implementation(libs.okhttp.coroutines)
     api(libs.kotlinx.serialization.json)
     api(libs.kotlinx.coroutines.core)
-    implementation(libs.androidx.sqlite.bundled)
+    // api: Backend.open can throw SQLiteException to the host.
+    api(libs.androidx.sqlite.bundled)
     implementation(libs.slf4j.nop)
 
     testImplementation(libs.ktor.server.test.host)

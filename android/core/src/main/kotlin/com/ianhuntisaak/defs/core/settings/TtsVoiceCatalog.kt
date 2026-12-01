@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 const val OPENROUTER_TTS_PROVIDER = "openrouter"
 
 /**
- * The OpenRouter TTS models and their voices, from `shared/data/tts-models.json` (parse it with
+ * The OpenRouter TTS models, their voices and prices, from `shared/data/tts-models.json` (parse it with
  * [parse]). It answers which voices a language may keep under the configured model, as
  * `OpenRouterTtsProvider.allowed_voices` does for `settings_base.normalize_languages`.
  */
@@ -19,7 +19,10 @@ class TtsVoiceCatalog(
     val models: List<Model>,
 ) {
     @Serializable
-    class Model(val id: String, val voices: List<String>)
+    class Model(val id: String, val voices: List<String>, val pricePerChar: Double)
+
+    /** The highest price per character of any model: it sizes the breaker's character budget. */
+    val maxPricePerChar: Double get() = models.maxOf { it.pricePerChar }
 
     /**
      * The voices each restricted provider offers under [providerConfig]. A provider is absent

@@ -10,6 +10,7 @@
 | `local.properties` (untracked)                              | `sdk.dir`                                                                  |
 | `core/build.gradle.kts`                                     | Pure-JVM backend module; tests get `defs.sharedDir` / `defs.repoRoot`      |
 | `core/src/main/kotlin/com/ianhuntisaak/defs/core/`          | Backend logic (package layout in `PLANNING/android-app.md`)                |
+| `core/.../core/Backend.kt` | The composition root: `Platform` (what the host supplies: assets, data dir, `SecretStore`, `AnkiTransport`, `Clock`) and `Backend.open`, which builds every service once (settings, database, usage log, breaker, gateway, prompts, languages, engine). The app and the scenario harness both use it |
 | `core/.../core/shared/AssetSource.kt` | Read-only bundled files (`shared/…`, `web/…`); listing for the language files; directory-backed sources for tests |
 | `core/.../core/shared/SharedFiles.kt` | The immutable snapshot of `shared/` (prompts, models, languages, raw data texts), loaded once through `AssetSource` |
 | `core/.../core/shared/Prompts.kt` | `PromptKey`, `PromptTemplate`, `PromptVariables` |
@@ -43,6 +44,7 @@
 | `core/.../core/settings/Settings.kt` | `Settings` (merged, typed), `SettingsPatch` (a client update and the stored file's shape), `mergeSettings` (defaults < stored < secrets) |
 | `core/.../core/settings/SettingsService.kt` | `SettingsService`: `settings()`/`save()` under one lock; secrets only to `SecretStore` (reference `settings_core.py`) |
 | `core/.../core/settings/SettingsStore.kt` | `SettingsStore`, `SecretStore` interfaces; `JsonFileSettingsStore` (atomic write) |
+| `core/.../core/settings/SettingsAiConfig.kt` | `SettingsAiConfig`: the gateway's `AiConfig` over the settings (chosen models, saved OpenRouter key) |
 | `core/.../core/settings/SettingsFields.kt` | `SettingsFields` (parsed `settings-fields.json`: masking, strip server-owned/masked, `parseUpdate`), `SecretField` |
 | `core/.../core/settings/{StoryLimits,TtsVoiceCatalog}.kt` | Typed `limits.json` story section and `tts-models.json` voices, passed in by the caller |
 | `core/.../core/settings/{LanguageConfig,LanguageNormalization,LanguageSettings}.kt` | Language entries, `normalizeLanguages`, `mapLanguageDecks`, and the settings-only language rules (`codeForDeck`, `primaryCode`, ...) |
@@ -68,7 +70,8 @@
 | `core/src/test/kotlin/.../core/enforcement/` | `RouteParityTest` (routes = contract − `route-status.json`), `EnforcementTest` + `SourceRules` (gateway-only providers, okhttp only in providers, no broad catch, breaker caught only in `Sse.kt`/`WebApp.kt`, search syntax only in `Headwords.kt`) |
 | `app/build.gradle.kts` | Android app; depends on `:core`; `buildClient` (npm, incremental) + `stageAssets` copy `shared/{prompts,languages,defaults,data,schema}` → `assets/shared/`, `client/dist` → `assets/web/` (generated, nothing in `src/`) |
 | `app/src/main/AndroidManifest.xml` | `INTERNET`, `DefsApp`, one launcher activity, label "Defs" |
-| `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind failure) |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: opens the `Backend` (data in `files/anki-defs/`) and starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind, bundle or database failure) |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/KeystoreSecretStore.kt` | `SecretStore`: AES-256-GCM key in AndroidKeyStore, IV + ciphertext in private SharedPreferences; an undecryptable secret reads as unset (field name logged only) |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AndroidAssetSource.kt` | `AssetSource` over APK assets |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidContract.kt` | AnkiDroid provider authority, permission, URIs, columns |

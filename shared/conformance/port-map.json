@@ -365,7 +365,9 @@
       "kotlin": [
         "$core/settings/Settings.kt",
         "$core/settings/SettingsService.kt",
-        "$core/settings/SettingsJson.kt"
+        "$core/settings/SettingsJson.kt",
+        "$core/settings/SettingsAiConfig.kt",
+        "$app/KeystoreSecretStore.kt"
       ],
       "status": "ported",
       "note": "no environment overrides, no insecure-consent store fallback, no keyring migration (Android has no legacy store copies of secrets)"
@@ -427,9 +429,9 @@
       "note": "the provider slots the settings UI lists"
     },
     "web_app.py": {
-      "kotlin": ["$core/server/WebApp.kt"],
+      "kotlin": ["$core/server/WebApp.kt", "$core/Backend.kt"],
       "status": "partial",
-      "note": "buildServer, errors, SPA; the guard (M14)"
+      "note": "buildServer, errors, SPA; Backend.kt is the composition root (main.py's part); the guard (M14)"
     },
     "word_cache.py": {
       "kotlin": ["$core/anki/WordCache.kt"],

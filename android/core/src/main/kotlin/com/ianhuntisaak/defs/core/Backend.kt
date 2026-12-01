@@ -1,0 +1,139 @@
+package com.ianhuntisaak.defs.core
+
+import com.ianhuntisaak.defs.core.ai.Ai
+import com.ianhuntisaak.defs.core.anki.AnkiEngine
+import com.ianhuntisaak.defs.core.anki.AnkiTransport
+import com.ianhuntisaak.defs.core.anki.NoteTypeCatalog
+import com.ianhuntisaak.defs.core.cost.AiBreakerLimits
+import com.ianhuntisaak.defs.core.cost.AiCircuit
+import com.ianhuntisaak.defs.core.cost.AiConfig
+import com.ianhuntisaak.defs.core.cost.Gateway
+import com.ianhuntisaak.defs.core.cost.parseAiBreakerLimits
+import com.ianhuntisaak.defs.core.db.Database
+import com.ianhuntisaak.defs.core.db.SessionCards
+import com.ianhuntisaak.defs.core.db.UsageLog
+import com.ianhuntisaak.defs.core.db.WordCacheStore
+import com.ianhuntisaak.defs.core.language.LanguageResolver
+import com.ianhuntisaak.defs.core.prompts.PromptBuilder
+import com.ianhuntisaak.defs.core.settings.JsonFileSettingsStore
+import com.ianhuntisaak.defs.core.settings.SecretStore
+import com.ianhuntisaak.defs.core.settings.Settings
+import com.ianhuntisaak.defs.core.settings.SettingsAiConfig
+import com.ianhuntisaak.defs.core.settings.SettingsService
+import com.ianhuntisaak.defs.core.settings.StoryLimits
+import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
+import com.ianhuntisaak.defs.core.shared.AssetSource
+import com.ianhuntisaak.defs.core.shared.DataFile
+import com.ianhuntisaak.defs.core.shared.ModelPrices
+import com.ianhuntisaak.defs.core.shared.ModelRegistry
+import com.ianhuntisaak.defs.core.shared.SharedDataException
+import com.ianhuntisaak.defs.core.shared.SharedFiles
+import com.ianhuntisaak.defs.core.shared.readText
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.time.Clock
+
+/** What a host supplies: the platform's I/O. Everything else is built by [Backend.open]. */
+class Platform(
+    /** Bundled `shared/…` (and `web/…`) files. */
+    val assets: AssetSource,
+    /** Private directory for `settings.json` and `session.db`. */
+    val dataDir: Path,
+    val secrets: SecretStore,
+    val anki: AnkiTransport,
+    val clock: Clock = Clock.System,
+)
+
+/** The pieces a [Gateway] is built from; a test swaps the real provider for a scripted one here. */
+class GatewayParts(
+    val config: AiConfig,
+    val models: ModelRegistry,
+    val prices: ModelPrices,
+    val circuit: AiCircuit,
+    val usageLog: UsageLog,
+    val limits: AiBreakerLimits,
+    val clock: Clock,
+)
+
+/**
+ * Every backend service, built once from a [Platform] (the composition root; `main.py` and the
+ * add-on's `server/app.py` play this part in Python). Each service exists exactly once, so the
+ * breaker, the usage log and the settings lock are shared by every route.
+ */
+class Backend private constructor(
+    val shared: SharedFiles,
+    val settings: SettingsService,
+    val database: Database,
+    val usageLog: UsageLog,
+    val sessionCards: SessionCards,
+    val circuit: AiCircuit,
+    val prices: ModelPrices,
+    val gateway: Gateway,
+    val ai: Ai,
+    val prompts: PromptBuilder,
+    val languages: LanguageResolver,
+    val anki: AnkiEngine,
+) : AutoCloseable {
+    override fun close() = database.close()
+
+    companion object {
+        const val SETTINGS_FILE = "settings.json"
+        const val DATABASE_FILE = "session.db"
+        private const val DEFAULT_SETTINGS = "shared/defaults/settings.json"
+
+        /** Loads the bundled files, opens the database and wires every service. */
+        suspend fun open(
+            platform: Platform,
+            newGateway: (GatewayParts) -> Gateway = { it.openRouterGateway() },
+        ): Backend {
+            val clock = platform.clock
+            val shared = SharedFiles.load(platform.assets)
+            val limitsText = shared.data(DataFile.Limits)
+            val ttsModels = TtsVoiceCatalog.parse(shared.data(DataFile.TtsModels))
+            val defaults = platform.assets.readText(DEFAULT_SETTINGS)
+                ?: throw SharedDataException("Bundled file missing: $DEFAULT_SETTINGS")
+            Files.createDirectories(platform.dataDir)
+
+            val settings = SettingsService(
+                JsonFileSettingsStore(platform.dataDir.resolve(SETTINGS_FILE)),
+                platform.secrets,
+                Settings.parseDefaults(defaults),
+                StoryLimits.parse(limitsText),
+                ttsModels,
+            )
+            val database = Database.open(platform.dataDir.resolve(DATABASE_FILE).toString(), platform.assets)
+            val usageLog = UsageLog(database, clock)
+            val limits = parseAiBreakerLimits(limitsText)
+            val circuit = AiCircuit(limits, ttsModels.maxPricePerChar, clock)
+            val prices = ModelPrices(shared.models, clock)
+            val gateway = newGateway(
+                GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits, clock),
+            )
+            val languages = LanguageResolver(shared.languages)
+            return Backend(
+                shared = shared,
+                settings = settings,
+                database = database,
+                usageLog = usageLog,
+                sessionCards = SessionCards(database),
+                circuit = circuit,
+                prices = prices,
+                gateway = gateway,
+                ai = Ai(gateway),
+                prompts = PromptBuilder(shared),
+                languages = languages,
+                anki = AnkiEngine(
+                    platform.anki,
+                    NoteTypeCatalog.parse(shared.data(DataFile.NoteTypes)),
+                    languages,
+                    WordCacheStore(database),
+                    settings::settings,
+                    clock,
+                ),
+            )
+        }
+
+        private fun GatewayParts.openRouterGateway() =
+            Gateway.openRouter(config, models, prices, circuit, usageLog, limits, clock)
+    }
+}
