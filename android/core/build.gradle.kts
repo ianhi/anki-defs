@@ -40,4 +40,10 @@ tasks.test {
     // Tests read the repo's shared/ directly (prompts, data, conformance fixtures).
     systemProperty("defs.sharedDir", rootProject.file("../shared").absolutePath)
     systemProperty("defs.repoRoot", rootProject.file("..").absolutePath)
+    // Files the tests read besides the classpath; without these a changed fixture, route list or
+    // scanned source would leave the task up to date (or restore a cached pass).
+    inputs.dir(rootProject.file("../shared")).withPropertyName("shared").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("route-status.json")).withPropertyName("routeStatus").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("core/src/main")).withPropertyName("coreSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("app/src/main")).withPropertyName("appSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
