@@ -24,8 +24,11 @@
 | `core/.../core/prompts/PyJson.kt` | Python-exact `json.dumps(indent=2, ensure_ascii=False)` for the PDF scout outline |
 | `core/.../core/shared/Models.kt` | `ModelRegistry`, `ModelInfo`, `ModelCapability`, capability guard (`ModelCapabilityError`, a 400) |
 | `core/.../core/shared/ModelPrices.kt` | Live-over-registry per-model prices; unpriced is null |
-| `core/.../core/server/WebApp.kt` | `buildServer(ServerDeps)`: the one app builder (errors, routes, SPA last); `ServerDeps` = platform name, client assets, the `Backend` |
-| `core/src/test/.../core/server/TestBackend.kt` | `testBackend`/`testDeps`: route tests run on `Backend.open` (temp dir, in-memory secrets, a provider that fails on any paid call) |
+| `core/.../core/server/WebApp.kt` | `buildServer(ServerDeps)`: the one app builder (errors, routes, SPA last); `ServerDeps` = platform name, client assets, the `Backend`, the `ApiToken`; installs the guard |
+| `core/.../core/server/RequestGuard.kt` | `RequestGuard` (token on every request under `/api`, constant-time; Host, Origin, `Sec-Fetch-Site`), `requestGuardPlugin` (preflight, CORS), `hostFromHeader`/`originHostname`/`checkPreflight` (fixtures) |
+| `core/.../core/server/ApiToken.kt` | `ApiToken` value class (redacted `toString`), `loadOrCreate` from the `SecretStore` (32 random bytes, URL-safe base64) |
+| `core/src/test/.../core/server/RequestGuardTest.kt` | what the guard must refuse: no token, wrong cookie, foreign Host/Origin, cross-site; preflight; CORS echo |
+| `core/src/test/.../core/server/TestBackend.kt` | `testBackend`/`testDeps`, `TEST_TOKEN`, `authorizedClient()` (bearer + Host on every request): route tests run on `Backend.open` (temp dir, in-memory secrets, a provider that fails on any paid call) |
 | `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
 | `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` refuses `mcCloze` with 501 (its distractors are a paid call) and adds no audio (Phase 2) |

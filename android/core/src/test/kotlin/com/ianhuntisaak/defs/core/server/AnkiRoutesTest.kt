@@ -21,6 +21,7 @@ class AnkiRoutesTest {
     @Test
     fun decksAndStatusWhenConnected() = testApplication {
         application(buildServer(deps()))
+        val client = authorizedClient()
         assertEquals("""{"decks":["Default","Bangla::Chat"]}""", client.get("/api/anki/decks").bodyAsText())
         assertEquals("""{"connected":true}""", client.get("/api/anki/status").bodyAsText())
     }
@@ -29,6 +30,7 @@ class AnkiRoutesTest {
     fun unreachableCollection() = testApplication {
         transport.unavailable = true
         application(buildServer(deps()))
+        val client = authorizedClient()
         assertEquals("""{"connected":false}""", client.get("/api/anki/status").bodyAsText())
         val decks = client.get("/api/anki/decks")
         assertEquals(HttpStatusCode.InternalServerError, decks.status)
@@ -44,6 +46,7 @@ class AnkiRoutesTest {
     fun existingNoteTypeNeedingFieldsAsksForConfirmation() = testApplication {
         transport.models["anki-defs-bn-IN"] = FakeModel(mutableListOf("Word"))
         application(buildServer(deps()))
+        val client = authorizedClient()
         val response = client.postJson("/api/anki/notes", vocabBody)
         assertEquals(HttpStatusCode.Conflict, response.status)
         assertTrue(""""migrationRequired":true""" in response.bodyAsText())
@@ -55,6 +58,7 @@ class AnkiRoutesTest {
     @Test
     fun clozeWithoutMarkedWordIsRefusedBeforeAnythingIsWritten() = testApplication {
         application(buildServer(deps()))
+        val client = authorizedClient()
         val response = client.postJson("/api/anki/notes", """{"deck":"Default","cardType":"cloze","word":"w","example":"nothing marked"}""")
         assertEquals(HttpStatusCode.BadRequest, response.status)
         assertTrue(transport.models.isEmpty())
@@ -63,6 +67,7 @@ class AnkiRoutesTest {
     @Test
     fun multipleChoiceNeedsAiAndIsRefusedWithoutSpending() = testApplication {
         application(buildServer(deps()))
+        val client = authorizedClient()
         val response = client.postJson("/api/anki/notes", """{"deck":"Default","cardType":"mcCloze","word":"w","definition":"d","example":"a **w**"}""")
         assertEquals(HttpStatusCode.NotImplemented, response.status)
         assertTrue(transport.notes.isEmpty())
@@ -71,6 +76,7 @@ class AnkiRoutesTest {
     @Test
     fun requestsAreValidatedInPythonsOrder() = testApplication {
         application(buildServer(deps()))
+        val client = authorizedClient()
         assertEquals("""{"error":"deck is required"}""", client.postJson("/api/anki/notes", "{}").bodyAsText())
         assertEquals("""{"error":"Invalid cardType: x"}""", client.postJson("/api/anki/notes", """{"deck":"d","cardType":"x"}""").bodyAsText())
         assertEquals("""{"error":"Query is required"}""", client.postJson("/api/anki/search", "").bodyAsText())

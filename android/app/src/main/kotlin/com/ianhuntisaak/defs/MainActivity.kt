@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -20,6 +21,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import com.ianhuntisaak.defs.core.server.ApiToken
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -62,7 +64,7 @@ class MainActivity : Activity() {
                     main.post { showMessage(state.message) }
                     return
                 }
-                DefsApp.ServerState.Running -> if (healthOk()) {
+                is DefsApp.ServerState.Running -> if (healthOk(state.token)) {
                     main.post(::showClient)
                     return
                 }
@@ -73,9 +75,10 @@ class MainActivity : Activity() {
         main.post { showMessage("The Defs server did not start. Close and reopen the app.") }
     }
 
-    private fun healthOk(): Boolean {
+    private fun healthOk(token: ApiToken): Boolean {
         val conn = URL("${DefsApp.ORIGIN}/api/health").openConnection() as HttpURLConnection
         return try {
+            conn.setRequestProperty("Authorization", "Bearer ${token.value}")
             conn.connectTimeout = 1000
             conn.readTimeout = 1000
             conn.responseCode == 200
@@ -135,10 +138,24 @@ class MainActivity : Activity() {
 
     private fun showClient() {
         if (isDestroyed) return
+        val token = (application as DefsApp).serverState.let { (it as? DefsApp.ServerState.Running)?.token }
+        if (token == null) {
+            showMessage("The Defs server is not running. Close and reopen the app.")
+            return
+        }
+        setApiCookie(token)
         val view = newWebView()
         webView = view
         setContentView(fitInsets(view))
         view.loadUrl("${DefsApp.ORIGIN}/")
+    }
+
+    /** Gives the page the token for every request to our own origin; flushed before the page loads. */
+    private fun setApiCookie(token: ApiToken) {
+        val cookies = CookieManager.getInstance()
+        cookies.setAcceptCookie(true)
+        cookies.setCookie(DefsApp.ORIGIN, "${ApiToken.COOKIE_NAME}=${token.value}; Path=/; HttpOnly; SameSite=Strict")
+        cookies.flush()
     }
 
     @SuppressLint("SetJavaScriptEnabled")

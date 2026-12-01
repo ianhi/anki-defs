@@ -52,7 +52,8 @@ object Registry {
         "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
         "ai_circuit.timeline" to ::runTimeline,
     ) + promptFunctions { shared } + SettingsFixtures.functions + gatewayFunctions + cardFunctions +
-        LanguageFixtures.functions { shared.languages } + HeadwordsFixtures.functions
+        LanguageFixtures.functions { shared.languages } + HeadwordsFixtures.functions +
+        RequestGuardFixtures.functions
 
     /** The repo's bundled files, loaded the way the app loads them. */
     private val shared: SharedFiles by lazy {

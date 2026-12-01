@@ -27,6 +27,8 @@ class ServerDeps(
     val assets: AssetSource,
     /** Every backend service; routes take what they need from it. */
     val backend: Backend,
+    /** What every request under `/api` must present. */
+    val apiToken: ApiToken,
 )
 
 /**
@@ -35,6 +37,7 @@ class ServerDeps(
  */
 fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     installErrors()
+    install(requestGuardPlugin(deps.apiToken))
     routing {
         commonRoutes(deps.platform)
         ankiRoutes(deps.backend.anki, deps.backend.languages)

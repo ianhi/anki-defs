@@ -225,9 +225,9 @@
       "fixtures": ["openrouter/build_payload.json", "openrouter/parse_response.json"]
     },
     "request_guard.py": {
-      "kotlin": ["$core/server/RequestGuard.kt"],
-      "status": "pending",
-      "note": "Host/Origin/Sec-Fetch-Site and the always-token rule; DNS, Tailscale and ANKI_DEFS_ALLOWED_HOSTS are excluded on a phone",
+      "kotlin": ["$core/server/RequestGuard.kt", "$core/server/ApiToken.kt"],
+      "status": "partial",
+      "note": "M14: host_from_header, origin_hostname, check_preflight and the always-token rule are ported; the other functions stay pending because their cases need Tailscale, a token-free loopback peer or X-Forwarded-For, none of which apply on a phone",
       "fixtures": [
         "request_guard/check_preflight.json",
         "request_guard/check_request.json",

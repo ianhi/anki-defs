@@ -5,12 +5,14 @@ import android.util.Log
 import androidx.sqlite.SQLiteException
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
+import com.ianhuntisaak.defs.core.server.ApiToken
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import com.ianhuntisaak.defs.core.server.buildServer
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 
@@ -18,7 +20,8 @@ import kotlinx.coroutines.runBlocking
 class DefsApp : Application() {
     sealed interface ServerState {
         data object Starting : ServerState
-        data object Running : ServerState
+        /** The server answers; every request under `/api` must present [token]. */
+        data class Running(val token: ApiToken) : ServerState
         data class Failed(val message: String) : ServerState
     }
 
@@ -53,15 +56,29 @@ class DefsApp : Application() {
             return
         }
         backend = services
-        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services)
+        val token = ApiToken.loadOrCreate(platform.secrets)
+        if (BuildConfig.DEBUG) writeDebugToken(token)
+        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services, apiToken = token)
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
-            serverState = ServerState.Running
+            serverState = ServerState.Running(token)
             Log.i(TAG, "Server listening on $HOST:$PORT")
         } catch (e: IOException) {
             // A fixed port, never a fallback: the client's localStorage is keyed by origin.
             fail("Port $PORT is in use (${e.message}). Close the other app using it and reopen Defs.")
         }
+    }
+
+    /** Debug builds only: lets `adb run-as` tests call the API. The file is owner-only, inside app-private storage. */
+    private fun writeDebugToken(token: ApiToken) {
+        val file = File(filesDir, "$DATA_DIR/debug-token")
+        file.parentFile?.mkdirs()
+        file.createNewFile()
+        file.setReadable(false, false)
+        file.setWritable(false, false)
+        file.setReadable(true, true)
+        file.setWritable(true, true)
+        file.writeText(token.value)
     }
 
     private fun fail(message: String) {
