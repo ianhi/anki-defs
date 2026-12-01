@@ -1,4 +1,8 @@
-"""Tests for AI service — prompt rendering, selection, and language resolution."""
+"""Shipped prompt templates against every shipped language, plus settings-aware lookups.
+
+Pure prompt rules (selection, rendering, builders) are conformance fixtures:
+``shared/conformance/prompt_builder/``.
+"""
 
 from __future__ import annotations
 
@@ -9,14 +13,8 @@ from unittest.mock import patch
 import pytest
 
 from anki_defs.services import language_resolver, prompt_builder, shared_files
-from anki_defs.services._utils import parse_json_response
 from anki_defs.services.language_resolver import _default_language, get_language_for_deck
-from anki_defs.services.prompt_builder import (
-    get_relemmatize_prompt,
-    get_system_prompts,
-    render_user_template,
-    select_prompt,
-)
+from anki_defs.services.prompt_builder import render_user_template
 
 _PLACEHOLDER = re.compile(r"\{\{\w+\}\}")
 
@@ -47,15 +45,6 @@ class TestPromptRendering:
             leftover = set(_PLACEHOLDER.findall(rendered)) - per_call
             assert not leftover, f"{key}.{field} / {lang['code']}: {leftover}"
 
-    def test_transliteration_toggle_changes_prompt(self):
-        on = get_system_prompts(True)["word"]
-        off = get_system_prompts(False)["word"]
-        assert on != off
-
-    def test_explicit_language_overrides_default(self):
-        lang = _default_language("es", "Spanish")
-        assert "Spanish language expert" in get_system_prompts(False, language=lang)["word"]
-
 
 class TestRenderUserTemplate:
     def test_user_context_is_appended(self):
@@ -75,57 +64,6 @@ class TestRenderUserTemplate:
 
     def test_nonexistent_template(self):
         assert render_user_template("nonexistent", {"word": "test"}) is None
-
-
-class TestSelectPrompt:
-    @pytest.mark.parametrize(
-        "message,kwargs,mode",
-        [
-            ("বাজার", {}, "single-word"),
-            ("সে বাজারে গেল", {"highlighted_words": ["বাজারে", "গেল"]}, "focused-words"),
-            ("সে বাজারে গেল", {}, "sentence-translate"),
-            ("market", {"mode": "english-to-target"}, "english-to-target"),
-            (
-                "I went to the market",
-                {"highlighted_words": ["market"], "mode": "english-to-target"},
-                "english-to-target-focused",
-            ),
-        ],
-    )
-    def test_mode_selection(self, message: str, kwargs: dict[str, Any], mode: str):
-        sel = select_prompt(get_system_prompts(False), message, **kwargs)
-        assert sel.mode == mode
-        assert sel.system_prompt
-        assert message in sel.user_message
-
-
-@pytest.mark.parametrize(("words", "asks"), [(12, False), (13, True)])
-def test_only_a_long_sentence_asks_for_a_shortened_one(words: int, asks: bool):
-    sentence = " ".join(["শব্দ"] * words)
-    sel = select_prompt(get_system_prompts(False), sentence, highlighted_words=["শব্দ"])
-    assert ("shortenedSentence" in sel.user_message) is asks
-    assert "{{" not in sel.user_message
-
-
-class TestRelemmatize:
-    def test_word_and_context_are_substituted(self):
-        prompt = get_relemmatize_prompt("বাজারে", "সে বাজারে গেল")
-        assert "Context sentence:" in prompt
-        assert "সে বাজারে গেল" in prompt
-        assert "{{" not in prompt
-
-
-class TestParseJsonResponse:
-    @pytest.mark.parametrize(
-        "raw,expected",
-        [
-            ('{"word": "test"}', {"word": "test"}),
-            ('```json\n{"word": "test"}\n```', {"word": "test"}),
-            ('[{"word": "a"}, {"word": "b"}]', [{"word": "a"}, {"word": "b"}]),
-        ],
-    )
-    def test_parses(self, raw: str, expected: Any):
-        assert parse_json_response(raw) == expected
 
 
 class TestLanguageForDeck:

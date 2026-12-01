@@ -64,50 +64,6 @@ def web() -> TestApp:
 # --- payload shape ---------------------------------------------------------
 
 
-def test_text_payload_has_no_response_format() -> None:
-    p = openrouter.build_payload("m/x", "sys", "usr", max_tokens=100)
-    assert p["messages"][1] == {"role": "user", "content": "usr"}
-    assert p["max_tokens"] == 100
-    assert "response_format" not in p
-
-
-def test_system_prompt_carries_the_cache_breakpoint() -> None:
-    # Without it Gemini via OpenRouter never caches, and a cacheable prompt costs ~4x.
-    p = openrouter.build_payload("m/x", "sys", "usr", max_tokens=100)
-    assert p["messages"][0] == {
-        "role": "system",
-        "content": [{"type": "text", "text": "sys", "cache_control": {"type": "ephemeral"}}],
-    }
-
-
-def test_json_payload_requests_json_object() -> None:
-    p = openrouter.build_payload("m/x", "sys", "usr", max_tokens=100, json_mode=True)
-    assert p["response_format"] == {"type": "json_object"}
-
-
-def test_vision_payload_uses_image_url_data_uri_text_first() -> None:
-    p = openrouter.build_payload(
-        "m/x", "sys", "look", max_tokens=16384, image_base64="AAAA", mime_type="image/png"
-    )
-    content = p["messages"][1]["content"]
-    assert content[0] == {"type": "text", "text": "look"}  # docs: text prompt first
-    assert content[1] == {
-        "type": "image_url",
-        "image_url": {"url": "data:image/png;base64,AAAA"},
-    }
-
-
-def test_parse_response_reads_authoritative_cost() -> None:
-    out = openrouter.parse_response(_fixture("vision_extract.json"), "google/gemini-3.8-flash")
-    assert out["usage"]["cost"] == pytest.approx(0.00123)
-    assert out["usage"]["inputTokens"] == 1200 and out["usage"]["outputTokens"] == 60
-
-
-def test_parse_response_without_cost_leaves_it_to_gateway() -> None:
-    out = openrouter.parse_response(_fixture("translate_passage.json"), "deepseek/deepseek-v3.2")
-    assert "cost" not in out["usage"]
-
-
 # --- gateway: model resolution and limits ----------------------------------
 
 

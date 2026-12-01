@@ -1,4 +1,8 @@
-"""Tests for the multi-provider TTS dispatcher."""
+"""The multi-provider TTS dispatcher where a registry or provider is involved.
+
+The pure rules (locale, voice choice, provider selection, spoken text) are conformance
+fixtures: ``shared/conformance/tts/``.
+"""
 
 from __future__ import annotations
 
@@ -72,19 +76,8 @@ def _langs(**providers: str | None) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# select_provider_id / resolve_provider: exactly what the language entry says
+# resolve_provider: why a language has no provider
 # ---------------------------------------------------------------------------
-
-
-def test_select_provider_reads_the_language_entry(
-    fake_registry: dict[str, FakeProvider],
-) -> None:
-    settings = _langs(kmr="fake", es="fake", bn_IN=None)
-    assert tts.select_provider_id(settings, "kmr") == "fake"
-    assert tts.select_provider_id(settings, "es-MX") == "fake"  # base-code entry serves a region
-    assert tts.select_provider_id(settings, "bn-IN") is None  # null = browser voice
-    assert tts.select_provider_id(settings, "ja") is None  # not in languages[]: no fallback
-    assert tts.select_provider_id(settings, None) is None
 
 
 def test_unavailable_provider_gives_none_and_a_reason(
@@ -116,25 +109,6 @@ def test_effective_providers_is_keyed_by_languages_only(
 
 
 # ---------------------------------------------------------------------------
-# resolve_locale: the single source
-# ---------------------------------------------------------------------------
-
-
-def test_resolve_locale_override_then_file_then_code() -> None:
-    assert tts.resolve_locale({}, "kmr") == "tr-TR"  # language file
-    assert tts.resolve_locale({}, "xx-YY") == "xx-YY"  # custom/unknown: the code
-    override = {"languages": [{"code": "kmr", "ttsLocale": "ku_TR"}]}
-    assert tts.resolve_locale(override, "kmr") == "ku-TR"  # entry wins, hyphenated
-
-
-def test_anki_tag_derives_from_resolve_locale() -> None:
-    from anki_defs.services.note_types import locale_for_anki
-
-    settings = {"languages": [{"code": "es-MX", "ttsLocale": "es-US"}]}
-    assert locale_for_anki(tts.resolve_locale(settings, "es-MX")) == "es_US"
-
-
-# ---------------------------------------------------------------------------
 # check_available + list_providers + capability filtering
 # ---------------------------------------------------------------------------
 
@@ -158,32 +132,6 @@ def test_supports_language() -> None:
     assert p.supports_language("es-MX")  # region falls back to `es`
     assert not p.supports_language("ja")
     assert WildcardProvider().supports_language("anything-XX")
-
-
-# ---------------------------------------------------------------------------
-# Multi-voice selection (deterministic per note)
-# ---------------------------------------------------------------------------
-
-
-def _pool(*voices: str) -> dict[str, Any]:
-    tts_cfg = {"provider": "openrouter", "voices": list(voices)}
-    return {"languages": [{"code": "bn-IN", "tts": tts_cfg}]}
-
-
-def test_pick_voice_returns_none_when_pool_empty() -> None:
-    assert tts.pick_voice({}, "bn-IN") is None
-    assert tts.pick_voice(_pool(), "bn-IN") is None
-
-
-def test_pick_voice_is_deterministic_per_note_and_rotates() -> None:
-    settings = _pool("a", "b")
-    pick = lambda text: tts.pick_voice(settings, "bn-IN", text)  # noqa: E731
-    assert pick("বাড়ি") == pick("বাড়ি")
-    assert {pick(w) for w in ("বাড়ি", "জল", "ভাত", "নদী", "আকাশ", "মাছ")} == {"a", "b"}
-
-
-def test_get_voices_filters_blanks() -> None:
-    assert tts.get_voices(_pool("", " ", "eve"), "bn-IN") == ["eve"]
 
 
 def test_list_available_voices_returns_empty_for_unknown_provider() -> None:

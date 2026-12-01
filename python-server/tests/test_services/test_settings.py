@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from anki_defs.services.settings import get_settings, mask_key, save_settings
+from anki_defs.services.settings import get_settings, save_settings
 
 
 def test_save_and_load(tmp_path, monkeypatch):
@@ -36,12 +36,6 @@ def test_removed_provider_env_vars_are_ignored(monkeypatch):
     settings = get_settings()
     for gone in ("geminiApiKey", "claudeApiKey", "aiProvider", "geminiModel"):
         assert gone not in settings
-
-
-def test_mask_key():
-    assert mask_key("") == ""
-    assert mask_key("sk-1234567890abcdef") == "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022cdef"
-    assert mask_key("ab") == "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022ab"
 
 
 def test_legacy_renames_run_through_the_shared_startup_path() -> None:

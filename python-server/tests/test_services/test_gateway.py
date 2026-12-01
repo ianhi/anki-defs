@@ -182,35 +182,6 @@ def test_known_model_costed_from_table(fake: FakeProviders) -> None:
     assert res.cost is not None and res.cost > 0
 
 
-def test_accumulator_adds_never_overwrites() -> None:
-    acc = UsageAccumulator()
-    assert acc.total() is None
-    acc.add(
-        {
-            "inputTokens": 1,
-            "outputTokens": 2,
-            "provider": "p",
-            "model": "m",
-            "cost": 0.5,
-            "priced": True,
-        }
-    )
-    acc.add(
-        {
-            "inputTokens": 10,
-            "outputTokens": 20,
-            "provider": "p",
-            "model": "m",
-            "cost": None,
-            "priced": False,
-        }
-    )
-    t = acc.total()
-    assert t is not None
-    assert (t["inputTokens"], t["outputTokens"]) == (11, 22)
-    assert t["priced"] is False and t["cost"] is None
-
-
 class _FakeTts:
     PROVIDER_ID = "fake"
     AVAILABLE = True

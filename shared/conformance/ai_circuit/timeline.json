@@ -2634,6 +2634,296 @@
           }
         }
       ]
+    },
+    {
+      "name": "slow calls never trip a window: one every 5 s for 5 minutes",
+      "comment": "from test_ai_circuit.py",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 60,
+            "every": 5,
+            "call": {}
+          },
+          {
+            "at": 1300.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 60
+          }
+        ],
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 2
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 60
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 60
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "calls without the plan handle are still storm-metered while a plan is open",
+      "comment": "from test_ai_circuit.py",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 60,
+            "label": "job p"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 60,
+            "every": 0.2,
+            "call": {}
+          },
+          {
+            "at": 1012.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 25
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "short",
+                "unit": "calls",
+                "count": 26,
+                "limit": 25,
+                "seconds": 10.0,
+                "retryAfter": 60.0,
+                "latched": false
+              }
+            },
+            "times": 35
+          }
+        ],
+        {
+          "open": true,
+          "latched": false,
+          "retryAfter": 53.0,
+          "reason": "AI request blocked by circuit breaker: 26 calls in 10s exceeded the short limit of 25. A runaway loop is the likely cause (retry in ~60s).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 26 AI requests in 10 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "Requests will resume automatically in about 60 seconds if nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": 60.0,
+            "latched": false,
+            "window": "short"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 15
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 25
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 25
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 60
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "repeated full plans cannot pass the hourly ceiling; what fits is admitted, then the hour latches",
+      "comment": "from test_ai_circuit.py",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "a",
+            "calls": 300,
+            "label": "job a"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 300,
+            "every": 1,
+            "call": {
+              "plan": "a"
+            }
+          },
+          {
+            "at": 3110.0,
+            "op": "declare",
+            "name": "b",
+            "calls": 300,
+            "label": "job b"
+          },
+          {
+            "at": 3110.0,
+            "op": "declare",
+            "name": "c",
+            "calls": 100,
+            "label": "job c"
+          },
+          {
+            "at": 3110.0,
+            "op": "repeat",
+            "count": 100,
+            "every": 1,
+            "call": {
+              "plan": "c"
+            }
+          },
+          {
+            "at": 3710.0,
+            "op": "call"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 300
+          }
+        ],
+        {
+          "refused": {
+            "window": "long",
+            "requested": 300,
+            "available": 100,
+            "limit": 400,
+            "seconds": 3600.0,
+            "retryAfter": 1689.0
+          }
+        },
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 100
+          }
+        ],
+        {
+          "tripped": {
+            "window": "long",
+            "unit": "calls",
+            "count": 401,
+            "limit": 400,
+            "seconds": 3600.0,
+            "retryAfter": null,
+            "latched": true
+          }
+        }
+      ]
     }
   ]
 }

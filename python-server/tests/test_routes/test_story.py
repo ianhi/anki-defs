@@ -9,7 +9,7 @@ import pytest
 from bottle import Bottle
 from webtest import TestApp
 
-from anki_defs.services import ai, ai_circuit, graded_story, tts
+from anki_defs.services import ai, ai_circuit, tts
 from anki_defs.services.headwords import KnownWords
 from anki_defs.services.routes import common, settings, story, texts
 from tests.helpers import sse_events
@@ -208,19 +208,3 @@ def test_code_decides_the_new_words_and_the_model_only_glosses(
         {"word": "tranquila", "gloss": "calm"},
         {"word": "pueblo", "gloss": ""},
     ]
-
-
-def test_prompt_lists_every_studied_word_sorted_before_the_request() -> None:
-    known = KnownWords(["zeta", "alfa", "Beta"], ["alfa", "gamma"])
-    words = graded_story.prompt_words(known)
-    _, user = ai.prompt_builder.get_graded_story_prompt(words, 150, 90, "A2", topic="mercado")
-
-    assert words == ["alfa", "Beta", "gamma", "zeta"]  # all of them, deduplicated, sorted
-    assert user.index("alfa, Beta, gamma, zeta") < user.index("mercado")
-
-
-def test_level_descriptor_reaches_the_prompt() -> None:
-    system, user = ai.prompt_builder.get_graded_story_prompt(["a"], 150, 90, "C1")
-
-    assert "C1 (advanced)" in user and "CEFR level: C1" in user
-    assert "{{" not in system

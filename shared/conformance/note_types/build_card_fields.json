@@ -199,6 +199,120 @@
       "error": {
         "kind": "value_error"
       }
+    },
+    {
+      "name": "vocab with every template switch given",
+      "comment": "from test_note_types.py",
+      "input": {
+        "cardType": "vocab",
+        "word": "x",
+        "definition": "",
+        "nativeDefinition": "",
+        "example": "",
+        "translation": "",
+        "vocabTemplates": {
+          "recognition": false,
+          "production": true,
+          "listening": false
+        }
+      },
+      "expected": {
+        "Word": "x",
+        "Definition": "",
+        "NativeDefinition": "",
+        "Example": "",
+        "Translation": "",
+        "Image": "",
+        "WordAudio": "",
+        "ExampleAudio": "",
+        "EnableRecognition": "",
+        "EnableProduction": "1",
+        "EnableListening": ""
+      }
+    },
+    {
+      "name": "cloze numbers each marked word",
+      "comment": "from test_note_types.py",
+      "input": {
+        "cardType": "cloze",
+        "word": "বাজার",
+        "definition": "market",
+        "nativeDefinition": "",
+        "example": "আমি **বাজারে** যাচ্ছি, **বাজার** দূরে",
+        "translation": "I am going to the market"
+      },
+      "expected": {
+        "Text": "আমি {{c1::বাজারে}} যাচ্ছি, {{c2::বাজার}} দূরে",
+        "English": "I am going to the market",
+        "FullSentence": "আমি বাজারে যাচ্ছি, বাজার দূরে",
+        "ShowEnglish": "",
+        "Tense": "",
+        "Image": "",
+        "FullSentenceAudio": ""
+      }
+    },
+    {
+      "name": "cloze without a marked word is refused",
+      "comment": "from test_note_types.py",
+      "input": {
+        "cardType": "cloze",
+        "word": "বাজার",
+        "definition": "market",
+        "nativeDefinition": "",
+        "example": "আমি বাজারে যাচ্ছি",
+        "translation": ""
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "mcCloze with three distractors: every marked word is c1",
+      "comment": "from test_note_types.py",
+      "input": {
+        "cardType": "mcCloze",
+        "word": "answer",
+        "definition": "def",
+        "nativeDefinition": "explanation",
+        "example": "an **answer** and an **answer**",
+        "translation": "",
+        "distractors": [
+          {
+            "word": "w1",
+            "definition": "d1"
+          },
+          {
+            "word": "w2",
+            "definition": "d2"
+          },
+          {
+            "word": "w3",
+            "definition": "d3"
+          }
+        ]
+      },
+      "expected": {
+        "Text": "an {{c1::answer}} and an {{c1::answer}}",
+        "FullSentence": "an answer and an answer",
+        "Answer": "answer",
+        "AnswerDef": "def",
+        "Distractor1": "w1",
+        "Distractor1Def": "d1",
+        "Distractor2": "w2",
+        "Distractor2Def": "d2",
+        "Distractor3": "w3",
+        "Distractor3Def": "d3",
+        "Explanation": "explanation",
+        "SentenceAnalysis": "",
+        "Level": "",
+        "Focus": "",
+        "TatoebaID": "",
+        "FullSentenceAudio": "",
+        "AnswerAudio": "",
+        "Distractor1Audio": "",
+        "Distractor2Audio": "",
+        "Distractor3Audio": ""
+      }
     }
   ]
 }

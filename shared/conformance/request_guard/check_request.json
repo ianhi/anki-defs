@@ -439,6 +439,24 @@
         "status": 403,
         "message": "Forbidden: host not allowed"
       }
+    },
+    {
+      "name": "an empty Host is refused",
+      "comment": "from test_request_guard.py",
+      "input": {
+        "host": "",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: host not allowed"
+      }
     }
   ]
 }
