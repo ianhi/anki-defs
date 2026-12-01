@@ -810,6 +810,14 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   tests of `test_known_check.py` moved into fixtures. Porting note: Kotlin needs Python's
   combining class 9 (virama), so the `PyStr` table grows when `known_check` is ported. **D3a
   done.**
+  **D3b done** (`prompt_builder`, 18 files, 52 cases, 376 KB). Instead of every builder × 4
+  languages × transliteration (about 650 KB, mostly the same system prompts repeated, so every
+  prompt edit would rewrite hundreds of KB): `_render_prompt` on a synthetic template using every
+  placeholder × 4 languages × transliteration (the full substitution spec), each builder with the
+  real templates in bn-IN (assembly), and `get_system_prompts` end to end for bn-IN and es-MX.
+  Hazards: the 30-character word test counts code points, `split()` splits on NBSP, the title cut
+  is by code point, `json.dumps(indent=2, ensure_ascii=False)` in the scout prompt. Builders
+  called without a language fall back to settings (`get_default_language`): route scenarios.
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 

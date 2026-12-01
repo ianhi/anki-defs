@@ -1,0 +1,305 @@
+{
+  "function": "prompt_builder.select_prompt",
+  "description": "Chat input classification: mode, system prompt (from the given prompts) and user message from the real user templates",
+  "cases": [
+    {
+      "name": "single word",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "বাড়ি"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "বাড়ি"
+      }
+    },
+    {
+      "name": "single word with a user note",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "casa",
+        "userContext": "as in home"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "casa\n\n(User note: as in home)"
+      }
+    },
+    {
+      "name": "surrounding spaces are trimmed for classification only",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "  casa  "
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "  casa  "
+      }
+    },
+    {
+      "name": "a sentence",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "আমি বাড়ি যাই"
+      },
+      "expected": {
+        "mode": "sentence-translate",
+        "systemPrompt": "<sentence system>",
+        "userMessage": "আমি বাড়ি যাই"
+      }
+    },
+    {
+      "name": "no space but 30 code points is a sentence",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "mode": "sentence-translate",
+        "systemPrompt": "<sentence system>",
+        "userMessage": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "29 code points is a word",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "15 emoji are 15 code points (30 UTF-16 units): a word",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "name": "a tab is not a space: one word",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "a\tb"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "a\tb"
+      }
+    },
+    {
+      "name": "focused words",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "আমি বাড়ি যাই",
+        "highlightedWords": ["বাড়ি", "যাই"]
+      },
+      "expected": {
+        "mode": "focused-words",
+        "systemPrompt": "<focusedWords system>",
+        "userMessage": "Sentence: আমি বাড়ি যাই\n\nFocus words: বাড়ি, যাই"
+      }
+    },
+    {
+      "name": "focused, 12 words: no shorten request",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "uno dos tres cuatro cinco seis siete ocho nueve diez once doce",
+        "highlightedWords": ["tres"]
+      },
+      "expected": {
+        "mode": "focused-words",
+        "systemPrompt": "<focusedWords system>",
+        "userMessage": "Sentence: uno dos tres cuatro cinco seis siete ocho nueve diez once doce\n\nFocus words: tres"
+      }
+    },
+    {
+      "name": "focused, 13 words: shorten request",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece",
+        "highlightedWords": ["tres"]
+      },
+      "expected": {
+        "mode": "focused-words",
+        "systemPrompt": "<focusedWords system>",
+        "userMessage": "Sentence: uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece\n\nFocus words: tres\n\nThis sentence is long (13 words): also return shortenedSentence and shortenedTranslation for each card."
+      }
+    },
+    {
+      "name": "focused, word count splits on any Unicode space",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece",
+        "highlightedWords": ["tres"]
+      },
+      "expected": {
+        "mode": "focused-words",
+        "systemPrompt": "<focusedWords system>",
+        "userMessage": "Sentence: uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece\n\nFocus words: tres\n\nThis sentence is long (13 words): also return shortenedSentence and shortenedTranslation for each card."
+      }
+    },
+    {
+      "name": "empty highlight list is not focused",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "casa",
+        "highlightedWords": []
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "casa"
+      }
+    },
+    {
+      "name": "english to target",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "house",
+        "mode": "english-to-target",
+        "userContext": "a building"
+      },
+      "expected": {
+        "mode": "english-to-target",
+        "systemPrompt": "<englishToTarget system>",
+        "userMessage": "house\n\n(User note: a building)"
+      }
+    },
+    {
+      "name": "english to target, focused",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "I go home",
+        "mode": "english-to-target",
+        "highlightedWords": ["home"]
+      },
+      "expected": {
+        "mode": "english-to-target-focused",
+        "systemPrompt": "<englishToTargetFocused system>",
+        "userMessage": "Sentence: I go home\n\nFocus words: home"
+      }
+    },
+    {
+      "name": "unknown mode is ordinary chat",
+      "input": {
+        "prompts": {
+          "word": "<word system>",
+          "focusedWords": "<focusedWords system>",
+          "englishToTarget": "<englishToTarget system>",
+          "englishToTargetFocused": "<englishToTargetFocused system>",
+          "sentence": "<sentence system>"
+        },
+        "message": "casa",
+        "mode": "other"
+      },
+      "expected": {
+        "mode": "single-word",
+        "systemPrompt": "<word system>",
+        "userMessage": "casa"
+      }
+    }
+  ]
+}

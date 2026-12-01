@@ -1,0 +1,32 @@
+{
+  "function": "prompt_builder.get_relemmatize_prompt",
+  "description": "Relemmatize prompt (one string)",
+  "cases": [
+    {
+      "name": "with a context sentence",
+      "input": {
+        "word": "বাড়িতে",
+        "sentence": "আমি বাড়িতে যাই",
+        "language": "bn-IN"
+      },
+      "expected": "What is the correct Bangla (India) dictionary/lemma form of \"বাড়িতে\"?\nContext sentence: আমি বাড়িতে যাই\n\nReturn ONLY valid JSON:\n{\n  \"lemma\": \"the dictionary form (verbal noun for verbs, bare noun without case endings, etc.)\",\n  \"definition\": \"concise English definition (under 10 words)\"\n}\n\nBangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)"
+    },
+    {
+      "name": "without a sentence",
+      "input": {
+        "word": "বাড়িতে",
+        "language": "bn-IN"
+      },
+      "expected": "What is the correct Bangla (India) dictionary/lemma form of \"বাড়িতে\"?\n\nReturn ONLY valid JSON:\n{\n  \"lemma\": \"the dictionary form (verbal noun for verbs, bare noun without case endings, etc.)\",\n  \"definition\": \"concise English definition (under 10 words)\"\n}\n\nBangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)"
+    },
+    {
+      "name": "es-MX",
+      "input": {
+        "word": "casas",
+        "sentence": "Las casas",
+        "language": "es-MX"
+      },
+      "expected": "What is the correct Mexican Spanish dictionary/lemma form of \"casas\"?\nContext sentence: Las casas\n\nReturn ONLY valid JSON:\n{\n  \"lemma\": \"the dictionary form (verbal noun for verbs, bare noun without case endings, etc.)\",\n  \"definition\": \"concise English definition (under 10 words)\"\n}\n\nMexican Spanish Lemmatization Rules:\n- Verbs: Convert to infinitive. comí→comer, hablaba→hablar, dijéramos→decir, cómpralo→comprar, llevándolo→llevar. Reflexives keep -se: lavarse, irse.\n- Nouns: Use masculine singular. gatos→gato, gatas→gato, profesoras→profesor. Inherently feminine nouns stay feminine: mesa, casa, mano.\n- Adjectives: Use masculine singular. buenas→bueno, rojas→rojo, felices→feliz.\n- Articles, prepositions, pronouns: leave as-is."
+    }
+  ]
+}

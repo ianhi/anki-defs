@@ -119,7 +119,27 @@
     },
     "prompt_builder.py": {
       "kotlin": ["$core/prompts/PromptBuilder.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "prompt_builder/build_cloze_extract_prompt.json",
+        "prompt_builder/build_cloze_transcribe_prompt.json",
+        "prompt_builder/build_pdf_passage_extract_prompt.json",
+        "prompt_builder/build_pdf_scout_prompt.json",
+        "prompt_builder/build_pdf_vocab_extract_prompt.json",
+        "prompt_builder/build_photo_extract_prompt.json",
+        "prompt_builder/build_photo_generate_prompt.json",
+        "prompt_builder/build_reader_transcribe_prompt.json",
+        "prompt_builder/build_text_title_prompt.json",
+        "prompt_builder/get_distractor_prompt.json",
+        "prompt_builder/get_graded_story_prompt.json",
+        "prompt_builder/get_lemmatize_batch_prompt.json",
+        "prompt_builder/get_relemmatize_prompt.json",
+        "prompt_builder/get_shorten_prompt.json",
+        "prompt_builder/get_system_prompts.json",
+        "prompt_builder/get_translate_passage_prompt.json",
+        "prompt_builder/render_prompt.json",
+        "prompt_builder/select_prompt.json"
+      ]
     },
     "providers/openrouter.py": {
       "kotlin": ["$core/ai/providers/OpenRouter.kt"],

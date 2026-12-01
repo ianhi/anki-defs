@@ -20,6 +20,24 @@
     "known_check.classify",
     "known_check.grapheme_count",
     "known_check.language_suffixes",
-    "known_check.new_words"
+    "known_check.new_words",
+    "prompt_builder._render_prompt",
+    "prompt_builder.build_cloze_extract_prompt",
+    "prompt_builder.build_cloze_transcribe_prompt",
+    "prompt_builder.build_pdf_passage_extract_prompt",
+    "prompt_builder.build_pdf_scout_prompt",
+    "prompt_builder.build_pdf_vocab_extract_prompt",
+    "prompt_builder.build_photo_extract_prompt",
+    "prompt_builder.build_photo_generate_prompt",
+    "prompt_builder.build_reader_transcribe_prompt",
+    "prompt_builder.build_text_title_prompt",
+    "prompt_builder.get_distractor_prompt",
+    "prompt_builder.get_graded_story_prompt",
+    "prompt_builder.get_lemmatize_batch_prompt",
+    "prompt_builder.get_relemmatize_prompt",
+    "prompt_builder.get_shorten_prompt",
+    "prompt_builder.get_system_prompts",
+    "prompt_builder.get_translate_passage_prompt",
+    "prompt_builder.select_prompt"
   ]
 }

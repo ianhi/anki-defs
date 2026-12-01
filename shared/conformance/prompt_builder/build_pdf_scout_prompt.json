@@ -1,0 +1,43 @@
+{
+  "function": "prompt_builder.build_pdf_scout_prompt",
+  "description": "PDF scout prompt: the sections as json.dumps(indent=2, ensure_ascii=False) ({system, user})",
+  "cases": [
+    {
+      "name": "json formatting hazards",
+      "input": {
+        "sections": [
+          {
+            "id": "s1",
+            "heading": "পাঠ ১ \"quoted\"",
+            "pageStart": 1,
+            "pageEnd": 2.0,
+            "bodySnippet": "line\nnext\ttab \u0001   / \\",
+            "fontProfile": {
+              "size": 11.5,
+              "bold": true,
+              "family": null
+            },
+            "tags": [],
+            "extra": {}
+          }
+        ],
+        "language": "bn-IN"
+      },
+      "expected": {
+        "system": "You are a textbook analyst. You are given a structural outline of a Bangla (India)-learning textbook PDF: a list of sections with heading, page range, a short body snippet, and a font profile (size, weight, indent, columns). Your job is to classify each section and link related sections so a downstream extractor knows what to turn into flashcards.\n\nFor each section, return:\n- `id`: the section id you were given\n- `contentType`: one of\n  - `vocab` — any list that pairs Bangla (India) items with English translations. This includes single-word lists, idiom/expression lists, preposition lists, and phrase tables. The key signal: the snippet contains multiple lines of `<Bangla (India)> <English>` pairs.\n  - `passage` — reading passage, dialogue, or narrative prose in Bangla (India). The snippet is continuous Bangla (India) text, not a list of translated pairs.\n  - `glossary` — a word/phrase list that supports a specific passage (often smaller font, appears right after a passage). Use `glossary` instead of `vocab` when the list is clearly tied to a specific passage.\n  - `exercise` — fill-in-the-blank, translation drills, comprehension questions. The snippet shows numbered items with blanks or instructions.\n  - `prose` — grammar explanations where the body is expository paragraphs, not translated pairs. Also: front matter, appendix text, answer keys.\n- `suggestedTags`: short kebab-case tag strings derived from headings and chapter context.\n- `worthExtracting`: boolean. `true` for vocab, glossary, passage, exercise. `false` for prose.\n- `confidence`: 0.0 to 1.0.\n- `relatedTo`: array of section ids this section is paired with (passage↔glossary, exercise↔vocab, etc.). Empty array if none.\n\nClassification tips — look at the SNIPPET, not just the heading:\n- If the snippet has 3+ lines pairing Bangla (India) with English translations → `vocab` (or `glossary` if tied to a passage). Even if the heading says a grammar topic.\n- Continuous Bangla (India) paragraphs → `passage`.\n- Numbered blanks or instructions → `exercise`.\n- Explanatory English paragraphs about grammar rules → `prose`.\n- Verb conjugation tables showing forms WITHOUT English translations → `prose`.\n- Verb conjugation tables WITH English translations on each line → `vocab`.\n\n\n\nFont profile cues:\n- Small font + indent + near a passage → likely `glossary`\n- Large font, bold, chapter-level → likely a section heading (mark prose)\n- Two-column grid → vocab or glossary\n\nReturn a JSON object: `{\"sections\": [ … ]}`. No commentary.\n\n- Return ONLY valid JSON — no markdown fences, no explanation before or after.",
+        "user": "Classify these sections from the textbook. Here is the outline as JSON:\n\n[\n  {\n    \"id\": \"s1\",\n    \"heading\": \"পাঠ ১ \\\"quoted\\\"\",\n    \"pageStart\": 1,\n    \"pageEnd\": 2.0,\n    \"bodySnippet\": \"line\\nnext\\ttab \\u0001   / \\\\\",\n    \"fontProfile\": {\n      \"size\": 11.5,\n      \"bold\": true,\n      \"family\": null\n    },\n    \"tags\": [],\n    \"extra\": {}\n  }\n]"
+      }
+    },
+    {
+      "name": "no sections",
+      "input": {
+        "sections": [],
+        "language": "bn-IN"
+      },
+      "expected": {
+        "system": "You are a textbook analyst. You are given a structural outline of a Bangla (India)-learning textbook PDF: a list of sections with heading, page range, a short body snippet, and a font profile (size, weight, indent, columns). Your job is to classify each section and link related sections so a downstream extractor knows what to turn into flashcards.\n\nFor each section, return:\n- `id`: the section id you were given\n- `contentType`: one of\n  - `vocab` — any list that pairs Bangla (India) items with English translations. This includes single-word lists, idiom/expression lists, preposition lists, and phrase tables. The key signal: the snippet contains multiple lines of `<Bangla (India)> <English>` pairs.\n  - `passage` — reading passage, dialogue, or narrative prose in Bangla (India). The snippet is continuous Bangla (India) text, not a list of translated pairs.\n  - `glossary` — a word/phrase list that supports a specific passage (often smaller font, appears right after a passage). Use `glossary` instead of `vocab` when the list is clearly tied to a specific passage.\n  - `exercise` — fill-in-the-blank, translation drills, comprehension questions. The snippet shows numbered items with blanks or instructions.\n  - `prose` — grammar explanations where the body is expository paragraphs, not translated pairs. Also: front matter, appendix text, answer keys.\n- `suggestedTags`: short kebab-case tag strings derived from headings and chapter context.\n- `worthExtracting`: boolean. `true` for vocab, glossary, passage, exercise. `false` for prose.\n- `confidence`: 0.0 to 1.0.\n- `relatedTo`: array of section ids this section is paired with (passage↔glossary, exercise↔vocab, etc.). Empty array if none.\n\nClassification tips — look at the SNIPPET, not just the heading:\n- If the snippet has 3+ lines pairing Bangla (India) with English translations → `vocab` (or `glossary` if tied to a passage). Even if the heading says a grammar topic.\n- Continuous Bangla (India) paragraphs → `passage`.\n- Numbered blanks or instructions → `exercise`.\n- Explanatory English paragraphs about grammar rules → `prose`.\n- Verb conjugation tables showing forms WITHOUT English translations → `prose`.\n- Verb conjugation tables WITH English translations on each line → `vocab`.\n\n\n\nFont profile cues:\n- Small font + indent + near a passage → likely `glossary`\n- Large font, bold, chapter-level → likely a section heading (mark prose)\n- Two-column grid → vocab or glossary\n\nReturn a JSON object: `{\"sections\": [ … ]}`. No commentary.\n\n- Return ONLY valid JSON — no markdown fences, no explanation before or after.",
+        "user": "Classify these sections from the textbook. Here is the outline as JSON:\n\n[]"
+      }
+    }
+  ]
+}
