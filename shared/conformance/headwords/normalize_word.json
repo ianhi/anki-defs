@@ -1,0 +1,62 @@
+{
+  "function": "headwords.normalize_word",
+  "description": "The comparison form of a word: Unicode NFC, case-folded (str.casefold), trimmed of Unicode whitespace",
+  "cases": [
+    {
+      "name": "trims and lowercases",
+      "input": {
+        "text": "  Casa "
+      },
+      "expected": "casa"
+    },
+    {
+      "name": "Bangla precomposed and decomposed RRA are one spelling (U+09DC is a composition exclusion)",
+      "input": {
+        "text": "বাড়ি"
+      },
+      "expected": "বাড়ি"
+    },
+    {
+      "name": "Bangla precomposed RRA normalizes to the decomposed form",
+      "input": {
+        "text": "বাড়ি"
+      },
+      "expected": "বাড়ি"
+    },
+    {
+      "name": "case folding, not lowercasing: sharp s becomes ss",
+      "input": {
+        "text": "STRAßE"
+      },
+      "expected": "strasse"
+    },
+    {
+      "name": "case folding has no final-sigma rule (Kotlin lowercase() does)",
+      "input": {
+        "text": "ΟΔΟΣ"
+      },
+      "expected": "οδοσ"
+    },
+    {
+      "name": "no-break space and ideographic space are trimmed",
+      "input": {
+        "text": " agua　"
+      },
+      "expected": "agua"
+    },
+    {
+      "name": "inner whitespace is kept",
+      "input": {
+        "text": "buenos  días"
+      },
+      "expected": "buenos  días"
+    },
+    {
+      "name": "Spanish accents survive NFC (decomposed input composes)",
+      "input": {
+        "text": "Día"
+      },
+      "expected": "día"
+    }
+  ]
+}

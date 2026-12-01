@@ -1,0 +1,108 @@
+# Conformance fixtures
+
+`shared/conformance/` is the spec for backend behavior that both backends implement: Python
+(`python-server`, and so the Anki add-on) and Kotlin (`android/core`). Both test suites run every
+fixture; a fixture is never edited to make one side pass unless the other side agrees (root
+`CLAUDE.md`, "Two backends, one spec").
+
+## Layout
+
+```
+shared/conformance/
+  <area>/<function>.json     pure-function fixtures, one file per function (this document)
+  routes/                    HTTP route scenarios (format added with task D6)
+  schema/                    the fresh-database dump (task D5)
+  port-map.json              Python module → Kotlin file(s) (task D9)
+```
+
+`<area>` is the Python module (`headwords`, `known_check`, …). Top-level files and the `routes/`
+and `schema/` directories are not function fixtures.
+
+## A fixture file
+
+```json
+{
+  "function": "headwords.normalize_word",
+  "description": "The comparison form of a word: NFC, case-folded, trimmed",
+  "cases": [
+    { "name": "sharp s folds to ss", "input": { "text": "STRASSE" }, "expected": "strasse" },
+    {
+      "name": "oversized input",
+      "input": { "text": "…" },
+      "error": { "kind": "client_error", "status": 413 }
+    }
+  ]
+}
+```
+
+- The file has exactly `function`, `description` and a non-empty `cases`.
+- A case has a unique, non-empty `name`, an `input`, **exactly one** of `expected` / `error`, and
+  an optional `comment`. Any other key is refused (it catches typos such as `expect`).
+- `function` is `"<module>.<function>"`. Each backend's registry maps it to a callable that takes
+  the case's `input` (any JSON) and returns JSON. An unknown function fails both suites, and so
+  does a registry entry without a fixture file.
+- **Comparison** is on parsed JSON, never on text: numbers compare within 1e-12 (so `1` equals
+  `1.0`), `true` is not `1`, object key order does not matter, list order does.
+- **Results that are not plain JSON**: tuples become lists, sets become lists **sorted by code
+  point**, dataclasses become objects.
+
+### Errors
+
+An expected failure is a neutral `kind` (+ fields), mapped from each language's exception by the
+registry. A crash that no mapping covers fails the case; it is never an expected outcome.
+
+| `kind`             | Python                        | Fields           |
+| ------------------ | ----------------------------- | ---------------- |
+| `client_error`     | `http_errors.ClientError`     | `status`         |
+| `value_error`      | `ValueError`                  | —                |
+| `circuit_tripped`  | `ai_circuit.AICircuitTripped` | (added with D3d) |
+| `plan_refused`     | `work_plan` refusal           | (added with D3d) |
+| `capability_error` | `models.ModelCapabilityError` | (added with D3d) |
+
+Kinds are added to the table and both registries in the commit that first uses them.
+
+### Stateful rules (timelines)
+
+Rules with state (the breaker, `UsageAccumulator`, the word-cache TTL) use a case whose `input` is
+a timeline, `{"steps": [{"at": 0.0, "op": "call", "meter": "ai"}, …]}`, and whose `expected` is
+the list of per-step outcomes. Python passes `now=`; Kotlin injects a clock. The exact step
+vocabulary is defined with the first timeline fixtures (task D3d).
+
+## Porting hazards
+
+Each hazard that applies to a function gets at least one case, so a naive port fails:
+
+- case: Python `casefold()` folds `ß` to `ss` and has no final-sigma rule; Kotlin `lowercase()`
+  does neither. `lower()` vs `lowercase(Locale.ROOT)`.
+- Unicode versions: `unicodedata` vs ICU (`category`, `combining`, NFC); composition exclusions
+  (Bangla U+09DC normalizes to U+09A1 U+09BC).
+- `len()` counts code points; Kotlin `length` counts UTF-16 units. `sorted()` orders by code
+  point; Kotlin by UTF-16 unit.
+- Regex `\w`/`\s` (`UNICODE_CHARACTER_CLASS` in Java), lookbehind.
+- `round()` is banker's rounding; float formatting.
+- `str.strip()` trims every Unicode space (` `, `　`).
+- `html.unescape` covers all HTML5 entities; `json.dumps` separators and `ensure_ascii` inside
+  prompts (prompt fixtures compare exact strings).
+
+## Workflow
+
+```bash
+uv run --project python-server python scripts/conformance.py --check   # in npm run check:py
+uv run --project python-server python scripts/conformance.py --write   # fill expected/error
+```
+
+- **New Python function**: add the fixture file with inputs, run `--write`, read every filled
+  value (it is now the spec), add the function to the Kotlin pending list.
+- **Behavior change**: change the code, run `--write`, review the diff, update Kotlin in the same
+  commit.
+- **Android first**: write `expected` by hand; `--check` then shows where Python must change.
+
+`--write` changes only `expected`/`error` and formats the changed files with Prettier.
+
+## Runners
+
+- Python: `python-server/tests/conformance/` (`runner.py` loads, runs and compares;
+  `registry.py` maps functions and errors), run by `tests/test_conformance.py` and
+  `scripts/conformance.py`.
+- Kotlin: `android/core/src/test/kotlin/.../conformance/` (task D2), with a pending list that only
+  shrinks.

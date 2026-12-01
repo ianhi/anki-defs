@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Next: Phase D (D1, D4 first), then the MVP.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1 done; next D4, D2, D7.
 
 ## Start here (handoff for the next coordinator)
 
@@ -705,6 +705,14 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
   - Editing the sample's expected value by hand makes both `--check` and pytest fail (then revert).
   - An unknown function name fails pytest.
 - Must not touch: `android/`, `client/`, any `anki_defs` module.
+- **Status: done.** The runner is one module, `python-server/tests/conformance/runner.py`
+  (load + validate, run, compare, rewrite), used by both `tests/test_conformance.py` and
+  `scripts/conformance.py`; the registry is `tests/conformance/registry.py` (not
+  `tests/conformance_registry.py`). Beyond the plan: a registry entry without a fixture fails, one
+  file per function, unknown case keys are refused, `--write` runs Prettier on changed files.
+  Sample `headwords/normalize_word.json` (8 cases: Bangla RRA composition exclusion, `ß`, final
+  sigma, NBSP/ideographic space; the hand-written values all matched Python). Format:
+  `shared/DOCS/conformance.md`.
 
 **D2 Kotlin conformance runner** (haiku)
 
