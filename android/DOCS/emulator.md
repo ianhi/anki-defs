@@ -1,0 +1,78 @@
+# Android emulator runbook
+
+Used by the Android app work (Phase 0 smoke test). The script is `scripts/android-emulator.sh`.
+
+## Safety rules
+
+- **Always headless.** The emulator starts with `-no-window`. A windowed emulator froze the
+  desktop. To look at the screen, use `--view` (scrcpy, a native Wayland window) instead.
+- **Stop with `adb emu kill`.** Never `pkill -f qemu`: the pattern matches the calling script.
+- **Starting is idempotent.** The script does nothing if an emulator is already attached.
+- No paid AI calls are made from the emulator tooling.
+
+## Script
+
+```bash
+scripts/android-emulator.sh            # start headless, wait for sys.boot_completed
+scripts/android-emulator.sh --view     # also open a scrcpy window
+scripts/android-emulator.sh --status   # devices and boot state
+scripts/android-emulator.sh --stop     # adb emu kill
+```
+
+The emulator is started as:
+
+```bash
+setsid nohup ~/Android/Sdk/emulator/emulator -avd Medium_Phone_API_36.1 -no-window \
+  -gpu host -no-audio -no-boot-anim -no-snapshot -cores 4 -memory 3072 \
+  >log 2>&1 </dev/null &
+```
+
+Boots in about 18 s on Ian's machine (AMD GPU). If the GPU misbehaves, use
+`-gpu swiftshader_indirect`; set it by editing the script's `emulator` call.
+
+Environment overrides: `ADB`, `EMULATOR`, `SCRCPY`, `AVD`, `SERIAL` (default `emulator-5554`),
+`LOG_DIR` (default `~/.local/state/anki-defs`), `BOOT_TIMEOUT` (seconds, default 300).
+
+`--view` runs:
+
+```bash
+ADB=$ADB SDL_VIDEODRIVER=wayland ~/.local/opt/scrcpy-linux-x86_64-v5.0.1/scrcpy \
+  --no-audio --max-size 1200 --window-title "Android emulator"
+```
+
+## Recipes
+
+Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the serial you use).
+
+- **Screenshot:** `$ADB $S exec-out screencap -p > /path/shot.png`
+  (`adb pull` works for files already on the device.)
+- **Tap / type / key:**
+  `$ADB $S shell input tap X Y`, `input text 'word'` (spaces as `%s`),
+  `input keyevent 4` (Back), `3` (Home).
+- **Find a button's bounds:**
+  `$ADB $S shell uiautomator dump /sdcard/ui.xml`, then
+  `$ADB $S exec-out cat /sdcard/ui.xml | grep -o 'text="Continue"[^>]*'` and read `bounds="[x1,y1][x2,y2]"`.
+  Tap the centre. The screenshot may be 1080x2400 while the viewer shows it scaled; use the
+  device coordinates from `bounds`, not the picture.
+- **Logcat for the app:** `$ADB $S logcat -s python.stdout python.stderr AnkiDefs`
+- **Grant a permission:** `$ADB $S shell pm grant com.ichi2.anki com.ichi2.anki.permission.READ_WRITE_DATABASE`
+  (the package name is the app's; replace it for the app under test).
+- **Forward a port to the app:** `$ADB $S forward tcp:28737 tcp:28737`
+- **Chrome DevTools for a WebView:** find the app's pid with `$ADB $S shell pidof <package>`, then
+  `$ADB $S forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and
+  `curl localhost:9222/json` to list the pages.
+- **Package check:** `$ADB $S shell pm list packages | grep -x package:com.ichi2.anki`
+
+## AnkiDroid
+
+- Release used for the smoke test: **AnkiDroid 2.25.3** (`v2.25.3`), the
+  `variant-abi-AnkiDroid-2.25.3-x86_64.apk` asset (the emulator is x86_64).
+  GitHub publishes a sha256 digest for each asset; it was checked before install:
+  `gh api repos/ankidroid/Anki-Android/releases/latest --jq '.assets[] | select(.name|test("x86_64.apk$")) | .digest'`
+- Download into an empty scratch directory, verify the sha256, then
+  `$ADB $S install -r <apk>`.
+- First launch: Get started, then the permissions screen. "All files access" opens a system
+  settings page; turn on "Allow access to manage all files", press Back, then Continue.
+- Onboarding taps by text: dump the UI, find the node, tap its centre.
+- A fresh collection has no visible "Default" deck until it contains cards. The home screen
+  shows "Collection is empty" instead.
