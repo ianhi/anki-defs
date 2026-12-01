@@ -1,0 +1,62 @@
+{
+  "function": "request_guard.is_origin_allowed",
+  "description": "An Origin header that may be echoed and trusted: loopback or Tailscale hosts only",
+  "cases": [
+    {
+      "name": "a loopback origin with a port",
+      "input": {
+        "origin": "http://localhost:5173"
+      },
+      "expected": true
+    },
+    {
+      "name": "a loopback IPv4 origin",
+      "input": {
+        "origin": "http://127.0.0.1:8080"
+      },
+      "expected": true
+    },
+    {
+      "name": "a loopback IPv6 origin",
+      "input": {
+        "origin": "http://[::1]:5173"
+      },
+      "expected": true
+    },
+    {
+      "name": "a Tailscale origin",
+      "input": {
+        "origin": "http://100.100.1.1:8080"
+      },
+      "expected": true
+    },
+    {
+      "name": "a foreign origin is refused",
+      "input": {
+        "origin": "http://evil.example"
+      },
+      "expected": false
+    },
+    {
+      "name": "the null origin is refused",
+      "input": {
+        "origin": "null"
+      },
+      "expected": false
+    },
+    {
+      "name": "an empty origin is refused",
+      "input": {
+        "origin": ""
+      },
+      "expected": false
+    },
+    {
+      "name": "an origin without a scheme is refused",
+      "input": {
+        "origin": "evil.example"
+      },
+      "expected": false
+    }
+  ]
+}

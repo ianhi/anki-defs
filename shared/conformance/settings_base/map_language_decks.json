@@ -1,0 +1,94 @@
+{
+  "function": "settings_base.map_language_decks",
+  "description": "deckLanguages plus each language's Chat and Reader deck; an explicit mapping wins",
+  "cases": [
+    {
+      "name": "each language's chat and reader decks map to that language",
+      "input": {
+        "settings": {
+          "deckLanguages": {
+            "Bangla::Core": "bn-IN"
+          },
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Bangla::Chat",
+              "readerDeck": "Bangla::Reader"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "Bangla::Core": "bn-IN",
+        "Bangla::Chat": "bn-IN",
+        "Bangla::Reader": "bn-IN"
+      }
+    },
+    {
+      "name": "an explicit mapping keeps its language",
+      "input": {
+        "settings": {
+          "deckLanguages": {
+            "Shared": "es-MX"
+          },
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Shared"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "Shared": "es-MX"
+      }
+    },
+    {
+      "name": "a language without a code contributes nothing",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "chatDeck": "X"
+            }
+          ]
+        }
+      },
+      "expected": {}
+    },
+    {
+      "name": "a blank reader deck is not mapped",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Bangla",
+              "readerDeck": ""
+            }
+          ]
+        }
+      },
+      "expected": {
+        "Bangla": "bn-IN"
+      }
+    },
+    {
+      "name": "no languages and no mapping gives an empty mapping",
+      "input": {
+        "settings": {}
+      },
+      "expected": {}
+    },
+    {
+      "name": "a null deckLanguages is treated as empty",
+      "input": {
+        "settings": {
+          "deckLanguages": null,
+          "languages": []
+        }
+      },
+      "expected": {}
+    }
+  ]
+}

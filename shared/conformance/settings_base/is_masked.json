@@ -1,0 +1,55 @@
+{
+  "function": "settings_base.is_masked",
+  "description": "A value is masked when it is a string starting with the mask character",
+  "cases": [
+    {
+      "name": "a masked value",
+      "input": {
+        "value": "••••••••6789"
+      },
+      "expected": true
+    },
+    {
+      "name": "a single bullet is enough",
+      "input": {
+        "value": "•"
+      },
+      "expected": true
+    },
+    {
+      "name": "a bullet later in the string does not count",
+      "input": {
+        "value": "abc•"
+      },
+      "expected": false
+    },
+    {
+      "name": "a plain key is not masked",
+      "input": {
+        "value": "6789"
+      },
+      "expected": false
+    },
+    {
+      "name": "an empty string is not masked",
+      "input": {
+        "value": ""
+      },
+      "expected": false
+    },
+    {
+      "name": "null is not masked",
+      "input": {
+        "value": null
+      },
+      "expected": false
+    },
+    {
+      "name": "a number is not masked",
+      "input": {
+        "value": 42
+      },
+      "expected": false
+    }
+  ]
+}

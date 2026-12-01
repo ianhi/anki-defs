@@ -1,0 +1,88 @@
+{
+  "function": "language_resolver._code_for_deck",
+  "description": "The language mapped to a deck: its own mapping, else the nearest mapped ancestor (:: walk), else null",
+  "cases": [
+    {
+      "name": "an exact deck name",
+      "input": {
+        "deck": "Bangla",
+        "settings": {
+          "deckLanguages": {
+            "Bangla": "bn-IN"
+          }
+        }
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "a sub-deck inherits from its nearest mapped ancestor",
+      "input": {
+        "deck": "Bangla::Stories::Week 1",
+        "settings": {
+          "deckLanguages": {
+            "Bangla": "bn-IN"
+          }
+        }
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "the nearest mapping wins over a further ancestor",
+      "input": {
+        "deck": "Bangla::Stories::Week 1",
+        "settings": {
+          "deckLanguages": {
+            "Bangla": "bn-IN",
+            "Bangla::Stories": "es-MX"
+          }
+        }
+      },
+      "expected": "es-MX"
+    },
+    {
+      "name": "an unmapped deck gives null",
+      "input": {
+        "deck": "Spanish::Core",
+        "settings": {
+          "deckLanguages": {
+            "Bangla": "bn-IN"
+          }
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "an empty mapped value is skipped, so the ancestor applies",
+      "input": {
+        "deck": "Bangla::X::Y",
+        "settings": {
+          "deckLanguages": {
+            "Bangla": "bn-IN",
+            "Bangla::X": ""
+          }
+        }
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "no mapping at all gives null",
+      "input": {
+        "deck": "Bangla",
+        "settings": {}
+      },
+      "expected": null
+    },
+    {
+      "name": "a deck name is matched as a whole segment, not a prefix",
+      "input": {
+        "deck": "Bangla",
+        "settings": {
+          "deckLanguages": {
+            "Bang": "bn-IN"
+          }
+        }
+      },
+      "expected": null
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "function": "settings_base.normalize_updates",
+  "description": "Client-supplied settings clamped before saving: the story percentage and the story level",
+  "cases": [
+    {
+      "name": "a story percentage above the maximum is clamped",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": 150
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 98
+      }
+    },
+    {
+      "name": "a story percentage in range is kept",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": 85
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 85
+      }
+    },
+    {
+      "name": "a fractional story percentage is truncated, not rounded",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": 79.9
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 79
+      }
+    },
+    {
+      "name": "a negative story percentage is clamped to the minimum",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": -5
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 70
+      }
+    },
+    {
+      "name": "a boolean is not a number: the default applies",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": true
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 90
+      }
+    },
+    {
+      "name": "a numeric string is not a number: the default applies",
+      "input": {
+        "updates": {
+          "storyTargetKnownPct": "80"
+        }
+      },
+      "expected": {
+        "storyTargetKnownPct": 90
+      }
+    },
+    {
+      "name": "an unknown story level becomes the default level",
+      "input": {
+        "updates": {
+          "storyLevel": "C3"
+        }
+      },
+      "expected": {
+        "storyLevel": "A2"
+      }
+    },
+    {
+      "name": "a known story level is kept; other keys pass through untouched",
+      "input": {
+        "updates": {
+          "storyLevel": "C1",
+          "openRouterModel": "m",
+          "languages": []
+        }
+      },
+      "expected": {
+        "storyLevel": "C1",
+        "openRouterModel": "m",
+        "languages": []
+      }
+    },
+    {
+      "name": "keys not supplied are not added",
+      "input": {
+        "updates": {
+          "languages": []
+        }
+      },
+      "expected": {
+        "languages": []
+      }
+    }
+  ]
+}

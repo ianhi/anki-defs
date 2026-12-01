@@ -1,0 +1,149 @@
+{
+  "function": "log_redaction.redact",
+  "description": "Secrets scrubbed from log text: query-string keys, bearer tokens, in messages and tracebacks",
+  "cases": [
+    {
+      "name": "a Gemini-style ?key= in a URL",
+      "input": {
+        "text": "POST https://gen.example/v1/m:generate?key=SECRET-1&alt=json failed"
+      },
+      "expected": "POST https://gen.example/v1/m:generate?key=<redacted>&alt=json failed"
+    },
+    {
+      "name": "api_key= after another parameter",
+      "input": {
+        "text": "https://x.example/a?model=m&api_key=SECRET-2"
+      },
+      "expected": "https://x.example/a?model=m&api_key=<redacted>"
+    },
+    {
+      "name": "token= and access_token= are both redacted",
+      "input": {
+        "text": "https://x.example/?token=T1&access_token=T2"
+      },
+      "expected": "https://x.example/?token=<redacted>&access_token=<redacted>"
+    },
+    {
+      "name": "parameter names are case-insensitive",
+      "input": {
+        "text": "https://x.example/?KEY=SECRET-3"
+      },
+      "expected": "https://x.example/?KEY=<redacted>"
+    },
+    {
+      "name": "a name that only ends in key is kept",
+      "input": {
+        "text": "https://x.example/?monkey=banana&turnkey=x"
+      },
+      "expected": "https://x.example/?monkey=banana&turnkey=x"
+    },
+    {
+      "name": "key= with no ? or & before it is not a query parameter and is kept",
+      "input": {
+        "text": "key=SECRET-4 in plain text"
+      },
+      "expected": "key=SECRET-4 in plain text"
+    },
+    {
+      "name": "an empty value is left as it is",
+      "input": {
+        "text": "https://x.example/?key=&a=1"
+      },
+      "expected": "https://x.example/?key=&a=1"
+    },
+    {
+      "name": "the value ends at a quote",
+      "input": {
+        "text": "url=\"https://x.example/?key=SECRET-5\""
+      },
+      "expected": "url=\"https://x.example/?key=<redacted>\""
+    },
+    {
+      "name": "quirk: the closing parenthesis after a key value is redacted too",
+      "input": {
+        "text": "(see https://x.example/?key=SECRET-6)"
+      },
+      "expected": "(see https://x.example/?key=<redacted>",
+      "comment": "the value class is anything but & whitespace and quotes"
+    },
+    {
+      "name": "an Authorization bearer header is redacted, case kept",
+      "input": {
+        "text": "Authorization: Bearer SECRET-7"
+      },
+      "expected": "Authorization: Bearer <redacted>"
+    },
+    {
+      "name": "a lowercase authorization header is redacted and the rest kept",
+      "input": {
+        "text": "authorization: bearer SECRET-8 trailing"
+      },
+      "expected": "authorization: bearer <redacted> trailing"
+    },
+    {
+      "name": "quirk: a bearer token outside an Authorization header is not redacted",
+      "input": {
+        "text": "retrying with Bearer SECRET-9 in the message"
+      },
+      "expected": "retrying with Bearer SECRET-9 in the message",
+      "comment": "possible gap: only the header form is matched"
+    },
+    {
+      "name": "quirk: apikey without an underscore is not redacted",
+      "input": {
+        "text": "https://x.example/?apikey=SECRET-10"
+      },
+      "expected": "https://x.example/?apikey=SECRET-10",
+      "comment": "possible gap: only key, api_key, token and access_token are matched"
+    },
+    {
+      "name": "several secrets in one string are all redacted",
+      "input": {
+        "text": "a?key=S1&b=2 c?api_key=S2 d&token=S3"
+      },
+      "expected": "a?key=<redacted>&b=2 c?api_key=<redacted> d&token=<redacted>"
+    },
+    {
+      "name": "Unicode text around a secret is kept",
+      "input": {
+        "text": "সতর্কতা: ?key=SECRET-11 হয়েছে"
+      },
+      "expected": "সতর্কতা: ?key=<redacted> হয়েছে"
+    },
+    {
+      "name": "a non-breaking space ends the value, as Unicode whitespace does",
+      "input": {
+        "text": "?key=SECRET-12 next"
+      },
+      "expected": "?key=<redacted> next"
+    },
+    {
+      "name": "a Unicode value is redacted up to the next separator",
+      "input": {
+        "text": "https://x.example/?key=সিক্রেট&x=1"
+      },
+      "expected": "https://x.example/?key=<redacted>&x=1"
+    },
+    {
+      "name": "a traceback that carries the request URL is redacted",
+      "input": {
+        "text": "Traceback (most recent call last):\n  File \"x.py\", line 3, in call\nhttpx.ConnectError: failed for https://gen.example/v1?key=SECRET-13&alt=json\n"
+      },
+      "expected": "Traceback (most recent call last):\n  File \"x.py\", line 3, in call\nhttpx.ConnectError: failed for https://gen.example/v1?key=<redacted>&alt=json\n"
+    },
+    {
+      "name": "text with nothing to redact is unchanged",
+      "input": {
+        "text": "Settings saved: 3 languages"
+      },
+      "expected": "Settings saved: 3 languages"
+    },
+    {
+      "name": "an empty string is unchanged",
+      "input": {
+        "text": ""
+      },
+      "expected": ""
+    }
+  ]
+}

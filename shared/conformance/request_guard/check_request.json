@@ -1,0 +1,444 @@
+{
+  "function": "request_guard.check_request",
+  "description": "The whole request policy for an /api request: Host, Origin, Sec-Fetch-Site, then the bearer token for a peer that is neither loopback nor Tailscale (effective peer, see effective_peer)",
+  "cases": [
+    {
+      "name": "a loopback peer with a loopback Host needs no token",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "cross-site Sec-Fetch-Site is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "cross-site",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: cross-site request"
+      }
+    },
+    {
+      "name": "the Sec-Fetch-Site value is trimmed and case-folded",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": " Cross-Site ",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: cross-site request"
+      }
+    },
+    {
+      "name": "same-origin is allowed",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "same-origin",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "none (a typed address bar request) is allowed",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "none",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "same-site is allowed: only cross-site is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "same-site",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a missing Sec-Fetch-Site header is allowed",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a foreign Host is refused before anything else, even when cross-site",
+      "input": {
+        "host": "evil.example",
+        "origin": "",
+        "secFetchSite": "cross-site",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: host not allowed"
+      }
+    },
+    {
+      "name": "an uppercase Host with a port is allowed",
+      "input": {
+        "host": "LOCALHOST:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a foreign Origin is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "http://evil.example",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: origin not allowed"
+      }
+    },
+    {
+      "name": "the Origin null is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "null",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: origin not allowed"
+      }
+    },
+    {
+      "name": "a loopback Origin is allowed",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "http://localhost:5173",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a Tailscale peer needs no token",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "100.101.102.103",
+        "authorization": "",
+        "token": "",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a remote peer with no configured token gets 401: not configured",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "",
+        "token": null,
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "API token not configured"
+      }
+    },
+    {
+      "name": "an empty configured token counts as not configured",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "",
+        "token": "",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "API token not configured"
+      }
+    },
+    {
+      "name": "a remote peer with the right bearer token is allowed",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "the bearer scheme name is case-insensitive",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "bearer s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a wrong token is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer wrong",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "a missing Authorization header is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "another scheme is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Basic s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "a double space after the scheme is refused",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer  s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      },
+      "comment": "the header is split on one space, as written"
+    },
+    {
+      "name": "a non-ASCII token compares as UTF-8 bytes",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer tökén",
+        "token": "tökén",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "a remote client cannot claim loopback with X-Forwarded-For",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "127.0.0.1",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "a loopback proxy passes its client's address on, which then needs the token",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "203.0.113.9",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "a loopback proxy whose right-most entry is loopback is trusted",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "127.0.0.1",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "203.0.113.9, 127.0.0.1",
+        "enforceToken": true
+      },
+      "expected": null
+    },
+    {
+      "name": "enforceToken false skips the token for a remote peer",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "",
+        "token": null,
+        "forwardedFor": "",
+        "enforceToken": false
+      },
+      "expected": null
+    },
+    {
+      "name": "an empty peer address needs the token",
+      "input": {
+        "host": "localhost:8000",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "",
+        "authorization": "",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 401,
+        "message": "Invalid or missing API token"
+      }
+    },
+    {
+      "name": "a remote peer with a valid token but a foreign Host is refused for the Host",
+      "input": {
+        "host": "evil.example",
+        "origin": "",
+        "secFetchSite": "",
+        "peerIp": "203.0.113.5",
+        "authorization": "Bearer s3cret",
+        "token": "s3cret",
+        "forwardedFor": "",
+        "enforceToken": true
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: host not allowed"
+      }
+    }
+  ]
+}

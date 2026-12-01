@@ -1,0 +1,67 @@
+{
+  "function": "settings_base.strip_masked_keys",
+  "description": "Masked API key values (the bullet prefix) are removed from an update: they mean unchanged",
+  "cases": [
+    {
+      "name": "a masked visible key is removed",
+      "input": {
+        "updates": {
+          "openRouterApiKey": "••••••••6789",
+          "openRouterModel": "m"
+        }
+      },
+      "expected": {
+        "openRouterModel": "m"
+      }
+    },
+    {
+      "name": "a new key is kept",
+      "input": {
+        "updates": {
+          "openRouterApiKey": "sk-or-new"
+        }
+      },
+      "expected": {
+        "openRouterApiKey": "sk-or-new"
+      }
+    },
+    {
+      "name": "a masked apiToken is kept: apiToken is not a visible field",
+      "input": {
+        "updates": {
+          "apiToken": "••••••••abcd"
+        }
+      },
+      "expected": {
+        "apiToken": "••••••••abcd"
+      },
+      "comment": "server-owned fields are stripped separately (strip_server_owned)"
+    },
+    {
+      "name": "empty, null and missing values are kept as they are",
+      "input": {
+        "updates": {
+          "ttsGoogleApiKey": "",
+          "kurdishttsApiKey": null
+        }
+      },
+      "expected": {
+        "ttsGoogleApiKey": "",
+        "kurdishttsApiKey": null
+      }
+    },
+    {
+      "name": "masked and new keys in one update",
+      "input": {
+        "updates": {
+          "openRouterApiKey": "••••••••6789",
+          "kurdishttsApiKey": "kt-new",
+          "ttsGoogleApiKey": "••••••••"
+        }
+      },
+      "expected": {
+        "kurdishttsApiKey": "kt-new"
+      }
+    }
+  ]
+}

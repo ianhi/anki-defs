@@ -1,0 +1,104 @@
+{
+  "function": "language_resolver.primary_language_code",
+  "description": "The primary language: activeLanguage when listed, else the first listed code, else bn-IN",
+  "cases": [
+    {
+      "name": "the active language wins when it is listed",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN"
+            },
+            {
+              "code": "es-MX"
+            }
+          ],
+          "activeLanguage": "es-MX"
+        }
+      },
+      "expected": "es-MX"
+    },
+    {
+      "name": "an active language that is not listed falls back to the first",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN"
+            },
+            {
+              "code": "es-MX"
+            }
+          ],
+          "activeLanguage": "fr"
+        }
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "the match is case-sensitive",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "es-MX"
+            },
+            {
+              "code": "bn-IN"
+            }
+          ],
+          "activeLanguage": "BN-IN"
+        }
+      },
+      "expected": "es-MX"
+    },
+    {
+      "name": "no languages at all gives the default",
+      "input": {
+        "settings": {}
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "entries without a code are skipped when taking the first",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "name": "x"
+            },
+            {
+              "code": "es-MX"
+            }
+          ]
+        }
+      },
+      "expected": "es-MX"
+    },
+    {
+      "name": "an empty active language uses the first listed",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "es-MX"
+            }
+          ],
+          "activeLanguage": ""
+        }
+      },
+      "expected": "es-MX"
+    },
+    {
+      "name": "an active language with no list gives the default, not the active one",
+      "input": {
+        "settings": {
+          "languages": [],
+          "activeLanguage": "es-MX"
+        }
+      },
+      "expected": "bn-IN"
+    }
+  ]
+}

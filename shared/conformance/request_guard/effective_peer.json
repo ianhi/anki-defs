@@ -1,0 +1,86 @@
+{
+  "function": "request_guard.effective_peer",
+  "description": "The client address: the socket peer, except a loopback proxy's X-Forwarded-For (its right-most entry)",
+  "cases": [
+    {
+      "name": "a direct local connection with no header keeps the peer",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": ""
+      },
+      "expected": "127.0.0.1"
+    },
+    {
+      "name": "a loopback proxy's single entry is believed",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": "203.0.113.9"
+      },
+      "expected": "203.0.113.9"
+    },
+    {
+      "name": "the right-most entry is the one the proxy wrote",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": "127.0.0.1, 203.0.113.9"
+      },
+      "expected": "203.0.113.9"
+    },
+    {
+      "name": "a remote peer's header is ignored entirely",
+      "input": {
+        "remoteAddr": "203.0.113.5",
+        "forwardedFor": "127.0.0.1"
+      },
+      "expected": "203.0.113.5"
+    },
+    {
+      "name": "a last entry that is not an IP yields empty (the token is then required)",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": "203.0.113.9, nonsense"
+      },
+      "expected": ""
+    },
+    {
+      "name": "a whitespace-only header counts as no header",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": "   "
+      },
+      "expected": "127.0.0.1"
+    },
+    {
+      "name": "an IPv6 client behind a loopback proxy is returned as written",
+      "input": {
+        "remoteAddr": "::1",
+        "forwardedFor": "2001:db8::5"
+      },
+      "expected": "2001:db8::5"
+    },
+    {
+      "name": "a trailing comma leaves an empty last entry, which fails closed",
+      "input": {
+        "remoteAddr": "127.0.0.1",
+        "forwardedFor": "203.0.113.9,"
+      },
+      "expected": ""
+    },
+    {
+      "name": "an IPv4-mapped loopback peer is loopback, so its header is believed",
+      "input": {
+        "remoteAddr": "::ffff:127.0.0.1",
+        "forwardedFor": "203.0.113.9"
+      },
+      "expected": "203.0.113.9"
+    },
+    {
+      "name": "a remote IPv6 peer ignores the header",
+      "input": {
+        "remoteAddr": "2001:db8::9",
+        "forwardedFor": "127.0.0.1"
+      },
+      "expected": "2001:db8::9"
+    }
+  ]
+}

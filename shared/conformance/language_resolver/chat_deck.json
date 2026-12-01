@@ -1,0 +1,96 @@
+{
+  "function": "language_resolver.chat_deck",
+  "description": "The Chat deck of a language (default: the primary language); empty when it has none",
+  "cases": [
+    {
+      "name": "without a code, the primary language's chat deck",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Bangla::Chat"
+            },
+            {
+              "code": "es-MX",
+              "chatDeck": "Spanish::Chat"
+            }
+          ],
+          "activeLanguage": "es-MX"
+        }
+      },
+      "expected": "Spanish::Chat"
+    },
+    {
+      "name": "a named language's chat deck",
+      "input": {
+        "code": "bn-IN",
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Bangla::Chat"
+            },
+            {
+              "code": "es-MX",
+              "chatDeck": "Spanish::Chat"
+            }
+          ]
+        }
+      },
+      "expected": "Bangla::Chat"
+    },
+    {
+      "name": "a language with no chat deck gives empty",
+      "input": {
+        "code": "es-MX",
+        "settings": {
+          "languages": [
+            {
+              "code": "es-MX"
+            }
+          ]
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "an unlisted language gives empty",
+      "input": {
+        "code": "fr",
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "B"
+            }
+          ]
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "the deck is returned as stored, not trimmed here",
+      "input": {
+        "code": "bn-IN",
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "  B  "
+            }
+          ]
+        }
+      },
+      "expected": "  B  ",
+      "comment": "normalize_languages trims on save"
+    },
+    {
+      "name": "no languages gives empty",
+      "input": {
+        "settings": {}
+      },
+      "expected": ""
+    }
+  ]
+}

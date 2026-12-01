@@ -1,0 +1,91 @@
+{
+  "function": "language_resolver._custom_language",
+  "description": "The languages[] entry for a custom language code (custom flag and a name required)",
+  "cases": [
+    {
+      "name": "a custom language with a name is found",
+      "input": {
+        "code": "ia",
+        "settings": {
+          "languages": [
+            {
+              "code": "ia",
+              "name": "Interlingua",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "ia",
+        "name": "Interlingua",
+        "custom": true
+      }
+    },
+    {
+      "name": "a listed language without the custom flag is not custom",
+      "input": {
+        "code": "es-MX",
+        "settings": {
+          "languages": [
+            {
+              "code": "es-MX",
+              "name": "Spanish"
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "a custom entry without a name is not used",
+      "input": {
+        "code": "ia",
+        "settings": {
+          "languages": [
+            {
+              "code": "ia",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "the first matching entry wins",
+      "input": {
+        "code": "ia",
+        "settings": {
+          "languages": [
+            {
+              "code": "ia",
+              "name": "First",
+              "custom": true
+            },
+            {
+              "code": "ia",
+              "name": "Second",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "ia",
+        "name": "First",
+        "custom": true
+      }
+    },
+    {
+      "name": "an unknown code gives null",
+      "input": {
+        "code": "xx",
+        "settings": {
+          "languages": []
+        }
+      },
+      "expected": null
+    }
+  ]
+}

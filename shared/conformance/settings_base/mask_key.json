@@ -1,0 +1,42 @@
+{
+  "function": "settings_base.mask_key",
+  "description": "An API key for display: eight bullets and its last four characters",
+  "cases": [
+    {
+      "name": "an empty key masks to empty",
+      "input": {
+        "key": ""
+      },
+      "expected": ""
+    },
+    {
+      "name": "a long key shows its last four characters",
+      "input": {
+        "key": "sk-or-v1-0123456789abcdef"
+      },
+      "expected": "••••••••cdef"
+    },
+    {
+      "name": "a short key shows what it has",
+      "input": {
+        "key": "ab"
+      },
+      "expected": "••••••••ab"
+    },
+    {
+      "name": "a four-character key shows all of it",
+      "input": {
+        "key": "wxyz"
+      },
+      "expected": "••••••••wxyz"
+    },
+    {
+      "name": "the last four are code points, not UTF-16 units",
+      "input": {
+        "key": "ab😀cd"
+      },
+      "expected": "••••••••b😀cd",
+      "comment": "an emoji is one code point and two UTF-16 units"
+    }
+  ]
+}
