@@ -12,6 +12,7 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 
@@ -26,7 +27,7 @@ class ServerDeps(
 )
 
 /**
- * The one app builder (port of `web_app.build_app`): errors, every route module, the SPA last.
+ * The one app builder (matches `web_app.build_app`): errors, every route module, the SPA last.
  * The Android host and every test call it; nothing else installs routes or plugins.
  */
 fun buildServer(deps: ServerDeps): Application.() -> Unit = {
@@ -45,27 +46,31 @@ private fun Application.installErrors() {
     }
 }
 
-/** Port of `web_app._install_spa`: static files from `web/`, `index.html` for app paths. */
-private fun io.ktor.server.routing.Route.spa(assets: AssetSource) {
+/** A file of the built client and the path it was found under. */
+private class WebFile(val path: String, val bytes: ByteArray)
+
+/**
+ * The file for [path] under `web/`; an extensionless path that matches no file is a client-side
+ * route and gets `index.html`.
+ */
+private fun AssetSource.webFile(path: String): WebFile? {
+    read("web/$path")?.let { return WebFile(path, it) }
+    if ('.' in path.substringAfterLast('/')) return null
+    return read("web/index.html")?.let { WebFile("index.html", it) }
+}
+
+/** Static files from `web/`, `index.html` for app paths; matches `web_app._install_spa`. */
+private fun Route.spa(assets: AssetSource) {
     get("/{path...}") {
         val path = call.parameters.getAll("path").orEmpty().joinToString("/").ifEmpty { "index.html" }
-        if (path == "api" || path.startsWith("api/")) {
-            call.respondError(HttpStatusCode.NotFound, "Not Found")
-            return@get
-        }
-        var served = path
-        var bytes = assets.read("web/$path")
-        if (bytes == null && !path.substringAfterLast('/').contains('.')) {
-            served = "index.html"
-            bytes = assets.read("web/index.html")
-        }
-        if (bytes == null) {
+        val file = if (path == "api" || path.startsWith("api/")) null else assets.webFile(path)
+        if (file == null) {
             call.respondError(HttpStatusCode.NotFound, "Not Found")
             return@get
         }
         // Vite's content-hashed bundles never change; everything else is revalidated.
-        val immutable = "assets/" in served
+        val immutable = "assets/" in file.path
         call.response.header("Cache-Control", if (immutable) "public, max-age=31536000, immutable" else "no-cache")
-        call.respondBytes(bytes, ContentType.defaultForFilePath(served))
+        call.respondBytes(file.bytes, ContentType.defaultForFilePath(file.path))
     }
 }

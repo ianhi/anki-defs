@@ -20,14 +20,13 @@ object Fixtures {
 
     class FormatError(message: String) : IllegalArgumentException(message)
 
-    data class Case(
-        val function: String,
-        val name: String,
-        val input: JsonElement,
-        /** Exactly one of [expected] / [error] is non-null. */
-        val expected: JsonElement?,
-        val error: JsonObject?,
-    )
+    /** What a case demands: a returned value or a neutral error (`{"kind": …}`). */
+    sealed interface Expectation {
+        data class Value(val value: JsonElement) : Expectation
+        data class Error(val error: JsonObject) : Expectation
+    }
+
+    data class Case(val function: String, val name: String, val input: JsonElement, val expectation: Expectation)
 
     data class Fixture(val file: File, val function: String, val cases: List<Case>)
 
@@ -62,11 +61,11 @@ object Fixtures {
         if (name.isNullOrEmpty()) fail(file, "every case needs a non-empty 'name'")
         val input = raw["input"] ?: fail(file, "case '$name' has no 'input'")
         if (("expected" in raw) == ("error" in raw)) fail(file, "case '$name' needs exactly one of expected/error")
-        val error = raw["error"]?.let {
+        val expectation = raw["error"]?.let {
             if (it !is JsonObject || it.string("kind") == null) fail(file, "case '$name' 'error' needs a string 'kind'")
-            it
-        }
-        return Case(function, name, input, raw["expected"], error)
+            Expectation.Error(it)
+        } ?: Expectation.Value(raw.getValue("expected"))
+        return Case(function, name, input, expectation)
     }
 
     private fun JsonObject.string(key: String): String? =

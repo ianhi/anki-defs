@@ -3,15 +3,18 @@ package com.ianhuntisaak.defs.core.server.routes
 import com.ianhuntisaak.defs.core.server.respondJson
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.Serializable
 
-/** Port of `routes/common.py` `register`: the routes every backend shares. */
+/** `GET /api/health` body. */
+@Serializable
+private data class Health(val status: String = "ok")
+
+/** `GET /api/platform` body. */
+@Serializable
+private data class PlatformInfo(val platform: String)
+
+/** The routes every backend shares; matches `routes/common.py` `register`. */
 fun Route.commonRoutes(platform: String) {
-    get("/api/health") {
-        call.respondJson(buildJsonObject { put("status", JsonPrimitive("ok")) })
-    }
-    get("/api/platform") {
-        call.respondJson(buildJsonObject { put("platform", JsonPrimitive(platform)) })
-    }
+    get("/api/health") { call.respondJson(Health()) }
+    get("/api/platform") { call.respondJson(PlatformInfo(platform)) }
 }

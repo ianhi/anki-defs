@@ -64,6 +64,6 @@ class SourceRulesTest {
     fun lexerKeepsLineNumbersAcrossCommentsAndStrings() {
         val s = src(routes, "/* a\nb */\nval x = \"\"\"\nraw\n\"\"\"\ncatch (e: Exception) {}\n")
         assertEquals(listOf(6), lines(SourceRules.broadCatch(s)))
-        assertEquals(listOf(3), s.strings.map { it.first })
+        assertEquals(listOf(3), s.strings.map { it.line })
     }
 }

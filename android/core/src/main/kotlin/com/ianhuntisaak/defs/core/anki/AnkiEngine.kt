@@ -11,13 +11,13 @@ data class AnkiStatus(val connected: Boolean)
  * Methods are added as their routes are ported.
  */
 class AnkiEngine(private val transport: AnkiTransport) {
-    fun getDecks(): List<String> = transport.deckNames()
+    fun decks(): List<String> = transport.deckNames()
 
     /**
      * Whether the collection is reachable. Python's `get_status` also refreshes the word cache
      * (free); that part is ported with `WordCache` (M8).
      */
-    fun getStatus(): AnkiStatus {
+    fun status(): AnkiStatus {
         val connected = try {
             transport.isConnected()
         } catch (_: AnkiUnavailable) {
