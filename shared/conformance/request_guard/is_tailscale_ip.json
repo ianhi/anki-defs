@@ -1,0 +1,70 @@
+{
+  "function": "request_guard.is_tailscale_ip",
+  "description": "Tailscale's IPv4 CGNAT range 100.64.0.0/10 (IPv4-mapped addresses count)",
+  "cases": [
+    {
+      "name": "the first address of the range",
+      "input": {
+        "ip": "100.64.0.0"
+      },
+      "expected": true
+    },
+    {
+      "name": "the last address of the range",
+      "input": {
+        "ip": "100.127.255.254"
+      },
+      "expected": true
+    },
+    {
+      "name": "just below the range is not Tailscale",
+      "input": {
+        "ip": "100.63.255.255"
+      },
+      "expected": false
+    },
+    {
+      "name": "just above the range is not Tailscale",
+      "input": {
+        "ip": "100.128.0.0"
+      },
+      "expected": false
+    },
+    {
+      "name": "an IPv4-mapped Tailscale address counts",
+      "input": {
+        "ip": "::ffff:100.100.1.1"
+      },
+      "expected": true
+    },
+    {
+      "name": "a Tailscale IPv6 address is not in this range, so the token is required",
+      "input": {
+        "ip": "fd7a:115c:a1e0::1"
+      },
+      "expected": false,
+      "comment": "fails closed: the peer must then present the bearer token"
+    },
+    {
+      "name": "loopback is not Tailscale",
+      "input": {
+        "ip": "127.0.0.1"
+      },
+      "expected": false
+    },
+    {
+      "name": "a name is not Tailscale",
+      "input": {
+        "ip": "evil.example"
+      },
+      "expected": false
+    },
+    {
+      "name": "an empty string is not Tailscale",
+      "input": {
+        "ip": ""
+      },
+      "expected": false
+    }
+  ]
+}

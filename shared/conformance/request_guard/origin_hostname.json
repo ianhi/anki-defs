@@ -1,0 +1,90 @@
+{
+  "function": "request_guard.origin_hostname",
+  "description": "The hostname of an Origin header; empty for null, an unparseable origin, or no scheme",
+  "cases": [
+    {
+      "name": "a loopback origin with a port",
+      "input": {
+        "origin": "http://localhost:5173"
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "case and a trailing dot are normalized, the path is ignored",
+      "input": {
+        "origin": "https://Evil.Example./x?y"
+      },
+      "expected": "evil.example"
+    },
+    {
+      "name": "the literal null origin gives empty",
+      "input": {
+        "origin": "null"
+      },
+      "expected": ""
+    },
+    {
+      "name": "null is matched case-insensitively",
+      "input": {
+        "origin": "NULL"
+      },
+      "expected": ""
+    },
+    {
+      "name": "an empty origin gives empty",
+      "input": {
+        "origin": ""
+      },
+      "expected": ""
+    },
+    {
+      "name": "whitespace is not an origin",
+      "input": {
+        "origin": "   "
+      },
+      "expected": ""
+    },
+    {
+      "name": "an IPv6 origin is unwrapped",
+      "input": {
+        "origin": "http://[::1]:5173"
+      },
+      "expected": "::1"
+    },
+    {
+      "name": "an unclosed IPv6 bracket is unparseable and gives empty",
+      "input": {
+        "origin": "http://[::1"
+      },
+      "expected": ""
+    },
+    {
+      "name": "an origin without a scheme has no hostname",
+      "input": {
+        "origin": "evil.example"
+      },
+      "expected": ""
+    },
+    {
+      "name": "an IPv4 origin",
+      "input": {
+        "origin": "http://127.0.0.1:8080"
+      },
+      "expected": "127.0.0.1"
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "input": {
+        "origin": "  http://localhost:5173  "
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "userinfo is not part of the hostname",
+      "input": {
+        "origin": "http://user@localhost:5173"
+      },
+      "expected": "localhost"
+    }
+  ]
+}

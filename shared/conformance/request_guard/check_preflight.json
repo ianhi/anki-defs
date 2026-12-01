@@ -1,0 +1,63 @@
+{
+  "function": "request_guard.check_preflight",
+  "description": "Preflight policy: the Host and Origin checks only (no credentials, no token)",
+  "cases": [
+    {
+      "name": "a loopback host with no origin passes",
+      "input": {
+        "host": "localhost:5173",
+        "origin": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "a foreign host is refused",
+      "input": {
+        "host": "evil.example",
+        "origin": ""
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: host not allowed"
+      }
+    },
+    {
+      "name": "a loopback origin is allowed",
+      "input": {
+        "host": "localhost",
+        "origin": "http://127.0.0.1:5173"
+      },
+      "expected": null
+    },
+    {
+      "name": "a foreign origin is refused",
+      "input": {
+        "host": "localhost",
+        "origin": "http://evil.example"
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: origin not allowed"
+      }
+    },
+    {
+      "name": "the null origin is refused",
+      "input": {
+        "host": "localhost",
+        "origin": "null"
+      },
+      "expected": {
+        "status": 403,
+        "message": "Forbidden: origin not allowed"
+      }
+    },
+    {
+      "name": "an IPv6 host with a port passes",
+      "input": {
+        "host": "[::1]:8000",
+        "origin": ""
+      },
+      "expected": null
+    }
+  ]
+}

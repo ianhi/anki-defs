@@ -1,0 +1,410 @@
+{
+  "function": "settings_base.normalize_languages",
+  "description": "The canonical languages list after a save: entries without a code dropped, duplicates collapse (first wins), trimmed codes and deck choices, hyphenated ttsLocale, TTS voices pruned to the configured model, deck languages appended",
+  "cases": [
+    {
+      "name": "entries without a code are dropped and the first of duplicate codes wins",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "name": "no code"
+            },
+            {
+              "code": "bn-IN",
+              "name": "Bangla"
+            },
+            {
+              "code": "bn-IN",
+              "name": "Duplicate"
+            },
+            {
+              "code": "  ",
+              "name": "blank code"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "name": "Bangla",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "a code is trimmed, a non-string code is str()-ed, and a zero code counts as no code",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "  es-MX  ",
+              "name": "Spanish"
+            },
+            {
+              "code": 5,
+              "name": "numeric"
+            },
+            {
+              "code": 0,
+              "name": "zero"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "es-MX",
+          "name": "Spanish",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        },
+        {
+          "code": "5",
+          "name": "numeric",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ttsLocale underscores become hyphens; a blank ttsLocale is dropped",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "es-MX",
+              "ttsLocale": "es_MX"
+            },
+            {
+              "code": "fr",
+              "ttsLocale": "  "
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "es-MX",
+          "ttsLocale": "es-MX",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        },
+        {
+          "code": "fr",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "chatDeck and readerDeck are trimmed; blank or missing ones are dropped",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "  Bangla::Chat ",
+              "readerDeck": "   "
+            },
+            {
+              "code": "es-MX",
+              "chatDeck": "Spanish::Chat",
+              "readerDeck": "Spanish::Reader"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "chatDeck": "Bangla::Chat",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        },
+        {
+          "code": "es-MX",
+          "chatDeck": "Spanish::Chat",
+          "readerDeck": "Spanish::Reader",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "a deck language missing from the list is appended with the default provider",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN"
+            }
+          ],
+          "deckLanguages": {
+            "Spanish::Core": "es-MX",
+            "Bangla": "bn-IN"
+          },
+          "ttsDefaultProvider": "google"
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        },
+        {
+          "code": "es-MX",
+          "tts": {
+            "provider": "google",
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "an empty deck language value is not appended, and no default provider gives null",
+      "input": {
+        "settings": {
+          "languages": [],
+          "deckLanguages": {
+            "X": ""
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "OpenRouter voices are pruned to the configured model's voices",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter",
+                "voices": ["eve", "sarah", "nobody"]
+              }
+            }
+          ],
+          "ttsProviderConfig": {
+            "openrouter": {
+              "model": "x-ai/grok-voice-tts-1.0"
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "openrouter",
+            "voices": ["eve"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "OpenRouter voices with no model configured are checked against the default model",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter",
+                "voices": ["sarah", "eve"]
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "openrouter",
+            "voices": ["sarah"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "OpenRouter voices keep their list order when all are allowed",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter",
+                "voices": ["leo", "eve", "rex"]
+              }
+            }
+          ],
+          "ttsProviderConfig": {
+            "openrouter": {
+              "model": "x-ai/grok-voice-tts-1.0"
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "openrouter",
+            "voices": ["leo", "eve", "rex"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an unknown OpenRouter model leaves the voice pool alone",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter",
+                "voices": ["eve", "anything"]
+              }
+            }
+          ],
+          "ttsProviderConfig": {
+            "openrouter": {
+              "model": "no/such-model"
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "openrouter",
+            "voices": ["eve", "anything"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Google voices are not restricted: blank and non-string voices dropped, the rest as written",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "google",
+                "voices": [" eve ", "", "eve", 3]
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "google",
+            "voices": [" eve ", "eve"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an unknown provider id keeps its id and its voices",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "mystery",
+                "voices": ["a"]
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "bn-IN",
+          "tts": {
+            "provider": "mystery",
+            "voices": ["a"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a non-dict tts block becomes provider null with no voices",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "fr",
+              "tts": "oops"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "fr",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "other keys of an entry are kept as written",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "ia",
+              "name": "Interlingua",
+              "custom": true,
+              "chatDeck": "Ia"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "ia",
+          "name": "Interlingua",
+          "custom": true,
+          "chatDeck": "Ia",
+          "tts": {
+            "provider": null,
+            "voices": []
+          }
+        }
+      ]
+    }
+  ]
+}

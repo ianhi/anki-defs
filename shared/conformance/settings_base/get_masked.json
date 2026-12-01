@@ -1,0 +1,56 @@
+{
+  "function": "settings_base.get_masked",
+  "description": "Settings as the browser may see them: visible keys masked, server-owned fields removed",
+  "cases": [
+    {
+      "name": "visible keys are masked; server-owned fields and the API token are removed",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "sk-or-123456789",
+          "kurdishttsApiKey": "kt-abcd",
+          "ttsGoogleApiKey": "",
+          "apiToken": "tok",
+          "_settingsSchema": 3,
+          "openRouterModel": "m"
+        }
+      },
+      "expected": {
+        "openRouterApiKey": "••••••••6789",
+        "kurdishttsApiKey": "••••••••abcd",
+        "ttsGoogleApiKey": "",
+        "openRouterModel": "m"
+      }
+    },
+    {
+      "name": "missing and null visible keys become empty strings",
+      "input": {
+        "settings": {
+          "openRouterModel": "m",
+          "ttsGoogleApiKey": null
+        }
+      },
+      "expected": {
+        "openRouterModel": "m",
+        "ttsGoogleApiKey": "",
+        "openRouterApiKey": "",
+        "kurdishttsApiKey": ""
+      }
+    },
+    {
+      "name": "the other server-owned fields are removed too",
+      "input": {
+        "settings": {
+          "_providerMigrationDone": true,
+          "_ttsEffective": {},
+          "languages": []
+        }
+      },
+      "expected": {
+        "languages": [],
+        "openRouterApiKey": "",
+        "kurdishttsApiKey": "",
+        "ttsGoogleApiKey": ""
+      }
+    }
+  ]
+}

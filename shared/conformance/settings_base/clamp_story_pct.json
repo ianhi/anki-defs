@@ -1,0 +1,98 @@
+{
+  "function": "settings_base.clamp_story_pct",
+  "description": "The story known-percentage forced into its range; the default for anything non-numeric",
+  "cases": [
+    {
+      "name": "the minimum is kept",
+      "input": {
+        "value": 70
+      },
+      "expected": 70
+    },
+    {
+      "name": "the maximum is kept",
+      "input": {
+        "value": 98
+      },
+      "expected": 98
+    },
+    {
+      "name": "above the maximum clamps down",
+      "input": {
+        "value": 99
+      },
+      "expected": 98
+    },
+    {
+      "name": "below the minimum clamps up",
+      "input": {
+        "value": 0
+      },
+      "expected": 70
+    },
+    {
+      "name": "in range is kept",
+      "input": {
+        "value": 85
+      },
+      "expected": 85
+    },
+    {
+      "name": "a fraction is truncated toward zero: 90.9 is 90",
+      "input": {
+        "value": 90.9
+      },
+      "expected": 90
+    },
+    {
+      "name": "a negative fraction truncates to zero, then clamps to the minimum",
+      "input": {
+        "value": -0.5
+      },
+      "expected": 70,
+      "comment": "int(-0.5) is 0, not -1"
+    },
+    {
+      "name": "a float with no fraction is clamped",
+      "input": {
+        "value": 100.0
+      },
+      "expected": 98
+    },
+    {
+      "name": "a numeric string is not a number: the default",
+      "input": {
+        "value": "90"
+      },
+      "expected": 90
+    },
+    {
+      "name": "null is not a number: the default",
+      "input": {
+        "value": null
+      },
+      "expected": 90
+    },
+    {
+      "name": "true is not a number: the default",
+      "input": {
+        "value": true
+      },
+      "expected": 90
+    },
+    {
+      "name": "false is not a number: the default",
+      "input": {
+        "value": false
+      },
+      "expected": 90
+    },
+    {
+      "name": "a list is not a number: the default",
+      "input": {
+        "value": []
+      },
+      "expected": 90
+    }
+  ]
+}

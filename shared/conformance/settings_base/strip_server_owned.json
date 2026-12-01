@@ -1,0 +1,46 @@
+{
+  "function": "settings_base.strip_server_owned",
+  "description": "Server-owned fields (SERVER_OWNED_FIELDS) removed from a client update",
+  "cases": [
+    {
+      "name": "the API token is removed",
+      "input": {
+        "updates": {
+          "apiToken": "x",
+          "openRouterModel": "m"
+        }
+      },
+      "expected": {
+        "openRouterModel": "m"
+      }
+    },
+    {
+      "name": "every server-owned field is removed and the rest is kept",
+      "input": {
+        "updates": {
+          "apiToken": "x",
+          "_providerMigrationDone": true,
+          "_ttsEffective": {
+            "a": 1
+          },
+          "_settingsSchema": 2,
+          "activeLanguage": "bn-IN"
+        }
+      },
+      "expected": {
+        "activeLanguage": "bn-IN"
+      }
+    },
+    {
+      "name": "the insecure-storage consent is not server-owned and passes through",
+      "input": {
+        "updates": {
+          "_insecureStorageConsent": true
+        }
+      },
+      "expected": {
+        "_insecureStorageConsent": true
+      }
+    }
+  ]
+}

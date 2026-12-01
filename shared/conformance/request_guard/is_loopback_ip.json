@@ -1,0 +1,76 @@
+{
+  "function": "request_guard.is_loopback_ip",
+  "description": "A loopback address: IPv4 127/8, IPv6 ::1, or an IPv4-mapped loopback; names are not IPs",
+  "cases": [
+    {
+      "name": "127.0.0.1 is loopback",
+      "input": {
+        "ip": "127.0.0.1"
+      },
+      "expected": true
+    },
+    {
+      "name": "the whole 127/8 block is loopback",
+      "input": {
+        "ip": "127.1.2.3"
+      },
+      "expected": true
+    },
+    {
+      "name": "IPv6 ::1 is loopback",
+      "input": {
+        "ip": "::1"
+      },
+      "expected": true
+    },
+    {
+      "name": "an IPv4-mapped loopback is loopback",
+      "input": {
+        "ip": "::ffff:127.0.0.1"
+      },
+      "expected": true
+    },
+    {
+      "name": "localhost is a name, not an address",
+      "input": {
+        "ip": "localhost"
+      },
+      "expected": false
+    },
+    {
+      "name": "a bracketed IPv6 is not parsed",
+      "input": {
+        "ip": "[::1]"
+      },
+      "expected": false
+    },
+    {
+      "name": "a private LAN address is not loopback",
+      "input": {
+        "ip": "10.0.0.1"
+      },
+      "expected": false
+    },
+    {
+      "name": "0.0.0.0 is not loopback",
+      "input": {
+        "ip": "0.0.0.0"
+      },
+      "expected": false
+    },
+    {
+      "name": "a Tailscale address is not loopback",
+      "input": {
+        "ip": "100.64.0.1"
+      },
+      "expected": false
+    },
+    {
+      "name": "an empty string is not loopback",
+      "input": {
+        "ip": ""
+      },
+      "expected": false
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "function": "request_guard.cors_headers",
+  "description": "CORS response headers: the Origin is echoed only when it is allowlisted, never '*'",
+  "cases": [
+    {
+      "name": "a loopback origin is echoed",
+      "input": {
+        "origin": "http://localhost:5173"
+      },
+      "expected": {
+        "Vary": "Origin",
+        "Access-Control-Allow-Origin": "http://localhost:5173"
+      }
+    },
+    {
+      "name": "a Tailscale origin is echoed",
+      "input": {
+        "origin": "http://100.64.1.2:8000"
+      },
+      "expected": {
+        "Vary": "Origin",
+        "Access-Control-Allow-Origin": "http://100.64.1.2:8000"
+      }
+    },
+    {
+      "name": "a foreign origin is not echoed; Vary is still set",
+      "input": {
+        "origin": "http://evil.example"
+      },
+      "expected": {
+        "Vary": "Origin"
+      }
+    },
+    {
+      "name": "the null origin is not echoed",
+      "input": {
+        "origin": "null"
+      },
+      "expected": {
+        "Vary": "Origin"
+      }
+    },
+    {
+      "name": "no origin gives only Vary",
+      "input": {
+        "origin": ""
+      },
+      "expected": {
+        "Vary": "Origin"
+      }
+    }
+  ]
+}

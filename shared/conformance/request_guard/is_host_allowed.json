@@ -1,0 +1,64 @@
+{
+  "function": "request_guard.is_host_allowed",
+  "description": "A parsed hostname that may be served: loopback names, Tailscale addresses (no DNS, no env here)",
+  "cases": [
+    {
+      "name": "localhost is allowed",
+      "input": {
+        "hostname": "localhost"
+      },
+      "expected": true
+    },
+    {
+      "name": "127.0.0.1 is allowed",
+      "input": {
+        "hostname": "127.0.0.1"
+      },
+      "expected": true
+    },
+    {
+      "name": "::1 is allowed",
+      "input": {
+        "hostname": "::1"
+      },
+      "expected": true
+    },
+    {
+      "name": "a Tailscale address is allowed",
+      "input": {
+        "hostname": "100.100.1.1"
+      },
+      "expected": true
+    },
+    {
+      "name": "a foreign name is refused",
+      "input": {
+        "hostname": "evil.example"
+      },
+      "expected": false
+    },
+    {
+      "name": "an empty name is refused",
+      "input": {
+        "hostname": ""
+      },
+      "expected": false
+    },
+    {
+      "name": "the function takes a parsed name: a trailing dot is not removed here",
+      "input": {
+        "hostname": "localhost."
+      },
+      "expected": false,
+      "comment": "host_from_header does the normalizing before this check"
+    },
+    {
+      "name": "case is not folded here either",
+      "input": {
+        "hostname": "LOCALHOST"
+      },
+      "expected": false,
+      "comment": "host_from_header lowercases before this check"
+    }
+  ]
+}

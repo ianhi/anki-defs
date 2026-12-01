@@ -1,0 +1,62 @@
+{
+  "function": "settings_base.normalize_story_level",
+  "description": "The graded reader's CEFR level, or the default for anything that is not a known level",
+  "cases": [
+    {
+      "name": "a known level is kept",
+      "input": {
+        "value": "B2"
+      },
+      "expected": "B2"
+    },
+    {
+      "name": "the lowest level is kept",
+      "input": {
+        "value": "A1"
+      },
+      "expected": "A1"
+    },
+    {
+      "name": "the match is case-sensitive: lowercase is unknown",
+      "input": {
+        "value": "b2"
+      },
+      "expected": "A2"
+    },
+    {
+      "name": "a level with spaces is unknown: no trimming",
+      "input": {
+        "value": " A1"
+      },
+      "expected": "A2"
+    },
+    {
+      "name": "a level outside the list is unknown",
+      "input": {
+        "value": "C3"
+      },
+      "expected": "A2"
+    },
+    {
+      "name": "an empty string is unknown",
+      "input": {
+        "value": ""
+      },
+      "expected": "A2"
+    },
+    {
+      "name": "null is unknown",
+      "input": {
+        "value": null
+      },
+      "expected": "A2"
+    },
+    {
+      "name": "a number is unknown",
+      "input": {
+        "value": 5
+      },
+      "expected": "A2"
+    }
+  ]
+}

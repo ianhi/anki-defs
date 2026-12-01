@@ -1,0 +1,104 @@
+{
+  "function": "request_guard.host_from_header",
+  "description": "The hostname of a Host header: port stripped, IPv6 unwrapped, lowercased, trailing dots removed",
+  "cases": [
+    {
+      "name": "a port is stripped",
+      "input": {
+        "host": "localhost:8000"
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "the name is lowercased",
+      "input": {
+        "host": "LocalHost:8000"
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "a trailing dot is removed",
+      "input": {
+        "host": "localhost."
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "a trailing dot before the port is removed",
+      "input": {
+        "host": "localhost.:8000"
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "a bracketed IPv6 with a port is unwrapped",
+      "input": {
+        "host": "[::1]:8000"
+      },
+      "expected": "::1"
+    },
+    {
+      "name": "a bracketed IPv6 without a port is unwrapped",
+      "input": {
+        "host": "[::1]"
+      },
+      "expected": "::1"
+    },
+    {
+      "name": "an unclosed bracket gives empty",
+      "input": {
+        "host": "[::1"
+      },
+      "expected": ""
+    },
+    {
+      "name": "a bare IPv6 (several colons) is not split at the colon",
+      "input": {
+        "host": "::1"
+      },
+      "expected": "::1"
+    },
+    {
+      "name": "an IPv4 address with a port",
+      "input": {
+        "host": "127.0.0.1:5173"
+      },
+      "expected": "127.0.0.1"
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "input": {
+        "host": "  localhost:8000  "
+      },
+      "expected": "localhost"
+    },
+    {
+      "name": "a missing name before the port gives empty",
+      "input": {
+        "host": ":8000"
+      },
+      "expected": ""
+    },
+    {
+      "name": "several trailing dots are all removed",
+      "input": {
+        "host": "evil.example.."
+      },
+      "expected": "evil.example"
+    },
+    {
+      "name": "text after a closing bracket is ignored",
+      "input": {
+        "host": "[::1]x"
+      },
+      "expected": "::1"
+    },
+    {
+      "name": "an empty header gives empty",
+      "input": {
+        "host": ""
+      },
+      "expected": ""
+    }
+  ]
+}
