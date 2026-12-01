@@ -170,8 +170,15 @@
       ]
     },
     "prompt_builder.py": {
-      "kotlin": ["$core/prompts/PromptBuilder.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/prompts/PromptBuilder.kt",
+        "$core/prompts/ChatPrompts.kt",
+        "$core/prompts/DocumentPrompts.kt",
+        "$core/prompts/PromptTypes.kt",
+        "$core/prompts/Substitution.kt",
+        "$core/prompts/PyJson.kt"
+      ],
+      "status": "ported",
       "fixtures": [
         "prompt_builder/build_cloze_extract_prompt.json",
         "prompt_builder/build_cloze_transcribe_prompt.json",
