@@ -47,7 +47,24 @@
     "headwords.py": {
       "kotlin": ["$core/anki/Headwords.kt"],
       "status": "partial",
-      "fixtures": ["headwords/normalize_word.json"],
+      "fixtures": [
+        "headwords/deck_scope.json",
+        "headwords/decks_scope.json",
+        "headwords/escape_search_term.json",
+        "headwords/field_text.json",
+        "headwords/get_root_deck.json",
+        "headwords/headword.json",
+        "headwords/headword_fields.json",
+        "headwords/is_definition_field.json",
+        "headwords/known_query.json",
+        "headwords/known_vocabulary.json",
+        "headwords/normalize_word.json",
+        "headwords/ordered_unique_headwords.json",
+        "headwords/sentence_forms.json",
+        "headwords/studied_words.json",
+        "headwords/tokenize.json",
+        "headwords/word_search_query.json"
+      ],
       "note": "normalize_word"
     },
     "http_errors.py": {

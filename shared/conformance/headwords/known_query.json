@@ -1,0 +1,30 @@
+{
+  "function": "headwords.known_query",
+  "description": "Notes of the decks with a card out of the new queue; recentOnly adds rated:7",
+  "cases": [
+    {
+      "name": "one deck",
+      "input": {
+        "decks": ["Bangla"],
+        "recentOnly": false
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\") -is:new"
+    },
+    {
+      "name": "recent only",
+      "input": {
+        "decks": ["Bangla"],
+        "recentOnly": true
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\") -is:new rated:7"
+    },
+    {
+      "name": "two decks",
+      "input": {
+        "decks": ["Bangla", "Immersion"],
+        "recentOnly": false
+      },
+      "expected": "((\"deck:Bangla\" OR \"deck:Bangla::*\") OR (\"deck:Immersion\" OR \"deck:Immersion::*\")) -is:new"
+    }
+  ]
+}

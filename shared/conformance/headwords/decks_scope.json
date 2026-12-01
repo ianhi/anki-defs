@@ -1,0 +1,27 @@
+{
+  "function": "headwords.decks_scope",
+  "description": "Anki search clause for any of several decks (each with descendants)",
+  "cases": [
+    {
+      "name": "one deck has no outer parentheses",
+      "input": {
+        "decks": ["Bangla"]
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\")"
+    },
+    {
+      "name": "two decks",
+      "input": {
+        "decks": ["Bangla", "Immersion"]
+      },
+      "expected": "((\"deck:Bangla\" OR \"deck:Bangla::*\") OR (\"deck:Immersion\" OR \"deck:Immersion::*\"))"
+    },
+    {
+      "name": "three decks",
+      "input": {
+        "decks": ["A", "B::C", "D"]
+      },
+      "expected": "((\"deck:A\" OR \"deck:A::*\") OR (\"deck:B::C\" OR \"deck:B::C::*\") OR (\"deck:D\" OR \"deck:D::*\"))"
+    }
+  ]
+}

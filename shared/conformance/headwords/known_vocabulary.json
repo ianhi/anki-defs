@@ -1,0 +1,157 @@
+{
+  "function": "headwords.known_vocabulary",
+  "description": "Headwords of studied notes plus sentence forms not already headwords",
+  "cases": [
+    {
+      "name": "form equal to a headword is dropped",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Word": {
+                "value": "বই",
+                "order": 0
+              },
+              "Example": {
+                "value": "এই বই ভালো",
+                "order": 1
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Word": {
+                "value": "ভালো",
+                "order": 0
+              },
+              "Example": {
+                "value": "এই বই",
+                "order": 1
+              }
+            }
+          }
+        ],
+        "rootDecks": ["Bangla"],
+        "skipAscii": true
+      },
+      "expected": {
+        "headwords": ["বই", "ভালো"],
+        "forms": ["এই"]
+      }
+    },
+    {
+      "name": "headword comparison is normalized",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Word": {
+                "value": "Casa",
+                "order": 0
+              },
+              "Ex": {
+                "value": "la casa",
+                "order": 1
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Word": {
+                "value": "perro",
+                "order": 0
+              },
+              "Ex": {
+                "value": "la casa",
+                "order": 1
+              }
+            }
+          }
+        ],
+        "rootDecks": [],
+        "skipAscii": false
+      },
+      "expected": {
+        "headwords": ["Casa", "perro"],
+        "forms": ["la"]
+      }
+    },
+    {
+      "name": "no notes",
+      "input": {
+        "notes": [],
+        "rootDecks": ["X"],
+        "skipAscii": false
+      },
+      "expected": {
+        "headwords": [],
+        "forms": []
+      }
+    },
+    {
+      "name": "forms that are headwords are excluded (from test_headwords)",
+      "input": {
+        "notes": [
+          {
+            "fields": {
+              "Word": {
+                "value": "বই"
+              },
+              "Definition": {
+                "value": "book"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "চারখানা বই"
+              },
+              "Definition": {
+                "value": "four books"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "তার"
+              },
+              "Definition": {
+                "value": "his"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "কলম"
+              },
+              "Example": {
+                "value": "তার কলম"
+              }
+            }
+          }
+        ],
+        "rootDecks": ["Bangla"],
+        "skipAscii": true
+      },
+      "expected": {
+        "headwords": ["বই", "চারখানা বই", "তার", "কলম"],
+        "forms": []
+      }
+    }
+  ]
+}

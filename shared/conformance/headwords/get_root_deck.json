@@ -1,0 +1,41 @@
+{
+  "function": "headwords.get_root_deck",
+  "description": "The top-level deck name: text before the first '::'",
+  "cases": [
+    {
+      "name": "nested",
+      "input": {
+        "deck": "Bangla::Chat::Extra"
+      },
+      "expected": "Bangla"
+    },
+    {
+      "name": "top level",
+      "input": {
+        "deck": "Bangla"
+      },
+      "expected": "Bangla"
+    },
+    {
+      "name": "empty",
+      "input": {
+        "deck": ""
+      },
+      "expected": ""
+    },
+    {
+      "name": "single colon is part of the name",
+      "input": {
+        "deck": "a:b::c"
+      },
+      "expected": "a:b"
+    },
+    {
+      "name": "leading separator",
+      "input": {
+        "deck": "::x"
+      },
+      "expected": ""
+    }
+  ]
+}

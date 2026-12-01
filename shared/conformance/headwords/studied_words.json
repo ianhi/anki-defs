@@ -1,0 +1,30 @@
+{
+  "function": "headwords.studied_words",
+  "description": "Every studied word in comparison form (field text, normalize_word), empty ones dropped",
+  "cases": [
+    {
+      "name": "headwords with markup and forms",
+      "input": {
+        "headwords": ["<b>Casa</b>", "{{c1::Perro}}"],
+        "forms": ["gato"]
+      },
+      "expected": ["casa", "gato", "perro"]
+    },
+    {
+      "name": "empty after cleanup is dropped",
+      "input": {
+        "headwords": ["<br>", " "],
+        "forms": []
+      },
+      "expected": []
+    },
+    {
+      "name": "NFC merges spellings",
+      "input": {
+        "headwords": ["বাড়ি"],
+        "forms": ["বাড়ি"]
+      },
+      "expected": ["বাড়ি"]
+    }
+  ]
+}

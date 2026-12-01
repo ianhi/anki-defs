@@ -799,6 +799,12 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
     and vision specs; `parse_response` for each recorded reply, including the usage fields.
 - Accept: `npm run check:py`. Every new fixture file has ≥ 3 cases. `./gradlew :core:test` lists
   the new functions as pending.
+- **Status:** D3a `headwords` done: 16 files, 103 cases (every public function plus
+  `_field_text`; `test_headwords.py` moved into fixtures and deleted). Hazards covered: casefold
+  vs lower (`ſ`, `ß`, final sigma, `İ`), NFC and the U+09DC exclusion, ZWJ/ZWNJ, non-BMP case
+  mapping, HTML5 entities with and without `;`. Recorded quirk: `ordered_unique_headwords`
+  dedupes without NFC. `deck_skips_ascii` reads settings, so route scenarios cover it. Next:
+  D3a `known_check`.
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 

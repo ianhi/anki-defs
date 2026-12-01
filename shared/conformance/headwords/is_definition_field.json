@@ -1,0 +1,90 @@
+{
+  "function": "headwords.is_definition_field",
+  "description": "True when a field name marks definitions or translations, not studied text (case-insensitive substring)",
+  "cases": [
+    {
+      "name": "plain word field",
+      "input": {
+        "name": "Word"
+      },
+      "expected": false
+    },
+    {
+      "name": "Definition",
+      "input": {
+        "name": "Definition"
+      },
+      "expected": true
+    },
+    {
+      "name": "NativeDefinition",
+      "input": {
+        "name": "NativeDefinition"
+      },
+      "expected": true
+    },
+    {
+      "name": "hyphenated bangla-def",
+      "input": {
+        "name": "bangla-def"
+      },
+      "expected": true
+    },
+    {
+      "name": "English Example",
+      "input": {
+        "name": "English Example"
+      },
+      "expected": true
+    },
+    {
+      "name": "Transliteration contains trans",
+      "input": {
+        "name": "Transliteration"
+      },
+      "expected": true
+    },
+    {
+      "name": "Back is meta",
+      "input": {
+        "name": "Back"
+      },
+      "expected": true
+    },
+    {
+      "name": "Example sentence is studied",
+      "input": {
+        "name": "Example"
+      },
+      "expected": false
+    },
+    {
+      "name": "Notes contains note",
+      "input": {
+        "name": "Notes"
+      },
+      "expected": true
+    },
+    {
+      "name": "upper case DEFINITION",
+      "input": {
+        "name": "DEFINITION"
+      },
+      "expected": true
+    },
+    {
+      "name": "a Bangla field name",
+      "input": {
+        "name": "বাংলা"
+      },
+      "expected": false
+    },
+    {
+      "name": "casefold, not lower: long s folds to s (\"Tranſlation\" contains \"trans\")",
+      "input": {
+        "name": "Tranſlation"
+      },
+      "expected": true
+    }
+  ]
+}

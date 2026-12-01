@@ -1,0 +1,46 @@
+{
+  "function": "headwords.word_search_query",
+  "description": "The one duplicate-check query: the root decks and every headword field equal to the word",
+  "cases": [
+    {
+      "name": "Bangla word",
+      "input": {
+        "word": "বাড়ি",
+        "rootDecks": ["Bangla"]
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\") (\"Word:বাড়ি\" OR \"Front:বাড়ি\" OR \"Bangla:বাড়ি\")"
+    },
+    {
+      "name": "two root decks",
+      "input": {
+        "word": "casa",
+        "rootDecks": ["Spanish", "Immersion"]
+      },
+      "expected": "((\"deck:Spanish\" OR \"deck:Spanish::*\") OR (\"deck:Immersion\" OR \"deck:Immersion::*\")) (\"Word:casa\" OR \"Front:casa\" OR \"Spanish:casa\" OR \"Immersion:casa\")"
+    },
+    {
+      "name": "quote and backslash in word",
+      "input": {
+        "word": "a\"b\\c",
+        "rootDecks": ["D"]
+      },
+      "expected": "(\"deck:D\" OR \"deck:D::*\") (\"Word:a\\\"b\\\\c\" OR \"Front:a\\\"b\\\\c\" OR \"D:a\\\"b\\\\c\")"
+    },
+    {
+      "name": "deck name with a space",
+      "input": {
+        "word": "x",
+        "rootDecks": ["My Deck"]
+      },
+      "expected": "(\"deck:My Deck\" OR \"deck:My Deck::*\") (\"Word:x\" OR \"Front:x\" OR \"My Deck:x\")"
+    },
+    {
+      "name": "every deck of the language and every headword field, quote escaped (from test_headwords)",
+      "input": {
+        "word": "ঝো\"লা",
+        "rootDecks": ["Bangla", "Immersion"]
+      },
+      "expected": "((\"deck:Bangla\" OR \"deck:Bangla::*\") OR (\"deck:Immersion\" OR \"deck:Immersion::*\")) (\"Word:ঝো\\\"লা\" OR \"Front:ঝো\\\"লা\" OR \"Bangla:ঝো\\\"লা\" OR \"Immersion:ঝো\\\"লা\")"
+    }
+  ]
+}

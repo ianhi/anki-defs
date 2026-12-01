@@ -1,0 +1,118 @@
+{
+  "function": "headwords.headword",
+  "description": "A note's headword: the first non-empty of Word, Front, then the root-deck-named fields",
+  "cases": [
+    {
+      "name": "Word wins over Front",
+      "input": {
+        "note": {
+          "noteId": 1,
+          "modelName": "m",
+          "tags": [],
+          "fields": {
+            "Front": {
+              "value": "f",
+              "order": 0
+            },
+            "Word": {
+              "value": "w",
+              "order": 1
+            }
+          }
+        },
+        "rootDecks": ["Bangla"]
+      },
+      "expected": "w"
+    },
+    {
+      "name": "empty Word falls back to Front",
+      "input": {
+        "note": {
+          "noteId": 1,
+          "modelName": "m",
+          "tags": [],
+          "fields": {
+            "Word": {
+              "value": "",
+              "order": 0
+            },
+            "Front": {
+              "value": "f",
+              "order": 1
+            }
+          }
+        },
+        "rootDecks": ["Bangla"]
+      },
+      "expected": "f"
+    },
+    {
+      "name": "root-deck-named field",
+      "input": {
+        "note": {
+          "noteId": 1,
+          "modelName": "m",
+          "tags": [],
+          "fields": {
+            "Bangla": {
+              "value": "বই",
+              "order": 0
+            },
+            "Meaning": {
+              "value": "book",
+              "order": 1
+            }
+          }
+        },
+        "rootDecks": ["Bangla"]
+      },
+      "expected": "বই"
+    },
+    {
+      "name": "no headword field",
+      "input": {
+        "note": {
+          "noteId": 1,
+          "modelName": "m",
+          "tags": [],
+          "fields": {
+            "Text": {
+              "value": "x",
+              "order": 0
+            }
+          }
+        },
+        "rootDecks": ["Bangla"]
+      },
+      "expected": null
+    },
+    {
+      "name": "no fields at all",
+      "input": {
+        "note": {
+          "noteId": 1
+        },
+        "rootDecks": ["Bangla"]
+      },
+      "expected": null
+    },
+    {
+      "name": "value kept as written (no trim)",
+      "input": {
+        "note": {
+          "noteId": 1,
+          "modelName": "m",
+          "tags": [],
+          "fields": {
+            "Word": {
+              "value": "  বই ",
+              "order": 0
+            }
+          }
+        },
+        "rootDecks": []
+      },
+      "expected": "  বই "
+    }
+  ]
+}

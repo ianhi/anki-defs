@@ -1,0 +1,27 @@
+{
+  "function": "headwords.deck_scope",
+  "description": "Anki search clause for a deck and its descendants",
+  "cases": [
+    {
+      "name": "simple",
+      "input": {
+        "deck": "Bangla"
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\")"
+    },
+    {
+      "name": "nested",
+      "input": {
+        "deck": "Bangla::Chat"
+      },
+      "expected": "(\"deck:Bangla::Chat\" OR \"deck:Bangla::Chat::*\")"
+    },
+    {
+      "name": "quote in name",
+      "input": {
+        "deck": "My \"Deck\""
+      },
+      "expected": "(\"deck:My \\\"Deck\\\"\" OR \"deck:My \\\"Deck\\\"::*\")"
+    }
+  ]
+}

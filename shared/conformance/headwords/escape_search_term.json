@@ -1,0 +1,34 @@
+{
+  "function": "headwords.escape_search_term",
+  "description": "Escapes backslash and double quote for a quoted Anki search term",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "text": "বাড়ি"
+      },
+      "expected": "বাড়ি"
+    },
+    {
+      "name": "double quote",
+      "input": {
+        "text": "say \"hi\""
+      },
+      "expected": "say \\\"hi\\\""
+    },
+    {
+      "name": "backslash first, then quote",
+      "input": {
+        "text": "a\\\"b"
+      },
+      "expected": "a\\\\\\\"b"
+    },
+    {
+      "name": "asterisk and underscore are not escaped",
+      "input": {
+        "text": "a*b_c"
+      },
+      "expected": "a*b_c"
+    }
+  ]
+}

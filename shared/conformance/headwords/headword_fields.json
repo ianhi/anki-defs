@@ -1,0 +1,27 @@
+{
+  "function": "headwords.headword_fields",
+  "description": "Fields that can hold a note's headword, in priority order",
+  "cases": [
+    {
+      "name": "one root deck",
+      "input": {
+        "rootDecks": ["Bangla"]
+      },
+      "expected": ["Word", "Front", "Bangla"]
+    },
+    {
+      "name": "no root decks",
+      "input": {
+        "rootDecks": []
+      },
+      "expected": ["Word", "Front"]
+    },
+    {
+      "name": "two root decks",
+      "input": {
+        "rootDecks": ["Bangla", "Immersion"]
+      },
+      "expected": ["Word", "Front", "Bangla", "Immersion"]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "function": "headwords._field_text",
+  "description": "Plain text of a field: cloze answers kept (hints dropped), sound tags and HTML removed, entities unescaped",
+  "cases": [
+    {
+      "name": "cloze with hint",
+      "input": {
+        "value": "আমি {{c1::বাড়ি::home}} যাই"
+      },
+      "expected": "আমি বাড়ি যাই"
+    },
+    {
+      "name": "two clozes",
+      "input": {
+        "value": "{{c1::a}} and {{c2::b::hint}}"
+      },
+      "expected": "a and b"
+    },
+    {
+      "name": "multi-line cloze",
+      "input": {
+        "value": "{{c1::line one\nline two}}"
+      },
+      "expected": "line one\nline two"
+    },
+    {
+      "name": "sound tag",
+      "input": {
+        "value": "বই[sound:abc123.mp3]"
+      },
+      "expected": "বই "
+    },
+    {
+      "name": "html tags become spaces",
+      "input": {
+        "value": "<b>bold</b><br>next"
+      },
+      "expected": " bold  next"
+    },
+    {
+      "name": "named and numeric entities",
+      "input": {
+        "value": "caf&eacute; &amp; &#2476;&#x9be;&nbsp;x"
+      },
+      "expected": "café & বা x"
+    },
+    {
+      "name": "HTML5-only entity",
+      "input": {
+        "value": "a&NotNestedLessLess;b &hellip;"
+      },
+      "expected": "a⪡̸b …"
+    },
+    {
+      "name": "entity without semicolon",
+      "input": {
+        "value": "&amp b &lt"
+      },
+      "expected": "& b <"
+    }
+  ]
+}

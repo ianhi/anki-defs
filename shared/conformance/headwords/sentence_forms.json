@@ -1,0 +1,385 @@
+{
+  "function": "headwords.sentence_forms",
+  "description": "Forms in the text of at least minNotes distinct notes (definition fields skipped), most frequent first, ties by code point",
+  "cases": [
+    {
+      "name": "a form in two notes",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "আমি বাড়ি যাই",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "তুমি বাড়ি যাও",
+                "order": 0
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["বাড়ি"]
+    },
+    {
+      "name": "definition fields are ignored",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "বই",
+                "order": 0
+              },
+              "Definition": {
+                "value": "আমি",
+                "order": 1
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "বই",
+                "order": 0
+              },
+              "Meaning": {
+                "value": "আমি",
+                "order": 1
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["বই"]
+    },
+    {
+      "name": "counts notes, not occurrences",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "x x x",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "y",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "y",
+                "order": 0
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["y"]
+    },
+    {
+      "name": "skipAscii drops English glosses",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "বই book",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Sentence": {
+                "value": "বই book",
+                "order": 0
+              }
+            }
+          }
+        ],
+        "skipAscii": true
+      },
+      "expected": ["বই"]
+    },
+    {
+      "name": "minNotes 1 and tie order by code point",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "S": {
+                "value": "b a ä",
+                "order": 0
+              }
+            }
+          }
+        ],
+        "minNotes": 1
+      },
+      "expected": ["a", "b", "ä"]
+    },
+    {
+      "name": "frequency first",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "S": {
+                "value": "z y",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "S": {
+                "value": "z y",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "S": {
+                "value": "z",
+                "order": 0
+              }
+            }
+          }
+        ],
+        "minNotes": 2
+      },
+      "expected": ["z", "y"]
+    },
+    {
+      "name": "cloze and sound text count",
+      "input": {
+        "notes": [
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Text": {
+                "value": "{{c1::বই}}[sound:x.mp3]",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "Text": {
+                "value": "<i>বই</i>",
+                "order": 0
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["বই"]
+    },
+    {
+      "name": "null notes and non-object fields",
+      "input": {
+        "notes": [
+          null,
+          {
+            "fields": {
+              "A": "raw"
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "A": {
+                "value": "q",
+                "order": 0
+              }
+            }
+          },
+          {
+            "noteId": 1,
+            "modelName": "m",
+            "tags": [],
+            "fields": {
+              "A": {
+                "value": "q",
+                "order": 0
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["q"]
+    },
+    {
+      "name": "phrase headword, two-note rule, markup, repeats count once (from test_headwords)",
+      "input": {
+        "notes": [
+          {
+            "fields": {
+              "Word": {
+                "value": "চারখানা বই"
+              },
+              "Definition": {
+                "value": "four books"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "বই"
+              },
+              "Definition": {
+                "value": "book"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "তার"
+              },
+              "Definition": {
+                "value": "his"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "কলম"
+              },
+              "Definition": {
+                "value": "pen"
+              },
+              "Example": {
+                "value": "তার <b>কলম</b> [sound:a.mp3] বাড়িতে"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "x"
+              },
+              "Example": {
+                "value": "তার তার তার বাড়িতে"
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["তার", "বই", "বাড়িতে"]
+    },
+    {
+      "name": "cloze answer counts, hint does not (from test_headwords)",
+      "input": {
+        "notes": [
+          {
+            "fields": {
+              "Text": {
+                "value": "Voy a {{c1::casa::house}} ahora"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Text": {
+                "value": "Mi casa es grande"
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["casa"]
+    },
+    {
+      "name": "English glosses without skipAscii (from test_headwords)",
+      "input": {
+        "notes": [
+          {
+            "fields": {
+              "Word": {
+                "value": "বই"
+              },
+              "Ex": {
+                "value": "the book"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "বই"
+              },
+              "Ex": {
+                "value": "the book"
+              }
+            }
+          }
+        ]
+      },
+      "expected": ["book", "the", "বই"]
+    }
+  ]
+}

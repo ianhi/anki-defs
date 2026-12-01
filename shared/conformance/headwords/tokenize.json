@@ -1,0 +1,146 @@
+{
+  "function": "headwords.tokenize",
+  "description": "Word tokens: runs of letters and combining marks (ZWJ/ZWNJ inside words), NFC, str.lower()",
+  "cases": [
+    {
+      "name": "Bangla vowel signs stay inside the word",
+      "input": {
+        "text": "বাড়িতে গেলাম।"
+      },
+      "expected": ["বাড়িতে", "গেলাম"]
+    },
+    {
+      "name": "virama conjunct",
+      "input": {
+        "text": "স্কুল ক্ষমা"
+      },
+      "expected": ["স্কুল", "ক্ষমা"]
+    },
+    {
+      "name": "Bangla digits separate",
+      "input": {
+        "text": "১২টা বই"
+      },
+      "expected": ["টা", "বই"]
+    },
+    {
+      "name": "ZWNJ inside a word is kept, at the edges dropped",
+      "input": {
+        "text": "‌মি‌লি‌ ab‍c"
+      },
+      "expected": ["মি‌লি", "ab‍c"]
+    },
+    {
+      "name": "ZWJ alone is not a token",
+      "input": {
+        "text": "‍ ‌"
+      },
+      "expected": []
+    },
+    {
+      "name": "Spanish accents and punctuation",
+      "input": {
+        "text": "¡Mañana, el niño!"
+      },
+      "expected": ["mañana", "el", "niño"]
+    },
+    {
+      "name": "decomposed accent composes",
+      "input": {
+        "text": "Diégo"
+      },
+      "expected": ["diégo"]
+    },
+    {
+      "name": "final sigma under lower()",
+      "input": {
+        "text": "ΟΔΟΣ ΣΟΦΟΣ"
+      },
+      "expected": ["οδος", "σοφος"]
+    },
+    {
+      "name": "sharp s stays (lower, not casefold)",
+      "input": {
+        "text": "STRAßE"
+      },
+      "expected": ["straße"]
+    },
+    {
+      "name": "Turkish dotted capital I",
+      "input": {
+        "text": "İstanbul"
+      },
+      "expected": ["i̇stanbul"]
+    },
+    {
+      "name": "apostrophe and hyphen separate",
+      "input": {
+        "text": "don't well-known"
+      },
+      "expected": ["don", "t", "well", "known"]
+    },
+    {
+      "name": "emoji and digits separate",
+      "input": {
+        "text": "a1b😀c 42"
+      },
+      "expected": ["a", "b", "c"]
+    },
+    {
+      "name": "Sorani Kurdish with tatweel",
+      "input": {
+        "text": "کوردی مـن ڕۆژ"
+      },
+      "expected": ["کوردی", "مـن", "ڕۆژ"]
+    },
+    {
+      "name": "Tamil",
+      "input": {
+        "text": "வணக்கம் நண்பா"
+      },
+      "expected": ["வணக்கம்", "நண்பா"]
+    },
+    {
+      "name": "orphan combining mark at the start",
+      "input": {
+        "text": "́abc"
+      },
+      "expected": ["́abc"]
+    },
+    {
+      "name": "non-BMP letters lowercase per code point",
+      "input": {
+        "text": "𐐀𐐁 𝐀x"
+      },
+      "expected": ["𐐨𐐩", "𝐀x"]
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": ""
+      },
+      "expected": []
+    },
+    {
+      "name": "Bangla sentence with punctuation and digits (from test_headwords)",
+      "input": {
+        "text": "বাড়িতে তার, চাচার। ১২৩"
+      },
+      "expected": ["বাড়িতে", "তার", "চাচার"]
+    },
+    {
+      "name": "Spanish question (from test_headwords)",
+      "input": {
+        "text": "¿Dónde está el niño? Canción"
+      },
+      "expected": ["dónde", "está", "el", "niño", "canción"]
+    },
+    {
+      "name": "virama inside a conjunct (from test_headwords)",
+      "input": {
+        "text": "ক্রিয়া"
+      },
+      "expected": ["ক্রিয়া"]
+    }
+  ]
+}

@@ -1,4 +1,20 @@
 {
   "frozen": false,
-  "pending": []
+  "pending": [
+    "headwords._field_text",
+    "headwords.deck_scope",
+    "headwords.decks_scope",
+    "headwords.escape_search_term",
+    "headwords.get_root_deck",
+    "headwords.headword",
+    "headwords.headword_fields",
+    "headwords.is_definition_field",
+    "headwords.known_query",
+    "headwords.known_vocabulary",
+    "headwords.ordered_unique_headwords",
+    "headwords.sentence_forms",
+    "headwords.studied_words",
+    "headwords.tokenize",
+    "headwords.word_search_query"
+  ]
 }
