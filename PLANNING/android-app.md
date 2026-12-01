@@ -73,8 +73,7 @@ scrcpy window, and there are also `--status` and `--stop`.
 
 1. Read root `CLAUDE.md`, `PLANNING/team-workflow.md`, `android/CLAUDE.md` and this file's "Fixed
    vs guidance".
-2. Phase 0′ is done. Next: **D1 and D4** (Python + `shared/`, branch from `main`), then D2, D7,
-   D3\*, D5, D6, D8, D9, then the MVP.
+2. Phase 0′ and Phase D are done. Next is in "Start here".
 3. Ian answered every question (end of this file). For M16, ask him to enter his separate
    low-limit key in the emulator.
 
@@ -231,7 +230,7 @@ server/      buildServer (the ONE app builder), request guard, Sse, errors,
 | ----------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP server | **Ktor 3.6.1, CIO engine** (`ktor-server-core`, `-cio`, `-test-host` for tests)        | Coroutine-native. A client disconnect cancels the handler's coroutine, which maps directly onto the Python `cancel` event. Streaming via `respondBytesWriter`. CIO is pure Kotlin (no Netty: several MB more and no benefit for one user). `testApplication` runs routes in JVM tests without sockets. NanoHTTPD (used by the removed app) is unmaintained since 2016, thread-per-request, and SSE needs pipe hacks. |
 | SSE         | Our own writer over `respondBytesWriter`, not the `ktor-server-sse` plugin             | Byte-identical to Python's `sse_event` (`data: <json>\n\n`) and heartbeat (`: ping\n\n`), with the same 10 s heartbeat and 10 min cap.                                                                                                                                                                                                                                                                               |
-| HTTP client | **OkHttp 5.5.x** (`okhttp`, `okhttp-coroutines`)                                       | Small, standard on Android, `Call.cancel()`. Ktor client would add an engine layer for nothing. Only provider packages may import `okhttp3` (enforced).                                                                                                                                                                                                                                                              |
+| HTTP client | **OkHttp 5.4.0** (`okhttp`, `okhttp-coroutines`; 5.5.x needs compileSdk 37)            | Small, standard on Android, `Call.cancel()`. Ktor client would add an engine layer for nothing. Only provider packages may import `okhttp3` (enforced).                                                                                                                                                                                                                                                              |
 | SQLite      | **androidx.sqlite 2.7.1 `sqlite-bundled`** (+ `sqlite-bundled-jvm` for tests); no Room | Plain SQL keeps the schema **identical** to `session.py`/`texts_store.py` (Room generates and validates its own schema). The bundled driver gives the same SQLite version on device and in JVM tests, including JSON1 (`texts_store` uses `json_extract`), whatever the phone's framework SQLite has. Cost: about 1–2 MB per ABI (measure in K0.7).                                                                  |
 | JSON        | **kotlinx.serialization 1.13.0** (`JsonElement` + `@Serializable`)                     | Typed `@Serializable` classes at API boundaries that mirror `shared/types.ts`, and typed models for settings, language definitions and note-type definitions, parsed once where they enter `:core`. `JsonObject` only where the data is genuinely open (fields passed through to the client unread).                                                                                                                 |
 | Coroutines  | **kotlinx-coroutines 1.11.0**                                                          | `bulkWorkers` from `limits.json` (3) → `Semaphore`; cancellation as below.                                                                                                                                                                                                                                                                                                                                           |
@@ -341,7 +340,7 @@ compared. Here every shared rule has **one spec that both backends must pass**:
    - prompts (`shared/prompts`), languages (`shared/languages`), defaults
      (`shared/defaults/settings.json`), `shared/data/*.json` (models, note-types, text-kinds,
      tts-models);
-   - **new** `shared/data/limits.json` (D4): breaker windows, plan allowance, the TTS char budget,
+   - `shared/data/limits.json` (D4): breaker windows, plan allowance, the TTS char budget,
      `CONFIRM_ABOVE_CALLS`, `BULK_WORKERS`, SSE heartbeat and cap, every `_limits.py` input cap,
      story limits;
    - **new** `shared/data/settings-fields.json` (D4): `SECRET_FIELDS`, `VISIBLE_SECRET_FIELDS`,
@@ -1432,16 +1431,19 @@ agents. The fixtures (D3) are cheap haiku work and pay for themselves in M1–M1
 Append new entries at the bottom: date, decision, why. Changes to "guidance" go here. Changes to
 "fixed" items need Ian, and record that he agreed.
 
-| Date       | Decision                                                                                              | Why                                                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11-30 | Pixel 7a; app id `com.ianhuntisaak.defs`; label "Defs"; minSdk 26; ABIs arm64-v8a + x86_64            | Ian's phone and the emulator; no "Anki" in the name                                                                                        |
-| 2026-11-30 | **Native Kotlin backend, Android-first; Chaquopy dropped** (Ian)                                      | A phone-first app without an embedded CPython. Two backends accepted; drift is fought mechanically (fixtures, scenarios, parity, port map) |
-| 2026-11-30 | A0.2 skeleton converted, not discarded; A0.3 reverted                                                 | The Gradle/AGP/wrapper setup is proven; the env overrides have no reader                                                                   |
-| 2026-11-30 | Ktor CIO + OkHttp + bundled SQLite (no Room) + kotlinx.serialization; KGP pinned to 2.4.21 (guidance) | SSE + coroutine cancellation; schema identical to Python's; JSON1 on every device; the libraries need a Kotlin ≥ 2.3/2.4 compiler          |
-| 2026-11-30 | Pure-JVM `:core` module holds all logic; `:app` is thin I/O (guidance)                                | Every rule is tested in seconds without an emulator                                                                                        |
-| 2026-11-30 | A started paid call runs under `NonCancellable` and is recorded                                       | Same semantics as Python (cancel is checked only before a call); cancelling mid-flight would still bill but lose the usage row             |
-| 2026-11-30 | CLAUDE.md rule "Two backends, one spec" applied (Ian approved)                                        | The second implementation needs a written rule every agent reads                                                                           |
-| 2026-11-30 | Merge `android/phase0` to `main` after Phase 0′; Phase D branches from `main` (guidance)              | Ian keeps using the desktop on `main`; a long-lived branch with Python changes would diverge                                               |
+| Date       | Decision                                                                                                                            | Why                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-30 | Pixel 7a; app id `com.ianhuntisaak.defs`; label "Defs"; minSdk 26; ABIs arm64-v8a + x86_64                                          | Ian's phone and the emulator; no "Anki" in the name                                                                                                                            |
+| 2026-11-30 | **Native Kotlin backend, Android-first; Chaquopy dropped** (Ian)                                                                    | A phone-first app without an embedded CPython. Two backends accepted; drift is fought mechanically (fixtures, scenarios, parity, port map)                                     |
+| 2026-11-30 | A0.2 skeleton converted, not discarded; A0.3 reverted                                                                               | The Gradle/AGP/wrapper setup is proven; the env overrides have no reader                                                                                                       |
+| 2026-11-30 | Ktor CIO + OkHttp + bundled SQLite (no Room) + kotlinx.serialization; KGP pinned to 2.4.21 (guidance)                               | SSE + coroutine cancellation; schema identical to Python's; JSON1 on every device; the libraries need a Kotlin ≥ 2.3/2.4 compiler                                              |
+| 2026-11-30 | Pure-JVM `:core` module holds all logic; `:app` is thin I/O (guidance)                                                              | Every rule is tested in seconds without an emulator                                                                                                                            |
+| 2026-11-30 | A started paid call runs under `NonCancellable` and is recorded                                                                     | Same semantics as Python (cancel is checked only before a call); cancelling mid-flight would still bill but lose the usage row                                                 |
+| 2026-11-30 | CLAUDE.md rule "Two backends, one spec" applied (Ian approved)                                                                      | The second implementation needs a written rule every agent reads                                                                                                               |
+| 2026-11-30 | Merge `android/phase0` to `main` after Phase 0′; Phase D branches from `main` (guidance)                                            | Ian keeps using the desktop on `main`; a long-lived branch with Python changes would diverge                                                                                   |
+| 2026-11-30 | OkHttp 5.4.0 instead of 5.5.1 (guidance)                                                                                            | 5.5.x needs compileSdk 37; move up when platform 37 is installed                                                                                                               |
+| 2026-11-30 | Port-map status `partial`; Python string semantics from a generated table (`PyStr`, D10); `python-server` pinned to 3.12 (guidance) | Half-ported modules are common during the MVP; the JVM lacks `casefold` and Android's Unicode data varies; the table follows Python's Unicode version                          |
+| 2026-12-01 | **Kotlin ports are idiomatic translations, not transliterations** (Ian)                                                             | Equal or better behavior is the goal, never line-for-line matching; Kotlin naming and code split; a Python quirk Kotlin would beat is fixed in Python and the fixture together |
 
 ## Questions for Ian
 
@@ -1469,8 +1471,6 @@ All answered 2026-11-30:
    these routes. Android lists them as `pending`, not `excluded`. See `PLANNING/next-steps.md`.
 10. **Separate data**: yes, separate. Desktop ↔ phone sync is a **long-term want, not a need**
     (Ian): never let it shape or delay this plan. Noted in `PLANNING/next-steps.md`.
-    | 2026-11-30 | OkHttp 5.4.0 instead of 5.5.1 (guidance) | 5.5.x needs compileSdk 37; move up when platform 37 is installed |
-    | 2026-11-30 | Port-map status `partial`; Python string semantics from a generated table (`PyStr`, D10); `python-server` pinned to 3.12 (guidance) | Half-ported modules are common during the MVP; the JVM lacks `casefold` and Android's Unicode data varies; the table follows Python's Unicode version |
 
 ## Worker brief for fixture tasks
 
