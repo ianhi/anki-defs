@@ -182,6 +182,17 @@ fixture and both backends together.
   `plan.used` can exceed `plan.limit` (e.g. 400/300). Cosmetic, but it misleads the Usage view.
 - The TTS character limit is `int(4.0 / 4e-5)` = 99,999 (float truncation), not 100,000.
 
+### Guard and redaction quirks found by the D3e fixtures (2026-12-01)
+
+Pinned as current behavior in `shared/conformance/{log_redaction,request_guard,settings_base}/`.
+
+- `log_redaction.redact` misses a bare `Bearer <token>` outside an `Authorization:` header and
+  an `?apikey=` query parameter; after `?key=` it also swallows a following `)`.
+- `request_guard.is_tailscale_ip` ignores the IPv6 Tailscale range (`fd7a:115c:a1e0::/48`). It
+  fails closed: such a peer is asked for the token.
+- `settings_base.clamp_story_pct(1e400)` raises `OverflowError` (JSON can't send infinity, so
+  only a hand-edited settings file reaches it).
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`

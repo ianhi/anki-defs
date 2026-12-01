@@ -100,7 +100,13 @@
     },
     "language_resolver.py": {
       "kotlin": ["$core/shared/LanguageResolver.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "language_resolver/_code_for_deck.json",
+        "language_resolver/_custom_language.json",
+        "language_resolver/chat_deck.json",
+        "language_resolver/primary_language_code.json"
+      ]
     },
     "languages.py": {
       "kotlin": ["$core/shared/Languages.kt"],
@@ -117,7 +123,8 @@
     },
     "log_redaction.py": {
       "kotlin": ["$core/server/LogRedaction.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": ["log_redaction/redact.json"]
     },
     "models.py": {
       "kotlin": ["$core/shared/Models.kt"],
@@ -177,7 +184,19 @@
     "request_guard.py": {
       "kotlin": ["$core/server/RequestGuard.kt"],
       "status": "pending",
-      "note": "Host/Origin/Sec-Fetch-Site and the always-token rule; DNS, Tailscale and ANKI_DEFS_ALLOWED_HOSTS are excluded on a phone"
+      "note": "Host/Origin/Sec-Fetch-Site and the always-token rule; DNS, Tailscale and ANKI_DEFS_ALLOWED_HOSTS are excluded on a phone",
+      "fixtures": [
+        "request_guard/check_preflight.json",
+        "request_guard/check_request.json",
+        "request_guard/cors_headers.json",
+        "request_guard/effective_peer.json",
+        "request_guard/host_from_header.json",
+        "request_guard/is_host_allowed.json",
+        "request_guard/is_loopback_ip.json",
+        "request_guard/is_origin_allowed.json",
+        "request_guard/is_tailscale_ip.json",
+        "request_guard/origin_hostname.json"
+      ]
     },
     "routes/_helpers.py": {
       "kotlin": ["$core/server/Sse.kt", "$core/server/RouteHelpers.kt"],
@@ -268,7 +287,20 @@
     "settings_base.py": {
       "kotlin": ["$core/settings/SettingsBase.kt"],
       "status": "pending",
-      "note": "the keyring insecure-consent fallback is excluded (Keystore is always present)"
+      "note": "the keyring insecure-consent fallback is excluded (Keystore is always present)",
+      "fixtures": [
+        "settings_base/clamp_story_pct.json",
+        "settings_base/get_masked.json",
+        "settings_base/has_new_secrets.json",
+        "settings_base/is_masked.json",
+        "settings_base/map_language_decks.json",
+        "settings_base/mask_key.json",
+        "settings_base/normalize_languages.json",
+        "settings_base/normalize_story_level.json",
+        "settings_base/normalize_updates.json",
+        "settings_base/strip_masked_keys.json",
+        "settings_base/strip_server_owned.json"
+      ]
     },
     "settings_core.py": {
       "kotlin": ["$core/settings/SettingsCore.kt"],
