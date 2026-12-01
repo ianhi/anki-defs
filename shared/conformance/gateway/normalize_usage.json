@@ -1,6 +1,6 @@
 {
   "function": "gateway.normalize_usage",
-  "description": "Provider usage -> usage dict, cost, priced: reported cost wins, else the registry price, else unpriced",
+  "description": "Provider usage -> usage dict, cost, priced: reported cost wins, else the registry price when both token counts are numbers, else unpriced",
   "cases": [
     {
       "name": "reported cost is authoritative",
@@ -78,20 +78,21 @@
         "raw": {
           "inputTokens": 1,
           "model": "google/gemini-3.8-flash",
-          "cost": true
+          "cost": true,
+          "outputTokens": 2
         }
       },
       "expected": {
         "usage": {
           "inputTokens": 1,
           "cachedInputTokens": 0,
-          "outputTokens": 0,
+          "outputTokens": 2,
           "provider": "openrouter",
           "model": "google/gemini-3.8-flash",
-          "cost": 8.249999999999999e-7,
+          "cost": 9.074999999999999e-6,
           "priced": true
         },
-        "cost": 8.249999999999999e-7,
+        "cost": 9.074999999999999e-6,
         "priced": true
       }
     },
@@ -202,6 +203,51 @@
         },
         "cost": 0.25,
         "priced": true
+      }
+    },
+    {
+      "name": "token counts missing and no cost: unpriced, never a silent $0",
+      "input": {
+        "raw": {
+          "model": "google/gemini-3.8-flash",
+          "provider": "openrouter"
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "only one token count: unpriced",
+      "input": {
+        "raw": {
+          "inputTokens": 100,
+          "outputTokens": null,
+          "model": "google/gemini-3.8-flash"
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
       }
     }
   ]

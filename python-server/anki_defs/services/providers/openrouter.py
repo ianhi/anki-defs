@@ -152,11 +152,12 @@ def parse_response(result: dict[str, Any], model: str) -> dict[str, Any]:
     usage_data = result.get("usage")
     if usage_data:
         details = usage_data.get("prompt_tokens_details") or {}
+        # A count the provider left out stays None: the gateway must not price it as zero.
         usage = {
-            "inputTokens": usage_data.get("prompt_tokens", 0),
+            "inputTokens": usage_data.get("prompt_tokens"),
             # Part of inputTokens served from the provider's prompt cache (billed cheaper).
             "cachedInputTokens": details.get("cached_tokens", 0) or 0,
-            "outputTokens": usage_data.get("completion_tokens", 0),
+            "outputTokens": usage_data.get("completion_tokens"),
             "provider": "openrouter",
             "model": model,
         }

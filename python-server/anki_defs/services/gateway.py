@@ -179,6 +179,10 @@ def _invoke(spec: CallSpec, model: str) -> dict[str, Any]:
     )
 
 
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def normalize_usage(
     raw: dict[str, Any] | None, provider: str = "openrouter"
 ) -> tuple[dict[str, Any], float | None, bool]:
@@ -193,10 +197,12 @@ def normalize_usage(
     cost: float | None
     if isinstance(reported, (int, float)) and not isinstance(reported, bool):
         cost = float(reported)  # provider-reported cost is authoritative
-    elif raw:
+    elif _is_number(raw.get("inputTokens")) and _is_number(raw.get("outputTokens")):
         cost = price_tokens(model, in_tok, out_tok)
     else:
-        cost = None  # provider sent no usage at all: call happened, price unknown
+        # No usage, or token counts missing: the call happened but its price is unknown.
+        # Pricing missing counts as zero would report a silent $0.
+        cost = None
     priced = cost is not None
     if not priced:
         log.warning("Unpriced AI call (provider=%s model=%r): cost unknown", prov, model)

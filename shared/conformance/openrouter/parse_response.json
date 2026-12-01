@@ -536,7 +536,7 @@
       }
     },
     {
-      "name": "quirk: usage present without token counts reports zero tokens",
+      "name": "usage without token counts keeps them null (the gateway leaves the call unpriced)",
       "input": {
         "model": "google/gemini-3.8-flash",
         "reply": {
@@ -560,9 +560,9 @@
       "expected": {
         "text": "ok",
         "usage": {
-          "inputTokens": 0,
+          "inputTokens": null,
           "cachedInputTokens": 0,
-          "outputTokens": 0,
+          "outputTokens": null,
           "provider": "openrouter",
           "model": "google/gemini-3.8-flash"
         }
