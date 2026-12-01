@@ -1,0 +1,208 @@
+{
+  "function": "gateway.normalize_usage",
+  "description": "Provider usage -> usage dict, cost, priced: reported cost wins, else the registry price, else unpriced",
+  "cases": [
+    {
+      "name": "reported cost is authoritative",
+      "input": {
+        "raw": {
+          "inputTokens": 100,
+          "outputTokens": 50,
+          "model": "google/gemini-3.8-flash",
+          "cost": 0.5
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 50,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": 0.5,
+          "priced": true
+        },
+        "cost": 0.5,
+        "priced": true
+      }
+    },
+    {
+      "name": "no reported cost: registry price",
+      "input": {
+        "raw": {
+          "inputTokens": 1000,
+          "outputTokens": 500,
+          "model": "google/gemini-3.8-flash"
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 1000,
+          "cachedInputTokens": 0,
+          "outputTokens": 500,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": 0.0028875,
+          "priced": true
+        },
+        "cost": 0.0028875,
+        "priced": true
+      }
+    },
+    {
+      "name": "reported cost 0 is a price, not missing",
+      "input": {
+        "raw": {
+          "inputTokens": 1,
+          "model": "acme/unknown",
+          "cost": 0
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 1,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "acme/unknown",
+          "cost": 0.0,
+          "priced": true
+        },
+        "cost": 0.0,
+        "priced": true
+      }
+    },
+    {
+      "name": "a boolean cost is not a number",
+      "input": {
+        "raw": {
+          "inputTokens": 1,
+          "model": "google/gemini-3.8-flash",
+          "cost": true
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 1,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": 8.249999999999999e-7,
+          "priced": true
+        },
+        "cost": 8.249999999999999e-7,
+        "priced": true
+      }
+    },
+    {
+      "name": "unknown model: unpriced",
+      "input": {
+        "raw": {
+          "inputTokens": 10,
+          "outputTokens": 10,
+          "model": "acme/unknown"
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 10,
+          "cachedInputTokens": 0,
+          "outputTokens": 10,
+          "provider": "openrouter",
+          "model": "acme/unknown",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "no usage at all: unpriced, zero tokens",
+      "input": {
+        "raw": null
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "empty usage: unpriced",
+      "input": {
+        "raw": {}
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "null fields and provider default",
+      "input": {
+        "raw": {
+          "inputTokens": null,
+          "cachedInputTokens": 3,
+          "model": null,
+          "provider": null,
+          "cost": null
+        },
+        "provider": "google"
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 3,
+          "outputTokens": 0,
+          "provider": "google",
+          "model": "",
+          "cost": null,
+          "priced": false
+        },
+        "cost": null,
+        "priced": false
+      }
+    },
+    {
+      "name": "provider from the usage wins",
+      "input": {
+        "raw": {
+          "provider": "anthropic",
+          "cost": 0.25
+        }
+      },
+      "expected": {
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "anthropic",
+          "model": "",
+          "cost": 0.25,
+          "priced": true
+        },
+        "cost": 0.25,
+        "priced": true
+      }
+    }
+  ]
+}

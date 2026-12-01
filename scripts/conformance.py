@@ -14,6 +14,7 @@ a rewritten ``expected`` is a behavior change both backends must agree on.
 from __future__ import annotations
 
 import argparse
+import logging
 import shutil
 import subprocess
 import sys
@@ -59,6 +60,8 @@ def _write(fixtures: list[runner.Fixture]) -> int:
 
 
 def main() -> int:
+    # The rules under test log (breaker trips, unpriced calls); fixtures trip them on purpose.
+    logging.disable(logging.CRITICAL)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="fail when Python disagrees")

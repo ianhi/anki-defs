@@ -1,0 +1,48 @@
+{
+  "function": "ai_circuit.padded",
+  "description": "Calls to declare for an expected count: +20% (at least 1) for JSON-heal retries",
+  "cases": [
+    {
+      "name": "zero",
+      "input": {
+        "calls": 0
+      },
+      "expected": 1
+    },
+    {
+      "name": "one",
+      "input": {
+        "calls": 1
+      },
+      "expected": 2
+    },
+    {
+      "name": "four",
+      "input": {
+        "calls": 4
+      },
+      "expected": 5
+    },
+    {
+      "name": "five",
+      "input": {
+        "calls": 5
+      },
+      "expected": 6
+    },
+    {
+      "name": "ten",
+      "input": {
+        "calls": 10
+      },
+      "expected": 12
+    },
+    {
+      "name": "forty-nine",
+      "input": {
+        "calls": 49
+      },
+      "expected": 58
+    }
+  ]
+}

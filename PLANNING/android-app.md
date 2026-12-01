@@ -825,6 +825,13 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   Two quirks recorded in `next-steps.md` (cloze blanking with a stray `*`, empty-word textbook
   match). Not pure, left to route scenarios: `parse_json_with_healing` (AI heal),
   `format_http_error` (httpx errors).
+  **D3d done** (6 files, 44 cases): `ai_circuit.timeline` (14 timelines; format in
+  `python-server/tests/conformance/timelines.py`: call, repeat (run-length encoded), declare,
+  close, seed, reset, status), `padded`, `gateway.normalize_usage`, `models._parse` /
+  `price_per_million` (with live prices) / `check_capability` (a `capability_error` kind with the
+  message). Each timeline starts from a fresh breaker (the adapter zeroes `trip_total`; Kotlin
+  uses a new instance). The TTS character limit is 99,999 (`int(4.0 / 4e-5)`). Three breaker
+  findings recorded in `next-steps.md`.
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 

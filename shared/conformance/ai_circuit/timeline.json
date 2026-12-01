@@ -1,0 +1,2639 @@
+{
+  "function": "ai_circuit.timeline",
+  "description": "The cost breaker driven step by step with an explicit clock (format: python-server/tests/conformance/timelines.py)",
+  "cases": [
+    {
+      "name": "fresh status",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "short window trips on the 26th call in 10 s; a blocked call is not counted; cooldown ends",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 26,
+            "every": 0.1,
+            "call": {}
+          },
+          {
+            "at": 1030.0,
+            "op": "call"
+          },
+          {
+            "at": 1031.0,
+            "op": "status"
+          },
+          {
+            "at": 1063.0,
+            "op": "call"
+          },
+          {
+            "at": 1064.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 25
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "short",
+                "unit": "calls",
+                "count": 26,
+                "limit": 25,
+                "seconds": 10.0,
+                "retryAfter": 60.0,
+                "latched": false
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "tripped": {
+            "window": "short",
+            "unit": "calls",
+            "count": 26,
+            "limit": 25,
+            "seconds": 10.0,
+            "retryAfter": 60.0,
+            "latched": false
+          }
+        },
+        {
+          "open": true,
+          "latched": false,
+          "retryAfter": 31.5,
+          "reason": "AI request blocked by circuit breaker: 26 calls in 10s exceeded the short limit of 25. A runaway loop is the likely cause (retry in ~60s).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 26 AI requests in 10 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "Requests will resume automatically in about 60 seconds if nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": 60.0,
+            "latched": false,
+            "window": "short"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 25
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 25
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 26
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 26
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "medium window trips on the 121st call in 300 s",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 121,
+            "every": 0.5,
+            "call": {}
+          },
+          {
+            "at": 1061.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 120
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "medium",
+                "unit": "calls",
+                "count": 121,
+                "limit": 120,
+                "seconds": 300.0,
+                "retryAfter": 300.0,
+                "latched": false
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "open": true,
+          "latched": false,
+          "retryAfter": 299.0,
+          "reason": "AI request blocked by circuit breaker: 121 calls in 300s exceeded the medium limit of 120. A runaway loop is the likely cause (retry in ~300s).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 121 AI requests in 300 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "Requests will resume automatically in about 300 seconds if nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": 300.0,
+            "latched": false,
+            "window": "medium"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 18
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 120
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 120
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "the hourly window latches until a reset",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 401,
+            "every": 3,
+            "call": {}
+          },
+          {
+            "at": 6000.0,
+            "op": "call"
+          },
+          {
+            "at": 6000.0,
+            "op": "status"
+          },
+          {
+            "op": "reset"
+          },
+          {
+            "at": 6001.0,
+            "op": "call"
+          },
+          {
+            "at": 6002.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 400
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "long",
+                "unit": "calls",
+                "count": 401,
+                "limit": 400,
+                "seconds": 3600.0,
+                "retryAfter": null,
+                "latched": true
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "tripped": {
+            "window": "long",
+            "unit": "calls",
+            "count": 401,
+            "limit": 400,
+            "seconds": 3600.0,
+            "retryAfter": null,
+            "latched": true
+          }
+        },
+        {
+          "open": true,
+          "latched": true,
+          "retryAfter": null,
+          "reason": "AI request blocked by circuit breaker: 401 calls in 3600s exceeded the long limit of 400. A runaway loop is the likely cause (manual reset required).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 401 AI requests in 3600 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "The hourly safety limit was reached, so AI requests are paused until you reset the breaker. Use the reset button in the alert banner (or POST /api/ai/circuit/reset), after checking the Usage page for what was being called."
+            ],
+            "severity": "critical",
+            "retryAfter": null,
+            "latched": true,
+            "window": "long"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 1
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 1
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "plan calls skip the storm windows; a call beyond the plan is storm-metered",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 30,
+            "label": "job p"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 30,
+            "every": 0,
+            "call": {
+              "plan": "p"
+            }
+          },
+          {
+            "at": 1000.0,
+            "op": "call",
+            "plan": "p"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 25,
+            "every": 0,
+            "call": {}
+          },
+          {
+            "at": 1000.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 30
+          }
+        ],
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 24
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "short",
+                "unit": "calls",
+                "count": 26,
+                "limit": 25,
+                "seconds": 10.0,
+                "retryAfter": 60.0,
+                "latched": false
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "open": true,
+          "latched": false,
+          "retryAfter": 60.0,
+          "reason": "AI request blocked by circuit breaker: 26 calls in 10s exceeded the short limit of 25. A runaway loop is the likely cause (retry in ~60s).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 26 AI requests in 10 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "Requests will resume automatically in about 60 seconds if nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": 60.0,
+            "latched": false,
+            "window": "short"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 25
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 25
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 55
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 30,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a plan larger than the allowance is refused outright; reservations count; closing releases",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "huge",
+            "calls": 301,
+            "label": "job huge"
+          },
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "a",
+            "calls": 200,
+            "label": "job a"
+          },
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "b",
+            "calls": 150,
+            "label": "job b"
+          },
+          {
+            "at": 1000.0,
+            "op": "status"
+          },
+          {
+            "op": "close",
+            "name": "a"
+          },
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "b",
+            "calls": 150,
+            "label": "job b"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "refused": {
+            "window": "plan",
+            "requested": 301,
+            "available": 300,
+            "limit": 300,
+            "seconds": 1800.0,
+            "retryAfter": null
+          }
+        },
+        "ok",
+        {
+          "refused": {
+            "window": "plan",
+            "requested": 150,
+            "available": 100,
+            "limit": 300,
+            "seconds": 1800.0,
+            "retryAfter": null
+          }
+        },
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 200
+          },
+          "refusal": {
+            "title": "That job is bigger than the AI allowance",
+            "message": "job b needs 150 AI calls. The allowance for deliberate batch work is 300 calls per 30 minutes, and 100 are free right now. Nothing was sent to the AI.",
+            "advice": [
+              "Or do it in smaller batches (at most about 300 AI calls per 30 minutes in total).",
+              "Resetting the breaker (reset button, or POST /api/ai/circuit/reset) clears the count, but only do that if you are sure nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": null,
+            "latched": false,
+            "window": "plan"
+          },
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "name": "a refused plan says how long to wait for earlier calls to age out",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "a",
+            "calls": 250,
+            "label": "job a"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 250,
+            "every": 1,
+            "call": {
+              "plan": "a"
+            }
+          },
+          {
+            "op": "close",
+            "name": "a"
+          },
+          {
+            "at": 1300.0,
+            "op": "declare",
+            "name": "b",
+            "calls": 100,
+            "label": "job b"
+          },
+          {
+            "at": 1301.0,
+            "op": "status"
+          },
+          {
+            "at": 1421.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 250
+          }
+        ],
+        "ok",
+        {
+          "refused": {
+            "window": "plan",
+            "requested": 100,
+            "available": 50,
+            "limit": 300,
+            "seconds": 1800.0,
+            "retryAfter": 1549.0
+          }
+        },
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 250
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 250,
+            "reserved": 0
+          },
+          "refusal": {
+            "title": "That job is bigger than the AI allowance",
+            "message": "job b needs 100 AI calls. The allowance for deliberate batch work is 300 calls per 30 minutes, and 50 are free right now. Nothing was sent to the AI.",
+            "advice": [
+              "Wait about 26 minute(s) for earlier batch calls to age out of the allowance, then start it again.",
+              "Or do it in smaller batches (at most about 300 AI calls per 30 minutes in total).",
+              "Resetting the breaker (reset button, or POST /api/ai/circuit/reset) clears the count, but only do that if you are sure nothing is looping."
+            ],
+            "severity": "warning",
+            "retryAfter": 1549.0,
+            "latched": false,
+            "window": "plan"
+          },
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 250
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 250,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "plan calls count toward the hourly latch",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 300,
+            "label": "job p"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 300,
+            "every": 1,
+            "call": {
+              "plan": "p"
+            }
+          },
+          {
+            "at": 1300.0,
+            "op": "repeat",
+            "count": 101,
+            "every": 5,
+            "call": {}
+          },
+          {
+            "at": 2000.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 300
+          }
+        ],
+        [
+          {
+            "outcome": "ok",
+            "times": 100
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "long",
+                "unit": "calls",
+                "count": 401,
+                "limit": 400,
+                "seconds": 3600.0,
+                "retryAfter": null,
+                "latched": true
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "open": true,
+          "latched": true,
+          "retryAfter": null,
+          "reason": "AI request blocked by circuit breaker: 401 calls in 3600s exceeded the long limit of 400. A runaway loop is the likely cause (manual reset required).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 401 AI requests in 3600 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "The hourly safety limit was reached, so AI requests are paused until you reset the breaker. Use the reset button in the alert banner (or POST /api/ai/circuit/reset), after checking the Usage page for what was being called."
+            ],
+            "severity": "critical",
+            "retryAfter": null,
+            "latched": true,
+            "window": "long"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 20
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 400
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 300,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "an open breaker refuses a plan",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 26,
+            "every": 0,
+            "call": {}
+          },
+          {
+            "at": 1001.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 5,
+            "label": "job p"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 25
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "short",
+                "unit": "calls",
+                "count": 26,
+                "limit": 25,
+                "seconds": 10.0,
+                "retryAfter": 60.0,
+                "latched": false
+              }
+            },
+            "times": 1
+          }
+        ],
+        {
+          "tripped": {
+            "window": "short",
+            "unit": "calls",
+            "count": 26,
+            "limit": 25,
+            "seconds": 10.0,
+            "retryAfter": 60.0,
+            "latched": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "TTS has its own windows: the 61st call in 10 s trips; AI is unaffected",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 61,
+            "every": 0.1,
+            "call": {
+              "meter": "tts"
+            }
+          },
+          {
+            "at": 1007.0,
+            "op": "call"
+          },
+          {
+            "at": 1007.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        [
+          {
+            "outcome": "ok",
+            "times": 60
+          },
+          {
+            "outcome": {
+              "tripped": {
+                "window": "tts_short",
+                "unit": "calls",
+                "count": 61,
+                "limit": 60,
+                "seconds": 10.0,
+                "retryAfter": 60.0,
+                "latched": false
+              }
+            },
+            "times": 1
+          }
+        ],
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 1
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 1
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "TTS character budget latches when the hour would exceed it",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 60000
+          },
+          {
+            "at": 1020.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 39000
+          },
+          {
+            "at": 1021.0,
+            "op": "status"
+          },
+          {
+            "at": 1040.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 2000
+          },
+          {
+            "at": 1041.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 1
+          },
+          {
+            "at": 1042.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 99000
+          }
+        },
+        {
+          "tripped": {
+            "window": "tts_chars",
+            "unit": "characters",
+            "count": 101000,
+            "limit": 99999,
+            "seconds": 3600.0,
+            "retryAfter": null,
+            "latched": true
+          }
+        },
+        {
+          "tripped": {
+            "window": "tts_chars",
+            "unit": "characters",
+            "count": 101000,
+            "limit": 99999,
+            "seconds": 3600.0,
+            "retryAfter": null,
+            "latched": true
+          }
+        },
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 99000
+          }
+        }
+      ]
+    },
+    {
+      "name": "TTS characters age out after an hour",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 90000
+          },
+          {
+            "at": 4601.0,
+            "op": "call",
+            "meter": "tts",
+            "units": 90000
+          },
+          {
+            "at": 4602.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 0
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 90000
+          }
+        }
+      ]
+    },
+    {
+      "name": "seeding from usage rows keeps the hourly latch across a restart, once",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "seed",
+            "rows": [
+              ["ai", 10, 0.001],
+              ["ai", 11, 0.001],
+              ["ai", 12, 0.001],
+              ["ai", 13, 0.001],
+              ["ai", 14, 0.001],
+              ["ai", 15, 0.001],
+              ["ai", 16, 0.001],
+              ["ai", 17, 0.001],
+              ["ai", 18, 0.001],
+              ["ai", 19, 0.001],
+              ["ai", 20, 0.001],
+              ["ai", 21, 0.001],
+              ["ai", 22, 0.001],
+              ["ai", 23, 0.001],
+              ["ai", 24, 0.001],
+              ["ai", 25, 0.001],
+              ["ai", 26, 0.001],
+              ["ai", 27, 0.001],
+              ["ai", 28, 0.001],
+              ["ai", 29, 0.001],
+              ["ai", 30, 0.001],
+              ["ai", 31, 0.001],
+              ["ai", 32, 0.001],
+              ["ai", 33, 0.001],
+              ["ai", 34, 0.001],
+              ["ai", 35, 0.001],
+              ["ai", 36, 0.001],
+              ["ai", 37, 0.001],
+              ["ai", 38, 0.001],
+              ["ai", 39, 0.001],
+              ["ai", 40, 0.001],
+              ["ai", 41, 0.001],
+              ["ai", 42, 0.001],
+              ["ai", 43, 0.001],
+              ["ai", 44, 0.001],
+              ["ai", 45, 0.001],
+              ["ai", 46, 0.001],
+              ["ai", 47, 0.001],
+              ["ai", 48, 0.001],
+              ["ai", 49, 0.001],
+              ["ai", 50, 0.001],
+              ["ai", 51, 0.001],
+              ["ai", 52, 0.001],
+              ["ai", 53, 0.001],
+              ["ai", 54, 0.001],
+              ["ai", 55, 0.001],
+              ["ai", 56, 0.001],
+              ["ai", 57, 0.001],
+              ["ai", 58, 0.001],
+              ["ai", 59, 0.001],
+              ["ai", 60, 0.001],
+              ["ai", 61, 0.001],
+              ["ai", 62, 0.001],
+              ["ai", 63, 0.001],
+              ["ai", 64, 0.001],
+              ["ai", 65, 0.001],
+              ["ai", 66, 0.001],
+              ["ai", 67, 0.001],
+              ["ai", 68, 0.001],
+              ["ai", 69, 0.001],
+              ["ai", 70, 0.001],
+              ["ai", 71, 0.001],
+              ["ai", 72, 0.001],
+              ["ai", 73, 0.001],
+              ["ai", 74, 0.001],
+              ["ai", 75, 0.001],
+              ["ai", 76, 0.001],
+              ["ai", 77, 0.001],
+              ["ai", 78, 0.001],
+              ["ai", 79, 0.001],
+              ["ai", 80, 0.001],
+              ["ai", 81, 0.001],
+              ["ai", 82, 0.001],
+              ["ai", 83, 0.001],
+              ["ai", 84, 0.001],
+              ["ai", 85, 0.001],
+              ["ai", 86, 0.001],
+              ["ai", 87, 0.001],
+              ["ai", 88, 0.001],
+              ["ai", 89, 0.001],
+              ["ai", 90, 0.001],
+              ["ai", 91, 0.001],
+              ["ai", 92, 0.001],
+              ["ai", 93, 0.001],
+              ["ai", 94, 0.001],
+              ["ai", 95, 0.001],
+              ["ai", 96, 0.001],
+              ["ai", 97, 0.001],
+              ["ai", 98, 0.001],
+              ["ai", 99, 0.001],
+              ["ai", 100, 0.001],
+              ["ai", 101, 0.001],
+              ["ai", 102, 0.001],
+              ["ai", 103, 0.001],
+              ["ai", 104, 0.001],
+              ["ai", 105, 0.001],
+              ["ai", 106, 0.001],
+              ["ai", 107, 0.001],
+              ["ai", 108, 0.001],
+              ["ai", 109, 0.001],
+              ["ai", 110, 0.001],
+              ["ai", 111, 0.001],
+              ["ai", 112, 0.001],
+              ["ai", 113, 0.001],
+              ["ai", 114, 0.001],
+              ["ai", 115, 0.001],
+              ["ai", 116, 0.001],
+              ["ai", 117, 0.001],
+              ["ai", 118, 0.001],
+              ["ai", 119, 0.001],
+              ["ai", 120, 0.001],
+              ["ai", 121, 0.001],
+              ["ai", 122, 0.001],
+              ["ai", 123, 0.001],
+              ["ai", 124, 0.001],
+              ["ai", 125, 0.001],
+              ["ai", 126, 0.001],
+              ["ai", 127, 0.001],
+              ["ai", 128, 0.001],
+              ["ai", 129, 0.001],
+              ["ai", 130, 0.001],
+              ["ai", 131, 0.001],
+              ["ai", 132, 0.001],
+              ["ai", 133, 0.001],
+              ["ai", 134, 0.001],
+              ["ai", 135, 0.001],
+              ["ai", 136, 0.001],
+              ["ai", 137, 0.001],
+              ["ai", 138, 0.001],
+              ["ai", 139, 0.001],
+              ["ai", 140, 0.001],
+              ["ai", 141, 0.001],
+              ["ai", 142, 0.001],
+              ["ai", 143, 0.001],
+              ["ai", 144, 0.001],
+              ["ai", 145, 0.001],
+              ["ai", 146, 0.001],
+              ["ai", 147, 0.001],
+              ["ai", 148, 0.001],
+              ["ai", 149, 0.001],
+              ["ai", 150, 0.001],
+              ["ai", 151, 0.001],
+              ["ai", 152, 0.001],
+              ["ai", 153, 0.001],
+              ["ai", 154, 0.001],
+              ["ai", 155, 0.001],
+              ["ai", 156, 0.001],
+              ["ai", 157, 0.001],
+              ["ai", 158, 0.001],
+              ["ai", 159, 0.001],
+              ["ai", 160, 0.001],
+              ["ai", 161, 0.001],
+              ["ai", 162, 0.001],
+              ["ai", 163, 0.001],
+              ["ai", 164, 0.001],
+              ["ai", 165, 0.001],
+              ["ai", 166, 0.001],
+              ["ai", 167, 0.001],
+              ["ai", 168, 0.001],
+              ["ai", 169, 0.001],
+              ["ai", 170, 0.001],
+              ["ai", 171, 0.001],
+              ["ai", 172, 0.001],
+              ["ai", 173, 0.001],
+              ["ai", 174, 0.001],
+              ["ai", 175, 0.001],
+              ["ai", 176, 0.001],
+              ["ai", 177, 0.001],
+              ["ai", 178, 0.001],
+              ["ai", 179, 0.001],
+              ["ai", 180, 0.001],
+              ["ai", 181, 0.001],
+              ["ai", 182, 0.001],
+              ["ai", 183, 0.001],
+              ["ai", 184, 0.001],
+              ["ai", 185, 0.001],
+              ["ai", 186, 0.001],
+              ["ai", 187, 0.001],
+              ["ai", 188, 0.001],
+              ["ai", 189, 0.001],
+              ["ai", 190, 0.001],
+              ["ai", 191, 0.001],
+              ["ai", 192, 0.001],
+              ["ai", 193, 0.001],
+              ["ai", 194, 0.001],
+              ["ai", 195, 0.001],
+              ["ai", 196, 0.001],
+              ["ai", 197, 0.001],
+              ["ai", 198, 0.001],
+              ["ai", 199, 0.001],
+              ["ai", 200, 0.001],
+              ["ai", 201, 0.001],
+              ["ai", 202, 0.001],
+              ["ai", 203, 0.001],
+              ["ai", 204, 0.001],
+              ["ai", 205, 0.001],
+              ["ai", 206, 0.001],
+              ["ai", 207, 0.001],
+              ["ai", 208, 0.001],
+              ["ai", 209, 0.001],
+              ["ai", 210, 0.001],
+              ["ai", 211, 0.001],
+              ["ai", 212, 0.001],
+              ["ai", 213, 0.001],
+              ["ai", 214, 0.001],
+              ["ai", 215, 0.001],
+              ["ai", 216, 0.001],
+              ["ai", 217, 0.001],
+              ["ai", 218, 0.001],
+              ["ai", 219, 0.001],
+              ["ai", 220, 0.001],
+              ["ai", 221, 0.001],
+              ["ai", 222, 0.001],
+              ["ai", 223, 0.001],
+              ["ai", 224, 0.001],
+              ["ai", 225, 0.001],
+              ["ai", 226, 0.001],
+              ["ai", 227, 0.001],
+              ["ai", 228, 0.001],
+              ["ai", 229, 0.001],
+              ["ai", 230, 0.001],
+              ["ai", 231, 0.001],
+              ["ai", 232, 0.001],
+              ["ai", 233, 0.001],
+              ["ai", 234, 0.001],
+              ["ai", 235, 0.001],
+              ["ai", 236, 0.001],
+              ["ai", 237, 0.001],
+              ["ai", 238, 0.001],
+              ["ai", 239, 0.001],
+              ["ai", 240, 0.001],
+              ["ai", 241, 0.001],
+              ["ai", 242, 0.001],
+              ["ai", 243, 0.001],
+              ["ai", 244, 0.001],
+              ["ai", 245, 0.001],
+              ["ai", 246, 0.001],
+              ["ai", 247, 0.001],
+              ["ai", 248, 0.001],
+              ["ai", 249, 0.001],
+              ["ai", 250, 0.001],
+              ["ai", 251, 0.001],
+              ["ai", 252, 0.001],
+              ["ai", 253, 0.001],
+              ["ai", 254, 0.001],
+              ["ai", 255, 0.001],
+              ["ai", 256, 0.001],
+              ["ai", 257, 0.001],
+              ["ai", 258, 0.001],
+              ["ai", 259, 0.001],
+              ["ai", 260, 0.001],
+              ["ai", 261, 0.001],
+              ["ai", 262, 0.001],
+              ["ai", 263, 0.001],
+              ["ai", 264, 0.001],
+              ["ai", 265, 0.001],
+              ["ai", 266, 0.001],
+              ["ai", 267, 0.001],
+              ["ai", 268, 0.001],
+              ["ai", 269, 0.001],
+              ["ai", 270, 0.001],
+              ["ai", 271, 0.001],
+              ["ai", 272, 0.001],
+              ["ai", 273, 0.001],
+              ["ai", 274, 0.001],
+              ["ai", 275, 0.001],
+              ["ai", 276, 0.001],
+              ["ai", 277, 0.001],
+              ["ai", 278, 0.001],
+              ["ai", 279, 0.001],
+              ["ai", 280, 0.001],
+              ["ai", 281, 0.001],
+              ["ai", 282, 0.001],
+              ["ai", 283, 0.001],
+              ["ai", 284, 0.001],
+              ["ai", 285, 0.001],
+              ["ai", 286, 0.001],
+              ["ai", 287, 0.001],
+              ["ai", 288, 0.001],
+              ["ai", 289, 0.001],
+              ["ai", 290, 0.001],
+              ["ai", 291, 0.001],
+              ["ai", 292, 0.001],
+              ["ai", 293, 0.001],
+              ["ai", 294, 0.001],
+              ["ai", 295, 0.001],
+              ["ai", 296, 0.001],
+              ["ai", 297, 0.001],
+              ["ai", 298, 0.001],
+              ["ai", 299, 0.001],
+              ["ai", 300, 0.001],
+              ["ai", 301, 0.001],
+              ["ai", 302, 0.001],
+              ["ai", 303, 0.001],
+              ["ai", 304, 0.001],
+              ["ai", 305, 0.001],
+              ["ai", 306, 0.001],
+              ["ai", 307, 0.001],
+              ["ai", 308, 0.001],
+              ["ai", 309, 0.001],
+              ["ai", 310, 0.001],
+              ["ai", 311, 0.001],
+              ["ai", 312, 0.001],
+              ["ai", 313, 0.001],
+              ["ai", 314, 0.001],
+              ["ai", 315, 0.001],
+              ["ai", 316, 0.001],
+              ["ai", 317, 0.001],
+              ["ai", 318, 0.001],
+              ["ai", 319, 0.001],
+              ["ai", 320, 0.001],
+              ["ai", 321, 0.001],
+              ["ai", 322, 0.001],
+              ["ai", 323, 0.001],
+              ["ai", 324, 0.001],
+              ["ai", 325, 0.001],
+              ["ai", 326, 0.001],
+              ["ai", 327, 0.001],
+              ["ai", 328, 0.001],
+              ["ai", 329, 0.001],
+              ["ai", 330, 0.001],
+              ["ai", 331, 0.001],
+              ["ai", 332, 0.001],
+              ["ai", 333, 0.001],
+              ["ai", 334, 0.001],
+              ["ai", 335, 0.001],
+              ["ai", 336, 0.001],
+              ["ai", 337, 0.001],
+              ["ai", 338, 0.001],
+              ["ai", 339, 0.001],
+              ["ai", 340, 0.001],
+              ["ai", 341, 0.001],
+              ["ai", 342, 0.001],
+              ["ai", 343, 0.001],
+              ["ai", 344, 0.001],
+              ["ai", 345, 0.001],
+              ["ai", 346, 0.001],
+              ["ai", 347, 0.001],
+              ["ai", 348, 0.001],
+              ["ai", 349, 0.001],
+              ["ai", 350, 0.001],
+              ["ai", 351, 0.001],
+              ["ai", 352, 0.001],
+              ["ai", 353, 0.001],
+              ["ai", 354, 0.001],
+              ["ai", 355, 0.001],
+              ["ai", 356, 0.001],
+              ["ai", 357, 0.001],
+              ["ai", 358, 0.001],
+              ["ai", 359, 0.001],
+              ["ai", 360, 0.001],
+              ["ai", 361, 0.001],
+              ["ai", 362, 0.001],
+              ["ai", 363, 0.001],
+              ["ai", 364, 0.001],
+              ["ai", 365, 0.001],
+              ["ai", 366, 0.001],
+              ["ai", 367, 0.001],
+              ["ai", 368, 0.001],
+              ["ai", 369, 0.001],
+              ["ai", 370, 0.001],
+              ["ai", 371, 0.001],
+              ["ai", 372, 0.001],
+              ["ai", 373, 0.001],
+              ["ai", 374, 0.001],
+              ["ai", 375, 0.001],
+              ["ai", 376, 0.001],
+              ["ai", 377, 0.001],
+              ["ai", 378, 0.001],
+              ["ai", 379, 0.001],
+              ["ai", 380, 0.001],
+              ["ai", 381, 0.001],
+              ["ai", 382, 0.001],
+              ["ai", 383, 0.001],
+              ["ai", 384, 0.001],
+              ["ai", 385, 0.001],
+              ["ai", 386, 0.001],
+              ["ai", 387, 0.001],
+              ["ai", 388, 0.001],
+              ["ai", 389, 0.001],
+              ["ai", 390, 0.001],
+              ["ai", 391, 0.001],
+              ["ai", 392, 0.001],
+              ["ai", 393, 0.001],
+              ["ai", 394, 0.001],
+              ["ai", 395, 0.001],
+              ["ai", 396, 0.001],
+              ["ai", 397, 0.001],
+              ["ai", 398, 0.001],
+              ["ai", 399, 0.001],
+              ["ai", 400, 0.001],
+              ["ai", 401, 0.001],
+              ["ai", 402, 0.001],
+              ["ai", 403, 0.001],
+              ["ai", 404, 0.001],
+              ["ai", 405, 0.001],
+              ["ai", 406, 0.001],
+              ["ai", 407, 0.001],
+              ["ai", 408, 0.001],
+              ["ai", 409, 0.001],
+              ["tts", 5, 0.4],
+              ["other", 1, 1.0]
+            ]
+          },
+          {
+            "at": 1000.0,
+            "op": "seed",
+            "rows": [["ai", 1, 0.001]]
+          },
+          {
+            "at": 1000.0,
+            "op": "status"
+          },
+          {
+            "at": 1000.0,
+            "op": "call"
+          },
+          {
+            "at": 1001.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 400
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 400,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 10000
+          }
+        },
+        {
+          "tripped": {
+            "window": "long",
+            "unit": "calls",
+            "count": 401,
+            "limit": 400,
+            "seconds": 3600.0,
+            "retryAfter": null,
+            "latched": true
+          }
+        },
+        {
+          "open": true,
+          "latched": true,
+          "retryAfter": null,
+          "reason": "AI request blocked by circuit breaker: 401 calls in 3600s exceeded the long limit of 400. A runaway loop is the likely cause (manual reset required).",
+          "notice": {
+            "title": "AI requests paused to prevent runaway cost",
+            "message": "The app tried to make 401 AI requests in 3600 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
+            "advice": [
+              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
+              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
+              "The hourly safety limit was reached, so AI requests are paused until you reset the breaker. Use the reset button in the alert banner (or POST /api/ai/circuit/reset), after checking the Usage page for what was being called."
+            ],
+            "severity": "critical",
+            "retryAfter": null,
+            "latched": true,
+            "window": "long"
+          },
+          "tripCount": 1,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 400
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 400,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "seeded rows older than the window drop out",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "seed",
+            "rows": [
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001],
+              ["ai", 3590, 0.001]
+            ]
+          },
+          {
+            "at": 1020.0,
+            "op": "call"
+          },
+          {
+            "at": 1021.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 1
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 1
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    }
+  ]
+}

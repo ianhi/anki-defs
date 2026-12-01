@@ -16,7 +16,8 @@
     },
     "ai_circuit.py": {
       "kotlin": ["$core/cost/AiCircuit.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": ["ai_circuit/padded.json", "ai_circuit/timeline.json"]
     },
     "anki_connect.py": {
       "kotlin": [],
@@ -51,7 +52,8 @@
     },
     "gateway.py": {
       "kotlin": ["$core/cost/Gateway.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": ["gateway/normalize_usage.json"]
     },
     "graded_story.py": {
       "kotlin": ["$core/reader/GradedStory.kt"],
@@ -119,7 +121,12 @@
     },
     "models.py": {
       "kotlin": ["$core/shared/Models.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "models/check_capability.json",
+        "models/parse.json",
+        "models/price_per_million.json"
+      ]
     },
     "note_type_sync.py": {
       "kotlin": ["$core/anki/NoteTypeSync.kt", "$core/anki/NoteTypeStore.kt"],

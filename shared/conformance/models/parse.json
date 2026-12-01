@@ -1,0 +1,206 @@
+{
+  "function": "models._parse",
+  "description": "Parse and validate a model registry (shape of shared/data/models.json)",
+  "cases": [
+    {
+      "name": "valid",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/text",
+              "name": "A/TEXT",
+              "capabilities": ["text", "json"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              }
+            },
+            {
+              "id": "a/vision",
+              "name": "A/VISION",
+              "capabilities": ["vision", "text"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              },
+              "reasoning": {
+                "effort": "low"
+              }
+            }
+          ],
+          "defaults": {
+            "text": "a/text",
+            "vision": "a/vision"
+          }
+        }
+      },
+      "expected": {
+        "models": {
+          "a/text": {
+            "id": "a/text",
+            "name": "A/TEXT",
+            "capabilities": ["json", "text"],
+            "max_output_tokens": 1000,
+            "input_price": 1.0,
+            "output_price": 2.0,
+            "reasoning": null
+          },
+          "a/vision": {
+            "id": "a/vision",
+            "name": "A/VISION",
+            "capabilities": ["text", "vision"],
+            "max_output_tokens": 1000,
+            "input_price": 1.0,
+            "output_price": 2.0,
+            "reasoning": {
+              "effort": "low"
+            }
+          }
+        },
+        "defaults": {
+          "text": "a/text",
+          "vision": "a/vision"
+        }
+      }
+    },
+    {
+      "name": "null pricing is unpriced",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/text",
+              "name": "A/TEXT",
+              "capabilities": ["text"],
+              "maxOutputTokens": 1000,
+              "pricing": null
+            }
+          ],
+          "defaults": {
+            "text": "a/text"
+          }
+        }
+      },
+      "expected": {
+        "models": {
+          "a/text": {
+            "id": "a/text",
+            "name": "A/TEXT",
+            "capabilities": ["text"],
+            "max_output_tokens": 1000,
+            "input_price": null,
+            "output_price": null,
+            "reasoning": null
+          }
+        },
+        "defaults": {
+          "text": "a/text"
+        }
+      }
+    },
+    {
+      "name": "unknown capability is refused",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/x",
+              "name": "A/X",
+              "capabilities": ["text", "audio"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              }
+            }
+          ],
+          "defaults": {
+            "text": "a/x"
+          }
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "default missing from the list is refused",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/text",
+              "name": "A/TEXT",
+              "capabilities": ["text"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              }
+            }
+          ],
+          "defaults": {
+            "text": "a/other"
+          }
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "vision default without vision is refused",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/text",
+              "name": "A/TEXT",
+              "capabilities": ["text"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              }
+            }
+          ],
+          "defaults": {
+            "text": "a/text",
+            "vision": "a/text"
+          }
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "cheap default needs text",
+      "input": {
+        "registry": {
+          "models": [
+            {
+              "id": "a/v",
+              "name": "A/V",
+              "capabilities": ["vision"],
+              "maxOutputTokens": 1000,
+              "pricing": {
+                "input": 1,
+                "output": 2
+              }
+            }
+          ],
+          "defaults": {
+            "cheap": "a/v"
+          }
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    }
+  ]
+}

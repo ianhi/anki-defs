@@ -1,0 +1,47 @@
+{
+  "function": "models.price_per_million",
+  "description": "Input/output USD per million tokens: a live price (livePrices) first, else the registry",
+  "cases": [
+    {
+      "name": "registry price",
+      "input": {
+        "model": "google/gemini-3.8-flash"
+      },
+      "expected": [0.825, 4.125]
+    },
+    {
+      "name": "live price overrides",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "livePrices": {
+          "google/gemini-3.8-flash": [1.0, 2.0]
+        }
+      },
+      "expected": [1.0, 2.0]
+    },
+    {
+      "name": "live price for a model outside the registry",
+      "input": {
+        "model": "acme/new",
+        "livePrices": {
+          "acme/new": [0.5, 0.75]
+        }
+      },
+      "expected": [0.5, 0.75]
+    },
+    {
+      "name": "unknown model",
+      "input": {
+        "model": "acme/unknown"
+      },
+      "expected": null
+    },
+    {
+      "name": "free model",
+      "input": {
+        "model": "google/gemma-4-31b-it:free"
+      },
+      "expected": [0.0, 0.0]
+    }
+  ]
+}

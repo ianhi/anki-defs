@@ -173,6 +173,15 @@ fixture and both backends together.
 - `card_extraction.inject_textbook_definitions`: a card with an empty `word` takes the first
   textbook definition (`""` is a substring of every word).
 
+### Breaker status gaps found by the D3d timelines (2026-11-30)
+
+- `ai_circuit.status()` reports `open`/`latched` for the AI meter only. A latched TTS character
+  budget or a tripped TTS window shows `open: false`, so the breaker banner never shows it; the
+  user only sees 429s from TTS calls.
+- `seed()` puts restored hourly calls into `plan_calls`, so after a restart the status's
+  `plan.used` can exceed `plan.limit` (e.g. 400/300). Cosmetic, but it misleads the Usage view.
+- The TTS character limit is `int(4.0 / 4e-5)` = 99,999 (float truncation), not 100,000.
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`

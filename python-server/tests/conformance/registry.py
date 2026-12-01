@@ -7,11 +7,23 @@ runner keeps the same registry (``android/core/src/test/.../conformance/Registry
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 
-from anki_defs.services import _utils, card_extraction, headwords, known_check, note_types
+from anki_defs.services import (
+    _utils,
+    ai_circuit,
+    card_extraction,
+    gateway,
+    headwords,
+    known_check,
+    models,
+    note_types,
+)
 from anki_defs.services import prompt_builder as pb
 from anki_defs.services.http_errors import ClientError
+from anki_defs.services.models import ModelCapabilityError
 
+from . import timelines
 from .runner import ROOT, ErrorMapper, Function, Json
 
 
@@ -234,6 +246,40 @@ _CARDS: dict[str, Function] = {
 }
 
 
+def _normalize_usage(i: Json) -> Json:
+    usage, cost, priced = gateway.normalize_usage(i["raw"], i.get("provider", "openrouter"))
+    return {"usage": usage, "cost": cost, "priced": priced}
+
+
+def _with_live_prices(i: Json, fn: Callable[[], Json]) -> Json:
+    """Runs ``fn`` with ``i["livePrices"]`` set, then restores the module's live prices."""
+    saved = (models._live_prices, models._live_prices_at)  # pyright: ignore[reportPrivateUsage]
+    try:
+        models.set_live_prices({m: (p[0], p[1]) for m, p in i.get("livePrices", {}).items()})
+        return fn()
+    finally:
+        models._live_prices, models._live_prices_at = saved  # pyright: ignore[reportPrivateUsage]
+
+
+def _parse_registry(i: Json) -> Json:
+    parsed, defaults = models._parse(i["registry"])  # pyright: ignore[reportPrivateUsage]
+    return {"models": parsed, "defaults": defaults}
+
+
+_COST: dict[str, Function] = {
+    "ai_circuit.timeline": lambda i: timelines.run(i["steps"]),
+    "ai_circuit.padded": lambda i: ai_circuit.padded(i["calls"]),
+    "gateway.normalize_usage": _normalize_usage,
+    "models._parse": _parse_registry,
+    "models.price_per_million": lambda i: _with_live_prices(
+        i, lambda: models.price_per_million(i["model"])
+    ),
+    "models.check_capability": lambda i: models.check_capability(
+        i["model"], i["capability"], i["setting"]
+    ),
+}
+
+
 FUNCTIONS: dict[str, Function] = {
     # headwords
     "headwords.normalize_word": lambda i: headwords.normalize_word(i["text"]),
@@ -264,11 +310,19 @@ FUNCTIONS: dict[str, Function] = {
     ),
     **_PROMPTS,
     **_CARDS,
+    **_COST,
 }
+
 
 # First match wins: list subclasses before their bases. ``value_error`` stays last because
 # ``ValueError`` is a base of many library errors.
+def _capability_error(e: Exception) -> dict[str, Json]:
+    assert isinstance(e, ModelCapabilityError)
+    return {"kind": "capability_error", "message": e.message}
+
+
 ERRORS: list[tuple[type[Exception], ErrorMapper]] = [
     (ClientError, _client_error),
+    (ModelCapabilityError, _capability_error),
     (ValueError, lambda e: {"kind": "value_error"}),
 ]

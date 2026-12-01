@@ -1,0 +1,48 @@
+{
+  "function": "models.check_capability",
+  "description": "Refuse a model that cannot serve a capability (capability_error with the user-facing message)",
+  "cases": [
+    {
+      "name": "text model for text",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "capability": "text",
+        "setting": "openRouterModel"
+      },
+      "expected": null
+    },
+    {
+      "name": "unknown model for text is allowed",
+      "input": {
+        "model": "acme/unknown",
+        "capability": "json",
+        "setting": "openRouterModel"
+      },
+      "expected": null
+    },
+    {
+      "name": "unknown model for vision is refused",
+      "input": {
+        "model": "acme/unknown",
+        "capability": "vision",
+        "setting": "openRouterVisionModel"
+      },
+      "error": {
+        "kind": "capability_error",
+        "message": "The model 'acme/unknown' (setting openRouterVisionModel) is not in the model registry, so it cannot be confirmed to read images. Choose a vision-capable model in Settings, e.g. google/gemini-3.8-flash."
+      }
+    },
+    {
+      "name": "listed model without vision is refused",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "capability": "vision",
+        "setting": "openRouterVisionModel"
+      },
+      "error": {
+        "kind": "capability_error",
+        "message": "The model 'deepseek/deepseek-v3.2' (setting openRouterVisionModel) does not support vision. Choose a vision-capable model in Settings, e.g. anthropic/claude-haiku-5.5, google/gemini-2.5-flash, google/gemini-2.5-flash-lite."
+      }
+    }
+  ]
+}
