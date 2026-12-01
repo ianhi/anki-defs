@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "defs"
-include(":app")
+include(":app", ":core")

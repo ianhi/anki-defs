@@ -9,9 +9,13 @@ WebView. The client is shared with the other backends and changes only through d
 platform branches. This is the one sanctioned second implementation of the backend (Ian,
 2026-11-30), so drift is fought mechanically (below).
 
-Current state: the Gradle project is a Chaquopy skeleton (`hello.py`) from the first smoke test.
-Converting it to Kotlin-only is the first Phase 0' task; until then the Build section below
-describes the skeleton.
+Two Gradle modules:
+
+- **`:core`** (pure JVM, `org.jetbrains.kotlin.jvm`): all backend logic and the Ktor routes, behind
+  small interfaces for platform I/O. Tested in seconds with `./gradlew :core:test`, no emulator.
+  Tests read the repo's `shared/` directly (system property `defs.sharedDir`).
+- **`:app`** (Android): starts the server, hosts the WebView, and implements the I/O interfaces
+  (AnkiDroid ContentProvider, Keystore). No logic worth a unit test lives here.
 
 ## Invariants (changing one needs Ian)
 
@@ -38,12 +42,12 @@ describes the skeleton.
 
 ## Build
 
-Machine-specific paths live in `android/local.properties` (gitignored): `sdk.dir` (and, while
-the Chaquopy skeleton remains, `buildPython`).
+Machine-specific paths live in `android/local.properties` (gitignored): `sdk.dir=/home/ian/Android/Sdk`.
 
 ```bash
 cd android
-./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :core:test             # all backend logic, JVM only
+./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew --stop                 # stop daemons when done (shared 16 GB machine)
 ADB=~/Android/Sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
@@ -52,7 +56,11 @@ $ADB logcat -s AnkiDefs
 ```
 
 Versions: AGP 9.5.3 (built-in Kotlin, needs Gradle >= 9.6.0), Gradle 9.6.0, minSdk 26,
-compileSdk 36.1 (`release(36) { minorApiLevel = 1 }`), targetSdk 36. App id
+compileSdk 36.1 (`release(36) { minorApiLevel = 1 }`), targetSdk 36. Kotlin Gradle plugin 2.4.21,
+pinned through the `kotlin-jvm`/`kotlin-serialization` aliases (built-in Kotlin aligns to it).
+`:core` compiles to Java 17 bytecode with the installed JDK 21 (no toolchain download). Library
+versions are in `gradle/libs.versions.toml`; OkHttp stays below 5.5 until compileSdk 37 is
+installed. App id
 `com.ianhuntisaak.defs`, label "Defs" (no "Anki" in the name). ABIs: `arm64-v8a` (Ian's
 Pixel 7a) and `x86_64` (emulator).
 

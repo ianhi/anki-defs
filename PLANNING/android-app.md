@@ -1,17 +1,16 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Re-planned (2026-11-30), not started.** The Chaquopy plan is replaced; Phase 0′ (the
-new smoke test) is next.
+Status: **Phase 0′ in progress (2026-11-30).** K0.1 and K0.2 done; next K0.3/K0.4 and D1/D4.
 
 ## Start here (handoff for the next coordinator)
 
 **State of the branch.** Work is on branch **`android/phase0`**, not yet merged to `main`.
 
-| Merged                          | Commit  | State                                              |
-| ------------------------------- | ------- | -------------------------------------------------- |
-| A0.1 emulator script + runbook  | ffaa269 | Done, keep                                         |
-| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Builds and runs; **convert** to Kotlin-only (K0.2) |
-| A0.3 `config.py` env overrides  | 8676974 | **Revert** (K0.1): nothing will use it             |
+| Merged                          | Commit  | State                                 |
+| ------------------------------- | ------- | ------------------------------------- |
+| A0.1 emulator script + runbook  | ffaa269 | Done, keep                            |
+| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Converted to Kotlin-only (K0.2, done) |
+| A0.3 `config.py` env overrides  | 8676974 | Reverted (K0.1, 8164182)              |
 
 **Emulator.** Use `scripts/android-emulator.sh` to start it **headless**; `--view` opens a
 scrcpy window, and there are also `--status` and `--stop`.
@@ -267,7 +266,7 @@ request on its own thread. Coroutines hop threads, so Kotlin uses **one connecti
 
 | What to check                                                                  | Task      | Fallback                                                                  |
 | ------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------- |
-| KGP 2.4.21 + AGP 9.5.3 + a `kotlin.jvm` module build cleanly                   | K0.2      | Ktor 3.3.x + kotlinx.serialization 1.9.x on the default KGP 2.2.10        |
+| ~~KGP 2.4.21 + AGP 9.5.3 + a `kotlin.jvm` module build cleanly~~ verified K0.2 | K0.2      | —                                                                         |
 | Ktor CIO runs on Android 8 (API 26)                                            | K0.5      | Only the emulator (36.1) and the Pixel are tested; raise minSdk if needed |
 | `RoutingRoot.getAllRoutes()` lists method + path for the parity test           | D7        | Register routes through one helper that records them                      |
 | `notes_v2` selection `id in (...)` works for batched `notes_info`              | M9a       | `notes/<id>` per id                                                       |
@@ -517,6 +516,7 @@ AnkiDroid deck list arrives through the Kotlin transport.
 - Accept: `grep -rn ANKI_DEFS_DATA_DIR python-server DOCS` finds nothing.
   `npm run check:py` and `cd anki-addon && uv run pytest tests/ -q` pass.
 - Must not touch: `android/`, `anki-addon/`.
+- **Status: done** (8164182). `check:py` and add-on pytest green.
 
 **K0.2 Convert the Gradle skeleton** (sonnet)
 
@@ -540,6 +540,9 @@ AnkiDroid deck list arrives through the Kotlin transport.
   "Defs started". If KGP 2.4.21 does not build, use the fallback row in "Unverified" and record it
   here.
 - Must not touch: anything outside `android/`.
+- **Status: done.** KGP 2.4.21 builds with AGP 9.5.3 (`buildEnvironment`: 2.2.10 → 2.4.21).
+  OkHttp is **5.4.0**, not 5.5.1: 5.5.x's AAR requires compileSdk 37, and only 36.1 is installed
+  (no `cmdline-tools`). Debug APK 7.5 MB before assets; logcat shows "Defs started (defs-core)".
 
 **K0.3 Stage assets** (haiku)
 
@@ -1183,3 +1186,4 @@ All answered 2026-11-30:
    these routes. Android lists them as `pending`, not `excluded`. See `PLANNING/next-steps.md`.
 10. **Separate data**: yes, separate. Desktop ↔ phone sync is a **long-term want, not a need**
     (Ian): never let it shape or delay this plan. Noted in `PLANNING/next-steps.md`.
+    | 2026-11-30 | OkHttp 5.4.0 instead of 5.5.1 (guidance) | 5.5.x needs compileSdk 37; move up when platform 37 is installed |
