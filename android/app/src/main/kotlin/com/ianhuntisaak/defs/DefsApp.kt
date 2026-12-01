@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs
 
 import android.app.Application
 import android.util.Log
+import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.server.buildServer
 import io.ktor.server.cio.CIO
@@ -30,7 +31,11 @@ class DefsApp : Application() {
     }
 
     private fun startServer() {
-        val deps = ServerDeps(platform = PLATFORM, assets = AndroidAssetSource(assets))
+        val deps = ServerDeps(
+            platform = PLATFORM,
+            assets = AndroidAssetSource(assets),
+            anki = AnkiEngine(AnkiDroidTransport(this)),
+        )
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
             serverState = ServerState.Running

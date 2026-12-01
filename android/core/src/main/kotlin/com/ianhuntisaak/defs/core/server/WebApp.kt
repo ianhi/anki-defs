@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.anki.AnkiEngine
+import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import io.ktor.http.ContentType
@@ -19,6 +21,8 @@ class ServerDeps(
     val platform: String,
     /** Bundled files; the built client is under `web/`. */
     val assets: AssetSource,
+    /** The Anki backend over the platform's transport. */
+    val anki: AnkiEngine,
 )
 
 /**
@@ -29,6 +33,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     installErrors()
     routing {
         commonRoutes(deps.platform)
+        ankiRoutes(deps.anki)
         spa(deps.assets)
     }
 }

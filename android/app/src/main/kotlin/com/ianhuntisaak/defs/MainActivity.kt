@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
         showMessage("Starting…")
         useDarkBarIcons() // needs the decor view that setContentView creates
         registerBack()
+        requestAnkiPermission()
         Thread(::waitForServer, "defs-health-wait").start()
     }
 
@@ -101,6 +103,16 @@ class MainActivity : Activity() {
             }
             insets
         }
+    }
+
+    /**
+     * Asks once per launch for AnkiDroid's database permission when AnkiDroid is installed and
+     * it is not yet granted. The client learns the result from `/api/anki/status`.
+     */
+    private fun requestAnkiPermission() {
+        val installed = packageManager.resolveContentProvider(AnkiDroidContract.AUTHORITY, 0) != null
+        val granted = checkSelfPermission(AnkiDroidContract.READ_WRITE_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        if (installed && !granted) requestPermissions(arrayOf(AnkiDroidContract.READ_WRITE_PERMISSION), ANKI_PERMISSION_REQUEST)
     }
 
     /** The client's background is light, so the status and navigation bar icons are dark. */
@@ -173,6 +185,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val TAG = "AnkiDefs"
+        const val ANKI_PERMISSION_REQUEST = 1
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L
         const val RENDERER_RECOVERY_MS = 60_000L

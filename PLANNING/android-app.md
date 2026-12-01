@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.5 done; next K0.6, K0.7 and D1/D4.
+Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.6 done; next K0.7, then D1/D4.
 
 ## Start here (handoff for the next coordinator)
 
@@ -632,6 +632,12 @@ AnkiDroid deck list arrives through the Kotlin transport.
     `{"connected": true}`.
   - After `pm revoke`, status is `connected:false` and nothing crashes.
 - Must not touch: `client/`, `python-server/`.
+- **Status: done.** Verified on the emulator: clear data → the permission dialog → Allow →
+  `{"decks":["Default"]}` and `{"connected":true}`. After `pm revoke` (Android kills the process),
+  a relaunch reports `{"connected":false}`, and decks returns 500 `{"error"}`; no crash. Transport
+  calls are blocking, like Python's, and routes run them on `Dispatchers.IO`. `isConnected` is
+  installed + permitted + a deck query that succeeds. `NoteTypeStore` has its own file
+  (`anki/NoteTypeStore.kt`). `get_status`'s free word-cache refresh comes with `WordCache` (M8).
 
 **K0.7 Phase 0′ results** (haiku)
 
