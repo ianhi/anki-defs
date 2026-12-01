@@ -1,0 +1,607 @@
+{
+  "function": "providers.openrouter.parse_response",
+  "description": "Turns a chat-completions reply into {text, usage}. text is the message content string (empty when absent or not a string). usage is null when the reply has no usage object; cachedInputTokens is prompt_tokens_details.cached_tokens (0 when absent); cost is copied only when OpenRouter reports a real number (not bool). The model comes from the request argument, not the reply.",
+  "cases": [
+    {
+      "name": "recorded text reply (translate_passage), no cost reported",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-fixture-text",
+          "model": "deepseek/deepseek-v3.2",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "{\"translations\": [\"The first sentence.\", \"The second sentence.\"]}"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "{\"translations\": [\"The first sentence.\", \"The second sentence.\"]}",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v3.2"
+        }
+      }
+    },
+    {
+      "name": "recorded vision reply (vision_extract) with OpenRouter's cost",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-fixture-vision",
+          "model": "google/gemini-3.8-flash",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "{\"pairs\": [{\"word\": \"বাজার\", \"definition\": \"the market\"}, {\"word\": \"জল\", \"definition\": \"water\"}]}"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 1200,
+            "completion_tokens": 60,
+            "total_tokens": 1260,
+            "cost": 0.00123
+          }
+        }
+      },
+      "expected": {
+        "text": "{\"pairs\": [{\"word\": \"বাজার\", \"definition\": \"the market\"}, {\"word\": \"জল\", \"definition\": \"water\"}]}",
+        "usage": {
+          "inputTokens": 1200,
+          "cachedInputTokens": 0,
+          "outputTokens": 60,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash",
+          "cost": 0.00123
+        }
+      }
+    },
+    {
+      "name": "missing usage object: usage is null",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": null
+      }
+    },
+    {
+      "name": "empty usage object is treated as missing",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {}
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": null
+      }
+    },
+    {
+      "name": "cached prompt tokens are reported separately from input tokens",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 5000,
+            "completion_tokens": 40,
+            "prompt_tokens_details": {
+              "cached_tokens": 4096
+            }
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 5000,
+          "cachedInputTokens": 4096,
+          "outputTokens": 40,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "cached_tokens null counts as 0",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 50,
+            "completion_tokens": 4,
+            "prompt_tokens_details": {
+              "cached_tokens": null
+            }
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 50,
+          "cachedInputTokens": 0,
+          "outputTokens": 4,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "prompt_tokens_details null: cachedInputTokens 0",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 50,
+            "completion_tokens": 4,
+            "prompt_tokens_details": null
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 50,
+          "cachedInputTokens": 0,
+          "outputTokens": 4,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "reported cost of integer 0 is kept (a real number, not a bool)",
+      "input": {
+        "model": "google/gemma-4-31b-it:free",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120,
+            "cost": 0
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemma-4-31b-it:free",
+          "cost": 0
+        }
+      }
+    },
+    {
+      "name": "cost as a string is ignored; the gateway prices from the registry",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120,
+            "cost": "0.0004"
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v3.2"
+        }
+      }
+    },
+    {
+      "name": "cost as a boolean is ignored",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120,
+            "cost": true
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v3.2"
+        }
+      }
+    },
+    {
+      "name": "cost null is ignored",
+      "input": {
+        "model": "deepseek/deepseek-v3.2",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120,
+            "cost": null
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v3.2"
+        }
+      }
+    },
+    {
+      "name": "content as a list of parts: text is empty (only a string is read)",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "hello"
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "content null (for example a refusal): text is empty",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": null
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "message with no content key: text is empty",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "choices": [
+            {
+              "message": {
+                "role": "assistant"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "empty choices: text is empty, usage still read",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "choices": [],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "no choices key and no usage: empty text, usage null",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-none"
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": null
+      }
+    },
+    {
+      "name": "quirk: error object in a 200 reply with no choices returns an empty success, no error raised",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "error": {
+            "code": 402,
+            "message": "Insufficient credits"
+          }
+        }
+      },
+      "expected": {
+        "text": "",
+        "usage": null
+      }
+    },
+    {
+      "name": "quirk: usage present without token counts reports zero tokens",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "ok"
+              }
+            }
+          ],
+          "usage": {
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "ok",
+        "usage": {
+          "inputTokens": 0,
+          "cachedInputTokens": 0,
+          "outputTokens": 0,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    },
+    {
+      "name": "Bengali and emoji content pass through unchanged",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "reply": {
+          "id": "gen-case",
+          "model": "x/y",
+          "choices": [
+            {
+              "index": 0,
+              "finish_reason": "stop",
+              "message": {
+                "role": "assistant",
+                "content": "{\"translations\": [\"আমি ভাত খাই। 🍚\"]}"
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 20,
+            "total_tokens": 120
+          }
+        }
+      },
+      "expected": {
+        "text": "{\"translations\": [\"আমি ভাত খাই। 🍚\"]}",
+        "usage": {
+          "inputTokens": 100,
+          "cachedInputTokens": 0,
+          "outputTokens": 20,
+          "provider": "openrouter",
+          "model": "google/gemini-3.8-flash"
+        }
+      }
+    }
+  ]
+}
