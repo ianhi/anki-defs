@@ -1,0 +1,49 @@
+{
+  "name": "settings-put-get-masked",
+  "description": "A saved API key comes back masked (never the key), and apiToken is never returned by the settings API",
+  "comment": "The token is seeded through the scenario's settings, then a PUT tries to replace it. Only its absence from responses is checked: the token route is not part of the Android API, so the stored value cannot be read back in a scenario.",
+  "settings": { "apiToken": "scenario-token-0123456789" },
+  "steps": [
+    {
+      "name": "save a key and try to replace the token",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": {
+          "openRouterApiKey": "sk-or-v1-abcdefgh1234",
+          "apiToken": "attacker-token-0123456789",
+          "showTransliteration": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "openRouterApiKey": "••••••••1234", "showTransliteration": true },
+        "bodyAbsent": ["apiToken"]
+      }
+    },
+    {
+      "name": "read the settings back",
+      "request": { "method": "GET", "path": "/api/settings" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "openRouterApiKey": "••••••••1234", "showTransliteration": true },
+        "bodyAbsent": ["apiToken"]
+      }
+    },
+    {
+      "name": "save the masked value back",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": { "openRouterApiKey": "••••••••1234", "leftHanded": true }
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "openRouterApiKey": "••••••••1234", "leftHanded": true },
+        "bodyAbsent": ["apiToken"]
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

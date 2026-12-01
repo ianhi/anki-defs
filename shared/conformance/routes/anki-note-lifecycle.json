@@ -1,0 +1,87 @@
+{
+  "name": "anki-note-lifecycle",
+  "description": "A card added through the API is tagged auto-generated, can be read and deleted; a hand-made note (no auto-generated tag) is refused with 403 and stays",
+  "settings": {
+    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [{ "name": "Card 1", "front": "{{Front}}", "back": "{{Back}}" }]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": [],
+        "fields": { "Front": "হাতে লেখা", "Back": "handwritten" }
+      }
+    ]
+  },
+  "ai": [],
+  "steps": [
+    {
+      "name": "add a vocab card",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "example": "আমার **বই** নতুন",
+          "translation": "My **book** is new"
+        }
+      },
+      "expect": { "status": 200, "body": { "noteId": 1001, "modelName": { "$any": "string" } } }
+    },
+    {
+      "name": "read it back",
+      "request": { "method": "GET", "path": "/api/anki/notes/1001" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "note": { "noteId": 1001, "tags": ["auto-generated"] } }
+      }
+    },
+    {
+      "name": "delete it",
+      "request": { "method": "DELETE", "path": "/api/anki/notes/1001" },
+      "expect": { "status": 200, "body": { "success": true } }
+    },
+    {
+      "name": "it is gone",
+      "request": { "method": "GET", "path": "/api/anki/notes/1001" },
+      "expect": { "status": 404, "body": { "error": "Note not found" } }
+    },
+    {
+      "name": "deleting an unknown note is a 404",
+      "request": { "method": "DELETE", "path": "/api/anki/notes/1001" },
+      "expect": { "status": 404, "body": { "error": "Note not found" } }
+    },
+    {
+      "name": "a hand-made note cannot be deleted",
+      "request": { "method": "DELETE", "path": "/api/anki/notes/500" },
+      "expect": {
+        "status": 403,
+        "body": { "error": "Cannot delete notes not created by this app" }
+      }
+    },
+    {
+      "name": "the hand-made note is still there",
+      "request": { "method": "GET", "path": "/api/anki/notes/500" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "note": { "noteId": 500, "tags": [] } }
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

@@ -10,7 +10,7 @@ fixture; a fixture is never edited to make one side pass unless the other side a
 ```
 shared/conformance/
   <area>/<function>.json     pure-function fixtures, one file per function (this document)
-  routes/                    HTTP route scenarios (format added with task D6)
+  routes/                    HTTP route scenarios ("Route scenarios" below)
   schema/fresh-db.json       the fresh-database dump ("Schema dump" below)
   port-map.json              Python module → Kotlin file(s), fixtures, status (see below)
 ```
@@ -100,6 +100,131 @@ uv run --project python-server python scripts/conformance.py --write   # fill ex
 - **Android first**: write `expected` by hand; `--check` then shows where Python must change.
 
 `--write` changes only `expected`/`error` and formats the changed files with Prettier.
+
+## Route scenarios
+
+`routes/<name>.json` are HTTP-level cases: they run the whole app (routes, engine, gateway, breaker,
+usage recording, prompt building) with only I/O faked, so they catch drift in glue code that pure
+fixtures cannot. Python runs them against the Bottle app (`python-server/tests/test_route_scenarios.py`,
+fakes in `tests/scenario_fakes.py`); Kotlin runs the same files through Ktor's `testApplication`
+(task M10). The harness enumerates every file in `routes/`; **an unknown key anywhere is an error**
+(it catches typos such as `expectBody`), and `name` must equal the file name without `.json`.
+
+```json
+{
+  "name": "chat-stream-one-word",
+  "description": "…",
+  "comment": "optional",
+  "settings": { "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }] },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [{ "name": "Basic", "fields": ["Front", "Back"],
+                 "templates": [{ "name": "Card 1", "front": "…", "back": "…" }] }],
+    "notes": [{ "noteId": 500, "deck": "Bangla::Chat", "model": "Basic",
+                "tags": [], "fields": { "Front": "…" }, "studied": false }]
+  },
+  "breaker": { "trip": "short" },
+  "ai": [{ "text": "…", "usage": { "inputTokens": 1, "outputTokens": 1, "model": "…", "cost": 0.0004 } },
+         { "error": "http_500" }],
+  "steps": [{ "name": "…", "request": {…}, "expect": {…} }],
+  "expectAiRequests": [{ "purpose": "…", "capability": "json", "system": "…", "user": "…" }],
+  "expectUsage": [{ "meter": "ai", "provider": "…", "model": "…", "inputTokens": 1,
+                    "cachedInputTokens": 0, "outputTokens": 1, "cost": 0.0004, "priced": true }]
+}
+```
+
+Required: `name`, `description`, `steps` (non-empty). Everything else is optional.
+
+### Setup
+
+- **`settings`**: saved through the backend's own settings service before the first step (secrets
+  go to its secret store), so merge order, masking and defaults are the real ones. Server-owned
+  fields such as `apiToken` may be seeded here.
+- **`anki`**: the fake collection under the real engine. `decks`; `models` (`name`, `fields`
+  in order, `templates` with `name`/`front`/`back`, optional `css`, `isCloze`); `notes` (`noteId`,
+  `deck`, `model`, `fields` as name → value, optional `tags`, and `studied` which is whether the
+  note has left the new queue, default `false`). A note added through the app gets the id
+  `max(1000, highest seeded id) + 1`, then counting up, so ids are known without captures. Adding
+  to an unknown deck or note type fails as an unreachable collection does. The fake's search
+  understands only what the engine's query builders emit: quoted `deck:NAME` and `deck:NAME::*`
+  terms (any match), quoted `Field:value` terms (any match, whole field, case-insensitive),
+  `-is:new` (the `studied` flag) and `rated:N` (ignored). A query with anything else is a test
+  bug and fails loudly.
+- **`ai`**: the scripted provider replies, consumed in order. A reply is `{text, usage}` (`usage`
+  is the provider's raw usage: `inputTokens`, `cachedInputTokens`, `outputTokens`, `provider`,
+  `model`, optional authoritative `cost`) or `{error: "http_500"}` (the provider answers HTTP 500).
+  A request beyond the script fails the scenario. The fake replaces **only** the gateway's
+  one provider call; the capability guard, breaker, costing and usage recording stay real. Give
+  `cost` in scripted usage when a scenario is not about pricing, so it does not depend on the
+  price registry.
+- **`breaker`**: `{"trip": "short"}` opens the `ai` breaker before the first step by recording
+  calls through the real breaker (`record_and_check`, no provider involved) until the named
+  window trips; the window's limit comes from `shared/data/limits.json`. Only `short` is
+  supported (the longer windows cannot trip without the shorter one tripping first at a real
+  clock). Every scenario starts with a closed breaker, an empty usage log and an empty data
+  directory, whatever ran before.
+
+### Steps
+
+A step is `{name, request, expect}`; steps run in order against the same app and state.
+
+- **`request`**: `method` (`GET`, `POST`, `PUT`, `DELETE`), `path`, and optionally `json` (the
+  body) or `multipart` (`fields`: name → string; `files`: `{field, filename, contentBase64}`).
+  The peer is loopback.
+- **`expect`**: `status` (compared like any JSON value), and exactly one of:
+  - `body`: the parsed JSON body, compared exactly (key set and values);
+  - `bodySubset`: the listed keys must be present and match, other keys are ignored. Applies
+    recursively to nested objects (a list still needs the same length);
+  - `events`: an SSE response (below).
+
+  `bodyAbsent` (optional, with `body` or `bodySubset`) lists top-level keys that must not be in
+  the body.
+
+### Matchers
+
+Matchers replace a value anywhere inside `body`, `bodySubset`, `events` and `expectUsage`:
+
+- `{"$any": "string"}`: any string. `{"$any": "number"}`: an integer or a float, never a boolean.
+  `{"$any": "id"}`: a non-negative integer or a non-empty string.
+- `{"$ignore": true}`: any value of any type. The key must still be present in the actual
+  object (an object compared as a subset lists only the keys it cares about).
+
+Any other object with a `$` key is a format error. Everything else is a literal: objects compare
+by key set (key order is irrelevant), lists by position and length, scalars as for fixtures
+(`1` equals `1.0` within 1e-12, `true` is not `1`, strings exactly).
+
+### SSE responses
+
+`events` is the **complete** list of events, in order. The response must have content type
+`text/event-stream`. The body is split into frames at blank lines; a frame's `data:` lines are
+its JSON payload (`{"type", "data"}`); **comment lines (`: ping` heartbeats) and frames without
+`data:` are dropped**, so a backend may send any number of heartbeats. Every event the stream
+sends is listed, including the final `done` where the route sends one: a stream that stops with a
+`circuit_open` (a tripped breaker) has no `done`, and a missing or extra event fails.
+
+### Expected provider requests and usage
+
+- **`expectAiRequests`**: every provider call of the whole scenario, in order, as `{purpose,
+capability, system, user}`. **Absent means none**: a scenario that does not list its AI requests
+  asserts there were zero, so a route that starts spending fails every scenario that did not
+  expect it. `system` and `user` are exact strings, or `{"$fixture": "<file>#<case name>",
+"$path": "<dotted key>"}`: the string found in that `shared/conformance/<file>` case's
+  `expected` (by `$path` when `expected` is an object, for example `word` in
+  `prompt_builder/get_system_prompts.json`, or `system` in the `build_*` fixtures). A reference to
+  a missing case fails the file format check, so prompts are never copied into scenarios.
+  Images of vision calls are not compared yet.
+- **`expectUsage`**: the rows recorded in the usage log (`usage_log`), oldest first. Absent means
+  none. A row has exactly `meter`, `provider`, `model`, `inputTokens`, `cachedInputTokens`,
+  `outputTokens`, `cost`, `priced` (`priced` is a boolean, an unknown price is `cost` 0 with
+  `priced` false). The purpose of a call is not stored with its row; it is checked in
+  `expectAiRequests`.
+
+### Writing a scenario
+
+Write it through the Python harness first: run `uv run pytest tests/test_route_scenarios.py`
+and read each difference before accepting a value, because the scenario becomes the spec for
+Kotlin. Scenarios cover a rule's glue (which route calls what, what the stream and status look
+like, what is recorded); a pure rule belongs in a function fixture.
 
 ## Port map
 

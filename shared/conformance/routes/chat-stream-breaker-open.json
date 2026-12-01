@@ -1,0 +1,35 @@
+{
+  "name": "chat-stream-breaker-open",
+  "description": "With the short-window breaker open, a chat stream reports a circuit_open notice and never reaches the provider or records usage",
+  "settings": {
+    "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
+  },
+  "anki": { "decks": ["Bangla::Chat"] },
+  "breaker": { "trip": "short" },
+  "ai": [],
+  "steps": [
+    {
+      "name": "send one word",
+      "request": { "method": "POST", "path": "/api/chat/stream", "json": { "newMessage": "বই" } },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "circuit_open",
+            "data": {
+              "title": "AI requests paused to prevent runaway cost",
+              "message": { "$any": "string" },
+              "advice": { "$ignore": true },
+              "severity": "warning",
+              "retryAfter": { "$any": "number" },
+              "latched": false,
+              "window": "short"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}
