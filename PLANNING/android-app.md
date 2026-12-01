@@ -25,6 +25,25 @@ Done (each task's status line below has the details):
 | D5 shared schema DDL                           | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review Python changes in `session.py`/`texts_store.py` closely; add its `--check` command to `check:py` in root `package.json`                                                      |
 | D6 route-scenario format + Python harness      | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review the format (Kotlin M10 copies it); doc it in this plan                                                                                                                       |
 
+**Worker reports received before the end** (branches committed, NOT yet reviewed or merged):
+
+- **D3e** finished: commit 467e350 on `worktree-agent-a88f2de912c660ab8`. 26 fixture files, 234
+  cases (`settings_base`, `request_guard`, `language_resolver`, `log_redaction`); 576/576 agree.
+  Quirks/gaps to report to Ian: `redact` misses a bare `Bearer <token>` outside a header and
+  `?apikey=`; it eats a `)` after `?key=`. `is_tailscale_ip` ignores the IPv6 Tailscale range
+  (fails closed). `clamp_story_pct(1e400)` raises `OverflowError`. Skipped (not pure):
+  `SettingsService`, most of `language_resolver`.
+- **D5** finished: commit aabd4f5 on `worktree-agent-aac5c668494f246f6`. `shared/schema/{session,
+texts}.sql`, `SCHEMA_DIR` in both `config.py`, dump fixture `shared/conformance/schema/
+fresh-db.json` (checked by the existing `conformance.py --check`), `test_schema.py`. **Review
+  closely**: `session._init_tables` now upgrades columns before running the shared DDL (a legacy
+  DB needs the rename before `idx_cards_native_def`), and a very old DB with `banglaDefinition`
+  and no `nativeDefinition` now migrates correctly (small behavior change). Columns sort by name
+  in the dump (migrated tables have a different column order). It ran `build-addon.sh` only in
+  its worktree. After merging: run `scripts/install-dev.sh` only if Ian's dev install looks
+  broken; check Prettier on the new files.
+- **D6** (route scenarios) and **D3f** (OpenCode) were still running.
+
 If a worker did not finish, restart that task from its brief: the shared fixture brief is
 reproduced under "Worker brief for fixture tasks" below.
 
