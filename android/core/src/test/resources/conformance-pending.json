@@ -59,6 +59,8 @@
     "prompt_builder.get_shorten_prompt",
     "prompt_builder.get_system_prompts",
     "prompt_builder.get_translate_passage_prompt",
-    "prompt_builder.select_prompt"
+    "prompt_builder.select_prompt",
+    "providers.openrouter.build_payload",
+    "providers.openrouter.parse_response"
   ]
 }

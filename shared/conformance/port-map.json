@@ -171,7 +171,8 @@
     },
     "providers/openrouter.py": {
       "kotlin": ["$core/ai/providers/OpenRouter.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": ["openrouter/build_payload.json", "openrouter/parse_response.json"]
     },
     "request_guard.py": {
       "kotlin": ["$core/server/RequestGuard.kt"],

@@ -832,6 +832,11 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   message). Each timeline starts from a fresh breaker (the adapter zeroes `trip_total`; Kotlin
   uses a new instance). The TTS character limit is 99,999 (`int(4.0 / 4e-5)`). Three breaker
   findings recorded in `next-steps.md`.
+  **D3g done** (haiku subagent; 2 files, 27 cases: `providers.openrouter.build_payload` and
+  `parse_response`, from the recorded replies plus edge cases). Quirks pinned: list-of-parts
+  content and an error body in a 200 reply both read as empty text; usage without token counts
+  reads as zeros (and the gateway then priced it as a silent $0, see next-steps). A non-dict reply
+  raises `AttributeError` (not fixturable; report only).
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 
