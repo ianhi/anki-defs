@@ -115,7 +115,7 @@
     },
     "languages.py": {
       "kotlin": ["$core/shared/Languages.kt"],
-      "status": "pending"
+      "status": "ported"
     },
     "lemma_index.py": {
       "kotlin": ["$core/reader/LemmaIndex.kt"],
@@ -133,8 +133,8 @@
       "fixtures": ["log_redaction/redact.json"]
     },
     "models.py": {
-      "kotlin": ["$core/shared/Models.kt"],
-      "status": "pending",
+      "kotlin": ["$core/shared/Models.kt", "$core/shared/ModelPrices.kt"],
+      "status": "ported",
       "fixtures": [
         "models/check_capability.json",
         "models/parse_registry.json",
@@ -320,9 +320,9 @@
       "reason": "Migrates legacy desktop settings; the Android app starts on the current schema"
     },
     "shared_files.py": {
-      "kotlin": ["$core/shared/SharedFiles.kt", "$core/shared/AssetSource.kt"],
-      "status": "partial",
-      "note": "AssetSource; the snapshot loader in M1. No dev reload: APK assets never change"
+      "kotlin": ["$core/shared/SharedFiles.kt", "$core/shared/Prompts.kt", "$core/shared/AssetSource.kt"],
+      "status": "ported",
+      "note": "One immutable snapshot read through AssetSource at startup. No dev reload or per-request pinning: APK assets never change"
     },
     "text_files.py": {
       "kotlin": ["$core/db/TextFiles.kt"],

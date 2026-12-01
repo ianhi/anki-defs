@@ -10,7 +10,12 @@
 | `local.properties` (untracked)                              | `sdk.dir`                                                                  |
 | `core/build.gradle.kts`                                     | Pure-JVM backend module; tests get `defs.sharedDir` / `defs.repoRoot`      |
 | `core/src/main/kotlin/com/ianhuntisaak/defs/core/`          | Backend logic (package layout in `PLANNING/android-app.md`)                |
-| `core/.../core/shared/AssetSource.kt` | Read-only bundled files (`shared/…`, `web/…`); directory-backed sources for tests |
+| `core/.../core/shared/AssetSource.kt` | Read-only bundled files (`shared/…`, `web/…`); listing for the language files; directory-backed sources for tests |
+| `core/.../core/shared/SharedFiles.kt` | The immutable snapshot of `shared/` (prompts, models, languages, raw data texts), loaded once through `AssetSource` |
+| `core/.../core/shared/Prompts.kt` | `PromptKey`, `PromptTemplate`, `PromptVariables` |
+| `core/.../core/shared/Languages.kt` | Typed `LanguageDefinition` and `fileLanguage` (file-backed, settings-free) |
+| `core/.../core/shared/Models.kt` | `ModelRegistry`, `ModelInfo`, `ModelCapability`, capability guard (`ModelCapabilityError`, a 400) |
+| `core/.../core/shared/ModelPrices.kt` | Live-over-registry per-model prices; unpriced is null |
 | `core/.../core/server/WebApp.kt` | `buildServer(ServerDeps)`: the one app builder (errors, routes, SPA last) |
 | `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
