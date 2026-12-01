@@ -1,17 +1,47 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7–D10 done; next D3\* (fixture sets), D5, D6.
+Status: **Phase 0′ done; Phase D mostly done (2026-11-30).** See "Start here" for what is in flight.
 
 ## Start here (handoff for the next coordinator)
 
-**State of the branch.** Work is on branch **`android/phase0`**, not yet merged to `main`.
+**Handoff 2026-11-30 (end of session, usage limit).** Branch `android/phase-d`; local `main`
+points at the same commit (fast-forwarded after every task). **Nothing is pushed.**
 
-| Task                            | Commit  | State                                    |
-| ------------------------------- | ------- | ---------------------------------------- |
-| A0.1 emulator script + runbook  | ffaa269 | Done, kept                               |
-| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Converted to Kotlin-only (K0.2, e82ef3f) |
-| A0.3 `config.py` env overrides  | 8676974 | Reverted (K0.1, 8164182)                 |
-| K0.3–K0.7                       | —       | Done; see each task's status line        |
+Done (each task's status line below has the details):
+
+- Phase 0′ K0.1–K0.7: Kotlin server in the app, client in the WebView, AnkiDroid decks; results
+  in "Phase 0′ results".
+- Phase D: D1, D2, D4, D7, D8, D9, D10 (infrastructure) and fixture sets D3a, D3b, D3c, D3d,
+  D3g: **371 cases agree with Python**, all pending on the Kotlin side
+  (`conformance-pending.json`). Only `headwords.normalize_word` is ported.
+- Fix 4bb7af4: usage without token counts was priced as a silent $0 (found by D3g).
+
+**In flight when the session ended** (check each before anything else):
+
+| Task                                           | Worker                               | Where                                                                                     | What to do                                                                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D3e settings/guard/resolver/redaction fixtures | Claude haiku subagent                | branch `worktree-agent-*` under `.claude/worktrees/` (`git worktree list`)                | if it committed: review every filled value, merge `--no-ff`, then add its functions to the pending list and its files to `port-map.json` (script pattern in the D3g merge, 8ce1381) |
+| D3f graded story/TTS/limits/helpers fixtures   | OpenCode `opencode-go/kimi-k3.1-pro` | worktree `../anki-defs-d3f`, branch `android/d3f-opencode` (log: scratchpad, may be gone) | same review and merge; this is the first OpenCode trial, so judge its quality before using it more                                                                                  |
+| D5 shared schema DDL                           | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review Python changes in `session.py`/`texts_store.py` closely; add its `--check` command to `check:py` in root `package.json`                                                      |
+| D6 route-scenario format + Python harness      | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review the format (Kotlin M10 copies it); doc it in this plan                                                                                                                       |
+
+If a worker did not finish, restart that task from its brief: the shared fixture brief is
+reproduced under "Worker brief for fixture tasks" below.
+
+**Next after those merge:** move the pure pytest cases each D3 report lists into fixtures (or
+delete duplicates), then the MVP (Phase 1). Delegate per memory "delegate to cheap workers":
+haiku for fixtures, sonnet for ports, OpenCode `kimi-k3.1-pro` as a cheap option (DeepSeek is
+blocked by Ian's OpenCode region setting). Coordinator reviews every result.
+
+**Open findings for Ian** (all in `PLANNING/next-steps.md`, low priority): cloze blanking with a
+stray `*`; empty-word textbook match; the breaker banner never shows a TTS trip; plan usage can
+read 400/300 after a restart; the TTS character limit is 99,999. From D3g: list-of-parts content
+and a 200 reply with an error body both read as empty text. `ruff format tests` is not clean on
+`main` (10 old test files): format them in one commit.
+
+**Ian's test key:** not entered yet. When M2a/M2b/M11 land, he types it into the app's Settings
+on the emulator. Never in `.env` (the desktop server loads `.env` and the key would override his
+real one).
 
 **Emulator.** Use `scripts/android-emulator.sh` to start it **headless**; `--view` opens a
 scrcpy window, and there are also `--status` and `--stop`.
@@ -1328,3 +1358,73 @@ All answered 2026-11-30:
     (Ian): never let it shape or delay this plan. Noted in `PLANNING/next-steps.md`.
     | 2026-11-30 | OkHttp 5.4.0 instead of 5.5.1 (guidance) | 5.5.x needs compileSdk 37; move up when platform 37 is installed |
     | 2026-11-30 | Port-map status `partial`; Python string semantics from a generated table (`PyStr`, D10); `python-server` pinned to 3.12 (guidance) | Half-ported modules are common during the MVP; the JVM lacks `casefold` and Android's Unicode data varies; the table follows Python's Unicode version |
+
+## Worker brief for fixture tasks
+
+Give this to each D3 worker, after a paragraph naming its areas, functions and registry part
+file (see the D3e/D3f/D3g rows above for examples).
+
+### How fixture tasks work in this repo (read all of it)
+
+You are adding **conformance fixtures**: language-neutral JSON cases (input -> expected output)
+that specify pure Python backend functions, so a Kotlin port can be checked against the exact
+same cases. The current Python behavior IS the spec.
+
+**First**, check your base: `git log --oneline -1` must show the current `main` or a later commit that
+contains it (`git merge-base --is-ancestor main HEAD`); if not, `git merge --ff-only main`.
+Then read: root `CLAUDE.md`, `shared/DOCS/conformance.md` (the format, and the "Porting hazards"
+list), `python-server/tests/conformance/registry.py` (existing adapters to copy the style of),
+and two finished examples: `shared/conformance/known_check/matcher.json` and
+`shared/conformance/card_extraction/validate_card_responses.json`.
+
+**What to produce**
+
+1. One JSON file per function: `shared/conformance/<area>/<function>.json` with exactly
+   `function` ("module.function", the real Python name), `description`, `cases`. Each case:
+   unique `name` (says what the case shows), `input` (JSON), and `"expected": null` at first.
+   At least 3 cases per file, more where the function has many branches. Cover every branch
+   you can see in the code, plus each porting hazard that applies (Unicode case folding vs
+   lowercasing, code-point vs UTF-16 lengths, Unicode whitespace in str.split()/strip(), regex
+   `\d`/`\w`/`\s`, `$` before a trailing newline, Python `str()` of non-strings, float formatting,
+   dict ordering, `round()` banker's rounding).
+2. ONE new registry part: `python-server/tests/conformance/parts/<area>.py` exporting
+   `FUNCTIONS: dict[str, Function]` (import `Function`, `Json` from `..runner`; use
+   `..support.language(code)` to load a `shared/languages/<code>.json`). Adapters convert the
+   JSON input into the call and the result into plain JSON (tuples/NamedTuples -> objects with
+   named keys, sets are sorted automatically). Never put rules in an adapter.
+   Errors: a raised `ValueError`, `ClientError` or `ModelCapabilityError` becomes the case's
+   `error` automatically (`{"kind": "value_error"}` etc.). Other exception types crash the case:
+   if a function raises one on purpose, report it instead of catching it.
+3. Fill the expected values: `cd python-server && uv run python ../scripts/conformance.py --write`.
+   Then READ every filled value and check it against the code by hand. A filled value becomes
+   the spec. If a value looks like a Python bug, keep it (do not change Python code), rename the
+   case to start with `quirk: ` describing what happens, and list it in your report.
+
+**Only pure functions.** A function that reads settings, the keyring, the database, the network,
+the clock (without an injectable `now`) or global state is NOT pure: skip it and list it in your
+report. Do not monkeypatch modules to make something testable, and do not change any
+`python-server/anki_defs/` code.
+
+**Do not touch** (the coordinator updates them when merging): `registry.py`,
+`android/core/src/test/resources/conformance-pending.json`, `shared/conformance/port-map.json`,
+any `PLANNING/` file, anything under `android/`, `client/`, `anki-addon/`. Do not delete or edit
+existing pytest tests; instead list which existing tests your fixtures fully cover.
+
+**Expected failure you must leave alone:** `tests/test_port_map.py::test_every_fixture_belongs_to_exactly_one_module`
+fails while your new fixture files are not in the port map. Everything else must pass.
+
+**Checks before you commit** (from `python-server/`):
+`uv run python ../scripts/conformance.py --check`, `uv run pytest tests/test_conformance.py -q`,
+`uv run ruff check tests && uv run ruff format tests`, `uv run pyright tests/conformance`,
+and from the repo root `npx prettier --write shared/conformance/<area>` on your files.
+
+**Cost**: you make zero paid AI calls (the test suite cannot reach the network anyway). Never
+run the dev server.
+
+**Commit** once at the end: `git add` your specific files (never `git add -A`), message
+`test(conformance): <area> fixtures (<task id>)` with a short body listing functions and case
+counts. Do not push.
+
+**Report** (your final message): files and case counts, each quirk found (function, input, what
+happens, why you think it is a bug), functions skipped as not pure and why, existing pytest
+tests your fixtures fully cover, anything you were unsure about.
