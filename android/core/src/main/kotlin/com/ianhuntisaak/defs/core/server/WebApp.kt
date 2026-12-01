@@ -3,6 +3,9 @@ package com.ianhuntisaak.defs.core.server
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
+import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
+import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
+import com.ianhuntisaak.defs.core.server.routes.usageRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -35,6 +38,9 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     routing {
         commonRoutes(deps.platform)
         ankiRoutes(deps.backend.anki)
+        settingsRoutes(deps.backend)
+        sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog)
+        usageRoutes(deps.backend)
         spa(deps.assets)
     }
 }

@@ -273,7 +273,7 @@
     "routes/common.py": {
       "kotlin": ["$core/server/routes/Common.kt", "$core/server/WebApp.kt"],
       "status": "partial",
-      "note": "health, platform; models/prices and the 429 handler pending"
+      "note": "health, platform; models/prices is in Usage.kt; the 429 handler is pending"
     },
     "routes/names.py": {
       "kotlin": ["$core/server/routes/Names.kt"],
@@ -293,11 +293,12 @@
     },
     "routes/session.py": {
       "kotlin": ["$core/server/routes/Session.kt"],
-      "status": "pending"
+      "status": "ported"
     },
     "routes/settings.py": {
-      "kotlin": ["$core/server/routes/Settings.kt"],
-      "status": "pending"
+      "kotlin": ["$core/server/routes/Settings.kt", "$core/server/RequestBody.kt"],
+      "status": "partial",
+      "note": "TTS routes (check, providers, voices, speak) are Phase 2"
     },
     "routes/story.py": {
       "kotlin": ["$core/server/routes/Story.kt"],
@@ -312,8 +313,12 @@
       "status": "pending"
     },
     "routes/usage.py": {
-      "kotlin": ["$core/server/routes/Usage.kt"],
-      "status": "pending"
+      "kotlin": [
+        "$core/server/routes/Usage.kt",
+        "$core/db/UsageDashboard.kt",
+        "$core/server/RequestBody.kt"
+      ],
+      "status": "ported"
     },
     "secure_files.py": {
       "kotlin": [],
