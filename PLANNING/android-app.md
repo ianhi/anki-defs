@@ -36,14 +36,13 @@ To register a new fixture set after merging it: add each new file to its module'
 **Idiomatic-Kotlin fix-ups (Ian, 2026-12-01).** Ports are idiomatic translations, not Python
 transliterations (rule under "Shared acceptance for every `:core` port task"). Done: the Anki
 transport and note-type store take typed `NoteInfo` / `CardTemplate` instead of JSON maps.
-Remaining, before the ports they affect:
+Also done: the five fixtures on private Python helpers now name public functions
+(`headwords.field_text`, `language_resolver.code_for_deck` / `custom_language`,
+`models.parse_registry`, `prompt_builder.render_prompt`); `shared/DOCS/conformance.md` says a
+fixture id names a behavior, never a Kotlin API. The Phase 1 task texts below describe behavior,
+fixtures and invariants, with the Python module as the reference implementation.
 
-- Done: the five fixtures on private Python helpers now name public functions
-  (`headwords.field_text`, `language_resolver.code_for_deck` / `custom_language`,
-  `models.parse_registry`, `prompt_builder.render_prompt`); `shared/DOCS/conformance.md` says a
-  fixture id names a behavior, never a Kotlin API.
-- Before briefing each M task, reread its text below for "port X as Y" wording that dictates
-  Python's shape, and brief the worker on the idiomatic rule explicitly.
+- Brief every worker on the idiomatic rule explicitly, and point it at the task's "Reference".
 - Review every port against the rule, not only against the fixtures.
 
 **Next:** the fix-ups above, then move the pure pytest cases each D3 report lists into fixtures (or
@@ -204,24 +203,28 @@ The React client is unchanged except for deliberate platform branches (`/api/pla
 emulator. `:app` is thin I/O, the Kotlin equivalent of the Python transports.
 
 Package layout in `:core` (`com.ianhuntisaak.defs.core`). The layout is a Kotlin design, not a
-copy of the Python modules: a module may become several files or share one, and
-`shared/conformance/port-map.json` lists whichever Kotlin files cover each Python module. Ports
-are idiomatic Kotlin (see "Shared acceptance for every `:core` port task"). Starting layout:
+copy of the Python modules: a Python module may become several files, or share one with another,
+and `shared/conformance/port-map.json` lists whichever Kotlin files cover each Python module.
+Ports are idiomatic Kotlin (see "Shared acceptance for every `:core` port task"). The sketch
+below is a starting point for the areas, not a list of files to create. Names are what a Kotlin
+developer would pick (types over `shared_files`-style module names). The enforcement rules name
+`Gateway.kt`, `Headwords.kt` and `Sse.kt`; a worker who splits or renames one updates the
+matching rule in `enforcement/` in the same commit, and the rule's meaning stays the same.
 
 ```
-shared/      SharedFiles.kt (prompts, languages, models.json …), Models.kt, LanguageResolver.kt
-settings/    SettingsCore.kt, SettingsBase.kt, JsonFileSettingsStore.kt, SecretStore (interface)
-db/          Database.kt (bundled SQLite, shared DDL), Session.kt, TextsStore.kt, TextFiles.kt
-cost/        AiCircuit.kt, Gateway.kt, Usage.kt (UsageAccumulator, price_tokens)
-ai/          Ai.kt (dispatch wrappers), providers/OpenRouter.kt   ← only Gateway.kt imports providers
-tts/         Tts.kt, providers/{OpenRouterTts,GoogleTts,KurdishTts}.kt ← only Gateway.kt imports
-anki/        AnkiTransport.kt, NoteTypeStore.kt, AnkiEngine.kt, Headwords.kt, NoteTypes.kt,
-             NoteTypeSync.kt, WordCache.kt
-reader/      KnownCheck.kt, LemmaIndex.kt, GradedStory.kt
-prompts/     PromptBuilder.kt
-cards/       CardExtraction.kt
-server/      WebApp.kt (buildServer: the ONE app builder), RequestGuard.kt, Sse.kt, Errors.kt,
-             routes/{Common,Anki,Chat,Settings,Session,Usage,Texts,Photo,Pdf,Tts,Story,Translate,…}.kt
+shared/      shared data snapshot (prompts, languages, models.json …), model registry, language resolution
+settings/    typed Settings model + merge, JSON-file store, SecretStore (interface)
+db/          Database (bundled SQLite, shared DDL), session store, Texts store and files
+cost/        AiCircuit, Gateway, usage and pricing
+ai/          typed AI calls, providers/OpenRouter   ← only the gateway imports providers
+tts/         speech helpers, providers/{OpenRouterTts,GoogleTts,KurdishTts} ← only the gateway imports
+anki/        AnkiTransport, NoteTypeStore, the Anki engine, Headwords, note types and their sync,
+             word cache
+reader/      known-word check, lemma index, graded story
+prompts/     prompt building
+cards/       card extraction
+server/      buildServer (the ONE app builder), request guard, Sse, errors,
+             routes/{Common,Anki,Chat,Settings,Session,Usage,Texts,Photo,Pdf,Tts,Story,Translate,…}
 ```
 
 ### Library choices
@@ -233,9 +236,9 @@ server/      WebApp.kt (buildServer: the ONE app builder), RequestGuard.kt, Sse.
 | HTTP client | **OkHttp 5.5.x** (`okhttp`, `okhttp-coroutines`)                                       | Small, standard on Android, `Call.cancel()`. Ktor client would add an engine layer for nothing. Only provider packages may import `okhttp3` (enforced).                                                                                                                                                                                                                                                              |
 | SQLite      | **androidx.sqlite 2.7.1 `sqlite-bundled`** (+ `sqlite-bundled-jvm` for tests); no Room | Plain SQL keeps the schema **identical** to `session.py`/`texts_store.py` (Room generates and validates its own schema). The bundled driver gives the same SQLite version on device and in JVM tests, including JSON1 (`texts_store` uses `json_extract`), whatever the phone's framework SQLite has. Cost: about 1–2 MB per ABI (measure in K0.7).                                                                  |
 | JSON        | **kotlinx.serialization 1.13.0** (`JsonElement` + `@Serializable`)                     | Typed `@Serializable` classes at API boundaries that mirror `shared/types.ts`, and typed models for settings, language definitions and note-type definitions, parsed once where they enter `:core`. `JsonObject` only where the data is genuinely open (fields passed through to the client unread).                                                                                                                 |
-| Coroutines  | **kotlinx-coroutines 1.11.0**                                                          | `BULK_WORKERS = 3` → `Semaphore(3)`; cancellation as below.                                                                                                                                                                                                                                                                                                                                                          |
+| Coroutines  | **kotlinx-coroutines 1.11.0**                                                          | `bulkWorkers` from `limits.json` (3) → `Semaphore`; cancellation as below.                                                                                                                                                                                                                                                                                                                                           |
 | Secrets     | Android Keystore AES-256-GCM key; ciphertext + IV in private SharedPreferences         | `androidx.security:security-crypto` is deprecated (2025). `SecretStore` is an interface in `:core` (in-memory fake in tests).                                                                                                                                                                                                                                                                                        |
-| Logging     | `slf4j-nop` (Ktor pulls in slf4j-api); our own `Log` wrapper with redaction            | No secret ever reaches logcat (port of `log_redaction.py`, fixture-tested).                                                                                                                                                                                                                                                                                                                                          |
+| Logging     | `slf4j-nop` (Ktor pulls in slf4j-api); our own `Log` wrapper with redaction            | No secret ever reaches logcat (redaction behavior is the `log_redaction` fixtures').                                                                                                                                                                                                                                                                                                                                 |
 | Tests       | `kotlin-test` + JUnit 5 on `:core`                                                     | JVM only.                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **Cancellation mapping.** Python's SSE worker gets a `threading.Event`. The gateway checks it
@@ -248,8 +251,8 @@ behave as in Python: at most one call plus one JSON heal.
 
 **Threads and the database.** Python uses one connection per thread because Bottle answers each
 request on its own thread. Coroutines hop threads, so Kotlin uses **one connection behind a
-`Mutex`** (`Database.write { }` / `read { }`). A multi-statement write holds the lock, which is the
-`DB_LOCK` equivalent. That is ample for one user.
+`Mutex`** (for example `Database.write { }` / `read { }`). A multi-statement write holds the
+lock, so no request's commit ends another's transaction. That is ample for one user.
 
 ### Verified facts and versions (checked 2026-11-30)
 
@@ -371,7 +374,8 @@ compared. Here every shared rule has **one spec that both backends must pass**:
    `pending` or `excluded: <reason>`. pytest fails if a services module is missing from the map.
    The Kotlin test fails if a `ported` file does not exist. A new Python module therefore cannot
    land without a decision about Kotlin (D9).
-7. **Enforcement tests in Kotlin**, mirroring the Python ones (D7):
+7. **Enforcement tests in Kotlin**, enforcing the same rules as the Python ones (D7). The rules
+   name files as they are today; renaming a file updates its rule in the same commit:
    - only `Gateway.kt` imports the `ai.providers` or `tts.providers` packages;
    - only the provider packages import `okhttp3`;
    - `:app` never imports `okhttp3`;
@@ -448,7 +452,7 @@ emulator):**
     cap, the TTS char budget and `MAX_SPEAK_CHARS`.
   - `sorted()` on strings orders by code point; Kotlin orders by UTF-16 unit.
 - **Regex**: `\w` and `\s` differ between Python and Java (`UNICODE_CHARACTER_CLASS`). Check
-  lookbehind in `graded_story._SENTENCE_END`.
+  the lookbehind in the graded-story sentence-end pattern.
 - **Rounding and floats**: `round()` (banker's) vs `roundToInt` (half-up); float formatting in
   cost math.
 - **Library behavior**:
@@ -458,7 +462,9 @@ emulator):**
 
 ## Cost safety port (non-negotiable)
 
-- **One `Gateway.kt`** with `call(spec, plan?)` and `synthesizeSpeech(...)`, in the Python order:
+- **One gateway** (`Gateway.kt`) with a call entry point (spec, optional work plan) and a speech
+  entry point, in this order. A `sealed interface` outcome or typed exceptions are natural; the
+  worker decides, and the order is fixed:
   1. cancel check (`ensureActive`);
   2. model resolution and capability check (400-class, no breaker hit);
   3. seed the breaker from `usage_log` once;
@@ -469,7 +475,7 @@ emulator):**
   Steps 5–6 run under `NonCancellable`. An unknown price is `priced=false` and cost `null`, never
   `$0`. **No retry anywhere** in the gateway or providers (OkHttp `retryOnConnectionFailure(false)`).
 
-- **`AiCircuit.kt`** with the same numbers, read from `shared/data/limits.json`:
+- **The breaker** (`AiCircuit`) with the same numbers, read from `shared/data/limits.json`:
   - storm windows short 25/10 s (60 s cooldown) and medium 120/300 s (300 s), and the long
     400/3600 s that **latches**;
   - the plan allowance of 300 calls per 30 min;
@@ -480,7 +486,7 @@ emulator):**
   - calls beyond the plan or without the handle are storm-metered;
   - the hourly latch counts plan calls too.
 
-  It is fixture-tested against Python (D3d) through the same timelines.
+  It passes the D3d timelines, with an injected `Clock`.
 
 - **Breaker trips are reported in exactly two places**:
   - `Sse.kt` turns `AiCircuitTripped` into `{"type":"circuit_open","data":notice}`;
@@ -490,7 +496,7 @@ emulator):**
   families that route code catches, and enforcement (D7) bans catching it elsewhere.
 
 - **Estimate before fanning out**: `estimateOnly`, `require_confirmation` and
-  `indexBuildCalls`/`confirmIndexBuild` are ported with the routes. A route scenario asserts that an
+  `indexBuildCalls`/`confirmIndexBuild` are implemented with the routes. A route scenario asserts that an
   unconfirmed request makes **0** provider calls.
 - **Enforcement test** (D7): no Kotlin file outside `Gateway.kt` imports a provider package, and
   `okhttp3` appears only in the provider packages.
@@ -1036,15 +1042,15 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 
 | id  | Task                                                                                  | Model  | Deps                | ∥             |
 | --- | ------------------------------------------------------------------------------------- | ------ | ------------------- | ------------- |
-| M1  | `SharedFiles`, `Models`, `LanguageResolver`                                           | sonnet | K0.3, D2, D3e       | ∥ M2a, M3, M4 |
-| M2a | Settings core + JSON store + `SecretStore` interface                                  | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
+| M1  | Shared data snapshot, model registry, language resolution                             | sonnet | K0.3, D2, D3e       | ∥ M2a, M3, M4 |
+| M2a | Settings: typed model, merge, secret-store interface, JSON store                      | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
 | M2b | `KeystoreSecretStore` (app)                                                           | sonnet | K0.2                | ∥ everything  |
-| M3  | `Database` (bundled SQLite, shared DDL) + `Session.kt`                                | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
-| M4  | `AiCircuit.kt`                                                                        | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
-| M5  | `Gateway.kt`, `providers/OpenRouter.kt`, `Ai.kt` (chat wrappers), `Usage.kt`          | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
-| M6  | `PromptBuilder.kt` (all builders)                                                     | sonnet | M1, D3b             | ∥ M5, M7      |
-| M7  | `CardExtraction.kt`, `NoteTypes.kt`, JSON healing                                     | sonnet | M1, D3c             | ∥ M5, M6      |
-| M8  | `Headwords.kt`, `AnkiEngine.kt` (full), `NoteTypeSync.kt`, `WordCache.kt` (dup set)   | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
+| M3  | Database (bundled SQLite, shared DDL) + session store                                 | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
+| M4  | AI circuit breaker                                                                    | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
+| M5  | Gateway, OpenRouter provider, usage, chat AI calls                                    | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
+| M6  | Prompt building (all builders)                                                        | sonnet | M1, D3b             | ∥ M5, M7      |
+| M7  | Card extraction, note types, JSON healing                                             | sonnet | M1, D3c             | ∥ M5, M6      |
+| M8  | Headwords, Anki engine, note-type sync, word cache (dup set)                          | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
 | M9a | `AnkiDroidTransport` reads                                                            | sonnet | K0.6                | ∥ M9b, M9c    |
 | M9b | `AnkiDroidTransport` note + media writes                                              | sonnet | K0.6                | ∥ M9a, M9c    |
 | M9c | `AnkiDroidTransport` note types + sync                                                | sonnet | K0.6                | ∥ M9a, M9b    |
@@ -1071,27 +1077,50 @@ Shared acceptance for every `:core` port task:
   sealed outcome where Python returns `None`-or-value, typed models parsed once at the edge
   (kotlinx.serialization) instead of passing `Map<String, Any?>` through the core. Don't keep
   Python's module layout, private-underscore helpers or names when a Kotlin shape is clearer.
-  Only the fixture adapter speaks the JSON-dict language. A KDoc line names the Python function
-  it matches, so a reviewer can find the counterpart.
+  Only the fixture adapter speaks the JSON-dict language. A KDoc line points to the Python
+  reference, so a reviewer can find the counterpart.
+- **The worker decides the design; the reviewer checks it against the idiomatic rule.** Each
+  task's "Reference" names the Python module to read for behavior and edge cases; it is a
+  reference implementation, not a template. Task text states what must be achieved (behavior,
+  fixtures, invariants, the I/O boundary). "Natural shape" hints are suggestions. A port that
+  passes the fixtures but mirrors Python's structure fails review.
+- Time comes from an injected `Clock`, never `System.currentTimeMillis()` in logic, and
+  fixture timelines drive it.
 - No `catch (e: Exception)`.
 
-**M1 SharedFiles, Models, LanguageResolver** (sonnet)
+**M1 Shared data, model registry, language resolution** (sonnet)
 
 - Scope: `core/.../shared/*.kt`, tests.
-- Do: load `shared/**` through `AssetSource` once, into an immutable snapshot. This is the Kotlin
-  `shared_files.current()`; Android assets never change, so there is no per-request pinning. Port
-  the `models.json` registry (capabilities, limits, pricing, live-price override) and
-  `language_resolver`.
+- Reference: `shared_files.py`, `models.py`, `language_resolver.py`.
+- Achieve:
+  - Every shared file (prompts, languages, defaults, `shared/data/*`) is read through
+    `AssetSource` once into an immutable snapshot that the rest of `:core` receives by injection.
+    Android assets never change, so there is no per-request pinning and no reload.
+  - The model registry (capabilities, limits, pricing, live-price override) is a typed model,
+    with the capability guard (a vision route with a non-vision model is a 400-class error).
+  - A deck or language code resolves to a language definition by the rules in the
+    `language_resolver` and `models` fixtures.
+- Natural shape: `@Serializable` data classes parsed once at load, a `ModelCapability` enum,
+  `null` for "no such language".
+- Accept: the `models` and `language_resolver` fixtures leave pending.
 
 **M2a Settings** (sonnet)
 
 - Scope: `core/.../settings/*.kt`, tests.
-- Do:
-  - Port `SettingsService`: merge order defaults < stored < secrets (no env on Android); masking;
-    `normalize_*`; `SERVER_OWNED_FIELDS`/`SECRET_FIELDS` from `settings-fields.json`.
-  - Saves run under one lock, and the file is written atomically (tmp + `ATOMIC_MOVE`).
+- Reference: `settings_core.py`, `settings_base.py`.
+- Achieve:
+  - Settings merge in the order defaults < stored < secrets (no env on Android).
+  - Masking, language and update normalization, stripping masked keys and clamping behave as the
+    `settings_base` fixtures say. The server-owned and secret field sets come from
+    `settings-fields.json`, never literals.
+  - Every store read and write, and each save as a whole, runs under one lock. The file is
+    written atomically (tmp + `ATOMIC_MOVE`). Secrets go only to `SecretStore`.
   - The keyring "insecure consent" fallback is **excluded** (Keystore is always present): mark it
     in the port map.
+  - The I/O boundary: a small store interface for the JSON file and the `SecretStore` interface.
+- Natural shape: a typed `Settings` data class (a kotlinx.serialization model) with a pure merge
+  function, a list of language configs, and updates as a typed patch. JSON maps appear only in
+  the fixture adapter and for genuinely open fields.
 - Accept: fixtures plus a test that a secret is never written to `settings.json`.
 
 **M2b KeystoreSecretStore** (sonnet)
@@ -1107,36 +1136,51 @@ Shared acceptance for every `:core` port task:
     `run-as … grep -c openRouterApiKey files/anki-defs/settings.json` returns 0.
   - After force-stop and relaunch, Settings shows `••••••••…TEST`.
 
-**M3 Database + Session** (sonnet)
+**M3 Database + session store** (sonnet)
 
 - Scope: `core/.../db/{Database,Session}.kt`, tests.
-- Do:
+- Reference: `session.py`.
+- Achieve:
   - Open `filesDir/anki-defs/session.db` with the bundled driver and run `shared/schema/*.sql`.
-    One connection behind a Mutex.
-  - Port `session.py`: cards, pending, usage_log (`record_usage`, `usage_for_breaker`, totals,
-    series, breakdown, reset marker), history search, word_cache, language_lemmas/names,
-    app_meta.
+    One connection behind a Mutex; a multi-statement write holds the lock.
+  - The same data operations as the Python session module: cards, pending, usage log (record a
+    usage row, usage for the breaker's seed, totals, series, breakdown, reset marker), history
+    search, word cache, language lemmas and names, app meta.
   - Legacy migrations are excluded.
+- Natural shape: a `Database` wrapper with `suspend` `read`/`write` blocks, small repositories
+  per concern, typed row classes (`UsageRow`, a `Meter` enum), no raw `Map` rows.
 - Accept: the schema-dump test equals `shared/conformance/schema/fresh-db.json` (texts tables
   included, created but unused until P1). Session round-trip tests pass.
 
-**M4 AiCircuit** (sonnet)
+**M4 AI circuit breaker** (sonnet)
 
 - Scope: `core/.../cost/AiCircuit.kt`, tests.
-- Do: a complete port, including plans, TTS windows, the char budget, `seed`, `status`, `reset`
-  and `to_notice`. An injectable clock. Thread-safe (`synchronized` or a Mutex).
+- Reference: `ai_circuit.py`.
+- Achieve: the whole breaker behavior in "Cost safety port": storm windows and latches, work
+  plans, TTS windows and the character budget, seeding from usage rows, status, reset and the
+  notice payload. Constants come from `limits.json`. An injected `Clock`. Thread-safe.
+- Natural shape: a `Meter` enum, a `Window` data class, a `sealed interface` check result, and
+  an `AiCircuitTripped` that carries the notice (kept outside the exception families routes
+  catch; see "Cost safety port").
 - Accept: every `ai_circuit` fixture passes.
 
-**M5 Gateway + OpenRouter** (sonnet)
+**M5 Gateway, OpenRouter provider, usage, chat AI calls** (sonnet)
 
 - Scope: `core/.../cost/{Gateway,Usage}.kt`, `ai/Ai.kt`, `ai/providers/OpenRouter.kt`, tests.
-- Do:
+- Reference: `gateway.py`, `ai.py`, `providers/openrouter.py`, `_utils.py` (usage and pricing).
+- Achieve:
   - The order and `NonCancellable` rules in "Cost safety port".
-  - The OkHttp client is built in `OpenRouter.kt` only, with no retries.
-  - `Gateway` takes a `Provider` interface: the real one in production, a scripted one in tests.
-  - Port the stale-price refresh (free).
-  - `Ai.kt` gets `getJsonCompletion`/`getTextCompletion` plus the chat-feature wrappers. The rest
-    come in the parity tasks.
+  - The OkHttp client is built in the OpenRouter provider only, with no retries.
+  - The gateway takes a provider interface: the real one in production, a scripted one in
+    tests. A started call is recorded exactly once, and usage is summed across calls, never
+    overwritten.
+  - Request payload and reply parsing follow the `providers.openrouter` fixtures; usage
+    normalization follows the `gateway.normalize_usage` fixtures.
+  - The stale-price refresh (free).
+  - Typed AI calls for JSON and text completions plus the chat-feature calls. The rest come in
+    the parity tasks.
+- Natural shape: a `sealed interface` for the outcome of a call, a `Usage` data class,
+  `suspend` functions, an `Ai` facade over the gateway.
 - Tests:
   - a cancelled coroutine before the call → 0 provider calls and 0 usage rows;
   - cancellation during the call → the call completes and 1 usage row;
@@ -1144,27 +1188,44 @@ Shared acceptance for every `:core` port task:
   - an unknown price → `priced=false`, cost null.
 - Accept: the enforcement test (D7) passes with the real provider.
 
-**M6 PromptBuilder** (sonnet): a complete port. Accept: every `prompt_builder` fixture passes,
-with exact strings.
+**M6 Prompt building** (sonnet): every prompt the app sends is built from the shared templates.
+Reference: `prompt_builder.py`. Achieve the substitution and per-feature assembly that the
+`prompt_builder` fixtures pin. Natural shape: one function per feature over a typed language
+definition. Accept: every `prompt_builder` fixture passes, with exact strings.
 
-**M7 CardExtraction + NoteTypes** (sonnet): a complete port of `card_extraction.py`,
-`note_types.py`, and `_utils.parse_json_with_healing` (heal = at most one extra call, through the
-gateway). Accept: fixtures.
+**M7 Card extraction, note types, JSON healing** (sonnet): validating card responses into
+previews, rendering note types with their fields, templates and audio embedding, and parsing model
+JSON with healing (at most one extra call, through the gateway, never a retry). Reference:
+`card_extraction.py`, `note_types.py`, `_utils.parse_json_with_healing`. Natural shape: sealed
+types for a validated or rejected response, `CardPreview` and note-type definitions as typed
+models. Accept: fixtures.
 
-**M8 Anki engine** (sonnet)
+**M8 Anki engine, headwords, note-type sync, word cache** (sonnet)
 
-- Scope: `core/.../anki/*.kt`, plus `FakeTransport` in tests (a port of the Python test fake).
-- Do: port `headwords`, `anki_engine` (create_card, delete guard on `auto-generated`, search_word,
-  known_words, ensure_language_models, template versions), `note_type_sync` and `word_cache`
-  (`cached_words`, `add_word`, the TTL refresh; `studied_words`/`refresh_for` come in P2).
-- Accept: fixtures, plus engine tests ported from `test_note_type_sync.py` and the relevant parts
-  of `test_word_cache.py`.
+- Scope: `core/.../anki/*.kt`, plus a fake transport in tests (an in-memory Anki that implements
+  the same search subset as the Python scenario fake).
+- Reference: `headwords.py`, `anki_engine.py`, `note_type_sync.py`, `word_cache.py`.
+- Achieve:
+  - Headword and deck-scope rules, the duplicate-check and known queries, and all Anki search
+    syntax live in one place (`Headwords.kt` while the enforcement rule names it).
+  - The engine makes every decision (card creation, the delete guard on the `auto-generated`
+    tag, word search, known words, language note-type creation, template versions) over the
+    transport and note-type store interfaces; transports only read and write.
+  - Note-type create, migrate and template-check logic is shared by the engine through the
+    note-type store interface.
+  - The word cache keeps the whole-deck duplicate set with its TTL refresh and adding a word.
+    (The studied set and the paid index build come in Phase 2.)
+- Natural shape: a transport interface with typed `NoteInfo`/`CardTemplate` (already in
+  place), `sealed` results for guarded deletes, `Clock` for the TTL.
+- Accept: fixtures, plus Kotlin engine tests for the behavior that `test_note_type_sync.py` and
+  the duplicate-set parts of `test_word_cache.py` check (the behavior, written as Kotlin tests).
 
 **M9a/b/c AnkiDroidTransport** (sonnet ×3)
 
 - Scope: `app/.../AnkiDroidTransport.kt` (each task owns its methods), `AnkiDroidContract.kt`,
   and, for M9b only, the FileProvider (`res/xml/file_paths.xml`, manifest `<provider>`).
-- Do: implement the interface from K0.6. **No decisions and no search syntax** (enforced).
+- Do: implement the interface from K0.6 (read and write I/O only; the interface decides the
+  method names). **No decisions and no search syntax** (enforced).
   - **M9a reads**:
     - `find_notes` (`notes` URI, `_id`, selection = the query as given);
     - `notes_info` (`notes_v2`, `id in (...)` in chunks of 500; the result shape is
@@ -1187,24 +1248,34 @@ gateway). Accept: fixtures.
 **M10 Kotlin scenario harness** (sonnet)
 
 - Scope: `core/src/test/.../scenarios/*.kt`.
+- Reference: `python-server/tests/test_route_scenarios.py` and `scenario_fakes.py` for the
+  fakes' behavior; the format is `shared/DOCS/conformance.md`.
 - Do: run every `shared/conformance/routes/*.json` through `testApplication` with `FakeTransport`,
   the scripted provider, a temp data dir and a fresh breaker. Same matchers as D6. A scenario whose
   routes are all `pending` is skipped and reported; a scenario that touches a ported route must
   pass.
 - Accept: the harness runs; no scenario passes yet beyond health/decks.
 
-**M11 Settings/session/usage routes** (sonnet): a port of `routes/settings.py`, `session.py`,
-`usage.py`, plus `/api/models/prices`. Accept: scenarios 5 and the usage/session scenarios pass
+**M11 Settings/session/usage routes** (sonnet): the HTTP behavior of the settings, session and
+usage routes and `/api/models/prices` (request and response shapes of `shared/api-routes.json` and
+`shared/types.ts`; masking; server-owned fields stripped). Reference: `routes/settings.py`,
+`session.py`, `usage.py`. Routes are thin over the typed services. Accept: scenarios 5 and the usage/session scenarios pass
 (add one session and one usage scenario in this task, generated through the Python harness first).
 `route-status.json` shrinks.
 
-**M12 Anki routes** (sonnet): a port of `routes/anki.py` except `comprehensibility` (parity area 2).
-Accept: scenario 4 passes, plus a duplicate-check scenario (add it, Python first).
+**M12 Anki routes** (sonnet): the HTTP behavior of the anki routes except `comprehensibility`
+(parity area 2). Reference: `routes/anki.py`. Routes reach Anki only through the engine. Accept: scenario 4 passes, plus a duplicate-check scenario (add it, Python first).
 
 **M13 SSE + chat** (sonnet)
 
-- Scope: `server/Sse.kt` (heartbeat 10 s, cap 10 min, cancel on disconnect, the `circuit_open`,
-  `error` and capability mappings), the `StatusPages` 429 handler, and `routes/Chat.kt`.
+- Scope: SSE support (`server/Sse.kt` while the enforcement rule names it), the `StatusPages` 429
+  handler, and the chat routes.
+- Reference: `routes/_helpers.py` (`sse_event`, `sse_stream`), `routes/common.py`, `routes/chat.py`.
+- Achieve: the wire format and events of `shared/events.ts`; heartbeat 10 s and cap 10 min from
+  `limits.json`; cancel on disconnect (checked before each paid call); the `circuit_open`,
+  `error` and capability mappings; the breaker trip reported only here and in the 429 handler.
+- Natural shape: a `Flow` of typed server events (a `sealed interface` matching
+  `shared/events.ts`) collected into the byte writer, with the breaker mapping at the collector.
 - Accept:
   - Scenarios 1–3 pass.
   - A Kotlin test: the client disconnects before the AI step → 0 provider calls.
@@ -1214,7 +1285,8 @@ Accept: scenario 4 passes, plus a duplicate-check scenario (add it, Python first
 
 - Scope: `server/RequestGuard.kt`, `app/.../DefsApp.kt`, `MainActivity.kt` (the cookie only).
 - Do:
-  - Port the host/origin/fetch-site checks (fixtures).
+  - The host, origin and fetch-site decisions follow the `request_guard` fixtures for loopback
+    names (reference: `request_guard.py`; the DNS and Tailscale rules do not apply).
   - **Every `/api/*` request needs the token** (cookie or bearer, constant-time compare). The token
     is 32 random bytes, stored in `SecretStore` and created on first run.
   - In debug builds only, write it to `files/anki-defs/debug-token` for adb tests.
@@ -1259,7 +1331,8 @@ mode), `PLANNING/security-audit.md` (the loopback finding and its fix), and the 
 ### Phase 2: parity (outline; the coordinator refines each area into tasks when it gets there)
 
 Each area below has a goal and an acceptance bar. It is not yet a task list: break it into
-≤ ~1 h tasks, in the style of the MVP, when you reach it. The order is a recommendation (guidance).
+≤ ~1 h tasks, in the style of the MVP, when you reach it. Python modules named here are the
+reference implementation for behavior; each area's Kotlin is designed per the idiomatic rule. The order is a recommendation (guidance).
 
 The acceptance bar for every area:
 
@@ -1271,13 +1344,14 @@ The acceptance bar for every area:
   entered the low-limit key.
 
 1. **Reader Texts** (free).
-   - Goal: port `texts_store.py`, `text_files.py` (content-addressed files, `new_files()` so no file
-     goes missing), recordings, marks, `routes/texts.py` (all routes except `/read`), and
+   - Goal: the Texts store and its files (content-addressed, saved together with the rows that
+     name them so no file goes missing), recordings, marks, the texts routes (all except `/read`)
+     and the names route. Reference: `texts_store.py`, `text_files.py`, `routes/texts.py`,
      `routes/names.py`.
    - Acceptance: the Reader library, pages, marks and recordings work in the WebView.
    - Budget: 0 paid calls.
 2. **Known words and comprehensibility.**
-   - Goal: `known_check`, the studied set (`WordCache.studiedWords`, sentence forms),
+   - Goal: the known-word check (reference `known_check.py`), the studied set (`WordCache.studiedWords`, sentence forms),
      `lemma_index` (cache first, backoff, `work_plan`), and `/api/anki/comprehensibility` with
      `indexBuildCalls`/`confirmIndexBuild`.
    - Acceptance: an unconfirmed build makes 0 provider calls (scenario). The paid build is tested
@@ -1287,7 +1361,7 @@ The acceptance bar for every area:
    - Goal:
      - the WebView file chooser and camera (`onShowFileChooser`, TakePicture + FileProvider; no
        client change);
-     - the photo routes (`read_photos` sniffing and caps; extract, generate and the two cloze
+     - the photo routes (upload sniffing and caps as in `read_photos`; extract, generate and the two cloze
        routes);
      - `POST /api/reader/texts/:id/read` (`estimateOnly`, `require_confirmation`, `work_plan`,
        ≤ 50 pages, skip pages another job is reading).
@@ -1295,12 +1369,12 @@ The acceptance bar for every area:
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
    - Budget: 0 paid calls (`estimateOnly` + scenarios).
 5. **TTS and card audio.**
-   - Goal: `tts.py`, the OpenRouter and Google providers (KurdishTTS not now, question 8),
+   - Goal: TTS (reference `tts.py`), the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and
      WebView autoplay.
    - Acceptance: the chat speaker plays, and a card's audio plays in AnkiDroid.
    - Budget: ≤ 2 paid calls.
-6. **Graded story** (`graded_story`, `/api/reader/story`).
+6. **Graded story** (reference `graded_story.py`; `/api/reader/story`).
    - Budget: ≤ 2 paid calls (1 + at most 1 heal).
 7. **The rest of the routes**: translate passage, title suggestion, prompts preview.
    - Budget: 0 paid calls (scenarios).
