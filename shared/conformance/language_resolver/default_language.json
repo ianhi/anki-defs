@@ -1,0 +1,82 @@
+{
+  "function": "language_resolver.default_language",
+  "description": "The generated definition for a language without a file (a custom language, or an unknown code)",
+  "cases": [
+    {
+      "name": "a custom language name",
+      "input": {
+        "code": "tlh",
+        "name": "Klingon"
+      },
+      "expected": {
+        "code": "tlh",
+        "name": "Klingon",
+        "nativeName": "Klingon",
+        "preamble": "You are a Klingon language expert helping a learner build Anki flashcards.",
+        "lemmatizationRules": "**Lemmatization**: Always use the dictionary/base form of the word, not the inflected form from the sentence.",
+        "spellingRules": "",
+        "colloquialRules": "",
+        "transliteration": {
+          "instruction": {
+            "true": " Include romanized transliteration in parentheses after each Klingon word.",
+            "false": " Do NOT include romanized transliteration/pronunciation."
+          },
+          "marker": {
+            "true": " ([transliteration])",
+            "false": ""
+          }
+        },
+        "lemmaExamples": {
+          "inline": "",
+          "relemmatize": "Use the dictionary/base form."
+        },
+        "sentenceAnalysis": {
+          "skipParticles": ""
+        },
+        "definitionExamples": "",
+        "disambiguationExample": "",
+        "phraseRules": "**Phrase entries**: Vocabulary sections may contain idioms and multi-word expressions alongside single words. Treat these as phrase entries -- keep the full Klingon phrase as written, do NOT lemmatize or strip words from it.",
+        "clozeExtractionRules": "**Cloze extraction (fill-in-the-blank textbook exercises):**\n- Answers must fit the blank grammatically: apply any tense, case, or agreement the sentence or exercise heading requires.\n- When the exercise heading names a tense or form, apply it to all answers.\n- For generated hints (when the textbook gave none): use the dictionary form as a single-word hint.",
+        "translationGuidelines": "- Pick the MOST NATURAL Klingon word — what a native speaker would actually say in conversation.\n- Prefer colloquial/spoken forms over formal/literary."
+      }
+    },
+    {
+      "name": "an unknown code is its own name",
+      "input": {
+        "code": "zz-ZZ",
+        "name": "zz-ZZ"
+      },
+      "expected": {
+        "code": "zz-ZZ",
+        "name": "zz-ZZ",
+        "nativeName": "zz-ZZ",
+        "preamble": "You are a zz-ZZ language expert helping a learner build Anki flashcards.",
+        "lemmatizationRules": "**Lemmatization**: Always use the dictionary/base form of the word, not the inflected form from the sentence.",
+        "spellingRules": "",
+        "colloquialRules": "",
+        "transliteration": {
+          "instruction": {
+            "true": " Include romanized transliteration in parentheses after each zz-ZZ word.",
+            "false": " Do NOT include romanized transliteration/pronunciation."
+          },
+          "marker": {
+            "true": " ([transliteration])",
+            "false": ""
+          }
+        },
+        "lemmaExamples": {
+          "inline": "",
+          "relemmatize": "Use the dictionary/base form."
+        },
+        "sentenceAnalysis": {
+          "skipParticles": ""
+        },
+        "definitionExamples": "",
+        "disambiguationExample": "",
+        "phraseRules": "**Phrase entries**: Vocabulary sections may contain idioms and multi-word expressions alongside single words. Treat these as phrase entries -- keep the full zz-ZZ phrase as written, do NOT lemmatize or strip words from it.",
+        "clozeExtractionRules": "**Cloze extraction (fill-in-the-blank textbook exercises):**\n- Answers must fit the blank grammatically: apply any tense, case, or agreement the sentence or exercise heading requires.\n- When the exercise heading names a tense or form, apply it to all answers.\n- For generated hints (when the textbook gave none): use the dictionary form as a single-word hint.",
+        "translationGuidelines": "- Pick the MOST NATURAL zz-ZZ word — what a native speaker would actually say in conversation.\n- Prefer colloquial/spoken forms over formal/literary."
+      }
+    }
+  ]
+}

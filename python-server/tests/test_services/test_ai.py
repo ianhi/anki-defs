@@ -1,19 +1,17 @@
-"""Shipped prompt templates against every shipped language, plus settings-aware lookups.
+"""Shipped prompt templates against every shipped language.
 
-Pure prompt rules (selection, rendering, builders) are conformance fixtures:
-``shared/conformance/prompt_builder/``.
+Pure prompt rules (selection, rendering, builders) and language resolution are conformance
+fixtures: ``shared/conformance/prompt_builder/`` and ``shared/conformance/language_resolver/``.
 """
 
 from __future__ import annotations
 
 import re
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
 from anki_defs.services import language_resolver, prompt_builder, shared_files
-from anki_defs.services.language_resolver import _default_language, get_language_for_deck
 from anki_defs.services.prompt_builder import render_user_template
 
 _PLACEHOLDER = re.compile(r"\{\{\w+\}\}")
@@ -21,7 +19,10 @@ _PLACEHOLDER = re.compile(r"\{\{\w+\}\}")
 
 def _all_languages() -> list[dict[str, Any]]:
     # Every shipped language file plus the generated default used for custom languages.
-    return [*shared_files.current().languages.values(), _default_language("zz", "Zedish")]
+    return [
+        *shared_files.current().languages.values(),
+        language_resolver.default_language("zz", "Zedish"),
+    ]
 
 
 _SYSTEM_TEMPLATES = [
@@ -64,59 +65,3 @@ class TestRenderUserTemplate:
 
     def test_nonexistent_template(self):
         assert render_user_template("nonexistent", {"word": "test"}) is None
-
-
-class TestLanguageForDeck:
-    @pytest.mark.parametrize(
-        "deck,settings,code",
-        [
-            ("Spanish", {"deckLanguages": {"Spanish": "es"}, "languages": [{"code": "bn"}]}, "es"),
-            (
-                "Languages::Spanish::Verbs",
-                {
-                    "deckLanguages": {"Languages": "bn", "Languages::Spanish": "es"},
-                    "languages": [{"code": "bn"}],
-                },
-                "es",
-            ),
-            (
-                "Languages::Spanish::Verbs",
-                {"deckLanguages": {"Languages": "fr"}, "languages": [{"code": "bn"}]},
-                "fr",
-            ),
-            ("Unmapped", {"deckLanguages": {}, "languages": [{"code": "bn"}]}, "bn"),
-            # the active language beats the first listed language
-            (
-                "Unmapped",
-                {
-                    "activeLanguage": "es",
-                    "languages": [{"code": "bn"}, {"code": "es"}],
-                },
-                "es",
-            ),
-            ("Some", {}, "bn-IN"),
-        ],
-    )
-    def test_resolution(self, deck: str, settings: dict[str, Any], code: str):
-        with patch("anki_defs.services.language_resolver.get_settings", return_value=settings):
-            assert get_language_for_deck(deck)["code"] == code
-
-
-class TestLocaleFallback:
-    @pytest.mark.parametrize("code", ["bn-IN", "es-MX"])
-    def test_regional_file_wins(self, code: str):
-        assert language_resolver._resolve_language(code, {})["code"] == code
-
-    def test_regional_falls_back_to_base_language(self):
-        bn = {"bn": {"code": "bn", "name": "Bangla"}}
-        with patch.dict(shared_files.current().languages, bn, clear=True):
-            assert language_resolver._resolve_language("bn-BD", {})["code"] == "bn"
-
-    def test_unknown_code_generates_default(self):
-        lang = language_resolver._resolve_language("zz-ZZ", {})
-        assert lang["code"] == "zz-ZZ"
-        assert "preamble" in lang
-
-    def test_custom_language_name_is_used(self):
-        settings = {"languages": [{"code": "tlh", "name": "Klingon", "custom": True}]}
-        assert language_resolver._resolve_language("tlh", settings)["name"] == "Klingon"

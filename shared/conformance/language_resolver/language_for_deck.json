@@ -1,0 +1,141 @@
+{
+  "function": "language_resolver.language_for_deck",
+  "description": "The code and name of a deck's language: its mapping (nearest :: ancestor), else the primary language",
+  "cases": [
+    {
+      "name": "a mapped deck",
+      "input": {
+        "deck": "Spanish",
+        "settings": {
+          "deckLanguages": {
+            "Spanish": "es-MX"
+          },
+          "languages": [
+            {
+              "code": "bn-IN"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "es-MX",
+        "name": "Mexican Spanish"
+      }
+    },
+    {
+      "name": "the nearest mapped ancestor wins",
+      "input": {
+        "deck": "Languages::Spanish::Verbs",
+        "settings": {
+          "deckLanguages": {
+            "Languages": "bn-IN",
+            "Languages::Spanish": "es-MX"
+          },
+          "languages": [
+            {
+              "code": "bn-IN"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "es-MX",
+        "name": "Mexican Spanish"
+      }
+    },
+    {
+      "name": "a mapping to an unknown code still resolves",
+      "input": {
+        "deck": "Languages::French",
+        "settings": {
+          "deckLanguages": {
+            "Languages": "fr"
+          },
+          "languages": [
+            {
+              "code": "bn-IN"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "fr",
+        "name": "fr"
+      }
+    },
+    {
+      "name": "an unmapped deck uses the first listed language",
+      "input": {
+        "deck": "Unmapped",
+        "settings": {
+          "languages": [
+            {
+              "code": "ta-IN"
+            },
+            {
+              "code": "es-MX"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "ta-IN",
+        "name": "Tamil (India)"
+      }
+    },
+    {
+      "name": "an unmapped deck uses the active language",
+      "input": {
+        "deck": "Unmapped",
+        "settings": {
+          "activeLanguage": "es-MX",
+          "languages": [
+            {
+              "code": "ta-IN"
+            },
+            {
+              "code": "es-MX"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "es-MX",
+        "name": "Mexican Spanish"
+      }
+    },
+    {
+      "name": "no languages at all falls back to Bangla",
+      "input": {
+        "deck": "Some",
+        "settings": {}
+      },
+      "expected": {
+        "code": "bn-IN",
+        "name": "Bangla (India)"
+      }
+    },
+    {
+      "name": "a deck mapped to a custom language",
+      "input": {
+        "deck": "Klingon::Core",
+        "settings": {
+          "deckLanguages": {
+            "Klingon": "tlh"
+          },
+          "languages": [
+            {
+              "code": "tlh",
+              "name": "Klingon",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "tlh",
+        "name": "Klingon"
+      }
+    }
+  ]
+}

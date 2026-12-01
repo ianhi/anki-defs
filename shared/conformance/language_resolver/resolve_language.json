@@ -1,0 +1,58 @@
+{
+  "function": "language_resolver.resolve_language",
+  "description": "The code and name of the language for a code; an unknown code gets the generated definition named by the code",
+  "cases": [
+    {
+      "name": "an exact file",
+      "input": {
+        "code": "bn-IN",
+        "settings": {}
+      },
+      "expected": {
+        "code": "bn-IN",
+        "name": "Bangla (India)"
+      }
+    },
+    {
+      "name": "a regional code falls back to its base file",
+      "input": {
+        "code": "kmr-TR",
+        "settings": {}
+      },
+      "expected": {
+        "code": "kmr",
+        "name": "Kurmanji Kurdish"
+      }
+    },
+    {
+      "name": "a custom language",
+      "input": {
+        "code": "tlh",
+        "settings": {
+          "languages": [
+            {
+              "code": "tlh",
+              "name": "Klingon",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "tlh",
+        "name": "Klingon"
+      }
+    },
+    {
+      "name": "an unknown code",
+      "input": {
+        "code": "zz-ZZ",
+        "settings": {}
+      },
+      "expected": {
+        "code": "zz-ZZ",
+        "name": "zz-ZZ"
+      }
+    }
+  ]
+}

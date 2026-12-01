@@ -48,6 +48,12 @@ def _custom_language(i: Json) -> dict[str, Any] | None:
     return language_resolver.custom_language(i["code"], i["settings"])
 
 
+def _identity(language: dict[str, Any] | None) -> Json:
+    # A resolved language is named by its code and name; its full text is the language file's
+    # (or default_language's, pinned in its own fixture).
+    return None if language is None else {"code": language["code"], "name": language["name"]}
+
+
 FUNCTIONS: dict[str, Function] = {
     # settings_base (pure: explicit inputs; field lists come from shared/data)
     "settings_base.normalize_languages": lambda i: settings_base.normalize_languages(i["settings"]),
@@ -76,13 +82,25 @@ FUNCTIONS: dict[str, Function] = {
     "request_guard.check_preflight": _check_preflight,
     "request_guard.check_request": _check_request,
     "request_guard.cors_headers": lambda i: request_guard.cors_headers(i["origin"]),
-    # language_resolver (the settings-only rules; file-backed lookups are not pure)
+    # language_resolver (settings are explicit; the language files are the shipped ones)
     "language_resolver.primary_language_code": lambda i: language_resolver.primary_language_code(
         i["settings"]
     ),
     "language_resolver.chat_deck": _chat_deck,
     "language_resolver.code_for_deck": _code_for_deck,
     "language_resolver.custom_language": _custom_language,
+    "language_resolver.default_language": lambda i: language_resolver.default_language(
+        i["code"], i["name"]
+    ),
+    "language_resolver.known_language": lambda i: _identity(
+        language_resolver.known_language(i["code"], i["settings"])
+    ),
+    "language_resolver.resolve_language": lambda i: _identity(
+        language_resolver.resolve_language(i["code"], i["settings"])
+    ),
+    "language_resolver.language_for_deck": lambda i: _identity(
+        language_resolver.language_for_deck(i["deck"], i["settings"])
+    ),
     # log_redaction
     "log_redaction.redact": lambda i: log_redaction.redact(i["text"]),
 }

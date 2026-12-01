@@ -1,0 +1,124 @@
+{
+  "function": "language_resolver.known_language",
+  "description": "The code and name of the language for a code: its file (exact, then the base code), else a named custom entry, else null",
+  "cases": [
+    {
+      "name": "an exact file",
+      "input": {
+        "code": "es-MX",
+        "settings": {}
+      },
+      "expected": {
+        "code": "es-MX",
+        "name": "Mexican Spanish"
+      }
+    },
+    {
+      "name": "a file without a region",
+      "input": {
+        "code": "kmr",
+        "settings": {}
+      },
+      "expected": {
+        "code": "kmr",
+        "name": "Kurmanji Kurdish"
+      }
+    },
+    {
+      "name": "a regional code falls back to its base file",
+      "input": {
+        "code": "kmr-TR",
+        "settings": {}
+      },
+      "expected": {
+        "code": "kmr",
+        "name": "Kurmanji Kurdish"
+      }
+    },
+    {
+      "name": "a regional code without a base file is unknown",
+      "input": {
+        "code": "es-ES",
+        "settings": {}
+      },
+      "expected": null,
+      "comment": "es-MX is a file, but es is not; regions never fall sideways"
+    },
+    {
+      "name": "a bare unknown code is unknown",
+      "input": {
+        "code": "xx",
+        "settings": {}
+      },
+      "expected": null
+    },
+    {
+      "name": "a custom language gets its own name",
+      "input": {
+        "code": "tlh",
+        "settings": {
+          "languages": [
+            {
+              "code": "tlh",
+              "name": "Klingon",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "tlh",
+        "name": "Klingon"
+      }
+    },
+    {
+      "name": "a custom entry without a name is not a language",
+      "input": {
+        "code": "tlh",
+        "settings": {
+          "languages": [
+            {
+              "code": "tlh",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "a non-custom entry without a file is unknown",
+      "input": {
+        "code": "tlh",
+        "settings": {
+          "languages": [
+            {
+              "code": "tlh",
+              "name": "Klingon"
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "a file wins over a custom entry with the same code",
+      "input": {
+        "code": "bn-IN",
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "name": "Mine",
+              "custom": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "code": "bn-IN",
+        "name": "Bangla (India)"
+      }
+    }
+  ]
+}

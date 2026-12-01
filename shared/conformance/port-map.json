@@ -107,10 +107,14 @@
       "kotlin": ["$core/shared/LanguageResolver.kt"],
       "status": "pending",
       "fixtures": [
+        "language_resolver/chat_deck.json",
         "language_resolver/code_for_deck.json",
         "language_resolver/custom_language.json",
-        "language_resolver/chat_deck.json",
-        "language_resolver/primary_language_code.json"
+        "language_resolver/default_language.json",
+        "language_resolver/known_language.json",
+        "language_resolver/language_for_deck.json",
+        "language_resolver/primary_language_code.json",
+        "language_resolver/resolve_language.json"
       ]
     },
     "languages.py": {

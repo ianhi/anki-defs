@@ -1173,14 +1173,16 @@ Shared acceptance for every `:core` port task:
 **M2c Language resolution** (sonnet; after M1 and M2a)
 
 - Scope: `core/.../shared/` or a `language/` package (the worker picks), tests.
-- Reference: `language_resolver.py` (`get_language_for_deck`, `get_language_by_code`,
-  `_resolve_language`, `get_available_languages`).
-- Achieve: a deck or a language code resolves to one language definition: built-in file,
-  custom language from settings, settings overrides (TTS locale, names), the primary-language
-  fallback. Pure over M1's snapshot and M2a's `Settings`.
-- Before briefing: add a `language_resolver.get_language_for_deck` fixture (and one for code
-  lookup) Python-first, with settings and deck as explicit inputs; this may need a small public
-  Python function taking settings explicitly (one spec).
+- Reference: `language_resolver.py` (`known_language`, `resolve_language`, `language_for_deck`,
+  `default_language`; `get_available_languages`). The `get_*` wrappers only add `get_settings()`.
+- Achieve: a deck or a language code resolves to one language definition: the built-in file
+  (exact, then base code), a custom language from settings (the generated definition under its
+  name), the primary-language fallback for an unmapped deck; an unknown code is `null` for a
+  lookup and the generated definition for a resolution. Pure over M1's snapshot and M2a's
+  `Settings`. (The TTS locale is `tts.resolve_locale`, not this task.)
+- Fixtures (added 2026-12-01, Python-first): `language_resolver.default_language`,
+  `known_language`, `resolve_language`, `language_for_deck`. The last three compare the resolved
+  language's `{code, name}`; `default_language` pins the generated text in full.
 - Accept: those fixtures leave pending.
 
 **M2b KeystoreSecretStore** (sonnet)

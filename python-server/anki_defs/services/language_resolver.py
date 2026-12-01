@@ -20,8 +20,8 @@ def _languages() -> dict[str, dict[str, Any]]:
     return shared_files.current().languages
 
 
-def _default_language(code: str, name: str) -> dict[str, Any]:
-    """Generate a minimal language config for languages without a dedicated file."""
+def default_language(code: str, name: str) -> dict[str, Any]:
+    """The generated language definition for a code without a language file."""
     return {
         "code": code,
         "name": name,
@@ -68,19 +68,29 @@ def _default_language(code: str, name: str) -> dict[str, Any]:
     }
 
 
-def _resolve_language(code: str, settings: dict[str, Any]) -> dict[str, Any]:
-    """Look up language by code -- file-backed first, then custom, then generate default.
+def known_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | None:
+    """The language for *code*, or ``None`` when *code* is neither a file nor a custom language.
 
-    Falls back through BCP-47 variants: a regional code like ``es-MX`` will
-    fall back to the bare language ``es`` if no region-specific file exists.
+    A language file matches exactly, then by base code (``es-MX`` falls back to ``es``). A
+    custom ``languages[]`` entry gets the generated definition under its own name.
     """
-    found = languages.file_language(code)  # exact, then the base code (es-MX -> es)
+    found = languages.file_language(code)
     if found is not None:
         return found
     custom = custom_language(code, settings)
-    if custom is not None:
-        return _default_language(code, custom["name"])
-    return _default_language(code, code)
+    return default_language(code, custom["name"]) if custom is not None else None
+
+
+def resolve_language(code: str, settings: dict[str, Any]) -> dict[str, Any]:
+    """The language for *code*; an unknown code gets the generated definition named *code*."""
+    return known_language(code, settings) or default_language(code, code)
+
+
+def language_for_deck(deck: str, settings: dict[str, Any]) -> dict[str, Any]:
+    """The language of *deck*: its mapping (walking ``::`` ancestors), else the primary one."""
+    return resolve_language(
+        code_for_deck(deck, settings) or primary_language_code(settings), settings
+    )
 
 
 def custom_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | None:
@@ -152,29 +162,17 @@ def language_root_decks(deck: str) -> list[str]:
 def get_default_language() -> dict[str, Any]:
     """The primary language (see ``primary_language_code``)."""
     settings = get_settings()
-    return _resolve_language(primary_language_code(settings), settings)
+    return resolve_language(primary_language_code(settings), settings)
 
 
 def get_language_by_code(code: str) -> dict[str, Any] | None:
-    """Look up a language by code, returning None if not found."""
-    settings = get_settings()
-    lang = _resolve_language(code, settings)
-    # _resolve_language always returns a dict (falls back to default),
-    # but we return None if the code doesn't match any known language file
-    # and isn't a custom entry in ``languages``.
-    if code not in _languages() and custom_language(code, settings) is None:
-        # Check base code for regional variants (es-MX → es)
-        base = code.split("-", 1)[0] if "-" in code else ""
-        if base and base not in _languages():
-            return None
-    return lang
+    """The language for *code* under the current settings, or ``None`` if it is unknown."""
+    return known_language(code, get_settings())
 
 
 def get_language_for_deck(deck: str) -> dict[str, Any]:
-    """Resolve language for a deck using :: hierarchy inheritance."""
-    settings = get_settings()
-    code = code_for_deck(deck, settings) or primary_language_code(settings)
-    return _resolve_language(code, settings)
+    """The language of *deck* under the current settings (see ``language_for_deck``)."""
+    return language_for_deck(deck, get_settings())
 
 
 def get_available_languages() -> list[dict[str, str]]:
