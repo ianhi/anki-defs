@@ -159,8 +159,5 @@ class PromptBuilder(
     }
 }
 
-/**
- * The user-note suffix of a user message, empty without a note. The label is joined from two
- * literals so the Anki-search-syntax source rule does not mistake the prose `note:` for a field search.
- */
-internal fun userNote(note: String?): String = if (note.isNullOrEmpty()) "" else "\n\n(User note" + ": $note)"
+/** The user-note suffix of a user message, empty without a note. */
+internal fun userNote(note: String?): String = if (note.isNullOrEmpty()) "" else "\n\n(User note: $note)"

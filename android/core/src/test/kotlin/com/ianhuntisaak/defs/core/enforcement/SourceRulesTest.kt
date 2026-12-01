@@ -59,6 +59,7 @@ class SourceRulesTest {
         }
         assertTrue(SourceRules.searchSyntax(src(transport, "fun add(note: String, deck: String) = Unit")).isEmpty())
         assertTrue(SourceRules.searchSyntax(src(transport, "val m = \"Deck: missing\"")).isEmpty())
+        assertTrue(SourceRules.searchSyntax(src(transport, "val m = \"(User note: \$note)\"")).isEmpty())
         assertTrue(SourceRules.searchSyntax(src("core/src/main/kotlin/com/ianhuntisaak/defs/core/anki/Headwords.kt", "val q = \"deck:x\"")).isEmpty())
     }
 
