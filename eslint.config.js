@@ -16,6 +16,7 @@ export default [
       'docs/**',
       'anki-addon/**',
       'python-server/**',
+      'android/**', // Kotlin; its build dirs hold copies of the built client
     ],
   },
   {
