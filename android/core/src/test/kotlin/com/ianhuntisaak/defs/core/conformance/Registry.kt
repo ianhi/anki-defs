@@ -15,9 +15,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * `conformance-pending.json` when its port lands.
  */
 object Registry {
-    val functions: Map<String, (JsonElement) -> JsonElement> = mapOf(
+    val functions: Map<String, (JsonElement) -> JsonElement> = mapOf<String, (JsonElement) -> JsonElement>(
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
-    )
+    ) + SettingsFixtures.functions
 
     private fun JsonElement.str(key: String): String = jsonObject.getValue(key).jsonPrimitive.content
 
