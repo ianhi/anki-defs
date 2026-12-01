@@ -1084,6 +1084,11 @@ Shared acceptance for every `:core` port task:
 - Time comes from an injected `Clock`, never `System.currentTimeMillis()` in logic, and
   fixture timelines drive it.
 - No `catch (e: Exception)`.
+- Routes answer with `@Serializable` response models through `respondJson` (never a hand-built
+  `JsonObject`), and logic lives in top-level functions, extensions and classes, not in
+  module-named grab-bag `object`s (examples: `server/routes/Common.kt`, `anki/Headwords.kt`).
+- Test registry adapters raise errors through `Registry.run`, which maps specific exception
+  types; tests follow the same no-broad-catch rule.
 
 **M1 Shared data, model registry, language resolution** (sonnet)
 

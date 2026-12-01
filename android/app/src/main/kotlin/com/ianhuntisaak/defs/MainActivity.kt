@@ -177,7 +177,10 @@ class MainActivity : Activity() {
         }
     }
 
+    // Android 13+ never calls this (registerBack's callback handles Back there); it serves
+    // Android 8-12, which have no OnBackInvokedDispatcher.
     @Deprecated("Back before Android 13; see registerBack")
+    @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() = handleBack()
 
     private fun handleBack() {
