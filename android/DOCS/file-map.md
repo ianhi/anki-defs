@@ -14,6 +14,12 @@
 | `core/.../core/shared/SharedFiles.kt` | The immutable snapshot of `shared/` (prompts, models, languages, raw data texts), loaded once through `AssetSource` |
 | `core/.../core/shared/Prompts.kt` | `PromptKey`, `PromptTemplate`, `PromptVariables` |
 | `core/.../core/shared/Languages.kt` | Typed `LanguageDefinition` and `fileLanguage` (file-backed, settings-free) |
+| `core/.../core/prompts/PromptBuilder.kt` | `PromptBuilder` over the shared templates: rendering and the per-feature prompts (system prompts, relemmatize, shorten, lemmatize batch, graded story, Reader, translate, distractors); pure, takes an explicit `LanguageDefinition` |
+| `core/.../core/prompts/ChatPrompts.kt` | `selectPrompt`: classifies a chat input and builds its user message |
+| `core/.../core/prompts/DocumentPrompts.kt` | Photo, cloze and PDF prompts as `PromptBuilder` extensions |
+| `core/.../core/prompts/PromptTypes.kt` | `PromptPair`, `SystemPrompts`, `ChatMode`, `PromptSelection`, `LemmaForm`, `WordDefinition`, `StoryRequest` |
+| `core/.../core/prompts/Substitution.kt` | `{{placeholder}}` filling and `renderSystem` (language and shared substitutions) |
+| `core/.../core/prompts/PyJson.kt` | Python-exact `json.dumps(indent=2, ensure_ascii=False)` for the PDF scout outline |
 | `core/.../core/shared/Models.kt` | `ModelRegistry`, `ModelInfo`, `ModelCapability`, capability guard (`ModelCapabilityError`, a 400) |
 | `core/.../core/shared/ModelPrices.kt` | Live-over-registry per-model prices; unpriced is null |
 | `core/.../core/server/WebApp.kt` | `buildServer(ServerDeps)`: the one app builder (errors, routes, SPA last) |

@@ -51,7 +51,7 @@ object Registry {
         // cost: ai_circuit
         "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
         "ai_circuit.timeline" to ::runTimeline,
-    )
+    ) + promptFunctions { shared }
 
     /** The repo's bundled files, loaded the way the app loads them. */
     private val shared: SharedFiles by lazy {
