@@ -5,26 +5,33 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+
+def _env_path(name: str, default: Path) -> Path:
+    """Return the path in env var ``name``, or ``default`` when it is unset or blank."""
+    value = os.environ.get(name, "").strip()
+    return Path(value).expanduser() if value else default
+
+
 # Project root is two levels up from this file (python-server/anki_defs/config.py)
 _THIS_DIR = Path(__file__).parent
 PROJECT_ROOT = _THIS_DIR.parent.parent
 
-# Shared resources
-SHARED_DIR = PROJECT_ROOT / "shared"
+# Shared resources (ANKI_DEFS_SHARED_DIR relocates the prompts, languages, defaults and data)
+SHARED_DIR = _env_path("ANKI_DEFS_SHARED_DIR", PROJECT_ROOT / "shared")
 PROMPTS_DIR = SHARED_DIR / "prompts"
 LANGUAGES_DIR = SHARED_DIR / "languages"
 DEFAULTS_DIR = SHARED_DIR / "defaults"
 DATA_DIR = SHARED_DIR / "data"
 
-# User config
-CONFIG_DIR = Path.home() / ".config" / "anki-defs"
+# User config (ANKI_DEFS_DATA_DIR relocates the settings file and the session database)
+CONFIG_DIR = _env_path("ANKI_DEFS_DATA_DIR", Path.home() / ".config" / "anki-defs")
 # Pre-rename config dir; never read, only permission-swept at startup (secure_files).
 OLD_CONFIG_DIR = Path.home() / ".config" / "bangla-anki"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 DB_FILE = CONFIG_DIR / "session.db"
 
-# Client dist for static serving
-CLIENT_DIST = PROJECT_ROOT / "client" / "dist"
+# Client dist for static serving (ANKI_DEFS_WEB_DIR overrides it)
+CLIENT_DIST = _env_path("ANKI_DEFS_WEB_DIR", PROJECT_ROOT / "client" / "dist")
 
 
 def load_dotenv() -> None:
