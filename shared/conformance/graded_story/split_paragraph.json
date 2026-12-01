@@ -19,7 +19,7 @@
       "expected": ["😀😀😀😀"]
     },
     {
-      "name": "quirk: every sentence mark splits, but closing quotes are discarded",
+      "name": "every sentence mark splits, and closing quotes and brackets stay with their sentence",
       "input": {
         "text": "One. Two! Three? Four… পাঁচ। ছয়॥ سبعة؟ \"Eight.\" ‘Nine!’ (Ten?) [Eleven…]",
         "cap": 20
@@ -27,8 +27,9 @@
       "expected": [
         "One. Two! Three?",
         "Four… পাঁচ। ছয়॥",
-        "سبعة؟ \"Eight. ‘Nine!",
-        "(Ten? [Eleven…]"
+        "سبعة؟ \"Eight.\"",
+        "‘Nine!’ (Ten?)",
+        "[Eleven…]"
       ]
     },
     {

@@ -26,8 +26,20 @@ MAX_PROMPT_WORDS: int = STORY["maxPromptWords"]
 MAX_PARAGRAPHS: int = STORY["maxParagraphs"]
 MAX_NEW_WORDS: int = STORY["maxNewWords"]  # a safety bound on the code-computed list, not a target
 
-# Sentence ends in Latin, Bangla/Devanagari danda, ellipsis; closing quotes stay attached.
-_SENTENCE_END = re.compile(r"(?<=[.!?…।॥؟])[\"'”’)\]]*\s+")
+# Sentence ends in Latin, Bangla/Devanagari danda, Arabic, ellipsis; closing quotes and
+# brackets after the mark belong to the sentence.
+_SENTENCE_END = re.compile(r"[.!?…।॥؟][\"'”’)\]]*\s+")
+
+
+def _sentences(text: str) -> list[str]:
+    """``text`` cut after each sentence end, keeping every character."""
+    pieces: list[str] = []
+    start = 0
+    for m in _SENTENCE_END.finditer(text):
+        pieces.append(text[start : m.end()])
+        start = m.end()
+    pieces.append(text[start:])
+    return pieces
 
 
 def prompt_words(known: KnownWords) -> list[str]:
@@ -90,7 +102,7 @@ def split_paragraph(text: str, cap: int = MAX_SPEAK_CHARS) -> list[str]:
         return [text] if text else []
     pieces: list[str] = []
     current = ""
-    for sentence in _SENTENCE_END.split(text):
+    for sentence in _sentences(text):
         sentence = sentence.strip()
         while len(sentence) > cap:
             cut = sentence.rfind(" ", 0, cap)
