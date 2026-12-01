@@ -16,6 +16,7 @@ const val AUTO_GENERATED_TAG = "auto-generated"
 data class AnkiStatus(val connected: Boolean)
 
 /** A card added to Anki. */
+@Serializable
 data class CreatedCard(val noteId: Long, val modelName: String)
 
 /** The outcome of asking to delete a note. */

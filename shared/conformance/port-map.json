@@ -259,7 +259,7 @@
     "routes/anki.py": {
       "kotlin": ["$core/server/routes/Anki.kt"],
       "status": "partial",
-      "note": "decks, status"
+      "note": "every route except comprehensibility (Phase 2) and merge-templates (paid)"
     },
     "routes/auth.py": {
       "kotlin": [],

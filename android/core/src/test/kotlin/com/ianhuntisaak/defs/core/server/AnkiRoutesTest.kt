@@ -1,12 +1,18 @@
 package com.ianhuntisaak.defs.core.server
 
 import com.ianhuntisaak.defs.core.anki.FakeTransport
+import com.ianhuntisaak.defs.core.anki.FakeModel
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AnkiRoutesTest {
     private val transport = FakeTransport(decks = mutableListOf("Default", "Bangla::Chat"))
@@ -27,5 +33,48 @@ class AnkiRoutesTest {
         val decks = client.get("/api/anki/decks")
         assertEquals(HttpStatusCode.InternalServerError, decks.status)
         assertEquals("""{"error":"AnkiDroid is not reachable"}""", decks.bodyAsText())
+    }
+
+    private suspend fun io.ktor.client.HttpClient.postJson(path: String, body: String) =
+        post(path) { contentType(ContentType.Application.Json); setBody(body) }
+
+    private val vocabBody = """{"deck":"Default","cardType":"vocab","word":"w","definition":"d","example":"e **w**"}"""
+
+    @Test
+    fun existingNoteTypeNeedingFieldsAsksForConfirmation() = testApplication {
+        transport.models["anki-defs-bn-IN"] = FakeModel(mutableListOf("Word"))
+        application(buildServer(deps()))
+        val response = client.postJson("/api/anki/notes", vocabBody)
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertTrue(""""migrationRequired":true""" in response.bodyAsText())
+        assertTrue(transport.notes.isEmpty())
+        val approved = client.postJson("/api/anki/notes", vocabBody.replace("""{"deck""", """{"approveMigration":true,"deck"""))
+        assertEquals(HttpStatusCode.OK, approved.status)
+    }
+
+    @Test
+    fun clozeWithoutMarkedWordIsRefusedBeforeAnythingIsWritten() = testApplication {
+        application(buildServer(deps()))
+        val response = client.postJson("/api/anki/notes", """{"deck":"Default","cardType":"cloze","word":"w","example":"nothing marked"}""")
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(transport.models.isEmpty())
+    }
+
+    @Test
+    fun multipleChoiceNeedsAiAndIsRefusedWithoutSpending() = testApplication {
+        application(buildServer(deps()))
+        val response = client.postJson("/api/anki/notes", """{"deck":"Default","cardType":"mcCloze","word":"w","definition":"d","example":"a **w**"}""")
+        assertEquals(HttpStatusCode.NotImplemented, response.status)
+        assertTrue(transport.notes.isEmpty())
+    }
+
+    @Test
+    fun requestsAreValidatedInPythonsOrder() = testApplication {
+        application(buildServer(deps()))
+        assertEquals("""{"error":"deck is required"}""", client.postJson("/api/anki/notes", "{}").bodyAsText())
+        assertEquals("""{"error":"Invalid cardType: x"}""", client.postJson("/api/anki/notes", """{"deck":"d","cardType":"x"}""").bodyAsText())
+        assertEquals("""{"error":"Query is required"}""", client.postJson("/api/anki/search", "").bodyAsText())
+        assertEquals("""{"error":"modelName is required"}""", client.postJson("/api/anki/update-templates", "{}").bodyAsText())
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/anki/notes/abc").status)
     }
 }
