@@ -1,8 +1,6 @@
 package com.ianhuntisaak.defs.core.enforcement
 
-import com.ianhuntisaak.defs.core.anki.testEngine
-import com.ianhuntisaak.defs.core.anki.FakeTransport
-import com.ianhuntisaak.defs.core.server.ServerDeps
+import com.ianhuntisaak.defs.core.server.testDeps
 import com.ianhuntisaak.defs.core.server.buildServer
 import io.ktor.server.application.plugin
 import io.ktor.server.routing.HttpMethodRouteSelector
@@ -47,7 +45,7 @@ class RouteParityTest {
     private fun registered(): Set<String> {
         lateinit var root: RoutingNode
         testApplication {
-            application(buildServer(ServerDeps("android", { null }, testEngine(FakeTransport()))))
+            application(buildServer(testDeps()))
             application { root = plugin(RoutingRoot) }
             startApplication()
         }

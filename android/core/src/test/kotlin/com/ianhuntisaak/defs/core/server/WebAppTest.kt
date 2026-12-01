@@ -1,7 +1,5 @@
 package com.ianhuntisaak.defs.core.server
 
-import com.ianhuntisaak.defs.core.anki.testEngine
-import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import com.ianhuntisaak.defs.core.shared.RepoAssetSource
@@ -28,7 +26,7 @@ class WebAppTest {
     private val assets: AssetSource = RepoAssetSource(File(System.getProperty("defs.sharedDir")), webDir)
 
     private fun app(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application(buildServer(ServerDeps(platform = "android", assets = assets, anki = testEngine(FakeTransport()))))
+        application(buildServer(testDeps(assets = assets)))
         block()
     }
 
@@ -72,7 +70,7 @@ class WebAppTest {
 
     @Test
     fun clientErrorBecomesItsStatus() = testApplication {
-        application(buildServer(ServerDeps("android", assets, testEngine(FakeTransport()))))
+        application(buildServer(testDeps(assets = assets)))
         application { routing { get("/api/teapot") { throw ClientError(418, "short and stout") } } }
         val response = client.get("/api/teapot")
         assertEquals(418, response.status.value)

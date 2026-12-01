@@ -56,7 +56,7 @@ class ScenarioWorld private constructor(
     fun serverDeps() = ServerDeps(
         platform = "android",
         assets = { null },
-        anki = backend.anki,
+        backend = backend,
     )
 
     /** Saves the scenario's settings and opens its breaker, as the scenario's setup asks. */

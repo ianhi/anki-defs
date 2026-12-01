@@ -1,6 +1,5 @@
 package com.ianhuntisaak.defs.core.server
 
-import com.ianhuntisaak.defs.core.anki.testEngine
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -11,7 +10,7 @@ import kotlin.test.assertEquals
 
 class AnkiRoutesTest {
     private val transport = FakeTransport(decks = mutableListOf("Default", "Bangla::Chat"))
-    private fun deps() = ServerDeps("android", { null }, testEngine(transport))
+    private fun deps() = testDeps(transport)
 
     @Test
     fun decksAndStatusWhenConnected() = testApplication {

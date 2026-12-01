@@ -53,7 +53,7 @@ class DefsApp : Application() {
             return
         }
         backend = services
-        val deps = ServerDeps(platform = PLATFORM, assets = assets, anki = services.anki)
+        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services)
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
             serverState = ServerState.Running

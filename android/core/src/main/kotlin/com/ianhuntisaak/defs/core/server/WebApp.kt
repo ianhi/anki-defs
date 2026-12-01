@@ -1,6 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
-import com.ianhuntisaak.defs.core.anki.AnkiEngine
+import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
@@ -22,8 +22,8 @@ class ServerDeps(
     val platform: String,
     /** Bundled files; the built client is under `web/`. */
     val assets: AssetSource,
-    /** The Anki backend over the platform's transport. */
-    val anki: AnkiEngine,
+    /** Every backend service; routes take what they need from it. */
+    val backend: Backend,
 )
 
 /**
@@ -34,7 +34,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     installErrors()
     routing {
         commonRoutes(deps.platform)
-        ankiRoutes(deps.anki)
+        ankiRoutes(deps.backend.anki)
         spa(deps.assets)
     }
 }
