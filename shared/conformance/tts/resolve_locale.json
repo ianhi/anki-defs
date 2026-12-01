@@ -1,0 +1,143 @@
+{
+  "function": "tts.resolve_locale",
+  "description": "Resolve a hyphenated TTS locale from the language entry's ttsLocale override, then the built-in shared language file, then the supplied code; stringify a truthy non-string override",
+  "cases": [
+    {
+      "name": "Kurmanji shared language file supplies tr-TR (from test_tts)",
+      "input": {
+        "settings": {},
+        "code": "kmr"
+      },
+      "expected": "tr-TR"
+    },
+    {
+      "name": "unknown language falls back to its code (from test_tts)",
+      "input": {
+        "settings": {},
+        "code": "xx-YY"
+      },
+      "expected": "xx-YY"
+    },
+    {
+      "name": "entry override wins and underscores become hyphens (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "kmr",
+              "ttsLocale": "ku_TR"
+            }
+          ]
+        },
+        "code": "kmr"
+      },
+      "expected": "ku-TR"
+    },
+    {
+      "name": "Mexican Spanish shared file supplies es-US",
+      "input": {
+        "settings": {},
+        "code": "es-MX"
+      },
+      "expected": "es-US"
+    },
+    {
+      "name": "base entry override serves a regional code",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn",
+              "ttsLocale": "bn_BD"
+            }
+          ]
+        },
+        "code": "bn-IN"
+      },
+      "expected": "bn-BD"
+    },
+    {
+      "name": "exact regional override wins over base override",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn",
+              "ttsLocale": "bn_BD"
+            },
+            {
+              "code": "bn-IN",
+              "ttsLocale": "bn_IN"
+            }
+          ]
+        },
+        "code": "bn-IN"
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "exact regional entry without a locale masks the base entry override",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn",
+              "ttsLocale": "bn_BD"
+            },
+            {
+              "code": "bn-IN"
+            }
+          ]
+        },
+        "code": "bn-IN"
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "empty override falls through to the shared language file",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "kmr",
+              "ttsLocale": ""
+            }
+          ]
+        },
+        "code": "kmr"
+      },
+      "expected": "tr-TR"
+    },
+    {
+      "name": "truthy integer override goes through Python str",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "kmr",
+              "ttsLocale": 7
+            }
+          ]
+        },
+        "code": "kmr"
+      },
+      "expected": "7"
+    },
+    {
+      "name": "regional Kurmanji code falls back to the base shared file",
+      "input": {
+        "settings": {},
+        "code": "kmr-TR"
+      },
+      "expected": "tr-TR"
+    },
+    {
+      "name": "unknown underscored code is hyphenated after fallback",
+      "input": {
+        "settings": {},
+        "code": "xx_YY"
+      },
+      "expected": "xx-YY"
+    }
+  ]
+}

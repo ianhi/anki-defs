@@ -1,0 +1,288 @@
+{
+  "function": "tts.pick_voice",
+  "description": "Choose a configured voice deterministically: filter blank and non-string pool entries, use exact/base language lookup, and reduce the first eight big-endian bytes of SHA-256(seed UTF-8) modulo the pool size",
+  "cases": [
+    {
+      "name": "no language entry means no voice",
+      "input": {
+        "settings": {},
+        "languageCode": "bn-IN",
+        "seed": "x"
+      },
+      "expected": null
+    },
+    {
+      "name": "explicitly empty voice pool means no voice (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": []
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "x"
+      },
+      "expected": null
+    },
+    {
+      "name": "missing TTS and voice settings mean no voice",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {}
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "x"
+      },
+      "expected": null
+    },
+    {
+      "name": "blank and non-string voices are filtered (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["", " ", " ", "eve", 7, null]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "any"
+      },
+      "expected": "eve"
+    },
+    {
+      "name": "nonblank voice whitespace is preserved",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": [" eve "]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "any"
+      },
+      "expected": " eve "
+    },
+    {
+      "name": "base-code entry serves a regional language",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn",
+              "tts": {
+                "voices": ["base"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "any"
+      },
+      "expected": "base"
+    },
+    {
+      "name": "exact regional voice pool wins over base pool",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn",
+              "tts": {
+                "voices": ["base"]
+              }
+            },
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["exact"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "any"
+      },
+      "expected": "exact"
+    },
+    {
+      "name": "empty default seed is hashed deterministically",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": "a"
+    },
+    {
+      "name": "emoji seed uses UTF-8 SHA-256 and the first eight bytes",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "😀"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "deterministic Bangla seed বাড়ি (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "বাড়ি"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "deterministic Bangla seed জল (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "জল"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "deterministic Bangla seed ভাত (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "ভাত"
+      },
+      "expected": "a"
+    },
+    {
+      "name": "deterministic Bangla seed নদী (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "নদী"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "deterministic Bangla seed আকাশ (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "আকাশ"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "deterministic Bangla seed মাছ (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "মাছ"
+      },
+      "expected": "b"
+    },
+    {
+      "name": "repeated Bangla seed has the same result",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "voices": ["a", "b"]
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN",
+        "seed": "বাড়ি"
+      },
+      "expected": "b"
+    }
+  ]
+}

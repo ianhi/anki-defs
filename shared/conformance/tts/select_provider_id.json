@@ -1,0 +1,194 @@
+{
+  "function": "tts.select_provider_id",
+  "description": "Select the explicitly configured TTS provider id only when the built-in provider is available and supports the language, with the OpenRouter key requirement; return null for browser voice, missing configuration or an unusable provider",
+  "cases": [
+    {
+      "name": "null language code returns null",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "k",
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter"
+              }
+            }
+          ]
+        },
+        "languageCode": null
+      },
+      "expected": null
+    },
+    {
+      "name": "language without an entry returns null (from test_tts)",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "k",
+          "languages": []
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "null provider selects browser voice",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": null
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "missing provider selects browser voice",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {}
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "unknown provider id returns null",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "does-not-exist"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "registered provider that does not support the language returns null",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "kurdishtts"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "OpenRouter without a key returns null (from test_tts)",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "OpenRouter with a key is selected (from test_tts)",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "k",
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": "openrouter"
+    },
+    {
+      "name": "base-code configuration serves a regional language",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "k",
+          "languages": [
+            {
+              "code": "bn",
+              "tts": {
+                "provider": "openrouter"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": "openrouter"
+    },
+    {
+      "name": "exact regional entry without a provider masks the base provider",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "k",
+          "languages": [
+            {
+              "code": "bn",
+              "tts": {
+                "provider": "openrouter"
+              }
+            },
+            {
+              "code": "bn-IN",
+              "tts": {}
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty OpenRouter key is treated as missing",
+      "input": {
+        "settings": {
+          "openRouterApiKey": "",
+          "languages": [
+            {
+              "code": "bn-IN",
+              "tts": {
+                "provider": "openrouter"
+              }
+            }
+          ]
+        },
+        "languageCode": "bn-IN"
+      },
+      "expected": null
+    }
+  ]
+}

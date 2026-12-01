@@ -1,0 +1,121 @@
+{
+  "function": "graded_story.split_paragraph",
+  "description": "Split a story paragraph into greedily packed TTS clips of at most cap code points, preferring sentence boundaries, then the last ASCII space, then a hard cut",
+  "cases": [
+    {
+      "name": "empty after Unicode stripping",
+      "input": {
+        "text": " \t\r\n 　 ",
+        "cap": 20
+      },
+      "expected": []
+    },
+    {
+      "name": "four non-BMP code points fit a cap of four",
+      "input": {
+        "text": "😀😀😀😀",
+        "cap": 4
+      },
+      "expected": ["😀😀😀😀"]
+    },
+    {
+      "name": "quirk: every sentence mark splits, but closing quotes are discarded",
+      "input": {
+        "text": "One. Two! Three? Four… পাঁচ। ছয়॥ سبعة؟ \"Eight.\" ‘Nine!’ (Ten?) [Eleven…]",
+        "cap": 20
+      },
+      "expected": ["One. Two! Three?", "Four… পাঁচ। ছয়॥", "سبعة؟ \"Eight. ‘Nine!", "(Ten? [Eleven…]"]
+    },
+    {
+      "name": "greedy packing overflows at a sentence boundary",
+      "input": {
+        "text": "Aa. Bb. Cc. Dd.",
+        "cap": 7
+      },
+      "expected": ["Aa. Bb.", "Cc. Dd."]
+    },
+    {
+      "name": "overlong sentence cuts at the last ASCII space before the cap",
+      "input": {
+        "text": "alpha beta gamma delta",
+        "cap": 12
+      },
+      "expected": ["alpha beta", "gamma delta"]
+    },
+    {
+      "name": "packed text flushes before an overlong sentence",
+      "input": {
+        "text": "Hi. alpha beta gamma",
+        "cap": 10
+      },
+      "expected": ["Hi.", "alpha", "beta gamma"]
+    },
+    {
+      "name": "hard cut when no ASCII space exists",
+      "input": {
+        "text": "abcdefghij",
+        "cap": 4
+      },
+      "expected": ["abcd", "efgh", "ij"]
+    },
+    {
+      "name": "hard cuts count non-BMP emoji as one code point",
+      "input": {
+        "text": "😀😀😀😀😀",
+        "cap": 2
+      },
+      "expected": ["😀😀", "😀😀", "😀"]
+    },
+    {
+      "name": "code-point cap can split a Bangla grapheme",
+      "input": {
+        "text": "বাড়ি",
+        "cap": 4
+      },
+      "expected": ["বাড়", "ি"]
+    },
+    {
+      "name": "quirk: non-ASCII whitespace is not a cut point in an overlong sentence",
+      "input": {
+        "text": "ab cdefgh",
+        "cap": 5
+      },
+      "expected": ["ab cd", "efgh"]
+    },
+    {
+      "name": "sentence-boundary regex whitespace includes Unicode spaces",
+      "input": {
+        "text": "One. Two!　Three?Four…",
+        "cap": 10
+      },
+      "expected": ["One. Two!", "Three?", "Four…"]
+    },
+    {
+      "name": "terminal punctuation without following whitespace is not a boundary",
+      "input": {
+        "text": "One.Two",
+        "cap": 20
+      },
+      "expected": ["One.Two"]
+    },
+    {
+      "name": "default cap is the 500-code-point TTS limit",
+      "input": {
+        "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "expected": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    {
+      "name": "501 code points use the default cap",
+      "input": {
+        "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "expected": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "x"
+      ]
+    }
+  ]
+}

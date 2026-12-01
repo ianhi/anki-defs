@@ -1,0 +1,63 @@
+{
+  "function": "_limits.too_large",
+  "description": "Format an over-limit route error body with Python comma grouping for the supplied integer size and limit, defaulting the unit to characters",
+  "cases": [
+    {
+      "name": "default character unit",
+      "input": {
+        "what": "message",
+        "size": 21,
+        "limit": 20
+      },
+      "expected": {
+        "error": "message is too large (21 characters; the limit is 20)"
+      }
+    },
+    {
+      "name": "thousands separators in size and limit",
+      "input": {
+        "what": "passage",
+        "size": 1234567,
+        "limit": 40000
+      },
+      "expected": {
+        "error": "passage is too large (1,234,567 characters; the limit is 40,000)"
+      }
+    },
+    {
+      "name": "custom byte unit",
+      "input": {
+        "what": "photo",
+        "size": 10000001,
+        "limit": 10000000,
+        "unit": "bytes"
+      },
+      "expected": {
+        "error": "photo is too large (10,000,001 bytes; the limit is 10,000,000)"
+      }
+    },
+    {
+      "name": "custom plural unit and Unicode label",
+      "input": {
+        "what": "পাঠ্য",
+        "size": 0,
+        "limit": -1,
+        "unit": "ধাপ"
+      },
+      "expected": {
+        "error": "পাঠ্য is too large (0 ধাপ; the limit is -1)"
+      }
+    },
+    {
+      "name": "negative sizes use Python integer formatting",
+      "input": {
+        "what": "odd input",
+        "size": -12345,
+        "limit": -20000
+      },
+      "expected": {
+        "error": "odd input is too large (-12,345 characters; the limit is -20,000)"
+      }
+    }
+  ]
+}
