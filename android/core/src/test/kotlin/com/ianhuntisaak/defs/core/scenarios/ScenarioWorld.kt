@@ -1,5 +1,9 @@
 package com.ianhuntisaak.defs.core.scenarios
 
+import com.ianhuntisaak.defs.core.db.WordCacheStore
+import com.ianhuntisaak.defs.core.language.LanguageResolver
+import com.ianhuntisaak.defs.core.shared.DataFile
+import com.ianhuntisaak.defs.core.anki.NoteTypeCatalog
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
@@ -80,7 +84,14 @@ class ScenarioWorld private constructor(
     fun serverDeps() = ServerDeps(
         platform = "android",
         assets = { null },
-        anki = AnkiEngine(transport),
+        anki = AnkiEngine(
+            transport,
+            NoteTypeCatalog.parse(shared.data(DataFile.NoteTypes)),
+            LanguageResolver(shared.languages),
+            WordCacheStore(database),
+            settings::settings,
+            clock,
+        ),
     )
 
     /** Saves the scenario's settings and opens its breaker, as the scenario's setup asks. */

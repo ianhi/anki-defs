@@ -1,0 +1,111 @@
+package com.ianhuntisaak.defs.core.anki
+
+import com.ianhuntisaak.defs.core.cost.FakeClock
+import com.ianhuntisaak.defs.core.db.Database
+import com.ianhuntisaak.defs.core.db.WordCacheStore
+import com.ianhuntisaak.defs.core.language.LanguageResolver
+import com.ianhuntisaak.defs.core.settings.LanguageConfig
+import com.ianhuntisaak.defs.core.settings.LanguageSettings
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/** The duplicate set of `test_word_cache.py`: refresh with its TTL, persistence and adding a word. */
+class WordCacheTest {
+    private val clock = FakeClock()
+    private val settings = LanguageSettings(
+        languages = listOf(LanguageConfig(code = "bn-IN")),
+        deckLanguages = mapOf("Bangla" to "bn-IN", "Immersion" to "bn-IN", "Spanish" to "es-MX"),
+        activeLanguage = "bn-IN",
+    )
+
+    private val notesByDeck = mutableMapOf<String, List<NoteInfo>>()
+    private val fetched = mutableListOf<String>()
+    private var failing = false
+
+    private fun note(word: String, vararg extra: Pair<String, String>) = NoteInfo(
+        noteId = 1,
+        modelName = "m",
+        tags = emptyList(),
+        fields = (listOf("Word" to word) + extra).withIndex().associate { (i, f) -> f.first to NoteField(f.second, i) },
+    )
+
+    private suspend fun cache(store: WordCacheStore? = null) = WordCache(
+        store ?: WordCacheStore(Database.open(":memory:", TestShared.assets)),
+        LanguageResolver(TestShared.files.languages),
+        clock,
+    ) { root ->
+        if (failing) throw AnkiUnavailable("down")
+        fetched += root
+        notesByDeck[root].orEmpty()
+    }
+
+    @Test
+    fun `a language's duplicate set is the union over its top-level decks`() = runTest {
+        notesByDeck["Bangla"] = listOf(note("বই"))
+        notesByDeck["Immersion"] = listOf(note("Casa"))
+        val cache = cache()
+        cache.refresh("Bangla::Chat", settings)
+        assertEquals(setOf("বই", "casa"), cache.cachedWords("Bangla::Chat", settings))
+        assertEquals(emptySet(), cache.cachedWords("Spanish", settings))
+    }
+
+    @Test
+    fun `words studied only inside sentences are in the set, as the paid index never sees them`() = runTest {
+        val sentence = "আমি বই পড়ি"
+        notesByDeck["Bangla"] = listOf(note("x", "Sentence" to sentence), note("y", "Sentence" to sentence))
+        val cache = cache()
+        cache.refresh("Bangla", settings)
+        assertEquals(setOf("x", "y", "আমি", "বই", "পড়ি"), cache.cachedWords("Bangla", settings))
+    }
+
+    @Test
+    fun `a deck refreshed within five minutes is not read again unless forced`() = runTest {
+        notesByDeck["Bangla"] = listOf(note("বই"))
+        val cache = cache()
+        cache.refresh("Bangla", settings)
+        clock.current += 4.minutes
+        cache.refresh("Bangla", settings)
+        assertEquals(1, fetched.count { it == "Bangla" })
+        cache.refresh("Bangla", settings, force = true)
+        assertEquals(2, fetched.count { it == "Bangla" })
+        clock.current += 5.minutes
+        cache.refresh("Bangla", settings)
+        assertEquals(3, fetched.count { it == "Bangla" })
+    }
+
+    @Test
+    fun `a failed refresh is not stamped, so the next call reads again`() = runTest {
+        notesByDeck["Bangla"] = listOf(note("বই"))
+        val cache = cache()
+        failing = true
+        assertFailsWith<AnkiUnavailable> { cache.refresh("Bangla", settings) }
+        failing = false
+        clock.current += 1.seconds
+        cache.refresh("Bangla", settings)
+        assertEquals(setOf("বই"), cache.cachedWords("Bangla", settings))
+    }
+
+    @Test
+    fun `a refresh replaces what the deck had, and the set survives a restart`() = runTest {
+        val store = WordCacheStore(Database.open(":memory:", TestShared.assets))
+        notesByDeck["Bangla"] = listOf(note("পুরনো"))
+        val first = cache(store)
+        first.refresh("Bangla", settings)
+        notesByDeck["Bangla"] = listOf(note("নতুন"))
+        first.refresh("Bangla", settings, force = true)
+        assertEquals(setOf("নতুন"), cache(store).cachedWords("Bangla", settings))
+    }
+
+    @Test
+    fun `an added word is a duplicate at once and is kept`() = runTest {
+        val store = WordCacheStore(Database.open(":memory:", TestShared.assets))
+        val cache = cache(store)
+        cache.addWord("Casa", "Immersion::Chat")
+        assertEquals(setOf("casa"), cache.cachedWords("Bangla", settings))
+        assertEquals(mapOf("Immersion" to setOf("casa")), store.load())
+    }
+}

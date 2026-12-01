@@ -1,6 +1,6 @@
 package com.ianhuntisaak.defs.core.enforcement
 
-import com.ianhuntisaak.defs.core.anki.AnkiEngine
+import com.ianhuntisaak.defs.core.anki.testEngine
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.server.buildServer
@@ -47,7 +47,7 @@ class RouteParityTest {
     private fun registered(): Set<String> {
         lateinit var root: RoutingNode
         testApplication {
-            application(buildServer(ServerDeps("android", { null }, AnkiEngine(FakeTransport()))))
+            application(buildServer(ServerDeps("android", { null }, testEngine(FakeTransport()))))
             application { root = plugin(RoutingRoot) }
             startApplication()
         }

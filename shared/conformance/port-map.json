@@ -39,8 +39,8 @@
         "$core/anki/AnkiTransport.kt",
         "$app/AnkiDroidTransport.kt"
       ],
-      "status": "partial",
-      "note": "getDecks/getStatus and the transport interface; the rest in M8/M9"
+      "status": "ported",
+      "note": "the engine over the transport interface; the AnkiDroid transport is M9"
     },
     "api_token.py": {
       "kotlin": [],
@@ -80,8 +80,8 @@
       ]
     },
     "headwords.py": {
-      "kotlin": ["$core/anki/Headwords.kt"],
-      "status": "partial",
+      "kotlin": ["$core/anki/Headwords.kt", "$core/text/PyHtml.kt", "$core/text/CodePointOrder.kt"],
+      "status": "ported",
       "fixtures": [
         "headwords/deck_scope.json",
         "headwords/decks_scope.json",
@@ -99,8 +99,7 @@
         "headwords/studied_words.json",
         "headwords/tokenize.json",
         "headwords/word_search_query.json"
-      ],
-      "note": "normalize_word"
+      ]
     },
     "http_errors.py": {
       "kotlin": ["$core/server/Errors.kt"],
@@ -165,9 +164,13 @@
       ]
     },
     "note_type_sync.py": {
-      "kotlin": ["$core/anki/NoteTypeSync.kt", "$core/anki/NoteTypeStore.kt"],
-      "status": "partial",
-      "note": "the NoteTypeStore interface"
+      "kotlin": [
+        "$core/anki/NoteTypeSync.kt",
+        "$core/anki/NoteTypeStore.kt",
+        "$core/anki/SpeechLocale.kt"
+      ],
+      "status": "ported",
+      "note": "card preparation (prepare_card) is in AnkiEngine.createCard; tts.resolve_locale is SpeechLocale.kt until the TTS port"
     },
     "note_types.py": {
       "kotlin": ["$core/anki/NoteTypes.kt", "$core/anki/CardFields.kt"],
@@ -430,7 +433,8 @@
     },
     "word_cache.py": {
       "kotlin": ["$core/anki/WordCache.kt"],
-      "status": "pending"
+      "status": "partial",
+      "note": "the duplicate set (M8); the studied set and the lemma index are Phase 2"
     }
   }
 }

@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.anki
 
+import kotlinx.serialization.Serializable
+
 /**
  * The collection is unreachable (not installed, no permission, closed). The Kotlin counterpart
  * of the `RuntimeError` / `httpx.HTTPError` a Python transport raises.
@@ -7,9 +9,11 @@ package com.ianhuntisaak.defs.core.anki
 class AnkiUnavailable(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** One field of an existing note: its text and its position in the note type. */
+@Serializable
 data class NoteField(val value: String, val order: Int)
 
-/** An existing note as the transport reads it. */
+/** An existing note as the transport reads it (`AnkiNote` in `shared/types.ts`). */
+@Serializable
 data class NoteInfo(val noteId: Long, val modelName: String, val tags: List<String>, val fields: Map<String, NoteField>)
 
 /**
