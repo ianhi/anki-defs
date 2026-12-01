@@ -19,7 +19,9 @@ object SourceRules {
         """catch\s*\(\s*\w+\s*:\s*(?:kotlin\.|java\.lang\.)?(?:Exception|Throwable|RuntimeException|Error)\s*\)""" +
             """|\brunCatching\b|exception\s*<\s*(?:Exception|Throwable|RuntimeException)\s*>""",
     )
-    private val CIRCUIT_CATCH = Regex("""catch\s*\(\s*\w+\s*:\s*(?:[\w.]+\.)?AiCircuitTripped\s*\)|exception\s*<\s*(?:[\w.]+\.)?AiCircuitTripped\s*>""")
+    // The sealed base and its subclasses (`AiCircuitTripped.PlanRefused`, or imported bare).
+    private const val CIRCUIT_TYPE = """(?:[\w.]+\.)?(?:AiCircuitTripped(?:\.\w+)?|WindowExceeded|PlanRefused)"""
+    private val CIRCUIT_CATCH = Regex("""catch\s*\(\s*\w+\s*:\s*$CIRCUIT_TYPE\s*\)|exception\s*<\s*$CIRCUIT_TYPE\s*>""")
     private val SEARCH_SYNTAX = Regex("""(?<!\w)(?:deck|note|tag|rated|added|nid|cid|mid):|(?<!\w)is:(?:new|due|review|learn|suspended|buried)""")
 
     private fun isProviderFile(path: String) = "/core/ai/providers/" in path || "/core/tts/providers/" in path

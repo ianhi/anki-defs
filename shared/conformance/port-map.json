@@ -15,8 +15,15 @@
       "status": "pending"
     },
     "ai_circuit.py": {
-      "kotlin": ["$core/cost/AiCircuit.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/cost/AiCircuit.kt",
+        "$core/cost/AiCircuitTripped.kt",
+        "$core/cost/AiBreakerLimits.kt",
+        "$core/cost/BreakerStatus.kt",
+        "$core/cost/Plan.kt",
+        "$core/cost/SlidingLog.kt"
+      ],
+      "status": "ported",
       "fixtures": ["ai_circuit/padded.json", "ai_circuit/timeline.json"]
     },
     "anki_connect.py": {

@@ -1,11 +1,13 @@
 package com.ianhuntisaak.defs.core.conformance
 
 import com.ianhuntisaak.defs.core.anki.normalizeWord
+import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.server.ClientError
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -17,6 +19,9 @@ import kotlinx.serialization.json.jsonPrimitive
 object Registry {
     val functions: Map<String, (JsonElement) -> JsonElement> = mapOf(
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
+        // cost: ai_circuit
+        "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
+        "ai_circuit.timeline" to ::runTimeline,
     )
 
     private fun JsonElement.str(key: String): String = jsonObject.getValue(key).jsonPrimitive.content

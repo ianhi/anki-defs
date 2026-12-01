@@ -45,6 +45,8 @@ class SourceRulesTest {
         val catching = "try { g() } catch (e: AiCircuitTripped) { }"
         assertEquals(1, SourceRules.circuitCaught(src(routes, catching)).size)
         assertEquals(1, SourceRules.circuitCaught(src(routes, "exception<AiCircuitTripped> { c, e -> }")).size)
+        assertEquals(1, SourceRules.circuitCaught(src(routes, "try { g() } catch (e: AiCircuitTripped.PlanRefused) { }")).size)
+        assertEquals(1, SourceRules.circuitCaught(src(routes, "try { g() } catch (e: WindowExceeded) { }")).size)
         assertTrue(SourceRules.circuitCaught(src("core/src/main/kotlin/com/ianhuntisaak/defs/core/server/Sse.kt", catching)).isEmpty())
         assertTrue(SourceRules.circuitCaught(src("core/src/main/kotlin/com/ianhuntisaak/defs/core/server/WebApp.kt", catching)).isEmpty())
     }
