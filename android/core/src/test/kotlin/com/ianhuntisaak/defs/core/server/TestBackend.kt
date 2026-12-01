@@ -9,6 +9,11 @@ import com.ianhuntisaak.defs.core.cost.ScriptedProvider
 import com.ianhuntisaak.defs.core.settings.InMemorySecretStore
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.bearerAuth
+import io.ktor.http.HttpHeaders
+import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -41,5 +46,21 @@ fun testDeps(
     provider: ScriptedProvider? = null,
 ): ServerDeps {
     val backend = if (provider == null) testBackend(transport) else testBackend(transport, provider)
-    return ServerDeps("android", assets, backend)
+    return ServerDeps("android", assets, backend, TEST_TOKEN)
+}
+
+/** The token the guard expects in tests. */
+val TEST_TOKEN = ApiToken("test-token-0123456789")
+
+/** A test client that sends a `Host` header, as every HTTP/1.1 client does (the test engine omits it). */
+fun ApplicationTestBuilder.loopbackClient(): HttpClient = createClient {
+    defaultRequest { headers[HttpHeaders.Host] = "localhost" }
+}
+
+/** A [loopbackClient] that also presents [TEST_TOKEN] on every request, as the WebView does. */
+fun ApplicationTestBuilder.authorizedClient(): HttpClient = createClient {
+    defaultRequest {
+        headers[HttpHeaders.Host] = "localhost"
+        bearerAuth(TEST_TOKEN.value)
+    }
 }

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.scenarios
 
+import com.ianhuntisaak.defs.core.server.authorizedClient
 import com.ianhuntisaak.defs.core.server.buildServer
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -32,6 +33,7 @@ fun runScenario(scenario: Scenario): List<String> {
         ScenarioWorld.create(scenario).use { world ->
             world.prepare()
             application(buildServer(world.serverDeps()))
+            val client = authorizedClient()
             scenario.steps.forEach { diffs += runStep(client, it) }
             diffs += mismatches(
                 Expected.Items(scenario.expectAiRequests.map { it.asExpected() }),

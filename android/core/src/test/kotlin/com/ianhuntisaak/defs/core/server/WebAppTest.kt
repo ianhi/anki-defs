@@ -32,12 +32,14 @@ class WebAppTest {
 
     @Test
     fun healthAndPlatform() = app {
+        val client = authorizedClient()
         assertEquals("""{"status":"ok"}""", client.get("/api/health").bodyAsText())
         assertEquals("""{"platform":"android"}""", client.get("/api/platform").bodyAsText())
     }
 
     @Test
     fun unknownApiRouteIsJson404() = app {
+        val client = authorizedClient()
         val response = client.get("/api/nope")
         assertEquals(HttpStatusCode.NotFound, response.status)
         assertEquals("""{"error":"Not Found"}""", response.bodyAsText())
@@ -71,6 +73,7 @@ class WebAppTest {
     @Test
     fun clientErrorBecomesItsStatus() = testApplication {
         application(buildServer(testDeps(assets = assets)))
+        val client = authorizedClient()
         application { routing { get("/api/teapot") { throw ClientError(418, "short and stout") } } }
         val response = client.get("/api/teapot")
         assertEquals(418, response.status.value)

@@ -58,6 +58,10 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
 - **Grant a permission:** `$ADB $S shell pm grant com.ichi2.anki com.ichi2.anki.permission.READ_WRITE_DATABASE`
   (the package name is the app's; replace it for the app under test).
 - **Forward a port to the app:** `$ADB $S forward tcp:28737 tcp:28737`
+- **Call the API from the host:** every `/api` request needs the token, which a debug build also
+  writes to `files/anki-defs/debug-token`:
+  `T=$($ADB $S shell run-as com.ianhuntisaak.defs cat files/anki-defs/debug-token)` then
+  `curl -H "Authorization: Bearer $T" localhost:28737/api/settings` (without the header: 401).
 - **Chrome DevTools for a WebView:** find the app's pid with `$ADB $S shell pidof <package>`, then
   `$ADB $S forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and
   `curl localhost:9222/json` to list the pages.

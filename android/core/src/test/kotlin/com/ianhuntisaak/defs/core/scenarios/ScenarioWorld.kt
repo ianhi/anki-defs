@@ -17,6 +17,7 @@ import com.ianhuntisaak.defs.core.cost.ScriptedProvider
 import com.ianhuntisaak.defs.core.cost.realLimits
 import com.ianhuntisaak.defs.core.db.query
 import com.ianhuntisaak.defs.core.server.ServerDeps
+import com.ianhuntisaak.defs.core.server.TEST_TOKEN
 import com.ianhuntisaak.defs.core.settings.InMemorySecretStore
 import com.ianhuntisaak.defs.core.settings.SecretField
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
@@ -60,6 +61,7 @@ class ScenarioWorld private constructor(
         platform = "android",
         assets = { null },
         backend = backend,
+        apiToken = TEST_TOKEN,
     )
 
     /** Saves the scenario's settings and opens its breaker, as the scenario's setup asks. */
