@@ -42,7 +42,17 @@ fresh-db.json` (checked by the existing `conformance.py --check`), `test_schema.
   in the dump (migrated tables have a different column order). It ran `build-addon.sh` only in
   its worktree. After merging: run `scripts/install-dev.sh` only if Ian's dev install looks
   broken; check Prettier on the new files.
-- **D6** (route scenarios) and **D3f** (OpenCode) were still running.
+- **D6** finished: commit 928a9c1 on `worktree-agent-a5ecdb81b2090706f`. 6 scenarios in
+  `shared/conformance/routes/`, harness `python-server/tests/test_route_scenarios.py`, fakes
+  `scenario_fakes.py`, format in `shared/DOCS/conformance.md` ("Route scenarios"). Key design:
+  absent `expectAiRequests`/`expectUsage` means zero; `body` / `bodySubset` / `events` (+
+  `bodyAbsent`); `$fixture` points at a prompt fixture case; `breaker: {"trip": "short"}`; the
+  provider seam is `gateway._invoke` (sees purpose and capability). Deviation: scenario 6 uses
+  `POST /api/photo/generate` (`/api/photo/extract` has no `estimateOnly`). `usage_log` has no
+  `purpose` column, so usage rows are checked by meter only. For M10: the fake Anki search subset
+  (quoted `deck:`, `Field:value`, `-is:new`, `rated:` ignored) must match exactly in Kotlin.
+- **D3f** (OpenCode) was still running.
+- `ruff format .` is not clean on `main` (about 37 old files): format them in one commit.
 
 If a worker did not finish, restart that task from its brief: the shared fixture brief is
 reproduced under "Worker brief for fixture tasks" below.
