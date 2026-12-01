@@ -1065,8 +1065,15 @@ Shared acceptance for every `:core` port task:
 
 - `./gradlew :core:test` passes, and the task's fixture functions **move from pending to the
   registry** (the pending list shrinks; `git diff` shows it).
-- Each port is a **faithful translation of the Python module**, the same structure and names in
-  camelCase, so later diffs map line to line. Comments cite the Python function.
+- Each port is an **idiomatic Kotlin translation, not a transliteration** (Ian, 2026-12-01).
+  Behavior must match (the fixtures decide), but the code is what a Kotlin developer would
+  write: data/sealed classes and enums instead of dicts and string tags, null safety instead of
+  `.get(..., default)` chains, extension functions, `when`, immutable collections, a `Result` or
+  sealed outcome where Python returns `None`-or-value, typed models parsed once at the edge
+  (kotlinx.serialization) instead of passing `Map<String, Any?>` through the core. Don't keep
+  Python's module layout, private-underscore helpers or names when a Kotlin shape is clearer.
+  Only the fixture adapter speaks the JSON-dict language. A KDoc line names the Python function
+  it matches, so a reviewer can find the counterpart.
 - No `catch (e: Exception)`.
 
 **M1 SharedFiles, Models, LanguageResolver** (sonnet)
