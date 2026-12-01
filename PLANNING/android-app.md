@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ in progress (2026-11-30).** K0.1 and K0.2 done; next K0.3/K0.4 and D1/D4.
+Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.3 done; next K0.4 and D1/D4.
 
 ## Start here (handoff for the next coordinator)
 
@@ -558,6 +558,9 @@ AnkiDroid deck list arrives through the Kotlin transport.
 - Accept: `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'assets/shared/prompts/'`
   ≥ 20, and `assets/web/index.html` is present. `git status` is clean after a build.
 - Must not touch: `client/`, `shared/` (read only).
+- **Status: done.** A custom `StageAssets` task (AGP's `addGeneratedSourceDirectory` needs a
+  `DirectoryProperty` output, which `Sync` lacks). 20 prompts and `web/index.html` in the APK;
+  a second build is fully up to date; debug APK 8.4 MB.
 
 **K0.4 `buildServer` skeleton** (sonnet)
 
