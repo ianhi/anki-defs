@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4 and D7 done; next D10 (Python string semantics for Kotlin), D8, D9.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7 and D10 done; next D8, D9, then D3\*, D5, D6.
 
 ## Start here (handoff for the next coordinator)
 
@@ -688,6 +688,7 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
 | D7  | Kotlin enforcement + route-parity tests                                                   | haiku  | K0.4     | ∥ D2    |
 | D8  | `npm run check:android` + CI job (JVM tests, no emulator)                                 | haiku  | D2, D7   | –       |
 | D9  | `port-map.json` + checks on both sides                                                    | haiku  | D1, K0.2 | ∥       |
+| D10 | Python string semantics for Kotlin (`PyStr`: casefold, isspace, strip) + first port       | sonnet | D2       | ∥       |
 
 **D1 Fixture format + Python runner + generator** (sonnet)
 
@@ -733,6 +734,19 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
   are skipped), `FormatTest.kt` (the loader refuses what Python refuses). Beyond the plan: a
   pending or registered function without a fixture fails, as in Python. Verified: emptying the
   pending list fails the build, and so does `"frozen": true`.
+
+**D10 Python string semantics for Kotlin** (sonnet; added 2026-11-30)
+
+- Why: the JVM has no `str.casefold()`, its `trim()`/`isWhitespace` differ from `str.strip()`
+  (`\u0085`), and an Android device's own Unicode data varies. Every port that compares words needs
+  Python's exact answer.
+- Do: `scripts/python-unicode-table.py` generates `android/core/src/main/resources/defs/
+python-unicode.json` (every code point whose `casefold()` differs, every `isspace()` code
+  point) from python-server's Python; `--check` runs in `check:py`. `core/text/PyStr.kt` reads it.
+  First port: `Headwords.normalizeWord`, moving `headwords.normalize_word` off the pending list.
+- **Status: done.** 1,530 fold entries + 29 spaces (Python 3.12, Unicode 15.0), 30 KB, shipped
+  in the APK as a `:core` resource. All 8 `normalize_word` cases pass in Kotlin; `PyStrTest`
+  covers `ẞ`, final sigma, `ﬁ`, dotless/dotted i, long s, a non-BMP letter and Python-only spaces.
 
 **D3a–D3g Fixture sets** (haiku except D3d)
 

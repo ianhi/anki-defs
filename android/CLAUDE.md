@@ -44,6 +44,10 @@ Two Gradle modules:
 - **AnkiDroid I/O stays thin.** Reading and writing go through AnkiDroid's ContentProvider in
   one small class; decisions (duplicate query, known words, delete guard, card building) live
   in the backend logic, mirroring `anki_engine.py`.
+- **Python string semantics.** Where Python calls `casefold()`, `strip()` or `isspace()`, Kotlin
+  calls `text/PyStr` (generated from Python's Unicode data), never `lowercase()`/`trim()`: they
+  differ on `ß`, final sigma, dotless i and several spaces. Code-point counts (`len()`) and
+  code-point ordering (`sorted()`) need the same care (`shared/DOCS/conformance.md` hazards).
 - **Secrets** live in the Android Keystore, never in files or SharedPreferences in plain text.
 
 ## Build

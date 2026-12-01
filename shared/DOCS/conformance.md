@@ -80,7 +80,9 @@ Each hazard that applies to a function gets at least one case, so a naive port f
   point; Kotlin by UTF-16 unit.
 - Regex `\w`/`\s` (`UNICODE_CHARACTER_CLASS` in Java), lookbehind.
 - `round()` is banker's rounding; float formatting.
-- `str.strip()` trims every Unicode space (` `, `　`).
+- `str.strip()` trims every Unicode space (`\u00a0`, `\u3000`, `\u0085`).
+- Kotlin gets `casefold`, `isspace` and `strip` from `core/text/PyStr.kt`, a table generated from
+  python-server's Python (`scripts/python-unicode-table.py`, checked in `check:py`).
 - `html.unescape` covers all HTML5 entities; `json.dumps` separators and `ensure_ascii` inside
   prompts (prompt fixtures compare exact strings).
 
