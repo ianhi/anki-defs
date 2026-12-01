@@ -1,6 +1,7 @@
 package com.ianhuntisaak.defs.core.conformance
 
 import com.ianhuntisaak.defs.core.anki.normalizeWord
+import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.server.ClientError
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import com.ianhuntisaak.defs.core.shared.ModelCapability
@@ -11,14 +12,15 @@ import com.ianhuntisaak.defs.core.shared.PricePerMillion
 import com.ianhuntisaak.defs.core.shared.ReasoningConfig
 import com.ianhuntisaak.defs.core.shared.SharedFiles
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -46,6 +48,9 @@ object Registry {
             }
             prices.perMillion(i.str("model"))?.let { buildJsonArray { add(JsonPrimitive(it.input)); add(JsonPrimitive(it.output)) } } ?: JsonNull
         },
+        // cost: ai_circuit
+        "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
+        "ai_circuit.timeline" to ::runTimeline,
     )
 
     /** The repo's bundled files, loaded the way the app loads them. */

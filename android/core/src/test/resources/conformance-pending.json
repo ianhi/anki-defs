@@ -6,8 +6,6 @@
     "_utils.UsageAccumulator",
     "_utils.parse_json_response",
     "_utils.price_tokens",
-    "ai_circuit.padded",
-    "ai_circuit.timeline",
     "card_extraction.apply_spelling_correction",
     "card_extraction.build_card_previews",
     "card_extraction.inject_textbook_definitions",
