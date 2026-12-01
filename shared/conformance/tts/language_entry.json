@@ -1,0 +1,150 @@
+{
+  "function": "tts.language_entry",
+  "description": "Find a settings languages entry by exact language code first and then by the base code, ignoring non-object entries and returning null for missing codes or matches",
+  "cases": [
+    {
+      "name": "exact regional entry wins even when base entry comes first",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "es",
+              "ttsLocale": "base"
+            },
+            {
+              "code": "es-MX",
+              "ttsLocale": "exact"
+            }
+          ]
+        },
+        "code": "es-MX"
+      },
+      "expected": {
+        "code": "es-MX",
+        "ttsLocale": "exact"
+      }
+    },
+    {
+      "name": "base-code fallback ignores non-object entries",
+      "input": {
+        "settings": {
+          "languages": [
+            null,
+            "es-MX",
+            7,
+            {
+              "code": "es",
+              "tts": {
+                "provider": "x"
+              }
+            }
+          ]
+        },
+        "code": "es-MX"
+      },
+      "expected": {
+        "code": "es",
+        "tts": {
+          "provider": "x"
+        }
+      }
+    },
+    {
+      "name": "first duplicate exact entry wins",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "kmr",
+              "n": 1
+            },
+            {
+              "code": "kmr",
+              "n": 2
+            }
+          ]
+        },
+        "code": "kmr"
+      },
+      "expected": {
+        "code": "kmr",
+        "n": 1
+      }
+    },
+    {
+      "name": "null code returns null",
+      "input": {
+        "settings": {
+          "languages": []
+        },
+        "code": null
+      },
+      "expected": null
+    },
+    {
+      "name": "empty code returns null without consulting entries",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "",
+              "n": 1
+            }
+          ]
+        },
+        "code": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "missing languages setting returns null",
+      "input": {
+        "settings": {},
+        "code": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "null languages setting returns null",
+      "input": {
+        "settings": {
+          "languages": null
+        },
+        "code": "bn-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "unknown language returns null rather than falling back to another entry",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "bn-IN"
+            }
+          ]
+        },
+        "code": "ta-IN"
+      },
+      "expected": null
+    },
+    {
+      "name": "only the first hyphen separates a base-code fallback",
+      "input": {
+        "settings": {
+          "languages": [
+            {
+              "code": "es",
+              "variant": "base"
+            }
+          ]
+        },
+        "code": "es-MX-custom"
+      },
+      "expected": {
+        "code": "es",
+        "variant": "base"
+      }
+    }
+  ]
+}

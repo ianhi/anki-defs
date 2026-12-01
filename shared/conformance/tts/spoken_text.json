@@ -1,0 +1,76 @@
+{
+  "function": "tts.spoken_text",
+  "description": "Normalize card text for speech by replacing cloze deletions with their answers, removing double-asterisk bold markers and stripping Unicode whitespace",
+  "cases": [
+    {
+      "name": "bold cloze with hint and a second cloze",
+      "input": {
+        "text": "  **{{c1::বই::book}}** এবং {{c2::কলম}}  "
+      },
+      "expected": "বই এবং কলম"
+    },
+    {
+      "name": "Unicode digits match the cloze-number pattern",
+      "input": {
+        "text": "{{c১::উত্তর}} {{c٢::جواب}}"
+      },
+      "expected": "উত্তর جواب"
+    },
+    {
+      "name": "Unicode whitespace is stripped",
+      "input": {
+        "text": " 　Hello"
+      },
+      "expected": "Hello"
+    },
+    {
+      "name": "quirk: an interior asterisk lets bold matching span two marked phrases",
+      "input": {
+        "text": "**a*b** and **good**"
+      },
+      "expected": "**a*b and good**"
+    },
+    {
+      "name": "empty bold markers do not match",
+      "input": {
+        "text": "****"
+      },
+      "expected": "****"
+    },
+    {
+      "name": "unclosed bold and cloze markup remain",
+      "input": {
+        "text": "**bold {{c1::answer"
+      },
+      "expected": "**bold {{c1::answer"
+    },
+    {
+      "name": "cloze replacement does not cross a newline",
+      "input": {
+        "text": "{{c1::one\ntwo}}"
+      },
+      "expected": "{{c1::one\ntwo}}"
+    },
+    {
+      "name": "bold replacement can cross a newline",
+      "input": {
+        "text": "**one\ntwo**"
+      },
+      "expected": "one\ntwo"
+    },
+    {
+      "name": "empty cloze answer disappears without collapsing surrounding spaces",
+      "input": {
+        "text": "A {{c1::}} B"
+      },
+      "expected": "A  B"
+    },
+    {
+      "name": "cloze hint may contain additional colons",
+      "input": {
+        "text": "{{c1::answer::hint::more}}"
+      },
+      "expected": "answer"
+    }
+  ]
+}

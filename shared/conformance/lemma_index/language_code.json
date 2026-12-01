@@ -1,0 +1,45 @@
+{
+  "function": "lemma_index.language_code",
+  "description": "Read the cache-key code from an explicit, non-null language dictionary; the null/settings fallback is intentionally outside these pure fixtures",
+  "cases": [
+    {
+      "name": "Bangla language code",
+      "input": {
+        "language": {
+          "code": "bn-IN"
+        }
+      },
+      "expected": "bn-IN"
+    },
+    {
+      "name": "other language fields are ignored",
+      "input": {
+        "language": {
+          "code": "kmr",
+          "name": "Kurmanji",
+          "ttsLocale": "tr-TR"
+        }
+      },
+      "expected": "kmr"
+    },
+    {
+      "name": "an explicit empty code is returned",
+      "input": {
+        "language": {
+          "code": ""
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "regional code is preserved",
+      "input": {
+        "language": {
+          "code": "es-MX",
+          "extra": null
+        }
+      },
+      "expected": "es-MX"
+    }
+  ]
+}

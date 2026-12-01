@@ -1,0 +1,112 @@
+{
+  "function": "_helpers.strip_article",
+  "description": "Strip the first matching leading particle from a shared language file (at most its first 20 comma-separated entries), comparing with Python lower and a literal ASCII space and preserving the remainder's original spelling",
+  "cases": [
+    {
+      "name": "Spanish article is stripped",
+      "input": {
+        "word": "el perro",
+        "language": "es-MX"
+      },
+      "expected": "perro"
+    },
+    {
+      "name": "uppercase article matches with lower and remainder case is preserved",
+      "input": {
+        "word": "EL Perro",
+        "language": "es-MX"
+      },
+      "expected": "Perro"
+    },
+    {
+      "name": "word without a configured prefix returns null",
+      "input": {
+        "word": "perro",
+        "language": "es-MX"
+      },
+      "expected": null
+    },
+    {
+      "name": "particle followed only by a space returns null",
+      "input": {
+        "word": "el ",
+        "language": "es-MX"
+      },
+      "expected": null
+    },
+    {
+      "name": "only one particle-stripping pass is performed",
+      "input": {
+        "word": "el la casa",
+        "language": "es-MX"
+      },
+      "expected": "la casa"
+    },
+    {
+      "name": "NBSP is not the literal particle-separating space",
+      "input": {
+        "word": "el perro",
+        "language": "es-MX"
+      },
+      "expected": null
+    },
+    {
+      "name": "the sixteenth Spanish particle is within the cap",
+      "input": {
+        "word": "para ti",
+        "language": "es-MX"
+      },
+      "expected": "ti"
+    },
+    {
+      "name": "the twenty-first Spanish particle is outside the cap",
+      "input": {
+        "word": "desde casa",
+        "language": "es-MX"
+      },
+      "expected": null
+    },
+    {
+      "name": "Bangla particle from bn-IN",
+      "input": {
+        "word": "এই বই",
+        "language": "bn-IN"
+      },
+      "expected": "বই"
+    },
+    {
+      "name": "Tamil particle from ta-IN",
+      "input": {
+        "word": "நான் போகிறேன்",
+        "language": "ta-IN"
+      },
+      "expected": "போகிறேன்"
+    },
+    {
+      "name": "quirk: Kurmanji compound particle loses only its first word",
+      "input": {
+        "word": "ji bo ku",
+        "language": "kmr"
+      },
+      "expected": "bo ku"
+    },
+    {
+      "name": "lower rather than casefold matches capital sharp s to sharp s",
+      "input": {
+        "word": "ẞ Wort",
+        "language": "es-MX",
+        "skipParticles": " ß　"
+      },
+      "expected": "Wort"
+    },
+    {
+      "name": "empty particle configuration returns null",
+      "input": {
+        "word": "el perro",
+        "language": "es-MX",
+        "skipParticles": ""
+      },
+      "expected": null
+    }
+  ]
+}

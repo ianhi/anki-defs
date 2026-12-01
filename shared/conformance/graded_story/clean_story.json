@@ -1,0 +1,1924 @@
+{
+  "function": "graded_story.clean_story",
+  "description": "Validate parsed model JSON, trim and split paragraphs to the TTS cap, cap their count, supply a fallback title, and clean and casefold-deduplicate new-word glosses",
+  "cases": [
+    {
+      "name": "valid story trims fields and deduplicates new words with casefold",
+      "input": {
+        "parsed": {
+          "title": "  বইয়ের গল্প  ",
+          "titleTranslation": " Story of books ",
+          "paragraphs": ["  প্রথম অনুচ্ছেদ।  ", 42, null, "দ্বিতীয় অনুচ্ছেদ!"],
+          "newWords": [
+            {
+              "word": " বই ",
+              "gloss": " book "
+            },
+            {
+              "word": "বই",
+              "gloss": "duplicate"
+            },
+            {
+              "word": "STRASSE",
+              "gloss": "street"
+            },
+            {
+              "word": "straße",
+              "gloss": "deduplicated"
+            },
+            "skip",
+            {
+              "word": 9,
+              "gloss": "numeric word discarded"
+            },
+            {
+              "word": "কলম",
+              "gloss": 7
+            }
+          ]
+        }
+      },
+      "expected": {
+        "title": "বইয়ের গল্প",
+        "titleTranslation": "Story of books",
+        "paragraphs": ["প্রথম অনুচ্ছেদ।", "দ্বিতীয় অনুচ্ছেদ!"],
+        "newWords": [
+          {
+            "word": "বই",
+            "gloss": "book"
+          },
+          {
+            "word": "STRASSE",
+            "gloss": "street"
+          },
+          {
+            "word": "কলম",
+            "gloss": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "quirk: new-word deduplication is casefold-only and keeps NFC variants",
+      "input": {
+        "parsed": {
+          "paragraphs": ["Story."],
+          "newWords": [
+            {
+              "word": "বাড়",
+              "gloss": "decomposed input"
+            },
+            {
+              "word": "বাড়",
+              "gloss": "composed input"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "title": "Story.",
+        "titleTranslation": "",
+        "paragraphs": ["Story."],
+        "newWords": [
+          {
+            "word": "বাড়",
+            "gloss": "decomposed input"
+          },
+          {
+            "word": "বাড়",
+            "gloss": "composed input"
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-object reply is refused",
+      "input": {
+        "parsed": ["not", "a", "story"]
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "missing paragraphs are refused",
+      "input": {
+        "parsed": {
+          "title": "No story"
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "non-list paragraphs are refused",
+      "input": {
+        "parsed": {
+          "paragraphs": "One."
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "no usable paragraph is refused",
+      "input": {
+        "parsed": {
+          "paragraphs": [null, 7, " \t 　"]
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "fallback title is 40 code points and non-string translation becomes empty",
+      "input": {
+        "parsed": {
+          "title": null,
+          "titleTranslation": 9,
+          "paragraphs": [
+            "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          ]
+        }
+      },
+      "expected": {
+        "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "titleTranslation": "",
+        "paragraphs": [
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        ],
+        "newWords": []
+      }
+    },
+    {
+      "name": "paragraph over 500 code points is split for TTS (from test_story)",
+      "input": {
+        "parsed": {
+          "title": "La tarde",
+          "titleTranslation": "The afternoon",
+          "paragraphs": [
+            "Hola.",
+            "Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo."
+          ],
+          "newWords": [
+            {
+              "word": "tranquila",
+              "gloss": "calm"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "title": "La tarde",
+        "titleTranslation": "The afternoon",
+        "paragraphs": [
+          "Hola.",
+          "Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo.",
+          "Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo. Era una tarde muy tranquila en el pueblo."
+        ],
+        "newWords": [
+          {
+            "word": "tranquila",
+            "gloss": "calm"
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-list newWords is ignored",
+      "input": {
+        "parsed": {
+          "paragraphs": ["Story."],
+          "newWords": "not a list"
+        }
+      },
+      "expected": {
+        "title": "Story.",
+        "titleTranslation": "",
+        "paragraphs": ["Story."],
+        "newWords": []
+      }
+    },
+    {
+      "name": "paragraphs are capped at MAX_PARAGRAPHS after cleaning",
+      "input": {
+        "parsed": {
+          "paragraphs": [
+            "P00.",
+            "P01.",
+            "P02.",
+            "P03.",
+            "P04.",
+            "P05.",
+            "P06.",
+            "P07.",
+            "P08.",
+            "P09.",
+            "P10.",
+            "P11.",
+            "P12.",
+            "P13.",
+            "P14.",
+            "P15.",
+            "P16.",
+            "P17.",
+            "P18.",
+            "P19.",
+            "P20.",
+            "P21.",
+            "P22.",
+            "P23.",
+            "P24.",
+            "P25.",
+            "P26.",
+            "P27.",
+            "P28.",
+            "P29.",
+            "P30.",
+            "P31.",
+            "P32.",
+            "P33.",
+            "P34.",
+            "P35.",
+            "P36.",
+            "P37.",
+            "P38.",
+            "P39.",
+            "P40."
+          ]
+        }
+      },
+      "expected": {
+        "title": "P00.",
+        "titleTranslation": "",
+        "paragraphs": [
+          "P00.",
+          "P01.",
+          "P02.",
+          "P03.",
+          "P04.",
+          "P05.",
+          "P06.",
+          "P07.",
+          "P08.",
+          "P09.",
+          "P10.",
+          "P11.",
+          "P12.",
+          "P13.",
+          "P14.",
+          "P15.",
+          "P16.",
+          "P17.",
+          "P18.",
+          "P19.",
+          "P20.",
+          "P21.",
+          "P22.",
+          "P23.",
+          "P24.",
+          "P25.",
+          "P26.",
+          "P27.",
+          "P28.",
+          "P29.",
+          "P30.",
+          "P31.",
+          "P32.",
+          "P33.",
+          "P34.",
+          "P35.",
+          "P36.",
+          "P37.",
+          "P38.",
+          "P39."
+        ],
+        "newWords": []
+      }
+    },
+    {
+      "name": "new words are capped at MAX_NEW_WORDS after deduplication",
+      "input": {
+        "parsed": {
+          "paragraphs": ["Story."],
+          "newWords": [
+            {
+              "word": "w000",
+              "gloss": "g000"
+            },
+            {
+              "word": "w001",
+              "gloss": "g001"
+            },
+            {
+              "word": "w002",
+              "gloss": "g002"
+            },
+            {
+              "word": "w003",
+              "gloss": "g003"
+            },
+            {
+              "word": "w004",
+              "gloss": "g004"
+            },
+            {
+              "word": "w005",
+              "gloss": "g005"
+            },
+            {
+              "word": "w006",
+              "gloss": "g006"
+            },
+            {
+              "word": "w007",
+              "gloss": "g007"
+            },
+            {
+              "word": "w008",
+              "gloss": "g008"
+            },
+            {
+              "word": "w009",
+              "gloss": "g009"
+            },
+            {
+              "word": "w010",
+              "gloss": "g010"
+            },
+            {
+              "word": "w011",
+              "gloss": "g011"
+            },
+            {
+              "word": "w012",
+              "gloss": "g012"
+            },
+            {
+              "word": "w013",
+              "gloss": "g013"
+            },
+            {
+              "word": "w014",
+              "gloss": "g014"
+            },
+            {
+              "word": "w015",
+              "gloss": "g015"
+            },
+            {
+              "word": "w016",
+              "gloss": "g016"
+            },
+            {
+              "word": "w017",
+              "gloss": "g017"
+            },
+            {
+              "word": "w018",
+              "gloss": "g018"
+            },
+            {
+              "word": "w019",
+              "gloss": "g019"
+            },
+            {
+              "word": "w020",
+              "gloss": "g020"
+            },
+            {
+              "word": "w021",
+              "gloss": "g021"
+            },
+            {
+              "word": "w022",
+              "gloss": "g022"
+            },
+            {
+              "word": "w023",
+              "gloss": "g023"
+            },
+            {
+              "word": "w024",
+              "gloss": "g024"
+            },
+            {
+              "word": "w025",
+              "gloss": "g025"
+            },
+            {
+              "word": "w026",
+              "gloss": "g026"
+            },
+            {
+              "word": "w027",
+              "gloss": "g027"
+            },
+            {
+              "word": "w028",
+              "gloss": "g028"
+            },
+            {
+              "word": "w029",
+              "gloss": "g029"
+            },
+            {
+              "word": "w030",
+              "gloss": "g030"
+            },
+            {
+              "word": "w031",
+              "gloss": "g031"
+            },
+            {
+              "word": "w032",
+              "gloss": "g032"
+            },
+            {
+              "word": "w033",
+              "gloss": "g033"
+            },
+            {
+              "word": "w034",
+              "gloss": "g034"
+            },
+            {
+              "word": "w035",
+              "gloss": "g035"
+            },
+            {
+              "word": "w036",
+              "gloss": "g036"
+            },
+            {
+              "word": "w037",
+              "gloss": "g037"
+            },
+            {
+              "word": "w038",
+              "gloss": "g038"
+            },
+            {
+              "word": "w039",
+              "gloss": "g039"
+            },
+            {
+              "word": "w040",
+              "gloss": "g040"
+            },
+            {
+              "word": "w041",
+              "gloss": "g041"
+            },
+            {
+              "word": "w042",
+              "gloss": "g042"
+            },
+            {
+              "word": "w043",
+              "gloss": "g043"
+            },
+            {
+              "word": "w044",
+              "gloss": "g044"
+            },
+            {
+              "word": "w045",
+              "gloss": "g045"
+            },
+            {
+              "word": "w046",
+              "gloss": "g046"
+            },
+            {
+              "word": "w047",
+              "gloss": "g047"
+            },
+            {
+              "word": "w048",
+              "gloss": "g048"
+            },
+            {
+              "word": "w049",
+              "gloss": "g049"
+            },
+            {
+              "word": "w050",
+              "gloss": "g050"
+            },
+            {
+              "word": "w051",
+              "gloss": "g051"
+            },
+            {
+              "word": "w052",
+              "gloss": "g052"
+            },
+            {
+              "word": "w053",
+              "gloss": "g053"
+            },
+            {
+              "word": "w054",
+              "gloss": "g054"
+            },
+            {
+              "word": "w055",
+              "gloss": "g055"
+            },
+            {
+              "word": "w056",
+              "gloss": "g056"
+            },
+            {
+              "word": "w057",
+              "gloss": "g057"
+            },
+            {
+              "word": "w058",
+              "gloss": "g058"
+            },
+            {
+              "word": "w059",
+              "gloss": "g059"
+            },
+            {
+              "word": "w060",
+              "gloss": "g060"
+            },
+            {
+              "word": "w061",
+              "gloss": "g061"
+            },
+            {
+              "word": "w062",
+              "gloss": "g062"
+            },
+            {
+              "word": "w063",
+              "gloss": "g063"
+            },
+            {
+              "word": "w064",
+              "gloss": "g064"
+            },
+            {
+              "word": "w065",
+              "gloss": "g065"
+            },
+            {
+              "word": "w066",
+              "gloss": "g066"
+            },
+            {
+              "word": "w067",
+              "gloss": "g067"
+            },
+            {
+              "word": "w068",
+              "gloss": "g068"
+            },
+            {
+              "word": "w069",
+              "gloss": "g069"
+            },
+            {
+              "word": "w070",
+              "gloss": "g070"
+            },
+            {
+              "word": "w071",
+              "gloss": "g071"
+            },
+            {
+              "word": "w072",
+              "gloss": "g072"
+            },
+            {
+              "word": "w073",
+              "gloss": "g073"
+            },
+            {
+              "word": "w074",
+              "gloss": "g074"
+            },
+            {
+              "word": "w075",
+              "gloss": "g075"
+            },
+            {
+              "word": "w076",
+              "gloss": "g076"
+            },
+            {
+              "word": "w077",
+              "gloss": "g077"
+            },
+            {
+              "word": "w078",
+              "gloss": "g078"
+            },
+            {
+              "word": "w079",
+              "gloss": "g079"
+            },
+            {
+              "word": "w080",
+              "gloss": "g080"
+            },
+            {
+              "word": "w081",
+              "gloss": "g081"
+            },
+            {
+              "word": "w082",
+              "gloss": "g082"
+            },
+            {
+              "word": "w083",
+              "gloss": "g083"
+            },
+            {
+              "word": "w084",
+              "gloss": "g084"
+            },
+            {
+              "word": "w085",
+              "gloss": "g085"
+            },
+            {
+              "word": "w086",
+              "gloss": "g086"
+            },
+            {
+              "word": "w087",
+              "gloss": "g087"
+            },
+            {
+              "word": "w088",
+              "gloss": "g088"
+            },
+            {
+              "word": "w089",
+              "gloss": "g089"
+            },
+            {
+              "word": "w090",
+              "gloss": "g090"
+            },
+            {
+              "word": "w091",
+              "gloss": "g091"
+            },
+            {
+              "word": "w092",
+              "gloss": "g092"
+            },
+            {
+              "word": "w093",
+              "gloss": "g093"
+            },
+            {
+              "word": "w094",
+              "gloss": "g094"
+            },
+            {
+              "word": "w095",
+              "gloss": "g095"
+            },
+            {
+              "word": "w096",
+              "gloss": "g096"
+            },
+            {
+              "word": "w097",
+              "gloss": "g097"
+            },
+            {
+              "word": "w098",
+              "gloss": "g098"
+            },
+            {
+              "word": "w099",
+              "gloss": "g099"
+            },
+            {
+              "word": "w100",
+              "gloss": "g100"
+            },
+            {
+              "word": "w101",
+              "gloss": "g101"
+            },
+            {
+              "word": "w102",
+              "gloss": "g102"
+            },
+            {
+              "word": "w103",
+              "gloss": "g103"
+            },
+            {
+              "word": "w104",
+              "gloss": "g104"
+            },
+            {
+              "word": "w105",
+              "gloss": "g105"
+            },
+            {
+              "word": "w106",
+              "gloss": "g106"
+            },
+            {
+              "word": "w107",
+              "gloss": "g107"
+            },
+            {
+              "word": "w108",
+              "gloss": "g108"
+            },
+            {
+              "word": "w109",
+              "gloss": "g109"
+            },
+            {
+              "word": "w110",
+              "gloss": "g110"
+            },
+            {
+              "word": "w111",
+              "gloss": "g111"
+            },
+            {
+              "word": "w112",
+              "gloss": "g112"
+            },
+            {
+              "word": "w113",
+              "gloss": "g113"
+            },
+            {
+              "word": "w114",
+              "gloss": "g114"
+            },
+            {
+              "word": "w115",
+              "gloss": "g115"
+            },
+            {
+              "word": "w116",
+              "gloss": "g116"
+            },
+            {
+              "word": "w117",
+              "gloss": "g117"
+            },
+            {
+              "word": "w118",
+              "gloss": "g118"
+            },
+            {
+              "word": "w119",
+              "gloss": "g119"
+            },
+            {
+              "word": "w120",
+              "gloss": "g120"
+            },
+            {
+              "word": "w121",
+              "gloss": "g121"
+            },
+            {
+              "word": "w122",
+              "gloss": "g122"
+            },
+            {
+              "word": "w123",
+              "gloss": "g123"
+            },
+            {
+              "word": "w124",
+              "gloss": "g124"
+            },
+            {
+              "word": "w125",
+              "gloss": "g125"
+            },
+            {
+              "word": "w126",
+              "gloss": "g126"
+            },
+            {
+              "word": "w127",
+              "gloss": "g127"
+            },
+            {
+              "word": "w128",
+              "gloss": "g128"
+            },
+            {
+              "word": "w129",
+              "gloss": "g129"
+            },
+            {
+              "word": "w130",
+              "gloss": "g130"
+            },
+            {
+              "word": "w131",
+              "gloss": "g131"
+            },
+            {
+              "word": "w132",
+              "gloss": "g132"
+            },
+            {
+              "word": "w133",
+              "gloss": "g133"
+            },
+            {
+              "word": "w134",
+              "gloss": "g134"
+            },
+            {
+              "word": "w135",
+              "gloss": "g135"
+            },
+            {
+              "word": "w136",
+              "gloss": "g136"
+            },
+            {
+              "word": "w137",
+              "gloss": "g137"
+            },
+            {
+              "word": "w138",
+              "gloss": "g138"
+            },
+            {
+              "word": "w139",
+              "gloss": "g139"
+            },
+            {
+              "word": "w140",
+              "gloss": "g140"
+            },
+            {
+              "word": "w141",
+              "gloss": "g141"
+            },
+            {
+              "word": "w142",
+              "gloss": "g142"
+            },
+            {
+              "word": "w143",
+              "gloss": "g143"
+            },
+            {
+              "word": "w144",
+              "gloss": "g144"
+            },
+            {
+              "word": "w145",
+              "gloss": "g145"
+            },
+            {
+              "word": "w146",
+              "gloss": "g146"
+            },
+            {
+              "word": "w147",
+              "gloss": "g147"
+            },
+            {
+              "word": "w148",
+              "gloss": "g148"
+            },
+            {
+              "word": "w149",
+              "gloss": "g149"
+            },
+            {
+              "word": "w150",
+              "gloss": "g150"
+            },
+            {
+              "word": "w151",
+              "gloss": "g151"
+            },
+            {
+              "word": "w152",
+              "gloss": "g152"
+            },
+            {
+              "word": "w153",
+              "gloss": "g153"
+            },
+            {
+              "word": "w154",
+              "gloss": "g154"
+            },
+            {
+              "word": "w155",
+              "gloss": "g155"
+            },
+            {
+              "word": "w156",
+              "gloss": "g156"
+            },
+            {
+              "word": "w157",
+              "gloss": "g157"
+            },
+            {
+              "word": "w158",
+              "gloss": "g158"
+            },
+            {
+              "word": "w159",
+              "gloss": "g159"
+            },
+            {
+              "word": "w160",
+              "gloss": "g160"
+            },
+            {
+              "word": "w161",
+              "gloss": "g161"
+            },
+            {
+              "word": "w162",
+              "gloss": "g162"
+            },
+            {
+              "word": "w163",
+              "gloss": "g163"
+            },
+            {
+              "word": "w164",
+              "gloss": "g164"
+            },
+            {
+              "word": "w165",
+              "gloss": "g165"
+            },
+            {
+              "word": "w166",
+              "gloss": "g166"
+            },
+            {
+              "word": "w167",
+              "gloss": "g167"
+            },
+            {
+              "word": "w168",
+              "gloss": "g168"
+            },
+            {
+              "word": "w169",
+              "gloss": "g169"
+            },
+            {
+              "word": "w170",
+              "gloss": "g170"
+            },
+            {
+              "word": "w171",
+              "gloss": "g171"
+            },
+            {
+              "word": "w172",
+              "gloss": "g172"
+            },
+            {
+              "word": "w173",
+              "gloss": "g173"
+            },
+            {
+              "word": "w174",
+              "gloss": "g174"
+            },
+            {
+              "word": "w175",
+              "gloss": "g175"
+            },
+            {
+              "word": "w176",
+              "gloss": "g176"
+            },
+            {
+              "word": "w177",
+              "gloss": "g177"
+            },
+            {
+              "word": "w178",
+              "gloss": "g178"
+            },
+            {
+              "word": "w179",
+              "gloss": "g179"
+            },
+            {
+              "word": "w180",
+              "gloss": "g180"
+            },
+            {
+              "word": "w181",
+              "gloss": "g181"
+            },
+            {
+              "word": "w182",
+              "gloss": "g182"
+            },
+            {
+              "word": "w183",
+              "gloss": "g183"
+            },
+            {
+              "word": "w184",
+              "gloss": "g184"
+            },
+            {
+              "word": "w185",
+              "gloss": "g185"
+            },
+            {
+              "word": "w186",
+              "gloss": "g186"
+            },
+            {
+              "word": "w187",
+              "gloss": "g187"
+            },
+            {
+              "word": "w188",
+              "gloss": "g188"
+            },
+            {
+              "word": "w189",
+              "gloss": "g189"
+            },
+            {
+              "word": "w190",
+              "gloss": "g190"
+            },
+            {
+              "word": "w191",
+              "gloss": "g191"
+            },
+            {
+              "word": "w192",
+              "gloss": "g192"
+            },
+            {
+              "word": "w193",
+              "gloss": "g193"
+            },
+            {
+              "word": "w194",
+              "gloss": "g194"
+            },
+            {
+              "word": "w195",
+              "gloss": "g195"
+            },
+            {
+              "word": "w196",
+              "gloss": "g196"
+            },
+            {
+              "word": "w197",
+              "gloss": "g197"
+            },
+            {
+              "word": "w198",
+              "gloss": "g198"
+            },
+            {
+              "word": "w199",
+              "gloss": "g199"
+            },
+            {
+              "word": "w200",
+              "gloss": "g200"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "title": "Story.",
+        "titleTranslation": "",
+        "paragraphs": ["Story."],
+        "newWords": [
+          {
+            "word": "w000",
+            "gloss": "g000"
+          },
+          {
+            "word": "w001",
+            "gloss": "g001"
+          },
+          {
+            "word": "w002",
+            "gloss": "g002"
+          },
+          {
+            "word": "w003",
+            "gloss": "g003"
+          },
+          {
+            "word": "w004",
+            "gloss": "g004"
+          },
+          {
+            "word": "w005",
+            "gloss": "g005"
+          },
+          {
+            "word": "w006",
+            "gloss": "g006"
+          },
+          {
+            "word": "w007",
+            "gloss": "g007"
+          },
+          {
+            "word": "w008",
+            "gloss": "g008"
+          },
+          {
+            "word": "w009",
+            "gloss": "g009"
+          },
+          {
+            "word": "w010",
+            "gloss": "g010"
+          },
+          {
+            "word": "w011",
+            "gloss": "g011"
+          },
+          {
+            "word": "w012",
+            "gloss": "g012"
+          },
+          {
+            "word": "w013",
+            "gloss": "g013"
+          },
+          {
+            "word": "w014",
+            "gloss": "g014"
+          },
+          {
+            "word": "w015",
+            "gloss": "g015"
+          },
+          {
+            "word": "w016",
+            "gloss": "g016"
+          },
+          {
+            "word": "w017",
+            "gloss": "g017"
+          },
+          {
+            "word": "w018",
+            "gloss": "g018"
+          },
+          {
+            "word": "w019",
+            "gloss": "g019"
+          },
+          {
+            "word": "w020",
+            "gloss": "g020"
+          },
+          {
+            "word": "w021",
+            "gloss": "g021"
+          },
+          {
+            "word": "w022",
+            "gloss": "g022"
+          },
+          {
+            "word": "w023",
+            "gloss": "g023"
+          },
+          {
+            "word": "w024",
+            "gloss": "g024"
+          },
+          {
+            "word": "w025",
+            "gloss": "g025"
+          },
+          {
+            "word": "w026",
+            "gloss": "g026"
+          },
+          {
+            "word": "w027",
+            "gloss": "g027"
+          },
+          {
+            "word": "w028",
+            "gloss": "g028"
+          },
+          {
+            "word": "w029",
+            "gloss": "g029"
+          },
+          {
+            "word": "w030",
+            "gloss": "g030"
+          },
+          {
+            "word": "w031",
+            "gloss": "g031"
+          },
+          {
+            "word": "w032",
+            "gloss": "g032"
+          },
+          {
+            "word": "w033",
+            "gloss": "g033"
+          },
+          {
+            "word": "w034",
+            "gloss": "g034"
+          },
+          {
+            "word": "w035",
+            "gloss": "g035"
+          },
+          {
+            "word": "w036",
+            "gloss": "g036"
+          },
+          {
+            "word": "w037",
+            "gloss": "g037"
+          },
+          {
+            "word": "w038",
+            "gloss": "g038"
+          },
+          {
+            "word": "w039",
+            "gloss": "g039"
+          },
+          {
+            "word": "w040",
+            "gloss": "g040"
+          },
+          {
+            "word": "w041",
+            "gloss": "g041"
+          },
+          {
+            "word": "w042",
+            "gloss": "g042"
+          },
+          {
+            "word": "w043",
+            "gloss": "g043"
+          },
+          {
+            "word": "w044",
+            "gloss": "g044"
+          },
+          {
+            "word": "w045",
+            "gloss": "g045"
+          },
+          {
+            "word": "w046",
+            "gloss": "g046"
+          },
+          {
+            "word": "w047",
+            "gloss": "g047"
+          },
+          {
+            "word": "w048",
+            "gloss": "g048"
+          },
+          {
+            "word": "w049",
+            "gloss": "g049"
+          },
+          {
+            "word": "w050",
+            "gloss": "g050"
+          },
+          {
+            "word": "w051",
+            "gloss": "g051"
+          },
+          {
+            "word": "w052",
+            "gloss": "g052"
+          },
+          {
+            "word": "w053",
+            "gloss": "g053"
+          },
+          {
+            "word": "w054",
+            "gloss": "g054"
+          },
+          {
+            "word": "w055",
+            "gloss": "g055"
+          },
+          {
+            "word": "w056",
+            "gloss": "g056"
+          },
+          {
+            "word": "w057",
+            "gloss": "g057"
+          },
+          {
+            "word": "w058",
+            "gloss": "g058"
+          },
+          {
+            "word": "w059",
+            "gloss": "g059"
+          },
+          {
+            "word": "w060",
+            "gloss": "g060"
+          },
+          {
+            "word": "w061",
+            "gloss": "g061"
+          },
+          {
+            "word": "w062",
+            "gloss": "g062"
+          },
+          {
+            "word": "w063",
+            "gloss": "g063"
+          },
+          {
+            "word": "w064",
+            "gloss": "g064"
+          },
+          {
+            "word": "w065",
+            "gloss": "g065"
+          },
+          {
+            "word": "w066",
+            "gloss": "g066"
+          },
+          {
+            "word": "w067",
+            "gloss": "g067"
+          },
+          {
+            "word": "w068",
+            "gloss": "g068"
+          },
+          {
+            "word": "w069",
+            "gloss": "g069"
+          },
+          {
+            "word": "w070",
+            "gloss": "g070"
+          },
+          {
+            "word": "w071",
+            "gloss": "g071"
+          },
+          {
+            "word": "w072",
+            "gloss": "g072"
+          },
+          {
+            "word": "w073",
+            "gloss": "g073"
+          },
+          {
+            "word": "w074",
+            "gloss": "g074"
+          },
+          {
+            "word": "w075",
+            "gloss": "g075"
+          },
+          {
+            "word": "w076",
+            "gloss": "g076"
+          },
+          {
+            "word": "w077",
+            "gloss": "g077"
+          },
+          {
+            "word": "w078",
+            "gloss": "g078"
+          },
+          {
+            "word": "w079",
+            "gloss": "g079"
+          },
+          {
+            "word": "w080",
+            "gloss": "g080"
+          },
+          {
+            "word": "w081",
+            "gloss": "g081"
+          },
+          {
+            "word": "w082",
+            "gloss": "g082"
+          },
+          {
+            "word": "w083",
+            "gloss": "g083"
+          },
+          {
+            "word": "w084",
+            "gloss": "g084"
+          },
+          {
+            "word": "w085",
+            "gloss": "g085"
+          },
+          {
+            "word": "w086",
+            "gloss": "g086"
+          },
+          {
+            "word": "w087",
+            "gloss": "g087"
+          },
+          {
+            "word": "w088",
+            "gloss": "g088"
+          },
+          {
+            "word": "w089",
+            "gloss": "g089"
+          },
+          {
+            "word": "w090",
+            "gloss": "g090"
+          },
+          {
+            "word": "w091",
+            "gloss": "g091"
+          },
+          {
+            "word": "w092",
+            "gloss": "g092"
+          },
+          {
+            "word": "w093",
+            "gloss": "g093"
+          },
+          {
+            "word": "w094",
+            "gloss": "g094"
+          },
+          {
+            "word": "w095",
+            "gloss": "g095"
+          },
+          {
+            "word": "w096",
+            "gloss": "g096"
+          },
+          {
+            "word": "w097",
+            "gloss": "g097"
+          },
+          {
+            "word": "w098",
+            "gloss": "g098"
+          },
+          {
+            "word": "w099",
+            "gloss": "g099"
+          },
+          {
+            "word": "w100",
+            "gloss": "g100"
+          },
+          {
+            "word": "w101",
+            "gloss": "g101"
+          },
+          {
+            "word": "w102",
+            "gloss": "g102"
+          },
+          {
+            "word": "w103",
+            "gloss": "g103"
+          },
+          {
+            "word": "w104",
+            "gloss": "g104"
+          },
+          {
+            "word": "w105",
+            "gloss": "g105"
+          },
+          {
+            "word": "w106",
+            "gloss": "g106"
+          },
+          {
+            "word": "w107",
+            "gloss": "g107"
+          },
+          {
+            "word": "w108",
+            "gloss": "g108"
+          },
+          {
+            "word": "w109",
+            "gloss": "g109"
+          },
+          {
+            "word": "w110",
+            "gloss": "g110"
+          },
+          {
+            "word": "w111",
+            "gloss": "g111"
+          },
+          {
+            "word": "w112",
+            "gloss": "g112"
+          },
+          {
+            "word": "w113",
+            "gloss": "g113"
+          },
+          {
+            "word": "w114",
+            "gloss": "g114"
+          },
+          {
+            "word": "w115",
+            "gloss": "g115"
+          },
+          {
+            "word": "w116",
+            "gloss": "g116"
+          },
+          {
+            "word": "w117",
+            "gloss": "g117"
+          },
+          {
+            "word": "w118",
+            "gloss": "g118"
+          },
+          {
+            "word": "w119",
+            "gloss": "g119"
+          },
+          {
+            "word": "w120",
+            "gloss": "g120"
+          },
+          {
+            "word": "w121",
+            "gloss": "g121"
+          },
+          {
+            "word": "w122",
+            "gloss": "g122"
+          },
+          {
+            "word": "w123",
+            "gloss": "g123"
+          },
+          {
+            "word": "w124",
+            "gloss": "g124"
+          },
+          {
+            "word": "w125",
+            "gloss": "g125"
+          },
+          {
+            "word": "w126",
+            "gloss": "g126"
+          },
+          {
+            "word": "w127",
+            "gloss": "g127"
+          },
+          {
+            "word": "w128",
+            "gloss": "g128"
+          },
+          {
+            "word": "w129",
+            "gloss": "g129"
+          },
+          {
+            "word": "w130",
+            "gloss": "g130"
+          },
+          {
+            "word": "w131",
+            "gloss": "g131"
+          },
+          {
+            "word": "w132",
+            "gloss": "g132"
+          },
+          {
+            "word": "w133",
+            "gloss": "g133"
+          },
+          {
+            "word": "w134",
+            "gloss": "g134"
+          },
+          {
+            "word": "w135",
+            "gloss": "g135"
+          },
+          {
+            "word": "w136",
+            "gloss": "g136"
+          },
+          {
+            "word": "w137",
+            "gloss": "g137"
+          },
+          {
+            "word": "w138",
+            "gloss": "g138"
+          },
+          {
+            "word": "w139",
+            "gloss": "g139"
+          },
+          {
+            "word": "w140",
+            "gloss": "g140"
+          },
+          {
+            "word": "w141",
+            "gloss": "g141"
+          },
+          {
+            "word": "w142",
+            "gloss": "g142"
+          },
+          {
+            "word": "w143",
+            "gloss": "g143"
+          },
+          {
+            "word": "w144",
+            "gloss": "g144"
+          },
+          {
+            "word": "w145",
+            "gloss": "g145"
+          },
+          {
+            "word": "w146",
+            "gloss": "g146"
+          },
+          {
+            "word": "w147",
+            "gloss": "g147"
+          },
+          {
+            "word": "w148",
+            "gloss": "g148"
+          },
+          {
+            "word": "w149",
+            "gloss": "g149"
+          },
+          {
+            "word": "w150",
+            "gloss": "g150"
+          },
+          {
+            "word": "w151",
+            "gloss": "g151"
+          },
+          {
+            "word": "w152",
+            "gloss": "g152"
+          },
+          {
+            "word": "w153",
+            "gloss": "g153"
+          },
+          {
+            "word": "w154",
+            "gloss": "g154"
+          },
+          {
+            "word": "w155",
+            "gloss": "g155"
+          },
+          {
+            "word": "w156",
+            "gloss": "g156"
+          },
+          {
+            "word": "w157",
+            "gloss": "g157"
+          },
+          {
+            "word": "w158",
+            "gloss": "g158"
+          },
+          {
+            "word": "w159",
+            "gloss": "g159"
+          },
+          {
+            "word": "w160",
+            "gloss": "g160"
+          },
+          {
+            "word": "w161",
+            "gloss": "g161"
+          },
+          {
+            "word": "w162",
+            "gloss": "g162"
+          },
+          {
+            "word": "w163",
+            "gloss": "g163"
+          },
+          {
+            "word": "w164",
+            "gloss": "g164"
+          },
+          {
+            "word": "w165",
+            "gloss": "g165"
+          },
+          {
+            "word": "w166",
+            "gloss": "g166"
+          },
+          {
+            "word": "w167",
+            "gloss": "g167"
+          },
+          {
+            "word": "w168",
+            "gloss": "g168"
+          },
+          {
+            "word": "w169",
+            "gloss": "g169"
+          },
+          {
+            "word": "w170",
+            "gloss": "g170"
+          },
+          {
+            "word": "w171",
+            "gloss": "g171"
+          },
+          {
+            "word": "w172",
+            "gloss": "g172"
+          },
+          {
+            "word": "w173",
+            "gloss": "g173"
+          },
+          {
+            "word": "w174",
+            "gloss": "g174"
+          },
+          {
+            "word": "w175",
+            "gloss": "g175"
+          },
+          {
+            "word": "w176",
+            "gloss": "g176"
+          },
+          {
+            "word": "w177",
+            "gloss": "g177"
+          },
+          {
+            "word": "w178",
+            "gloss": "g178"
+          },
+          {
+            "word": "w179",
+            "gloss": "g179"
+          },
+          {
+            "word": "w180",
+            "gloss": "g180"
+          },
+          {
+            "word": "w181",
+            "gloss": "g181"
+          },
+          {
+            "word": "w182",
+            "gloss": "g182"
+          },
+          {
+            "word": "w183",
+            "gloss": "g183"
+          },
+          {
+            "word": "w184",
+            "gloss": "g184"
+          },
+          {
+            "word": "w185",
+            "gloss": "g185"
+          },
+          {
+            "word": "w186",
+            "gloss": "g186"
+          },
+          {
+            "word": "w187",
+            "gloss": "g187"
+          },
+          {
+            "word": "w188",
+            "gloss": "g188"
+          },
+          {
+            "word": "w189",
+            "gloss": "g189"
+          },
+          {
+            "word": "w190",
+            "gloss": "g190"
+          },
+          {
+            "word": "w191",
+            "gloss": "g191"
+          },
+          {
+            "word": "w192",
+            "gloss": "g192"
+          },
+          {
+            "word": "w193",
+            "gloss": "g193"
+          },
+          {
+            "word": "w194",
+            "gloss": "g194"
+          },
+          {
+            "word": "w195",
+            "gloss": "g195"
+          },
+          {
+            "word": "w196",
+            "gloss": "g196"
+          },
+          {
+            "word": "w197",
+            "gloss": "g197"
+          },
+          {
+            "word": "w198",
+            "gloss": "g198"
+          },
+          {
+            "word": "w199",
+            "gloss": "g199"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "function": "texts_store.auto_title",
+  "description": "Build a Text title from the first nonblank line: return it when at most 24 code points, otherwise use at most three Unicode-whitespace-separated words, truncate to 24 code points, strip selected trailing punctuation and append an ellipsis",
+  "cases": [
+    {
+      "name": "short heading after blank lines (from test_texts_pages)",
+      "input": {
+        "content": "Chapter one\nIt was a long day."
+      },
+      "expected": "Chapter one"
+    },
+    {
+      "name": "long sentence uses its first few words (from test_texts_pages)",
+      "input": {
+        "content": "It was a very long day at the market and everyone was tired."
+      },
+      "expected": "It was a…"
+    },
+    {
+      "name": "blank content is Untitled (from test_texts_pages)",
+      "input": {
+        "content": "   \n"
+      },
+      "expected": "Untitled"
+    },
+    {
+      "name": "all-Unicode whitespace is Untitled",
+      "input": {
+        "content": " \t\n 　"
+      },
+      "expected": "Untitled"
+    },
+    {
+      "name": "exactly 24 non-BMP code points stay unchanged",
+      "input": {
+        "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\nignored"
+      },
+      "expected": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "name": "25 non-BMP code points are truncated to 24 plus ellipsis",
+      "input": {
+        "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…"
+    },
+    {
+      "name": "one overlong first word is still truncated",
+      "input": {
+        "content": "abcdefghijklmnopqrstuvwxyz later words"
+      },
+      "expected": "abcdefghijklmnopqrstuvwx…"
+    },
+    {
+      "name": "word packing stops before a word that would exceed 24",
+      "input": {
+        "content": "1234567890 1234567890 12345 x"
+      },
+      "expected": "1234567890 1234567890…"
+    },
+    {
+      "name": "NBSP and ideographic space split words in a long line",
+      "input": {
+        "content": "alpha beta　gamma delta epsilon"
+      },
+      "expected": "alpha beta gamma…"
+    },
+    {
+      "name": "only the first three words are considered even when more would fit",
+      "input": {
+        "content": "one two three four five six seven"
+      },
+      "expected": "one two three…"
+    },
+    {
+      "name": "trailing comma is stripped before the ellipsis",
+      "input": {
+        "content": "12345678901234567890123, extra"
+      },
+      "expected": "12345678901234567890123…"
+    },
+    {
+      "name": "trailing Bangla danda is stripped before the ellipsis",
+      "input": {
+        "content": "12345678901234567890123। অতিরিক্ত"
+      },
+      "expected": "12345678901234567890123…"
+    },
+    {
+      "name": "Bangla truncation counts code points rather than graphemes",
+      "input": {
+        "content": "বাড়িবাড়িবাড়িবাড়িবাড়িবাড়ি"
+      },
+      "expected": "বাড়িবাড়িবাড়িবাড়িবাড়…"
+    },
+    {
+      "name": "Unicode NEL is a line boundary",
+      "input": {
+        "content": "Short headingA much longer second line that should not be used"
+      },
+      "expected": "Short heading"
+    }
+  ]
+}
