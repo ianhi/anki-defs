@@ -114,9 +114,12 @@
       "note": "grapheme_count and _clean_cut need Python's canonical combining class 9 (virama): extend the generated python-unicode table when porting"
     },
     "language_resolver.py": {
-      "kotlin": ["$core/settings/LanguageSettings.kt", "$core/shared/LanguageResolver.kt"],
-      "status": "partial",
-      "note": "code_for_deck, custom_language, primary_language_code and chat_deck are LanguageSettings (M2a); default_language, known_language, resolve_language and language_for_deck are M2c",
+      "kotlin": [
+        "$core/settings/LanguageSettings.kt",
+        "$core/language/LanguageResolver.kt",
+        "$core/language/GeneratedLanguage.kt"
+      ],
+      "status": "ported",
       "fixtures": [
         "language_resolver/chat_deck.json",
         "language_resolver/code_for_deck.json",

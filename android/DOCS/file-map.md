@@ -14,6 +14,7 @@
 | `core/.../core/shared/SharedFiles.kt` | The immutable snapshot of `shared/` (prompts, models, languages, raw data texts), loaded once through `AssetSource` |
 | `core/.../core/shared/Prompts.kt` | `PromptKey`, `PromptTemplate`, `PromptVariables` |
 | `core/.../core/shared/Languages.kt` | Typed `LanguageDefinition` and `fileLanguage` (file-backed, settings-free) |
+| `core/.../core/language/{LanguageResolver,GeneratedLanguage}.kt` | `LanguageResolver` (code or deck to `LanguageDefinition`: file, custom, generated; `available()` for `/api/anki/languages`), `languageRootDecks`, `generatedLanguage` |
 | `core/.../core/prompts/PromptBuilder.kt` | `PromptBuilder` over the shared templates: rendering and the per-feature prompts (system prompts, relemmatize, shorten, lemmatize batch, graded story, Reader, translate, distractors); pure, takes an explicit `LanguageDefinition` |
 | `core/.../core/prompts/ChatPrompts.kt` | `selectPrompt`: classifies a chat input and builds its user message |
 | `core/.../core/prompts/DocumentPrompts.kt` | Photo, cloze and PDF prompts as `PromptBuilder` extensions |
