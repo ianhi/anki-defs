@@ -1,67 +1,37 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done; Phase D mostly done (2026-11-30).** See "Start here" for what is in flight.
+Status: **Phase 0′ and Phase D done (2026-12-01); idiomatic-Kotlin fix-ups, then Phase 1.** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-11-30 (end of session, usage limit).** Branch `android/phase-d`; local `main`
-points at the same commit (fast-forwarded after every task). **Nothing is pushed.**
+**Handoff 2026-12-01.** Branch `android/phase-d`; local `main` points at the same commit
+(fast-forwarded after every task). **Nothing is pushed.** No worker is in flight.
 
 Done (each task's status line below has the details):
 
 - Phase 0′ K0.1–K0.7: Kotlin server in the app, client in the WebView, AnkiDroid decks; results
   in "Phase 0′ results".
-- Phase D: D1, D2, D4, D7, D8, D9, D10 (infrastructure) and fixture sets D3a, D3b, D3c, D3d,
-  D3g: **371 cases agree with Python**, all pending on the Kotlin side
-  (`conformance-pending.json`). Only `headwords.normalize_word` is ported.
-- Fix 4bb7af4: usage without token counts was priced as a silent $0 (found by D3g).
-
-**In flight when the session ended** (check each before anything else):
-
-| Task                                           | Worker                               | Where                                                                                     | What to do                                                                                                                                                                          |
-| ---------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D3e settings/guard/resolver/redaction fixtures | Claude haiku subagent                | branch `worktree-agent-*` under `.claude/worktrees/` (`git worktree list`)                | if it committed: review every filled value, merge `--no-ff`, then add its functions to the pending list and its files to `port-map.json` (script pattern in the D3g merge, 8ce1381) |
-| D3f graded story/TTS/limits/helpers fixtures   | OpenCode `opencode-go/kimi-k3.1-pro` | worktree `../anki-defs-d3f`, branch `android/d3f-opencode` (log: scratchpad, may be gone) | same review and merge; this is the first OpenCode trial, so judge its quality before using it more                                                                                  |
-| D5 shared schema DDL                           | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review Python changes in `session.py`/`texts_store.py` closely; add its `--check` command to `check:py` in root `package.json`                                                      |
-| D6 route-scenario format + Python harness      | Claude sonnet subagent               | `worktree-agent-*`                                                                        | review the format (Kotlin M10 copies it); doc it in this plan                                                                                                                       |
-
-**Worker reports received before the end** (branches committed, NOT yet reviewed or merged):
-
-- **D3e** finished: commit 467e350 on `worktree-agent-a88f2de912c660ab8`. 26 fixture files, 234
-  cases (`settings_base`, `request_guard`, `language_resolver`, `log_redaction`); 576/576 agree.
-  Quirks/gaps to report to Ian: `redact` misses a bare `Bearer <token>` outside a header and
-  `?apikey=`; it eats a `)` after `?key=`. `is_tailscale_ip` ignores the IPv6 Tailscale range
-  (fails closed). `clamp_story_pct(1e400)` raises `OverflowError`. Skipped (not pure):
-  `SettingsService`, most of `language_resolver`.
-- **D5** finished: commit aabd4f5 on `worktree-agent-aac5c668494f246f6`. `shared/schema/{session,
-texts}.sql`, `SCHEMA_DIR` in both `config.py`, dump fixture `shared/conformance/schema/
-fresh-db.json` (checked by the existing `conformance.py --check`), `test_schema.py`. **Review
-  closely**: `session._init_tables` now upgrades columns before running the shared DDL (a legacy
-  DB needs the rename before `idx_cards_native_def`), and a very old DB with `banglaDefinition`
-  and no `nativeDefinition` now migrates correctly (small behavior change). Columns sort by name
-  in the dump (migrated tables have a different column order). It ran `build-addon.sh` only in
-  its worktree. After merging: run `scripts/install-dev.sh` only if Ian's dev install looks
-  broken; check Prettier on the new files.
-- **D6** finished: commit 928a9c1 on `worktree-agent-a5ecdb81b2090706f`. 6 scenarios in
-  `shared/conformance/routes/`, harness `python-server/tests/test_route_scenarios.py`, fakes
-  `scenario_fakes.py`, format in `shared/DOCS/conformance.md` ("Route scenarios"). Key design:
-  absent `expectAiRequests`/`expectUsage` means zero; `body` / `bodySubset` / `events` (+
-  `bodyAbsent`); `$fixture` points at a prompt fixture case; `breaker: {"trip": "short"}`; the
-  provider seam is `gateway._invoke` (sees purpose and capability). Deviation: scenario 6 uses
-  `POST /api/photo/generate` (`/api/photo/extract` has no `estimateOnly`). `usage_log` has no
-  `purpose` column, so usage rows are checked by meter only. For M10: the fake Anki search subset
-  (quoted `deck:`, `Field:value`, `-is:new`, `rated:` ignored) must match exactly in Kotlin.
-- **D3f** finished (OpenCode, kimi-k3.1-pro): commit a4e28f8 on `android/d3f-opencode`
-  (worktree `../anki-defs-d3f`; remove it with `git worktree remove` after merging). It reports
-  465/465 agreeing and the full suite green except the expected port-map failure. Its notes:
-  `_helpers.require_confirmation` returns a 409 body and sets Bottle's `response.status` (it does
-  not raise `ClientError`), so it was left out; `lemma_index.language_code` with `None`/`{}` reads
-  settings. Review this one with extra care: it is the first non-Claude worker, so check its
-  values and whether it followed the brief before using OpenCode more.
+- Phase D: D1, D2, D4, D5, D6, D7, D8, D9, D10 (infrastructure) and fixture sets D3a–D3g:
+  **728 cases agree with Python**, all pending on the Kotlin side (`conformance-pending.json`).
+  Only `headwords.normalize_word` is ported. The schema dump and 6 route scenarios also pass.
+- D5 merged: the DDL lives in `shared/schema/*.sql`; `session._init_tables` upgrades old columns
+  before running it (a `banglaDefinition` DB is now renamed correctly; a copy of Ian's real
+  session DB migrated cleanly).
+- D6 merged: route scenarios, format in `shared/DOCS/conformance.md` ("Route scenarios"). For
+  M10: the provider seam is the gateway's one provider call (sees purpose and capability); the
+  fake Anki search subset (quoted `deck:`, `Field:value`, `-is:new`, `rated:` ignored) must match
+  exactly in Kotlin; `usage_log` has no `purpose`, so usage rows are checked by meter only.
+- OpenCode trial (D3f, `kimi-k3.1-pro`): good. It followed the brief, labeled quirks, and its
+  cases found a real bug (fixed in 85de1a2: long story paragraphs lost closing quotes). It did
+  not Prettier-format one fixture; check that on every OpenCode result.
+- Fixes found by fixtures: 4bb7af4 (usage without token counts was a silent $0), 85de1a2.
+- Left out of fixtures as not pure: `SettingsService`, most of `language_resolver`,
+  `_helpers.require_confirmation` (sets Bottle's `response.status`), `lemma_index.language_code`
+  with `None` (reads settings), `graded_story.code_new_words` (database).
 - `ruff format .` is not clean on `main` (about 37 old files): format them in one commit.
 
-If a worker did not finish, restart that task from its brief: the shared fixture brief is
-reproduced under "Worker brief for fixture tasks" below.
+To register a new fixture set after merging it: add each new file to its module's `fixtures` in
+`port-map.json` and its function to `conformance-pending.json` (sorted), then Prettier both.
 
 **Idiomatic-Kotlin fix-ups (Ian, 2026-12-01).** Ports are idiomatic translations, not Python
 transliterations (rule under "Shared acceptance for every `:core` port task"). Done: the Anki
@@ -76,7 +46,7 @@ Remaining, before the ports they affect:
   Python's shape, and brief the worker on the idiomatic rule explicitly.
 - Review every port against the rule, not only against the fixtures.
 
-**Next after those merge:** move the pure pytest cases each D3 report lists into fixtures (or
+**Next:** the fix-ups above, then move the pure pytest cases each D3 report lists into fixtures (or
 delete duplicates), then the MVP (Phase 1). Delegate per memory "delegate to cheap workers":
 haiku for fixtures, sonnet for ports, OpenCode `kimi-k3.1-pro` as a cheap option (DeepSeek is
 blocked by Ian's OpenCode region setting). Coordinator reviews every result.
@@ -84,7 +54,8 @@ blocked by Ian's OpenCode region setting). Coordinator reviews every result.
 **Open findings for Ian** (all in `PLANNING/next-steps.md`, low priority): cloze blanking with a
 stray `*`; empty-word textbook match; the breaker banner never shows a TTS trip; plan usage can
 read 400/300 after a restart; the TTS character limit is 99,999. From D3g: list-of-parts content
-and a 200 reply with an error body both read as empty text. `ruff format tests` is not clean on
+and a 200 reply with an error body both read as empty text. From D3e/D3f: redaction misses,
+IPv6 Tailscale, `strip_article`'s 20-particle cap, and more. `ruff format tests` is not clean on
 `main` (10 old test files): format them in one commit.
 
 **Ian's test key:** not entered yet. When M2a/M2b/M11 land, he types it into the app's Settings
@@ -917,6 +888,12 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   content and an error body in a 200 reply both read as empty text; usage without token counts
   reads as zeros (and the gateway then priced it as a silent $0, see next-steps). A non-dict reply
   raises `AttributeError` (not fixturable; report only).
+  **D3e done** (haiku subagent; 26 files, 234 cases: `settings_base`, `request_guard`,
+  `language_resolver` settings-only rules, `log_redaction`). Quirks in `next-steps.md`.
+  **D3f done** (OpenCode `kimi-k3.1-pro`; 12 files, 123 cases: `graded_story`, `lemma_index`,
+  `texts_store.auto_title`, `tts`, `_limits`, `_helpers.strip_article`). Found the
+  closing-quote bug in `split_paragraph` (fixed, 85de1a2); other quirks in `next-steps.md`.
+  **D3a–D3g done.**
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 
@@ -965,6 +942,8 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 - Accept: `npm run check:py` and add-on pytest pass. `scripts/build-addon.sh` packages
   `shared/schema`.
 - Must not touch: `android/`.
+- **Status: done** (aabd4f5, merged 2026-12-01). Columns sort by name in the dump (migrated
+  tables have a different column order). The legacy rename now runs before the added columns.
 
 **D6 Route scenarios: format + Python harness** (sonnet)
 
@@ -991,6 +970,8 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   6. a photo extract with `estimateOnly` → an estimate and 0 provider calls.
 - Accept: `npm run check:py`.
 - Must not touch: `anki_defs/` code (a missing injection seam is reported).
+- **Status: done** (928a9c1, merged 2026-12-01). Format in `shared/DOCS/conformance.md`. Scenario 6
+  uses `POST /api/photo/generate` (`/api/photo/extract` has no `estimateOnly`).
 
 **D7 Kotlin enforcement + route parity** (haiku)
 
