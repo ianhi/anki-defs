@@ -24,7 +24,8 @@ scripts/             -- Build/install scripts (build-addon.sh, install-dev.sh)
 # Web (Python server + React client)
 npm install && npm run dev       # Dev server (python-server + client)
 npm run check                    # Typecheck + lint + format (TypeScript)
-npm run check:py                 # Ruff + pyright + pytest (Python)
+npm run check:py                 # Ruff + pyright + pytest + conformance (Python)
+npm run check:android            # Kotlin :core tests: conformance, route parity, enforcement
 
 # Python server standalone
 cd python-server

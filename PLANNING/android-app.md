@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7 and D10 done; next D8, D9, then D3\*, D5, D6.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2, D4, D7, D8 and D10 done; next D9, then D3\*, D5, D6.
 
 ## Start here (handoff for the next coordinator)
 
@@ -904,6 +904,11 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   `:core`).
 - Accept: `npm run check:android` passes locally. The workflow YAML parses
   (`npx prettier --check`). The coordinator merges.
+- **Status: done.** CI job `android-core` (Temurin 21, `setup-gradle`, `:core:test`; verified
+  locally that `:core:test` needs no Android SDK). The `python-server` CI job also runs
+  `conformance.py --check` and `python-unicode-table.py --check`. `python-server/.python-version`
+  pins **3.12**: the Unicode table depends on Python's Unicode data, so CI and local must run the
+  same minor version (bump the pin and regenerate the table together).
 
 **D9 Port map** (haiku)
 
