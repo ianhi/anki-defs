@@ -1,6 +1,8 @@
 {
   "frozen": false,
   "pending": [
+    "_helpers.strip_article",
+    "_limits.too_large",
     "_utils.UsageAccumulator",
     "_utils.parse_json_response",
     "_utils.price_tokens",
@@ -13,6 +15,9 @@
     "card_extraction.usable_shortening",
     "card_extraction.validate_card_responses",
     "gateway.normalize_usage",
+    "graded_story.clean_story",
+    "graded_story.prompt_words",
+    "graded_story.split_paragraph",
     "headwords._field_text",
     "headwords.deck_scope",
     "headwords.decks_scope",
@@ -37,6 +42,7 @@
     "language_resolver._custom_language",
     "language_resolver.chat_deck",
     "language_resolver.primary_language_code",
+    "lemma_index.language_code",
     "log_redaction.redact",
     "models._parse",
     "models.check_capability",
@@ -87,6 +93,12 @@
     "settings_base.normalize_story_level",
     "settings_base.normalize_updates",
     "settings_base.strip_masked_keys",
-    "settings_base.strip_server_owned"
+    "settings_base.strip_server_owned",
+    "texts_store.auto_title",
+    "tts.language_entry",
+    "tts.pick_voice",
+    "tts.resolve_locale",
+    "tts.select_provider_id",
+    "tts.spoken_text"
   ]
 }

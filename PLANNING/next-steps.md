@@ -193,6 +193,18 @@ Pinned as current behavior in `shared/conformance/{log_redaction,request_guard,s
 - `settings_base.clamp_story_pct(1e400)` raises `OverflowError` (JSON can't send infinity, so
   only a hand-edited settings file reaches it).
 
+### Reader/TTS quirks found by the D3f fixtures (2026-12-01)
+
+Pinned in `shared/conformance/{_helpers,graded_story,tts}/`.
+
+- `_helpers.strip_article` (photo routes) reads only the first 20 `skipParticles` entries, so
+  later Spanish particles (`desde`, …) are never stripped; a compound particle (Kurmanji
+  `ji bo`) loses only its first word.
+- `graded_story.split_paragraph` cuts an overlong sentence only at an ASCII space, never at
+  NBSP or other Unicode spaces.
+- `tts.spoken_text` has the same stray-`*` bold-matching quirk as `note_types.cloze_text`:
+  `**a*b** and **good**` speaks as `**a*b and good**`.
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`

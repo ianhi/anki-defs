@@ -24,7 +24,12 @@
         "text": "One. Two! Three? Four… পাঁচ। ছয়॥ سبعة؟ \"Eight.\" ‘Nine!’ (Ten?) [Eleven…]",
         "cap": 20
       },
-      "expected": ["One. Two! Three?", "Four… পাঁচ। ছয়॥", "سبعة؟ \"Eight. ‘Nine!", "(Ten? [Eleven…]"]
+      "expected": [
+        "One. Two! Three?",
+        "Four… পাঁচ। ছয়॥",
+        "سبعة؟ \"Eight. ‘Nine!",
+        "(Ten? [Eleven…]"
+      ]
     },
     {
       "name": "greedy packing overflows at a sentence boundary",
