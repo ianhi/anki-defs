@@ -5,6 +5,9 @@ import com.ianhuntisaak.defs.core.Platform
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
+import com.ianhuntisaak.defs.core.anki.CardTemplate
+import com.ianhuntisaak.defs.core.anki.FakeModel
+import com.ianhuntisaak.defs.core.anki.FakeNote
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
 import com.ianhuntisaak.defs.core.cost.FakeClock
@@ -144,10 +147,19 @@ private fun CompletionRequest.facts() = ProviderCall(
 )
 
 
-private fun AnkiSpec.toTransport(): FakeTransport {
-    check(models.isEmpty() && notes.isEmpty()) { "FakeTransport cannot be seeded with models or notes yet (M8, M12)" }
-    return FakeTransport(decks.toMutableList())
-}
+/** A collection holding the spec's decks, note types and notes, as `scenario_fakes.FakeTransport` seeds it. */
+private fun AnkiSpec.toTransport() = FakeTransport(
+    decks = decks.toMutableList(),
+    models = models.associate { model ->
+        model.name to FakeModel(
+            fields = model.fields.toMutableList(),
+            templates = model.templates.associate { it.name to CardTemplate(it.front, it.back) },
+            css = model.css,
+            isCloze = model.isCloze,
+        )
+    }.toMutableMap(),
+    notes = notes.map { FakeNote(it.noteId, it.deck, it.model, it.fields, it.tags, it.studied) },
+)
 
 /** The next scripted reply for [request]; running out is a scenario error (an unexpected paid call). */
 private fun ArrayDeque<ScriptedReply>.next(request: CompletionRequest): CompletionReply =

@@ -1,6 +1,7 @@
 package com.ianhuntisaak.defs.core.anki
 
 import com.ianhuntisaak.defs.core.text.pyRegex
+import kotlinx.serialization.Serializable
 
 // Matches `services/note_types.py`: the field map of a note from a card, and where audio goes.
 
@@ -14,6 +15,7 @@ data class NoteContent(
 )
 
 /** Which of a vocab note's cards to generate; the matching gate fields are set to `1` or left empty. */
+@Serializable
 data class VocabTemplates(val recognition: Boolean = true, val production: Boolean = false, val listening: Boolean = true)
 
 /** A wrong answer for a multiple-choice cloze, with its gloss. */

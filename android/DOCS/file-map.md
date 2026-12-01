@@ -28,7 +28,7 @@
 | `core/src/test/.../core/server/TestBackend.kt` | `testBackend`/`testDeps`: route tests run on `Backend.open` (temp dir, in-memory secrets, a provider that fails on any paid call) |
 | `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
-| `core/.../core/server/routes/Anki.kt` | `/api/anki/decks`, `/api/anki/status` (more as ported) |
+| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` refuses `mcCloze` with 501 (its distractors are a paid call) and adds no audio (Phase 2) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `CardTemplate` |
 | `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), `deleteNote` (sealed `NoteDeletion`), note-type checks. Blocking: call on `Dispatchers.IO` |
