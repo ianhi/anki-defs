@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1 and D4 done; next D2, D7.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1, D2 and D4 done; next D7, then Python string semantics for Kotlin (D10).
 
 ## Start here (handoff for the next coordinator)
 
@@ -724,6 +724,11 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
   `"frozen": true` makes any pending entry fail.
 - Accept: `./gradlew :core:test` runs the sample (pending at first). Removing it from pending
   without a registry entry fails the build.
+- **Status: done.** Files: `Fixtures.kt` (load + validate, the Python rules), `JsonCompare.kt`,
+  `Registry.kt`, `Pending.kt`, `ConformanceTest.kt` (a JUnit dynamic test per case; pending ones
+  are skipped), `FormatTest.kt` (the loader refuses what Python refuses). Beyond the plan: a
+  pending or registered function without a fixture fails, as in Python. Verified: emptying the
+  pending list fails the build, and so does `"frozen": true`.
 
 **D3a–D3g Fixture sets** (haiku except D3d)
 

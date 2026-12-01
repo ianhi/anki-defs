@@ -18,6 +18,8 @@
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `TemplateTexts` |
 | `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (port of `anki_engine.py`; `getDecks`, `getStatus` so far) |
 | `core/src/test/kotlin/com/ianhuntisaak/defs/core/` | JVM tests (`server/WebAppTest`, `server/AnkiRoutesTest`, `anki/FakeTransport`) |
+| `core/src/test/kotlin/.../core/conformance/` | Conformance runner: every `shared/conformance` fixture against the Kotlin ports (`shared/DOCS/conformance.md`) |
+| `core/src/test/resources/conformance-pending.json` | Functions with fixtures but no port yet; only shrinks, `frozen` at parity |
 | `app/build.gradle.kts` | Android app; depends on `:core`; `buildClient` (npm, incremental) + `stageAssets` copy `shared/{prompts,languages,defaults,data,schema}` → `assets/shared/`, `client/dist` → `assets/web/` (generated, nothing in `src/`) |
 | `app/src/main/AndroidManifest.xml` | `INTERNET`, `DefsApp`, one launcher activity, label "Defs" |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind failure) |

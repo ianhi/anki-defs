@@ -104,5 +104,9 @@ uv run --project python-server python scripts/conformance.py --write   # fill ex
 - Python: `python-server/tests/conformance/` (`runner.py` loads, runs and compares;
   `registry.py` maps functions and errors), run by `tests/test_conformance.py` and
   `scripts/conformance.py`.
-- Kotlin: `android/core/src/test/kotlin/.../conformance/` (task D2), with a pending list that only
-  shrinks.
+- Kotlin: `android/core/src/test/kotlin/com/ianhuntisaak/defs/core/conformance/` (`Fixtures.kt`
+  loads and validates with the same rules, `JsonCompare.kt`, `Registry.kt`, `ConformanceTest.kt`:
+  one JUnit test per case). Functions without a port yet are listed in
+  `android/core/src/test/resources/conformance-pending.json` and skipped (reported). A function in
+  neither the registry nor the pending list fails, one in both fails, a pending entry without a
+  fixture fails, and `"frozen": true` makes any pending entry fail. The list only shrinks.
