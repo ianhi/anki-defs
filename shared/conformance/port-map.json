@@ -111,8 +111,9 @@
       "note": "grapheme_count and _clean_cut need Python's canonical combining class 9 (virama): extend the generated python-unicode table when porting"
     },
     "language_resolver.py": {
-      "kotlin": ["$core/shared/LanguageResolver.kt"],
-      "status": "pending",
+      "kotlin": ["$core/settings/LanguageSettings.kt", "$core/shared/LanguageResolver.kt"],
+      "status": "partial",
+      "note": "code_for_deck, custom_language, primary_language_code and chat_deck are LanguageSettings (M2a); default_language, known_language, resolve_language and language_for_deck are M2c",
       "fixtures": [
         "language_resolver/chat_deck.json",
         "language_resolver/code_for_deck.json",
@@ -315,13 +316,19 @@
       "note": "legacy schema migrations excluded"
     },
     "settings.py": {
-      "kotlin": ["$core/settings/JsonFileSettingsStore.kt"],
-      "status": "pending"
+      "kotlin": ["$core/settings/SettingsStore.kt"],
+      "status": "ported"
     },
     "settings_base.py": {
-      "kotlin": ["$core/settings/SettingsBase.kt"],
-      "status": "pending",
-      "note": "the keyring insecure-consent fallback is excluded (Keystore is always present)",
+      "kotlin": [
+        "$core/settings/SettingsFields.kt",
+        "$core/settings/StoryLimits.kt",
+        "$core/settings/LanguageConfig.kt",
+        "$core/settings/LanguageNormalization.kt",
+        "$core/settings/TtsVoiceCatalog.kt"
+      ],
+      "status": "ported",
+      "note": "the keyring insecure-consent fallback is excluded (Keystore is always present); keyring probing, D-Bus and read_secret/write_secret are the SecretStore interface",
       "fixtures": [
         "settings_base/clamp_story_pct.json",
         "settings_base/get_masked.json",
@@ -337,8 +344,13 @@
       ]
     },
     "settings_core.py": {
-      "kotlin": ["$core/settings/SettingsCore.kt"],
-      "status": "pending"
+      "kotlin": [
+        "$core/settings/Settings.kt",
+        "$core/settings/SettingsService.kt",
+        "$core/settings/SettingsJson.kt"
+      ],
+      "status": "ported",
+      "note": "no environment overrides, no insecure-consent store fallback, no keyring migration (Android has no legacy store copies of secrets)"
     },
     "settings_migration.py": {
       "kotlin": [],

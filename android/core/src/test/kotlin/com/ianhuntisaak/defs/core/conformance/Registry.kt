@@ -32,7 +32,7 @@ import kotlin.time.Clock
  * `conformance-pending.json` when its port lands.
  */
 object Registry {
-    val functions: Map<String, (JsonElement) -> JsonElement> = mapOf(
+    val functions: Map<String, (JsonElement) -> JsonElement> = mapOf<String, (JsonElement) -> JsonElement>(
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
         // shared/ (models.py)
         "models.check_capability" to { i ->
@@ -51,7 +51,7 @@ object Registry {
         // cost: ai_circuit
         "ai_circuit.padded" to { i -> JsonPrimitive(padded(i.jsonObject.getValue("calls").jsonPrimitive.int)) },
         "ai_circuit.timeline" to ::runTimeline,
-    ) + promptFunctions { shared }
+    ) + promptFunctions { shared } + SettingsFixtures.functions
 
     /** The repo's bundled files, loaded the way the app loads them. */
     private val shared: SharedFiles by lazy {
