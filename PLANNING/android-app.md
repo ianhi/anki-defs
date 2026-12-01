@@ -29,7 +29,8 @@ scrcpy window, and there are also `--status` and `--stop`.
    vs guidance".
 2. Launch **K0.1, K0.2, D1 and D4 in parallel** (worktrees). Then K0.3/K0.4, then K0.5/K0.6
    together with D2/D3\*/D7.
-3. Ask Ian the open questions at the end of this file. Question 3 (the emulator key) blocks M16.
+3. Ian answered every question (end of this file). For M16, ask him to enter his separate
+   low-limit key in the emulator.
 
 **Coordinator lessons from the first session (2026-11-30).**
 
@@ -798,8 +799,8 @@ AnkiDroid deck list arrives through the Kotlin transport.
   - `route-status.json` starts with every route except health/platform and decks/status in
     `pending`, and `excluded`:
     - `GET`/`POST /api/auth/token` ("the host owns the token on Android");
-    - `GET /api/anki/models` and `GET /api/anki/models/:name/fields` ("no client caller"; see
-      Questions).
+      (`GET /api/anki/models` and `/api/anki/models/:name/fields` stay `pending`: Ian keeps them for
+      the headword-field picker; see Questions 9).
 - Accept: `./gradlew :core:test`. A temporary `import okhttp3.OkHttpClient` in
   `routes/Common.kt` fails the build, and so does a temporary extra route (revert both).
 
@@ -1080,7 +1081,7 @@ The acceptance bar for every area:
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
    - Budget: 0 paid calls (`estimateOnly` + scenarios).
 5. **TTS and card audio.**
-   - Goal: `tts.py`, the OpenRouter and Google providers (KurdishTTS only if question 8 says yes),
+   - Goal: `tts.py`, the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and
      WebView autoplay.
    - Acceptance: the chat speaker plays, and a card's audio plays in AnkiDroid.
@@ -1123,7 +1124,7 @@ The acceptance bar for every area:
   - Android `TextToSpeech` as a free voice (WebView has no `speechSynthesis`; `client/src/lib/tts.ts`
     already guards for it);
   - backup/restore of `session.db` and Texts;
-  - desktop ↔ phone data sync (the phone's Texts, session and usage are its own; question 10).
+  - desktop ↔ phone data sync (a long-term want, not a need; question 10).
 
 ## Size estimate
 
@@ -1158,25 +1159,27 @@ Append new entries at the bottom: date, decision, why. Changes to "guidance" go 
 
 ## Questions for Ian
 
-Answered 2026-11-30: phone = Pixel 7a (arm64-v8a); app id `com.ianhuntisaak.defs`, label "Defs";
-a debug build is enough for the MVP; native Kotlin backend, Android-first (this document).
+All answered 2026-11-30:
 
-Open:
-
-3. **Emulator key**: will you create a separate low-limit OpenRouter key for agent testing and
-   enter it in the emulator yourself?
-4. **Sync in the MVP**: should the app's Sync button start AnkiDroid's sync (M9c), or leave it to
-   AnkiDroid?
-5. **Backgrounding**: may the app show a foreground-service notification while a long paid job
-   (photo/PDF reading) runs (parity area 9)?
-6. **Backup**: keep `allowBackup=false` (Keystore keys do not survive a restore anyway), or back up
-   `session.db` and Texts?
-7. **Drift rule strictness**: after parity, a backend change cannot merge until both backends pass
-   the same fixtures. Is that OK, even when you only want it on one platform first? (The
-   alternative is a dated `pending` entry, which weakens the guarantee.)
-8. **Kurdish TTS** (`kurdishtts`) on the phone: needed?
-9. **Unused routes**: `GET /api/anki/models` and `/api/anki/models/:name/fields` have no client
-   caller. Delete them from the Python server (preferred, per "prove code is live") rather than
-   exclude them on Android?
-10. **Separate data**: is it fine that the phone's Texts, session history and usage are separate
-    from the desktop's (no sync)?
+1. **Phone**: Pixel 7a (arm64-v8a).
+2. **App id / name**: `com.ianhuntisaak.defs`, label "Defs" (no "Anki"); a debug build is enough
+   for the MVP. Native Kotlin backend, Android-first (this document).
+3. **Emulator key**: yes. Ian creates a **separate low-limit OpenRouter key** and types it into
+   the emulator's Settings himself when M16 asks. Agents never type, read or log a key.
+4. **Sync**: yes. The app's Sync button triggers AnkiDroid's sync (M9c, `DO_SYNC`).
+5. **Background**: yes. Show a foreground-service notification while a long paid job runs
+   (parity area 9), only for the job's duration.
+6. **Backup**: no. `android:allowBackup="false"` for now.
+7. **Drift rule**: strict. After parity, a backend change merges only when both backends pass.
+   (Ian asked whether every change needs tests: no. Frontend changes and pure refactors need
+   nothing extra; a behavior change updates the existing fixture, usually by `--write`; a new
+   backend function gets a fixture file.)
+8. **Kurdish TTS**: not now. `kurdishtts` is `pending` in the port map; port it if Ian asks.
+9. **`GET /api/anki/models` and `/api/anki/models/:name/fields`**: **keep** (Ian). They have no
+   caller today (verified 2026-11-30), but they are the building blocks for a planned feature: the
+   existing-word search only knows the headword fields `Word`, `Front` and the root-deck name
+   (`headwords.headword_fields`), so a custom note type with another headword field is invisible
+   to duplicate checks and known words. A settings picker (headword field per note type) would use
+   these routes. Android lists them as `pending`, not `excluded`. See `PLANNING/next-steps.md`.
+10. **Separate data**: yes, separate. Desktop ↔ phone sync is a **long-term want, not a need**
+    (Ian): never let it shape or delay this plan. Noted in `PLANNING/next-steps.md`.

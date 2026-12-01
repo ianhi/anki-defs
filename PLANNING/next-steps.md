@@ -163,6 +163,21 @@ list doesn't include the TTS models.
 
 ## Lower Priority
 
+### Headword field per note type (custom note types)
+
+- The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`
+  and the root-deck name (`headwords.headword_fields`). A custom note type whose headword field
+  has another name is invisible to it.
+- Idea: a settings picker, per note type, for the headword field. `GET /api/anki/models` and
+  `/api/anki/models/:name/fields` (kept for this, no caller yet) would feed it. Both backends
+  (see CLAUDE.md "Two backends, one spec").
+
+### Desktop ↔ phone data sync (long-term want, not a need)
+
+- The Android app keeps its own Texts, history and usage (`PLANNING/android-app.md`, question 10).
+- Ian would like them synced eventually. Low priority: never let it shape or delay the Android
+  work.
+
 ### Gemini grounding with web search
 
 - `google_search` tool for grounded responses
