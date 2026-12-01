@@ -80,3 +80,16 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
 - Onboarding taps by text: dump the UI, find the node, tap its centre.
 - A fresh collection has no visible "Default" deck until it contains cards. The home screen
   shows "Collection is empty" instead.
+
+### AnkiDroid provider facts (2.25.3, verified by `AnkiDroidTransport`)
+
+- `notes` with a search as the selection returns **no cursor (null)** when nothing matches, not an
+  empty one; the transport treats null as "no notes". `decks` and `models` always return a cursor.
+- `notes_v2` accepts `id in (...)` as the selection; tags come space-separated.
+- `models/<id>/templates` columns are `card_template_name`, `question_format`, `answer_format`
+  (plus `_id`, `model_id`, `ord`). The model URI's own template columns differ from the
+  `FlashCardsContract` constants of other versions, and **an update with an unknown column
+  succeeds silently without writing**, so re-read after a write when probing.
+- Exercise the transport from the host through the app's own API (token recipe above):
+  `POST /api/anki/search {"query":"deck:Default"}`, `GET /api/anki/models`,
+  `GET /api/anki/models/<name>/fields`.

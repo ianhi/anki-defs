@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs
 
+import android.content.ContentUris
 import android.net.Uri
 
 /** AnkiDroid's ContentProvider API (`com.ichi2.anki.FlashCardsContract`), the parts we use. */
@@ -34,5 +35,16 @@ object AnkiDroidContract {
         const val NUM_CARDS = "num_cards"
         const val CSS = "css"
         const val TYPE = "type"
+
+        /** `models/<id>/templates`: one row per card template, in Anki's order. */
+        fun templatesUri(modelId: Long): Uri =
+            Uri.withAppendedPath(ContentUris.withAppendedId(CONTENT_URI, modelId), "templates")
+    }
+
+    object Template {
+        const val ORDINAL = "ord"
+        const val NAME = "card_template_name"
+        const val QUESTION_FORMAT = "question_format"
+        const val ANSWER_FORMAT = "answer_format"
     }
 }
