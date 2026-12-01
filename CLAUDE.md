@@ -63,6 +63,7 @@ cd docs && npm install && npm run dev  # Local dev server
 - **Shared fundamentals, thin adapters**: anything both backends do has ONE implementation in
   `python-server/anki_defs/services/`; platform code supplies only I/O behind a small protocol
   (`AnkiTransport`, `NoteTypeStore`, `SettingsStore`). Never keep two copies in sync by hand.
+  The one sanctioned exception is the Android Kotlin backend (see "Two backends, one spec").
 
 ## Team Coordination
 
@@ -93,6 +94,8 @@ files outside your stated scope.
 - The settings API never returns or accepts `apiToken` (`SERVER_OWNED_FIELDS`).
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
 - Note deletion requires the `auto-generated` tag -- prevents deleting hand-crafted cards.
+- On Android, loopback is untrusted (every app on the phone can reach `127.0.0.1`): every
+  `/api/*` request needs the token (cookie set by the WebView host, or bearer).
 - See `PLANNING/security-audit.md` for the full audit and findings.
 
 ## Secrets & Pre-Commit Hooks
@@ -125,6 +128,29 @@ files outside your stated scope.
 - **Extract before copying**: When using an existing file as a pattern for new code, check if
   it contains private helpers that should be shared. Extract them into a shared module _first_,
   then import from both the old and new code. Never copy-paste private functions between files.
+
+## Two backends, one spec
+
+The Kotlin backend (`android/core`) is a sanctioned second implementation of
+`python-server/anki_defs/services/` (Ian, 2026-11-30; plan: `PLANNING/android-app.md`). A change to
+shared backend behavior (a rule, prompt rendering, a route's request/response, a limit, the
+schema) lands in **one commit** that updates the spec and both backends:
+
+- the spec: `shared/conformance/` fixtures and/or route scenarios, `shared/data/`,
+  `shared/schema/`;
+- `python-server` (and therefore the add-on);
+- `android/core`.
+
+`npm run check:py` and `npm run check:android` must both pass. Constants both backends use live
+in `shared/data/`, never as literals in two languages. A new Python services module needs a
+`shared/conformance/port-map.json` entry in the same commit. `android/route-status.json` pending
+lists only shrink, and are frozen at parity. Never edit a fixture's `expected` to make one side
+pass without making the other side agree. Kotlin follows the same cost-safety rules: only
+`Gateway.kt` reaches a provider, nothing auto-retries, and no catch swallows `AiCircuitTripped`.
+
+The fixtures, scenarios, port map, route-status file and `check:android` are being built (Phase D
+of the plan). Until a mechanism exists, the rule it would enforce still applies by hand: update
+both backends in the same commit once the Kotlin side has the code in question.
 
 ## Tests: where they earn their keep
 

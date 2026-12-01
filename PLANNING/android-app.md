@@ -29,8 +29,7 @@ scrcpy window, and there are also `--status` and `--stop`.
    vs guidance".
 2. Launch **K0.1, K0.2, D1 and D4 in parallel** (worktrees). Then K0.3/K0.4, then K0.5/K0.6
    together with D2/D3\*/D7.
-3. Hand Ian the proposed CLAUDE.md rule (below) to approve and apply.
-4. Ask Ian the open questions at the end of this file. Question 3 (the emulator key) blocks M16.
+3. Ask Ian the open questions at the end of this file. Question 3 (the emulator key) blocks M16.
 
 **Coordinator lessons from the first session (2026-11-30).**
 
@@ -448,7 +447,7 @@ emulator):**
   key** that Ian enters himself; agents never type or read a key. A failed paid step is not
   re-run: stop and report.
 
-## Proposed CLAUDE.md rule (for Ian/coordinator to apply; not applied by this plan)
+## CLAUDE.md rule "Two backends, one spec" (applied 2026-11-30, Ian approved)
 
 > **Two backends, one spec.** The Kotlin backend (`android/core`) is a sanctioned second
 > implementation of `python-server/anki_defs/services/`. A change to shared backend behavior (a rule,
@@ -467,9 +466,9 @@ emulator):**
 > pass without making the other side agree. Kotlin follows the same cost-safety rules: only
 > `Gateway.kt` reaches a provider, nothing auto-retries, and no catch swallows `AiCircuitTripped`.
 
-Already applied: the "Architecture" list in root `CLAUDE.md` has an `android/` line. Still to apply: in
-"Network & Security" add: "On Android, loopback is untrusted: every `/api/*` request needs the token
-(cookie set by the WebView host, or bearer)."
+Applied in root `CLAUDE.md`: the section "Two backends, one spec", an exception note under
+"Shared fundamentals, thin adapters", the `android/` line in "Architecture", and the Android
+loopback line in "Network & Security".
 
 ## Phases and tasks
 
@@ -1154,6 +1153,7 @@ Append new entries at the bottom: date, decision, why. Changes to "guidance" go 
 | 2026-11-30 | Ktor CIO + OkHttp + bundled SQLite (no Room) + kotlinx.serialization; KGP pinned to 2.4.21 (guidance) | SSE + coroutine cancellation; schema identical to Python's; JSON1 on every device; the libraries need a Kotlin ≥ 2.3/2.4 compiler          |
 | 2026-11-30 | Pure-JVM `:core` module holds all logic; `:app` is thin I/O (guidance)                                | Every rule is tested in seconds without an emulator                                                                                        |
 | 2026-11-30 | A started paid call runs under `NonCancellable` and is recorded                                       | Same semantics as Python (cancel is checked only before a call); cancelling mid-flight would still bill but lose the usage row             |
+| 2026-11-30 | CLAUDE.md rule "Two backends, one spec" applied (Ian approved)                                        | The second implementation needs a written rule every agent reads                                                                           |
 | 2026-11-30 | Merge `android/phase0` to `main` after Phase 0′; Phase D branches from `main` (guidance)              | Ian keeps using the desktop on `main`; a long-lived branch with Python changes would diverge                                               |
 
 ## Questions for Ian
