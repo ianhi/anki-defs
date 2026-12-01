@@ -141,6 +141,13 @@
         "text": "ক্রিয়া"
       },
       "expected": ["ক্রিয়া"]
+    },
+    {
+      "name": "both spellings of a nukta letter give one token (from test_known_check)",
+      "input": {
+        "text": "বাড় বাড়"
+      },
+      "expected": ["বাড়", "বাড়"]
     }
   ]
 }

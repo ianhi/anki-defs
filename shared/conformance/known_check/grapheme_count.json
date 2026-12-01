@@ -1,0 +1,90 @@
+{
+  "function": "known_check.grapheme_count",
+  "description": "Approximate grapheme clusters: marks, ZWJ/ZWNJ and a letter after a virama (combining class 9) join the previous cluster",
+  "cases": [
+    {
+      "name": "conjunct counts once",
+      "input": {
+        "text": "ক্ষ"
+      },
+      "expected": 1
+    },
+    {
+      "name": "consonant plus vowel sign",
+      "input": {
+        "text": "কি"
+      },
+      "expected": 1
+    },
+    {
+      "name": "two-cluster word",
+      "input": {
+        "text": "মিষ্টি"
+      },
+      "expected": 2
+    },
+    {
+      "name": "Bangla word",
+      "input": {
+        "text": "বাংলা"
+      },
+      "expected": 2
+    },
+    {
+      "name": "ASCII",
+      "input": {
+        "text": "abc"
+      },
+      "expected": 3
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": ""
+      },
+      "expected": 0
+    },
+    {
+      "name": "leading combining mark still counts one",
+      "input": {
+        "text": "́"
+      },
+      "expected": 1
+    },
+    {
+      "name": "decomposed accent",
+      "input": {
+        "text": "ée"
+      },
+      "expected": 2
+    },
+    {
+      "name": "Tamil pulli is a virama",
+      "input": {
+        "text": "க்க"
+      },
+      "expected": 1
+    },
+    {
+      "name": "Devanagari conjunct",
+      "input": {
+        "text": "क्ष"
+      },
+      "expected": 1
+    },
+    {
+      "name": "ZWNJ after virama",
+      "input": {
+        "text": "ক্‌ষ"
+      },
+      "expected": 2
+    },
+    {
+      "name": "emoji ZWJ sequence",
+      "input": {
+        "text": "👨‍👩"
+      },
+      "expected": 2
+    }
+  ]
+}

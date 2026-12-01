@@ -15,6 +15,11 @@
     "headwords.sentence_forms",
     "headwords.studied_words",
     "headwords.tokenize",
-    "headwords.word_search_query"
+    "headwords.word_search_query",
+    "known_check.Matcher.match",
+    "known_check.classify",
+    "known_check.grapheme_count",
+    "known_check.language_suffixes",
+    "known_check.new_words"
   ]
 }

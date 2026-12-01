@@ -380,6 +380,34 @@
         ]
       },
       "expected": ["book", "the", "বই"]
+    },
+    {
+      "name": "a word in two notes only as a definition is not known (from test_known_check)",
+      "input": {
+        "notes": [
+          {
+            "fields": {
+              "Word": {
+                "value": "ঝাঁক"
+              },
+              "bangla-def": {
+                "value": "ভিড় জনতা"
+              }
+            }
+          },
+          {
+            "fields": {
+              "Word": {
+                "value": "জনতা"
+              },
+              "bangla-def": {
+                "value": "ভিড় মানুষ"
+              }
+            }
+          }
+        ]
+      },
+      "expected": []
     }
   ]
 }

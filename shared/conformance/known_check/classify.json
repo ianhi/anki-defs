@@ -1,0 +1,113 @@
+{
+  "function": "known_check.classify",
+  "description": "Sort surfaces into known (surface -> dictionary form), unknown, pending (no cached lemma) and names, without AI. 'lemmas' is the lemma cache, 'names' the name list",
+  "cases": [
+    {
+      "name": "names are set aside before lemma lookup (from test_known_check)",
+      "input": {
+        "studied": ["বাদাম"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "surfaces": ["বাদাম", "ফটিকদা", "বাজার", "অজানা"],
+        "lemmas": {
+          "বাজার": "বাজার"
+        },
+        "names": ["ফটিকদা"]
+      },
+      "expected": {
+        "known": {
+          "বাদাম": "বাদাম"
+        },
+        "unknown": {
+          "বাজার": "বাজার"
+        },
+        "pending": ["অজানা"],
+        "names": ["ফটিকদা"]
+      }
+    },
+    {
+      "name": "inflected surface maps to its stem; stem match maps to itself",
+      "input": {
+        "studied": ["বাদাম", "সতর্কতা"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "surfaces": ["বাদামগুলো", "সতর্ক"],
+        "lemmas": {},
+        "names": []
+      },
+      "expected": {
+        "known": {
+          "বাদামগুলো": "বাদাম",
+          "সতর্ক": "সতর্ক"
+        },
+        "unknown": {},
+        "pending": [],
+        "names": []
+      }
+    },
+    {
+      "name": "a cached lemma that is studied makes the surface known",
+      "input": {
+        "studied": ["যাওয়া"],
+        "suffixes": [],
+        "derivedSuffixes": [],
+        "surfaces": ["গেলাম", "দেখলাম"],
+        "lemmas": {
+          "গেলাম": "যাওয়া",
+          "দেখলাম": "দেখা"
+        },
+        "names": []
+      },
+      "expected": {
+        "known": {
+          "গেলাম": "যাওয়া"
+        },
+        "unknown": {
+          "দেখলাম": "দেখা"
+        },
+        "pending": [],
+        "names": []
+      }
+    },
+    {
+      "name": "a studied name is known, not a name",
+      "input": {
+        "studied": ["ঢাকা"],
+        "suffixes": [],
+        "derivedSuffixes": [],
+        "surfaces": ["ঢাকা"],
+        "lemmas": {},
+        "names": ["ঢাকা"]
+      },
+      "expected": {
+        "known": {
+          "ঢাকা": "ঢাকা"
+        },
+        "unknown": {},
+        "pending": [],
+        "names": []
+      }
+    },
+    {
+      "name": "a lemma known through a suffix",
+      "input": {
+        "studied": ["বাদাম"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "surfaces": ["x"],
+        "lemmas": {
+          "x": "বাদামগুলো"
+        },
+        "names": []
+      },
+      "expected": {
+        "known": {
+          "x": "বাদামগুলো"
+        },
+        "unknown": {},
+        "pending": [],
+        "names": []
+      }
+    }
+  ]
+}

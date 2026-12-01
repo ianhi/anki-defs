@@ -803,8 +803,13 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   `_field_text`; `test_headwords.py` moved into fixtures and deleted). Hazards covered: casefold
   vs lower (`ſ`, `ß`, final sigma, `İ`), NFC and the U+09DC exclusion, ZWJ/ZWNJ, non-BMP case
   mapping, HTML5 entities with and without `;`. Recorded quirk: `ordered_unique_headwords`
-  dedupes without NFC. `deck_skips_ascii` reads settings, so route scenarios cover it. Next:
-  D3a `known_check`.
+  dedupes without NFC. `deck_skips_ascii` reads settings, so route scenarios cover it.
+  D3a `known_check` done: 5 files, 41 cases (`grapheme_count`, `language_suffixes`,
+  `Matcher.match` with the suffix order it tries, `classify`, `new_words`); matcher cases load the
+  real `shared/languages` files. `studied_set` reads the lemma DB (route scenarios). The pure
+  tests of `test_known_check.py` moved into fixtures. Porting note: Kotlin needs Python's
+  combining class 9 (virama), so the `PyStr` table grows when `known_check` is ported. **D3a
+  done.**
 - Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
   refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 

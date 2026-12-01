@@ -1,0 +1,60 @@
+{
+  "function": "known_check.language_suffixes",
+  "description": "A language's suffix list under key (knownSuffixes by default); non-strings and empty strings dropped",
+  "cases": [
+    {
+      "name": "no language",
+      "input": {
+        "language": null
+      },
+      "expected": []
+    },
+    {
+      "name": "no key",
+      "input": {
+        "language": {
+          "code": "es"
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "known suffixes",
+      "input": {
+        "language": {
+          "knownSuffixes": ["গুলো", "টা"]
+        }
+      },
+      "expected": ["গুলো", "টা"]
+    },
+    {
+      "name": "derived key",
+      "input": {
+        "language": {
+          "knownSuffixes": ["x"],
+          "derivedSuffixes": ["তা"]
+        },
+        "key": "derivedSuffixes"
+      },
+      "expected": ["তা"]
+    },
+    {
+      "name": "junk entries dropped",
+      "input": {
+        "language": {
+          "knownSuffixes": ["a", "", null, 3, "b"]
+        }
+      },
+      "expected": ["a", "b"]
+    },
+    {
+      "name": "null list",
+      "input": {
+        "language": {
+          "knownSuffixes": null
+        }
+      },
+      "expected": []
+    }
+  ]
+}

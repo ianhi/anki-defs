@@ -1,0 +1,170 @@
+{
+  "function": "known_check.new_words",
+  "description": "[{word, gloss}] per new dictionary form, in order; glosses matched on word, then surface, then a shared stem (<= 4 chars apart, stem >= 2 graphemes)",
+  "cases": [
+    {
+      "name": "one entry per dictionary form",
+      "input": {
+        "surfaces": ["বাজারে", "বাজারের", "নদী"],
+        "lemmas": {
+          "বাজারে": "বাজার",
+          "বাজারের": "বাজার"
+        },
+        "glosses": [
+          {
+            "word": "বাজার",
+            "gloss": "market"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "বাজার",
+          "gloss": "market"
+        },
+        {
+          "word": "নদী",
+          "gloss": ""
+        }
+      ]
+    },
+    {
+      "name": "gloss matched on the surface",
+      "input": {
+        "surfaces": ["ভিড়ে"],
+        "lemmas": {
+          "ভিড়ে": "ভিড়"
+        },
+        "glosses": [
+          {
+            "word": "ভিড়ে",
+            "gloss": "in the crowd"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "ভিড়",
+          "gloss": "in the crowd"
+        }
+      ]
+    },
+    {
+      "name": "gloss matched on a shared stem",
+      "input": {
+        "surfaces": ["ভিড়ে"],
+        "lemmas": {},
+        "glosses": [
+          {
+            "word": "ভিড়",
+            "gloss": "crowd"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "ভিড়ে",
+          "gloss": "crowd"
+        }
+      ]
+    },
+    {
+      "name": "no gloss is still listed",
+      "input": {
+        "surfaces": ["অজানা"],
+        "lemmas": {},
+        "glosses": []
+      },
+      "expected": [
+        {
+          "word": "অজানা",
+          "gloss": ""
+        }
+      ]
+    },
+    {
+      "name": "first gloss for a word wins; empty entries ignored",
+      "input": {
+        "surfaces": ["casa"],
+        "lemmas": {},
+        "glosses": [
+          {
+            "word": "casa",
+            "gloss": ""
+          },
+          {
+            "word": "Casa",
+            "gloss": "house"
+          },
+          {
+            "word": "casa",
+            "gloss": "home"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "casa",
+          "gloss": "house"
+        }
+      ]
+    },
+    {
+      "name": "stem too short to relate",
+      "input": {
+        "surfaces": ["আম"],
+        "lemmas": {},
+        "glosses": [
+          {
+            "word": "আ",
+            "gloss": "ah"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "আম",
+          "gloss": ""
+        }
+      ]
+    },
+    {
+      "name": "stem more than four characters apart",
+      "input": {
+        "surfaces": ["abcdefghij"],
+        "lemmas": {},
+        "glosses": [
+          {
+            "word": "abcde",
+            "gloss": "x"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "abcdefghij",
+          "gloss": ""
+        }
+      ]
+    },
+    {
+      "name": "NFC in gloss keys",
+      "input": {
+        "surfaces": ["বাড়"],
+        "lemmas": {},
+        "glosses": [
+          {
+            "word": "বাড়",
+            "gloss": "home"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "word": "বাড়",
+          "gloss": "home"
+        }
+      ]
+    }
+  ]
+}

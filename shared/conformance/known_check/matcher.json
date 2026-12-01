@@ -1,0 +1,170 @@
+{
+  "function": "known_check.Matcher.match",
+  "description": "Known-token matching: exact, token = studied + suffix, or studied = token + derived suffix. Input gives the lists, or 'language' (a shared/languages file) for matcher_for. Output: the suffix order tried (longest first, then code point) and one match per token",
+  "cases": [
+    {
+      "name": "both directions, two-grapheme stem (from test_known_check)",
+      "input": {
+        "studied": ["বাদাম", "সতর্কতা", "আতা"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "tokens": ["বাদামগুলো", "সতর্ক", "আ", "বাদামপত্র", "বাদাম"]
+      },
+      "expected": {
+        "suffixOrder": ["গুলো", "টি", "তা", "ের", "র", "ে"],
+        "matches": [["suffix", "বাদাম"], ["stem", "সতর্কতা"], null, null, ["studied", "বাদাম"]]
+      }
+    },
+    {
+      "name": "stem direction is derived only; never cuts a conjunct or a phrase (from test_known_check)",
+      "input": {
+        "studied": ["অক্ষর", "মিষ্টি", "অনুবাদ করা", "চিন্তা"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "tokens": ["অক্ষ", "মিষ্", "চিন্", "অনুবাদ ক", "অক্ষরগুলো", "মিষ্টিটি"]
+      },
+      "expected": {
+        "suffixOrder": ["গুলো", "টি", "তা", "ের", "র", "ে"],
+        "matches": [null, null, null, null, ["suffix", "অক্ষর"], ["suffix", "মিষ্টি"]]
+      }
+    },
+    {
+      "name": "NFC: both spellings of a nukta letter match (from test_known_check)",
+      "input": {
+        "studied": ["বাড়"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "tokens": ["বাড়", "বাড়গুলো"]
+      },
+      "expected": {
+        "suffixOrder": ["গুলো", "টি", "তা", "ের", "র", "ে"],
+        "matches": [
+          ["studied", "বাড়"],
+          ["suffix", "বাড়"]
+        ]
+      }
+    },
+    {
+      "name": "decomposed studied, precomposed token",
+      "input": {
+        "studied": ["বাড়"],
+        "suffixes": ["গুলো", "ে", "ের", "র", "টি"],
+        "derivedSuffixes": ["তা"],
+        "tokens": ["বাড়গুলো", "বাড়"]
+      },
+      "expected": {
+        "suffixOrder": ["গুলো", "টি", "তা", "ের", "র", "ে"],
+        "matches": [
+          ["suffix", "বাড়"],
+          ["studied", "বাড়"]
+        ]
+      }
+    },
+    {
+      "name": "real Bangla suffix lists (bn-IN.json)",
+      "input": {
+        "studied": ["বাদাম", "বই", "সতর্কতা", "ছেলে"],
+        "language": "bn-IN",
+        "tokens": ["বাদামগুলো", "বইটা", "বইগুলি", "সতর্ক", "ছেলেটি", "বইপত্র"]
+      },
+      "expected": {
+        "suffixOrder": [
+          "খানা",
+          "খানি",
+          "গুলি",
+          "গুলো",
+          "দের",
+          "েরা",
+          "কে",
+          "টা",
+          "টি",
+          "তা",
+          "তে",
+          "য়",
+          "রা",
+          "ের",
+          "র",
+          "ে"
+        ],
+        "matches": [
+          ["suffix", "বাদাম"],
+          ["suffix", "বই"],
+          ["suffix", "বই"],
+          ["stem", "সতর্কতা"],
+          ["suffix", "ছেলে"],
+          null
+        ]
+      }
+    },
+    {
+      "name": "a language without suffixes (es-MX.json)",
+      "input": {
+        "studied": ["Casa"],
+        "language": "es-MX",
+        "tokens": ["casa", "CASA", "casas", " casa "]
+      },
+      "expected": {
+        "suffixOrder": [],
+        "matches": [["studied", "casa"], ["studied", "casa"], null, ["studied", "casa"]]
+      }
+    },
+    {
+      "name": "casefold in comparison",
+      "input": {
+        "studied": ["Straße"],
+        "suffixes": [],
+        "derivedSuffixes": [],
+        "tokens": ["STRASSE", "strasse"]
+      },
+      "expected": {
+        "suffixOrder": [],
+        "matches": [
+          ["studied", "strasse"],
+          ["studied", "strasse"]
+        ]
+      }
+    },
+    {
+      "name": "longest suffix tried first",
+      "input": {
+        "studied": ["বাড়ি", "বাড়িয়"],
+        "suffixes": ["ের", "র", "য়ের"],
+        "derivedSuffixes": [],
+        "tokens": ["বাড়িয়ের"]
+      },
+      "expected": {
+        "suffixOrder": ["য়ের", "ের", "র"],
+        "matches": [["suffix", "বাড়ি"]]
+      }
+    },
+    {
+      "name": "token equal to a suffix is not suffix plus empty stem",
+      "input": {
+        "studied": ["গুলো"],
+        "suffixes": ["গুলো"],
+        "derivedSuffixes": [],
+        "tokens": ["গুলোগুলো", "গুলো"]
+      },
+      "expected": {
+        "suffixOrder": ["গুলো"],
+        "matches": [
+          ["suffix", "গুলো"],
+          ["studied", "গুলো"]
+        ]
+      }
+    },
+    {
+      "name": "derived suffix starting with a vowel sign is refused",
+      "input": {
+        "studied": ["কলকাতা", "নদী"],
+        "suffixes": [],
+        "derivedSuffixes": ["াতা", "তা"],
+        "tokens": ["কলক", "কলকা", "নদীতা"]
+      },
+      "expected": {
+        "suffixOrder": ["াতা", "তা"],
+        "matches": [null, null, null]
+      }
+    }
+  ]
+}

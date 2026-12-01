@@ -73,7 +73,15 @@
     },
     "known_check.py": {
       "kotlin": ["$core/reader/KnownCheck.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": [
+        "known_check/classify.json",
+        "known_check/grapheme_count.json",
+        "known_check/language_suffixes.json",
+        "known_check/matcher.json",
+        "known_check/new_words.json"
+      ],
+      "note": "grapheme_count and _clean_cut need Python's canonical combining class 9 (virama): extend the generated python-unicode table when porting"
     },
     "language_resolver.py": {
       "kotlin": ["$core/shared/LanguageResolver.kt"],

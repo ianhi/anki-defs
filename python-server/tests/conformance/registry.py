@@ -6,10 +6,12 @@ runner keeps the same registry (``android/core/src/test/.../conformance/Registry
 
 from __future__ import annotations
 
-from anki_defs.services import headwords
+import json
+
+from anki_defs.services import headwords, known_check
 from anki_defs.services.http_errors import ClientError
 
-from .runner import ErrorMapper, Function, Json
+from .runner import ROOT, ErrorMapper, Function, Json
 
 
 def _client_error(e: Exception) -> dict[str, Json]:
@@ -34,6 +36,34 @@ def _sentence_forms(i: Json) -> Json:
     )
 
 
+def _language(code: str) -> dict[str, Json]:
+    """A ``shared/languages`` file, read directly (no settings)."""
+    return json.loads((ROOT / "shared" / "languages" / f"{code}.json").read_text(encoding="utf-8"))
+
+
+def _matcher(i: Json) -> known_check.Matcher:
+    if "language" in i:
+        return known_check.matcher_for(i["studied"], _language(i["language"]))
+    return known_check.Matcher(i["studied"], i["suffixes"], i["derivedSuffixes"])
+
+
+def _match(i: Json) -> Json:
+    m = _matcher(i)
+    return {"suffixOrder": m.suffixes, "matches": [m.match(t) for t in i["tokens"]]}
+
+
+def _classify(i: Json) -> Json:
+    names = set(i["names"])
+    result = known_check.classify(i["surfaces"], _matcher(i), i["lemmas"].get, lambda s: s in names)
+    return result._asdict()
+
+
+def _language_suffixes(i: Json) -> Json:
+    if "key" in i:
+        return known_check.language_suffixes(i["language"], i["key"])
+    return known_check.language_suffixes(i["language"])
+
+
 FUNCTIONS: dict[str, Function] = {
     # headwords
     "headwords.normalize_word": lambda i: headwords.normalize_word(i["text"]),
@@ -54,6 +84,14 @@ FUNCTIONS: dict[str, Function] = {
     "headwords.sentence_forms": _sentence_forms,
     "headwords.known_vocabulary": _known_vocabulary,
     "headwords.studied_words": _studied_words,
+    # known_check
+    "known_check.grapheme_count": lambda i: known_check.grapheme_count(i["text"]),
+    "known_check.language_suffixes": _language_suffixes,
+    "known_check.Matcher.match": _match,
+    "known_check.classify": _classify,
+    "known_check.new_words": lambda i: known_check.new_words(
+        i["surfaces"], i["lemmas"], i["glosses"]
+    ),
 }
 
 # First match wins: list subclasses before their bases. ``value_error`` stays last because
