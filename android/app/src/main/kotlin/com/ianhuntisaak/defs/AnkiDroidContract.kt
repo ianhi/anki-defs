@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs
 
+import android.content.ContentUris
 import android.net.Uri
 
 /** AnkiDroid's ContentProvider API (`com.ichi2.anki.FlashCardsContract`), the parts we use. */
@@ -11,6 +12,9 @@ object AnkiDroidContract {
     /** Separates fields in `flds` and field names in `field_names`. */
     const val FIELD_SEPARATOR = '\u001f'
 
+    /** Activity action that makes AnkiDroid start a sync (`IntentHandler`). */
+    const val ACTION_DO_SYNC = "com.ichi2.anki.DO_SYNC"
+
     object Note {
         val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/notes")
         val CONTENT_URI_V2: Uri = Uri.parse("content://$AUTHORITY/notes_v2")
@@ -18,6 +22,23 @@ object AnkiDroidContract {
         const val MID = "mid"
         const val FLDS = "flds"
         const val TAGS = "tags"
+    }
+
+    /** `notes/<id>`, and below it `cards` and `cards/<ord>`. */
+    fun noteUri(noteId: Long): Uri = ContentUris.withAppendedId(Note.CONTENT_URI, noteId)
+
+    object Card {
+        const val ORDINAL = "ord"
+        const val DECK_ID = "deck_id"
+
+        fun uri(noteId: Long): Uri = Uri.withAppendedPath(noteUri(noteId), "cards")
+        fun uri(noteId: Long, ordinal: Int): Uri = Uri.withAppendedPath(uri(noteId), ordinal.toString())
+    }
+
+    object Media {
+        val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/media")
+        const val FILE_URI = "file_uri"
+        const val PREFERRED_NAME = "preferred_name"
     }
 
     object Deck {
@@ -34,5 +55,28 @@ object AnkiDroidContract {
         const val NUM_CARDS = "num_cards"
         const val CSS = "css"
         const val TYPE = "type"
+
+        /** `models/<id>/templates`: one row per card template, in Anki's order. */
+        fun uri(modelId: Long): Uri = ContentUris.withAppendedId(CONTENT_URI, modelId)
+
+        fun fieldsUri(modelId: Long): Uri = Uri.withAppendedPath(uri(modelId), "fields")
+
+        fun templatesUri(modelId: Long): Uri = Uri.withAppendedPath(uri(modelId), "templates")
+
+        fun templateUri(modelId: Long, ordinal: Int): Uri = Uri.withAppendedPath(templatesUri(modelId), ordinal.toString())
+
+        /** `type` value of a cloze note type (0 is a standard one). */
+        const val TYPE_CLOZE = 1
+    }
+
+    object Field {
+        const val NAME = "field_name"
+    }
+
+    object Template {
+        const val ORDINAL = "ord"
+        const val NAME = "card_template_name"
+        const val QUESTION_FORMAT = "question_format"
+        const val ANSWER_FORMAT = "answer_format"
     }
 }

@@ -80,3 +80,27 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
 - Onboarding taps by text: dump the UI, find the node, tap its centre.
 - A fresh collection has no visible "Default" deck until it contains cards. The home screen
   shows "Collection is empty" instead.
+
+### AnkiDroid provider facts (2.25.3, verified by `AnkiDroidTransport`)
+
+- `notes` with a search as the selection returns **no cursor (null)** when nothing matches, not an
+  empty one; the transport treats null as "no notes". `decks` and `models` always return a cursor.
+- `notes_v2` accepts `id in (...)` as the selection; tags come space-separated.
+- `models/<id>/templates` columns are `card_template_name`, `question_format`, `answer_format`
+  (plus `_id`, `model_id`, `ord`). The model URI's own template columns differ from the
+  `FlashCardsContract` constants of other versions, and **an update with an unknown column
+  succeeds silently without writing**, so re-read after a write when probing.
+- Exercise the transport from the host through the app's own API (token recipe above):
+  `POST /api/anki/search {"query":"deck:Default"}`, `GET /api/anki/models`,
+  `GET /api/anki/models/<name>/fields`.
+- `media` insert: AnkiDroid stores every file as `<preferred_name>_<random>.<ext>` (checked with
+  and without an extension in `preferred_name`, with a name that did not exist), so a caller cannot
+  choose the stored name. `storeMedia` fails on that rename, as specified, and therefore always
+  fails on 2.25.3. `notes` insert puts a note in the current deck; the transport moves the new
+  cards with `cards/<ord>` and `deck_id`. A model insert takes `field_names` joined by `\x1f`,
+  `num_cards`, `css` and `type`, and a cloze `type=1` insert works before its templates are written.
+- Note-type writes: an update of `models/<id>/templates/<ord>` with the three template columns
+  writes a template; an update of `models/<id>` takes `css`. `field_names` is **refused** on
+  update ("Field names cannot be changed via provider"); a field is added by inserting
+  `field_name` into `models/<id>/fields` (one insert per field, appended). `sync` starts
+  AnkiDroid's `IntentHandler` through the `com.ichi2.anki.DO_SYNC` action.
