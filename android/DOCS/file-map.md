@@ -90,5 +90,6 @@
 | `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AndroidAssetSource.kt` | `AssetSource` over APK assets |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidContract.kt` | AnkiDroid provider authority, permission, URIs, columns |
-| `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt` | `AnkiTransport` over the provider: reads (`findNotes`, `notesInfo`, note types and templates) and `deckNames`/`isConnected`; writes in M9b/M9c |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt` | `AnkiTransport` over the provider: reads (`findNotes`, `notesInfo`, note types and templates) and `deckNames`/`isConnected`, notes and media writes (`addNote`, `deleteNotes`, `storeMedia` via the FileProvider); note types and sync in M9c |
 | `app/src/main/res/xml/network_security_config.xml` | Cleartext only to `127.0.0.1` |
+| `app/src/main/res/xml/file_paths.xml` | FileProvider paths: `cache/media-out/`, the staging area for `storeMedia` |

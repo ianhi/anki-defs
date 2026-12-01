@@ -1,15 +1,22 @@
 package com.ianhuntisaak.defs
 
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
+import android.net.Uri
+import androidx.core.content.FileProvider
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardTemplate
 import com.ianhuntisaak.defs.core.anki.ModelSnapshot
 import com.ianhuntisaak.defs.core.anki.NoteField
 import com.ianhuntisaak.defs.core.anki.NoteInfo
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 
 /**
  * [AnkiTransport] over AnkiDroid's ContentProvider. Reads and writes only: no decisions and no
@@ -154,9 +161,85 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
         }
         return ModelSnapshot(templates, model.css)
     }
-    override fun addNote(deck: String, modelName: String, fields: Map<String, String>, tags: List<String>): Long = TODO("M9b")
-    override fun deleteNotes(noteIds: List<Long>) = TODO("M9b")
-    override fun storeMedia(filename: String, data: ByteArray) = TODO("M9b")
+    override fun addNote(deck: String, modelName: String, fields: Map<String, String>, tags: List<String>): Long {
+        val model = model(modelName)
+        val deckId = deckId(deck)
+        val values = ContentValues().apply {
+            put(AnkiDroidContract.Note.MID, model.id)
+            put(AnkiDroidContract.Note.FLDS, model.fieldNames.joinToString(AnkiDroidContract.FIELD_SEPARATOR.toString()) { fields[it].orEmpty() })
+            put(AnkiDroidContract.Note.TAGS, tags.joinToString(" "))
+        }
+        return provider("add a note") {
+            val noteId = resolver.insert(AnkiDroidContract.Note.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+                ?: throw AnkiUnavailable("AnkiDroid did not add the note. The first field of \"$modelName\" may be empty.")
+            moveCards(noteId, deckId)
+            noteId
+        }
+    }
+
+    /** New notes land in the current deck; this puts each of the note's cards in [deckId]. */
+    private fun moveCards(noteId: Long, deckId: Long) {
+        val ordinals = resolver.query(AnkiDroidContract.Card.uri(noteId), arrayOf(AnkiDroidContract.Card.ORDINAL), null, null, null)
+            .orUnavailable("read the new cards")
+            .use { c ->
+                val ord = c.getColumnIndexOrThrow(AnkiDroidContract.Card.ORDINAL)
+                buildList { while (c.moveToNext()) add(c.getInt(ord)) }
+            }
+        val values = ContentValues().apply { put(AnkiDroidContract.Card.DECK_ID, deckId) }
+        for (ordinal in ordinals) resolver.update(AnkiDroidContract.Card.uri(noteId, ordinal), values, null, null)
+    }
+
+    private fun deckId(deck: String): Long = provider("list decks") {
+        val columns = with(AnkiDroidContract.Deck) { arrayOf(DECK_ID, DECK_NAME) }
+        resolver.query(AnkiDroidContract.Deck.CONTENT_URI, columns, null, null, null)
+            .orUnavailable("list decks")
+            .use { c ->
+                val id = c.getColumnIndexOrThrow(AnkiDroidContract.Deck.DECK_ID)
+                val name = c.getColumnIndexOrThrow(AnkiDroidContract.Deck.DECK_NAME)
+                var found: Long? = null
+                while (found == null && c.moveToNext()) if (c.getString(name) == deck) found = c.getLong(id)
+                found
+            }
+    } ?: throw AnkiUnavailable("AnkiDroid has no deck \"$deck\"")
+
+    override fun deleteNotes(noteIds: List<Long>) = provider("delete notes") {
+        for (noteId in noteIds) resolver.delete(AnkiDroidContract.noteUri(noteId), null, null)
+        Unit
+    }
+
+    /**
+     * AnkiDroid reads the bytes itself, so they go through a [FileProvider] URI it may read. A
+     * name other than [filename] back means the `[sound:...]` reference the engine already built
+     * would point at nothing, so that is a failure. (AnkiDroid 2.25.3 appends `_<random>` to
+     * every name it stores, so today this always fails; see `android/DOCS/emulator.md`.)
+     */
+    override fun storeMedia(filename: String, data: ByteArray) {
+        val dir = File(context.cacheDir, MEDIA_OUT).resolve(UUID.randomUUID().toString())
+        try {
+            val file = dir.resolve(filename)
+            dir.mkdirs()
+            file.writeBytes(data)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.mediafiles", file)
+            context.grantUriPermission(AnkiDroidContract.PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                val values = ContentValues().apply {
+                    put(AnkiDroidContract.Media.FILE_URI, uri.toString())
+                    put(AnkiDroidContract.Media.PREFERRED_NAME, filename.substringBeforeLast('.'))
+                }
+                val stored = provider("store $filename") { resolver.insert(AnkiDroidContract.Media.CONTENT_URI, values) }
+                    ?: throw AnkiUnavailable("AnkiDroid did not store $filename")
+                val storedName = Uri.decode(stored.lastPathSegment.orEmpty())
+                if (storedName != filename) throw AnkiUnavailable("AnkiDroid stored $filename as $storedName")
+            } finally {
+                context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (e: IOException) {
+            throw AnkiUnavailable("Could not stage $filename for AnkiDroid: ${e.message}", e)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     override fun createModel(modelName: String, fields: List<String>, css: String, isCloze: Boolean, templates: Map<String, CardTemplate>) = TODO("M9c")
     override fun addFields(modelName: String, fields: List<String>) = TODO("M9c")
     override fun writeTemplatesAndCss(modelName: String, templates: Map<String, CardTemplate>, css: String) = TODO("M9c")
@@ -165,5 +248,8 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
     private companion object {
         /** Ids per `id in (...)` read, well under SQLite's statement limits. */
         const val NOTES_CHUNK = 500
+
+        /** Cache subdirectory the FileProvider exposes (`res/xml/file_paths.xml`). */
+        const val MEDIA_OUT = "media-out"
     }
 }

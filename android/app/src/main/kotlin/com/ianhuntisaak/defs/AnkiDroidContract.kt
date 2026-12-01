@@ -21,6 +21,23 @@ object AnkiDroidContract {
         const val TAGS = "tags"
     }
 
+    /** `notes/<id>`, and below it `cards` and `cards/<ord>`. */
+    fun noteUri(noteId: Long): Uri = ContentUris.withAppendedId(Note.CONTENT_URI, noteId)
+
+    object Card {
+        const val ORDINAL = "ord"
+        const val DECK_ID = "deck_id"
+
+        fun uri(noteId: Long): Uri = Uri.withAppendedPath(noteUri(noteId), "cards")
+        fun uri(noteId: Long, ordinal: Int): Uri = Uri.withAppendedPath(uri(noteId), ordinal.toString())
+    }
+
+    object Media {
+        val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/media")
+        const val FILE_URI = "file_uri"
+        const val PREFERRED_NAME = "preferred_name"
+    }
+
     object Deck {
         val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/decks")
         const val DECK_NAME = "deck_name"

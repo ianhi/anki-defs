@@ -93,3 +93,9 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
 - Exercise the transport from the host through the app's own API (token recipe above):
   `POST /api/anki/search {"query":"deck:Default"}`, `GET /api/anki/models`,
   `GET /api/anki/models/<name>/fields`.
+- `media` insert: AnkiDroid stores every file as `<preferred_name>_<random>.<ext>` (checked with
+  and without an extension in `preferred_name`, with a name that did not exist), so a caller cannot
+  choose the stored name. `storeMedia` fails on that rename, as specified, and therefore always
+  fails on 2.25.3. `notes` insert puts a note in the current deck; the transport moves the new
+  cards with `cards/<ord>` and `deck_id`. A model insert takes `field_names` joined by `\x1f`,
+  `num_cards`, `css` and `type`, and a cloze `type=1` insert works before its templates are written.
