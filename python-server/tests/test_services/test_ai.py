@@ -40,10 +40,10 @@ class TestPromptRendering:
     def test_no_unrendered_placeholders(self, key: str, field: str, transliteration: bool):
         """Every system prompt renders cleanly against every language."""
         template = shared_files.current().prompts[key][field]
-        # relemmatize fills {{word}}/{{context}} per call, outside _render_prompt.
+        # relemmatize fills {{word}}/{{context}} per call, outside render_prompt.
         per_call = {"{{word}}", "{{context}}"} if key == "relemmatize" else set()
         for lang in _all_languages():
-            rendered = prompt_builder._render_prompt(template, transliteration, lang)
+            rendered = prompt_builder.render_prompt(template, transliteration, lang)
             leftover = set(_PLACEHOLDER.findall(rendered)) - per_call
             assert not leftover, f"{key}.{field} / {lang['code']}: {leftover}"
 

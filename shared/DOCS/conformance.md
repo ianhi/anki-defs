@@ -41,6 +41,10 @@ and `schema/` directories are not function fixtures.
 - `function` is `"<module>.<function>"`. Each backend's registry maps it to a callable that takes
   the case's `input` (any JSON) and returns JSON. An unknown function fails both suites, and so
   does a registry entry without a fixture file.
+- The `function` id names the **behavior** by its Python reference point; it is not a Kotlin API.
+  The Kotlin registry entry adapts the case to whatever the idiomatic Kotlin API is (a method,
+  an extension, a typed parser), and turns typed results back into JSON. A fixture never names a
+  private Python helper (`_name`): a behavior worth pinning is public.
 - **Comparison** is on parsed JSON, never on text: numbers compare within 1e-12 (so `1` equals
   `1.0`), `true` is not `1`, object key order does not matter, list order does.
 - **Results that are not plain JSON**: tuples become lists, sets become lists **sorted by code

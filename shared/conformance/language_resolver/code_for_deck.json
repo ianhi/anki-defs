@@ -1,5 +1,5 @@
 {
-  "function": "language_resolver._code_for_deck",
+  "function": "language_resolver.code_for_deck",
   "description": "The language mapped to a deck: its own mapping, else the nearest mapped ancestor (:: walk), else null",
   "cases": [
     {

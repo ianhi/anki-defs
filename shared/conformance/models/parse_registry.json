@@ -1,5 +1,5 @@
 {
-  "function": "models._parse",
+  "function": "models.parse_registry",
   "description": "Parse and validate a model registry (shape of shared/data/models.json)",
   "cases": [
     {

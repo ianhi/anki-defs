@@ -1,5 +1,5 @@
 {
-  "function": "language_resolver._custom_language",
+  "function": "language_resolver.custom_language",
   "description": "The languages[] entry for a custom language code (custom flag and a name required)",
   "cases": [
     {

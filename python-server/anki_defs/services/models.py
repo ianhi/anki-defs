@@ -48,7 +48,7 @@ class ModelInfo:
     reasoning: dict[str, Any] | None = None
 
 
-def _parse(raw: dict[str, Any]) -> tuple[dict[str, ModelInfo], dict[str, str]]:
+def parse_registry(raw: dict[str, Any]) -> tuple[dict[str, ModelInfo], dict[str, str]]:
     models: dict[str, ModelInfo] = {}
     for entry in raw["models"]:
         caps = frozenset(entry["capabilities"])
@@ -76,7 +76,7 @@ def _parse(raw: dict[str, Any]) -> tuple[dict[str, ModelInfo], dict[str, str]]:
 
 def _load() -> tuple[dict[str, ModelInfo], dict[str, str]]:
     with open(DATA_DIR / "models.json", encoding="utf-8") as f:
-        return _parse(json.load(f))
+        return parse_registry(json.load(f))
 
 
 MODELS, DEFAULTS = _load()

@@ -1,5 +1,5 @@
 {
-  "function": "prompt_builder._render_prompt",
+  "function": "prompt_builder.render_prompt",
   "description": "Every substitution, on a synthetic template using each placeholder (some twice, one unknown), per language and transliteration setting",
   "cases": [
     {

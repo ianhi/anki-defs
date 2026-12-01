@@ -1,5 +1,5 @@
 {
-  "function": "headwords._field_text",
+  "function": "headwords.field_text",
   "description": "Plain text of a field: cloze answers kept (hints dropped), sound tags and HTML removed, entities unescaped",
   "cases": [
     {

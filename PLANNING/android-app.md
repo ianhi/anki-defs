@@ -38,10 +38,10 @@ transliterations (rule under "Shared acceptance for every `:core` port task"). D
 transport and note-type store take typed `NoteInfo` / `CardTemplate` instead of JSON maps.
 Remaining, before the ports they affect:
 
-- Fixtures keyed on private Python helpers force Kotlin to copy Python's internal split:
-  `headwords._field_text`, `language_resolver._code_for_deck`, `language_resolver._custom_language`,
-  `models._parse`, `prompt_builder._render_prompt`. Re-target each at the public function whose
-  behavior it pins (or keep it only if the Kotlin adapter can reach it through a public API).
+- Done: the five fixtures on private Python helpers now name public functions
+  (`headwords.field_text`, `language_resolver.code_for_deck` / `custom_language`,
+  `models.parse_registry`, `prompt_builder.render_prompt`); `shared/DOCS/conformance.md` says a
+  fixture id names a behavior, never a Kotlin API.
 - Before briefing each M task, reread its text below for "port X as Y" wording that dictates
   Python's shape, and brief the worker on the idiomatic rule explicitly.
 - Review every port against the rule, not only against the fixtures.
@@ -851,7 +851,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 - Accept: `npm run check:py`. Every new fixture file has ≥ 3 cases. `./gradlew :core:test` lists
   the new functions as pending.
 - **Status:** D3a `headwords` done: 16 files, 103 cases (every public function plus
-  `_field_text`; `test_headwords.py` moved into fixtures and deleted). Hazards covered: casefold
+  `field_text`; `test_headwords.py` moved into fixtures and deleted). Hazards covered: casefold
   vs lower (`ſ`, `ß`, final sigma, `İ`), NFC and the U+09DC exclusion, ZWJ/ZWNJ, non-BMP case
   mapping, HTML5 entities with and without `;`. Recorded quirk: `ordered_unique_headwords`
   dedupes without NFC. `deck_skips_ascii` reads settings, so route scenarios cover it.
@@ -863,7 +863,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   done.**
   **D3b done** (`prompt_builder`, 18 files, 52 cases, 376 KB). Instead of every builder × 4
   languages × transliteration (about 650 KB, mostly the same system prompts repeated, so every
-  prompt edit would rewrite hundreds of KB): `_render_prompt` on a synthetic template using every
+  prompt edit would rewrite hundreds of KB): `render_prompt` on a synthetic template using every
   placeholder × 4 languages × transliteration (the full substitution spec), each builder with the
   real templates in bn-IN (assembly), and `get_system_prompts` end to end for bn-IN and es-MX.
   Hazards: the 30-character word test counts code points, `split()` splits on NBSP, the title cut
@@ -878,7 +878,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   `format_http_error` (httpx errors).
   **D3d done** (6 files, 44 cases): `ai_circuit.timeline` (14 timelines; format in
   `python-server/tests/conformance/timelines.py`: call, repeat (run-length encoded), declare,
-  close, seed, reset, status), `padded`, `gateway.normalize_usage`, `models._parse` /
+  close, seed, reset, status), `padded`, `gateway.normalize_usage`, `models.parse_registry` /
   `price_per_million` (with live prices) / `check_capability` (a `capability_error` kind with the
   message). Each timeline starts from a fresh breaker (the adapter zeroes `trip_total`; Kotlin
   uses a new instance). The TTS character limit is 99,999 (`int(4.0 / 4e-5)`). Three breaker
@@ -1062,7 +1062,10 @@ Shared acceptance for every `:core` port task:
 - `./gradlew :core:test` passes, and the task's fixture functions **move from pending to the
   registry** (the pending list shrinks; `git diff` shows it).
 - Each port is an **idiomatic Kotlin translation, not a transliteration** (Ian, 2026-12-01).
-  Behavior must match (the fixtures decide), but the code is what a Kotlin developer would
+  The goal is equal or better behavior, never line-for-line matching. Where natural Kotlin would
+  beat a Python quirk, fix the quirk in Python and the fixture in the same commit (one spec, no
+  silent divergence). Kotlin naming conventions throughout, and code split the way that is
+  natural for Kotlin. Behavior must match (the fixtures decide), but the code is what a Kotlin developer would
   write: data/sealed classes and enums instead of dicts and string tags, null safety instead of
   `.get(..., default)` chains, extension functions, `when`, immutable collections, a `Result` or
   sealed outcome where Python returns `None`-or-value, typed models parsed once at the edge

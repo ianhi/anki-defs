@@ -99,7 +99,7 @@ def _lang(i: Json) -> dict[str, Json]:
 
 
 _PROMPTS: dict[str, Function] = {
-    "prompt_builder._render_prompt": lambda i: pb._render_prompt(  # pyright: ignore[reportPrivateUsage]
+    "prompt_builder.render_prompt": lambda i: pb.render_prompt(
         i["template"], i["transliteration"], _lang(i)
     ),
     "prompt_builder.get_system_prompts": lambda i: pb.get_system_prompts(
@@ -263,7 +263,7 @@ def _with_live_prices(i: Json, fn: Callable[[], Json]) -> Json:
 
 
 def _parse_registry(i: Json) -> Json:
-    parsed, defaults = models._parse(i["registry"])  # pyright: ignore[reportPrivateUsage]
+    parsed, defaults = models.parse_registry(i["registry"])
     return {"models": parsed, "defaults": defaults}
 
 
@@ -271,7 +271,7 @@ _COST: dict[str, Function] = {
     "ai_circuit.timeline": lambda i: timelines.run(i["steps"]),
     "ai_circuit.padded": lambda i: ai_circuit.padded(i["calls"]),
     "gateway.normalize_usage": _normalize_usage,
-    "models._parse": _parse_registry,
+    "models.parse_registry": _parse_registry,
     "models.price_per_million": lambda i: _with_live_prices(
         i, lambda: models.price_per_million(i["model"])
     ),
@@ -296,7 +296,7 @@ FUNCTIONS: dict[str, Function] = {
     "headwords.ordered_unique_headwords": lambda i: headwords.ordered_unique_headwords(
         i["notes"], i["rootDecks"]
     ),
-    "headwords._field_text": lambda i: headwords._field_text(i["value"]),  # pyright: ignore[reportPrivateUsage]
+    "headwords.field_text": lambda i: headwords.field_text(i["value"]),
     "headwords.tokenize": lambda i: headwords.tokenize(i["text"]),
     "headwords.sentence_forms": _sentence_forms,
     "headwords.known_vocabulary": _known_vocabulary,

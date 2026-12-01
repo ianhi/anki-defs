@@ -36,8 +36,7 @@ def _default_language(code: str, name: str) -> dict[str, Any]:
         "transliteration": {
             "instruction": {
                 "true": (
-                    f" Include romanized transliteration in parentheses"
-                    f" after each {name} word."
+                    f" Include romanized transliteration in parentheses after each {name} word."
                 ),
                 "false": " Do NOT include romanized transliteration/pronunciation.",
             },
@@ -78,13 +77,13 @@ def _resolve_language(code: str, settings: dict[str, Any]) -> dict[str, Any]:
     found = languages.file_language(code)  # exact, then the base code (es-MX -> es)
     if found is not None:
         return found
-    custom = _custom_language(code, settings)
+    custom = custom_language(code, settings)
     if custom is not None:
         return _default_language(code, custom["name"])
     return _default_language(code, code)
 
 
-def _custom_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | None:
+def custom_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | None:
     """The ``languages[]`` entry for a custom language *code* (one with a name), if any."""
     for entry in settings.get("languages") or []:
         if entry.get("code") == code and entry.get("custom") and entry.get("name"):
@@ -92,7 +91,7 @@ def _custom_language(code: str, settings: dict[str, Any]) -> dict[str, Any] | No
     return None
 
 
-def _code_for_deck(deck: str, settings: dict[str, Any]) -> str | None:
+def code_for_deck(deck: str, settings: dict[str, Any]) -> str | None:
     """The ``deckLanguages`` code for *deck*, walking up the ``::`` hierarchy."""
     deck_langs = settings.get("deckLanguages") or {}
     parts = deck.split("::")
@@ -140,7 +139,7 @@ def language_root_decks(deck: str) -> list[str]:
     top-level deck, so cards studied in any of them are known and count as duplicates.
     """
     settings = get_settings()
-    code = _code_for_deck(deck, settings) or primary_language_code(settings)
+    code = code_for_deck(deck, settings) or primary_language_code(settings)
     own = deck.split("::", 1)[0]
     roots = [own] if own else []
     for mapped, mapped_code in (settings.get("deckLanguages") or {}).items():
@@ -163,7 +162,7 @@ def get_language_by_code(code: str) -> dict[str, Any] | None:
     # _resolve_language always returns a dict (falls back to default),
     # but we return None if the code doesn't match any known language file
     # and isn't a custom entry in ``languages``.
-    if code not in _languages() and _custom_language(code, settings) is None:
+    if code not in _languages() and custom_language(code, settings) is None:
         # Check base code for regional variants (es-MX → es)
         base = code.split("-", 1)[0] if "-" in code else ""
         if base and base not in _languages():
@@ -174,7 +173,7 @@ def get_language_by_code(code: str) -> dict[str, Any] | None:
 def get_language_for_deck(deck: str) -> dict[str, Any]:
     """Resolve language for a deck using :: hierarchy inheritance."""
     settings = get_settings()
-    code = _code_for_deck(deck, settings) or primary_language_code(settings)
+    code = code_for_deck(deck, settings) or primary_language_code(settings)
     return _resolve_language(code, settings)
 
 

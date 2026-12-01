@@ -41,15 +41,11 @@ def _chat_deck(i: Json) -> str:
 
 
 def _code_for_deck(i: Json) -> str | None:
-    return language_resolver._code_for_deck(  # pyright: ignore[reportPrivateUsage]
-        i["deck"], i["settings"]
-    )
+    return language_resolver.code_for_deck(i["deck"], i["settings"])
 
 
 def _custom_language(i: Json) -> dict[str, Any] | None:
-    return language_resolver._custom_language(  # pyright: ignore[reportPrivateUsage]
-        i["code"], i["settings"]
-    )
+    return language_resolver.custom_language(i["code"], i["settings"])
 
 
 FUNCTIONS: dict[str, Function] = {
@@ -85,8 +81,8 @@ FUNCTIONS: dict[str, Function] = {
         i["settings"]
     ),
     "language_resolver.chat_deck": _chat_deck,
-    "language_resolver._code_for_deck": _code_for_deck,
-    "language_resolver._custom_language": _custom_language,
+    "language_resolver.code_for_deck": _code_for_deck,
+    "language_resolver.custom_language": _custom_language,
     # log_redaction
     "log_redaction.redact": lambda i: log_redaction.redact(i["text"]),
 }

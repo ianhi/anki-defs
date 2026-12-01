@@ -31,7 +31,7 @@ def test_bad_default_rejected() -> None:
     raw = json.loads((DATA_DIR / "models.json").read_text(encoding="utf-8"))
     raw["defaults"]["vision"] = "deepseek/deepseek-v3.2"  # text-only
     with pytest.raises(ValueError, match="lacks vision"):
-        models._parse(raw)
+        models.parse_registry(raw)
 
 
 def test_price_tokens_from_registry() -> None:
@@ -57,7 +57,7 @@ def test_null_pricing_is_unpriced() -> None:
             },
         ],
     }
-    parsed, _ = models._parse(raw)
+    parsed, _ = models.parse_registry(raw)
     assert parsed["a/b"].input_price is None
 
 

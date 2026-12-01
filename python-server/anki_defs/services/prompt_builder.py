@@ -34,7 +34,7 @@ def _templates() -> dict[str, Any]:
     return shared_files.current().prompts
 
 
-def _render_prompt(
+def render_prompt(
     template: str, transliteration: bool, language: dict[str, Any] | None = None
 ) -> str:
     """Apply variable and language substitutions to a prompt template."""
@@ -59,9 +59,7 @@ def _render_prompt(
     result = result.replace("{{skipParticles}}", sentence_cfg.get("skipParticles", ""))
     result = result.replace("{{translationGuidelines}}", lang.get("translationGuidelines", ""))
     result = result.replace("{{definitionExamples}}", lang.get("definitionExamples", ""))
-    result = result.replace(
-        "{{disambiguationExample}}", lang.get("disambiguationExample", "")
-    )
+    result = result.replace("{{disambiguationExample}}", lang.get("disambiguationExample", ""))
     result = result.replace("{{phraseRules}}", lang.get("phraseRules", ""))
     result = result.replace("{{clozeExtractionRules}}", lang.get("clozeExtractionRules", ""))
     # Global substitutions
@@ -76,17 +74,15 @@ def get_system_prompts(
     """Get rendered system prompts for all modes."""
     et = _templates()["englishToTarget"]
     return {
-        "word": _render_prompt(_templates()["word"]["system"], transliteration, language),
-        "focusedWords": _render_prompt(
+        "word": render_prompt(_templates()["word"]["system"], transliteration, language),
+        "focusedWords": render_prompt(
             _templates()["focusedWords"]["system"], transliteration, language
         ),
-        "englishToTarget": _render_prompt(et["system"], transliteration, language),
-        "englishToTargetFocused": _render_prompt(
+        "englishToTarget": render_prompt(et["system"], transliteration, language),
+        "englishToTargetFocused": render_prompt(
             et.get("system_focused", et["system"]), transliteration, language
         ),
-        "sentence": _render_prompt(
-            _templates()["sentence"]["system"], transliteration, language
-        ),
+        "sentence": render_prompt(_templates()["sentence"]["system"], transliteration, language),
     }
 
 
@@ -257,7 +253,7 @@ def get_shorten_prompt(
     ``previous`` is the shortening the user wants replaced; ``note`` is their hint.
     """
     template = _templates()["shortenSentence"]
-    system = _render_prompt(template["system"], False, language)
+    system = render_prompt(template["system"], False, language)
     user = (
         template["user_template"]
         .replace("{{sentence}}", sentence)
@@ -280,7 +276,7 @@ def get_lemmatize_batch_prompt(
     """
     lang = language or get_default_language()
     template = _templates()["lemmatizeBatch"]
-    system_prompt = _render_prompt(template["system"], False, lang)
+    system_prompt = render_prompt(template["system"], False, lang)
 
     seen_sentences: dict[str, int] = {}
     sentence_lines: list[str] = []
@@ -324,7 +320,7 @@ def get_graded_story_prompt(
     """
     lang = language or get_default_language()
     template = _templates()["gradedStory"]
-    system_prompt = _render_prompt(template["system"], False, lang)
+    system_prompt = render_prompt(template["system"], False, lang)
     user_message = (
         template["user_template"]
         .replace("{{levelDescriptor}}", template["levels"][level])
@@ -343,20 +339,18 @@ def build_reader_transcribe_prompt(language: dict[str, Any] | None = None) -> tu
     """Build the page-photo transcription prompt for the Reader. ``(system, user)``."""
     lang = language or get_default_language()
     template = _templates()["readerTranscribe"]
-    return _render_prompt(template["system"], False, lang), template["user_template"]
+    return render_prompt(template["system"], False, lang), template["user_template"]
 
 
 TITLE_SOURCE_CHARS = 1_500
 
 
-def build_text_title_prompt(
-    text: str, language: dict[str, Any] | None = None
-) -> tuple[str, str]:
+def build_text_title_prompt(text: str, language: dict[str, Any] | None = None) -> tuple[str, str]:
     """The title-suggestion prompt for a Text's first page (its start only). ``(system, user)``."""
     lang = language or get_default_language()
     template = _templates()["textTitle"]
     user = template["user_template"].replace("{{text}}", text[:TITLE_SOURCE_CHARS])
-    return _render_prompt(template["system"], False, lang), user
+    return render_prompt(template["system"], False, lang), user
 
 
 def get_translate_passage_prompt(
@@ -372,7 +366,7 @@ def get_translate_passage_prompt(
     """
     lang = language or get_default_language()
     template = _templates()["translatePassage"]
-    system_prompt = _render_prompt(template["system"], False, lang)
+    system_prompt = render_prompt(template["system"], False, lang)
     numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(sentences))
     user_message = (
         template["user_template"]
@@ -394,7 +388,7 @@ def get_distractor_prompt(
     target language so the model does not answer in English.
     """
     template = _templates()["distractors"]
-    system_prompt = _render_prompt(template["system"], False, language)
+    system_prompt = render_prompt(template["system"], False, language)
     user_message = (
         template["user_template"]
         .replace("{{word}}", word)
@@ -414,10 +408,8 @@ def build_cloze_extract_prompt(
     Returns (system_prompt, user_message).
     """
     template = _templates()["photoClozeExtract"]
-    system_prompt = _render_prompt(template["system"], transliteration, language)
-    user_message = template["user_template"].replace(
-        "{{transcription}}", transcription
-    )
+    system_prompt = render_prompt(template["system"], transliteration, language)
+    user_message = template["user_template"].replace("{{transcription}}", transcription)
     return system_prompt, user_message
 
 
@@ -431,7 +423,7 @@ def build_photo_generate_prompt(
     Returns (system_prompt, user_message).
     """
     template = _templates()["photoGenerate"]
-    system_prompt = _render_prompt(template["system"], transliteration, language)
+    system_prompt = render_prompt(template["system"], transliteration, language)
 
     word_lines = []
     for p in pairs:
@@ -454,7 +446,7 @@ def build_pdf_scout_prompt(
     relatedTo.
     """
     template = _templates()["pdfScout"]
-    system_prompt = _render_prompt(template["system"], False, language)
+    system_prompt = render_prompt(template["system"], False, language)
     outline_json = json.dumps(sections, ensure_ascii=False, indent=2)
     user_message = template["user_template"].replace("{{outline}}", outline_json)
     return system_prompt, user_message
@@ -466,7 +458,7 @@ def build_pdf_vocab_extract_prompt(
 ) -> tuple[str, str]:
     """Build the PDF vocab-extract prompt — text block of pairs → VocabPair[]."""
     template = _templates()["pdfVocabExtract"]
-    system_prompt = _render_prompt(template["system"], False, language)
+    system_prompt = render_prompt(template["system"], False, language)
     user_message = template["user_template"].replace("{{sectionText}}", section_text)
     return system_prompt, user_message
 
@@ -479,7 +471,7 @@ def build_pdf_passage_extract_prompt(
 ) -> tuple[str, str]:
     """Build the PDF passage-extract prompt — passage + optional glossary → cards."""
     template = _templates()["pdfPassageExtract"]
-    system_prompt = _render_prompt(template["system"], transliteration, language)
+    system_prompt = render_prompt(template["system"], transliteration, language)
     user_message = (
         template["user_template"]
         .replace("{{passageText}}", passage_text)
@@ -493,12 +485,11 @@ def build_photo_extract_prompt(
 ) -> tuple[str, str]:
     """Build the photo vocab-extraction prompt; ``language`` None = primary language."""
     template = _templates()["photoExtract"]
-    system_prompt = _render_prompt(template["system"], False, language)
+    system_prompt = render_prompt(template["system"], False, language)
     user_message = template.get("user_template", "Extract vocabulary from this image.")
     if instructions:
         user_message += (
-            "\n\nIMPORTANT — follow these additional instructions"
-            f" strictly:\n{instructions}"
+            f"\n\nIMPORTANT — follow these additional instructions strictly:\n{instructions}"
         )
     return system_prompt, user_message
 
