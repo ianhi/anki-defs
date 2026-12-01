@@ -15,6 +15,7 @@ PROMPTS_DIR = SHARED_DIR / "prompts"
 LANGUAGES_DIR = SHARED_DIR / "languages"
 DEFAULTS_DIR = SHARED_DIR / "defaults"
 DATA_DIR = SHARED_DIR / "data"
+SCHEMA_DIR = SHARED_DIR / "schema"
 
 # User config
 CONFIG_DIR = Path.home() / ".config" / "anki-defs"

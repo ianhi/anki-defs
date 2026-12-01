@@ -12,7 +12,7 @@ import time
 from collections.abc import Iterable
 from typing import Any
 
-from ..config import CONFIG_DIR, DB_FILE
+from ..config import CONFIG_DIR, DB_FILE, SCHEMA_DIR
 
 log = logging.getLogger(__name__)
 
@@ -55,108 +55,36 @@ def connection() -> sqlite3.Connection:
 
 
 def _init_tables(db: sqlite3.Connection) -> None:
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS cards (
-            id TEXT PRIMARY KEY,
-            word TEXT NOT NULL,
-            definition TEXT NOT NULL,
-            nativeDefinition TEXT NOT NULL DEFAULT '',
-            exampleSentence TEXT NOT NULL DEFAULT '',
-            sentenceTranslation TEXT NOT NULL DEFAULT '',
-            createdAt INTEGER NOT NULL,
-            noteId INTEGER NOT NULL,
-            deckName TEXT NOT NULL,
-            modelName TEXT NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS pending (
-            id TEXT PRIMARY KEY,
-            word TEXT NOT NULL,
-            definition TEXT NOT NULL,
-            nativeDefinition TEXT NOT NULL DEFAULT '',
-            exampleSentence TEXT NOT NULL DEFAULT '',
-            sentenceTranslation TEXT NOT NULL DEFAULT '',
-            createdAt INTEGER NOT NULL,
-            deckName TEXT NOT NULL,
-            modelName TEXT NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_cards_word ON cards(word);
-        CREATE INDEX IF NOT EXISTS idx_cards_definition ON cards(definition);
-        CREATE INDEX IF NOT EXISTS idx_cards_sentence_trans ON cards(sentenceTranslation);
-
-        CREATE TABLE IF NOT EXISTS word_cache (
-            word TEXT NOT NULL,
-            deck TEXT NOT NULL,
-            PRIMARY KEY (word, deck)
-        );
-
-        CREATE TABLE IF NOT EXISTS language_lemmas (
-            language TEXT NOT NULL,
-            surface TEXT NOT NULL,
-            lemma TEXT NOT NULL,
-            PRIMARY KEY (language, surface)
-        );
-
-        CREATE TABLE IF NOT EXISTS language_names (
-            language TEXT NOT NULL,
-            surface TEXT NOT NULL,
-            PRIMARY KEY (language, surface)
-        );
-
-        CREATE TABLE IF NOT EXISTS usage_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            inputTokens INTEGER NOT NULL,
-            outputTokens INTEGER NOT NULL,
-            provider TEXT NOT NULL,
-            model TEXT NOT NULL DEFAULT '',
-            cost REAL NOT NULL DEFAULT 0,
-            createdAt INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS app_meta (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        );
-    """)
-
-    # Migration: add nativeDefinition column to existing tables
-    for table in ("cards", "pending"):
-        try:
-            db.execute(f"ALTER TABLE {table} ADD COLUMN nativeDefinition TEXT NOT NULL DEFAULT ''")
-        except sqlite3.OperationalError as e:
-            if "duplicate column" not in str(e):
-                raise
-
-    # Migration: usage_log gains `priced` (0 = cost unknown, never a real $0),
-    # `meter` ('ai' completions vs 'tts' synthesis) and `cachedInputTokens`
-    # (the part of inputTokens served from the provider's prompt cache).
-    for ddl in (
-        "ALTER TABLE usage_log ADD COLUMN priced INTEGER NOT NULL DEFAULT 1",
-        "ALTER TABLE usage_log ADD COLUMN meter TEXT NOT NULL DEFAULT 'ai'",
-        "ALTER TABLE usage_log ADD COLUMN cachedInputTokens INTEGER NOT NULL DEFAULT 0",
-    ):
-        try:
-            db.execute(ddl)
-        except sqlite3.OperationalError as e:
-            if "duplicate column" not in str(e):
-                raise
-
-    # The breaker reseeds from the last hour of usage at startup (one range scan).
-    db.execute("CREATE INDEX IF NOT EXISTS idx_usage_created ON usage_log(createdAt)")
-
-    # Migration: rename banglaDefinition → nativeDefinition
-    for table in ("cards", "pending"):
-        cols = [row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()]
-        if "banglaDefinition" in cols and "nativeDefinition" not in cols:
-            db.execute(f"ALTER TABLE {table} RENAME COLUMN banglaDefinition TO nativeDefinition")
-
-    # Index on nativeDefinition (created after migration to handle renamed column)
-    db.execute("CREATE INDEX IF NOT EXISTS idx_cards_native_def ON cards(nativeDefinition)")
+    _upgrade_columns(db)
+    db.executescript((SCHEMA_DIR / "session.sql").read_text(encoding="utf-8"))
 
     from . import texts_store  # lazy: texts_store imports this module
 
     texts_store.init(db)
+
+
+# Columns that databases from older versions lack, with the definition that adds them. The
+# shared DDL (shared/schema/session.sql) is what a fresh database gets; this brings an
+# existing one to the same shape before the DDL's indexes are created.
+_ADDED_COLUMNS = (
+    ("cards", "nativeDefinition", "TEXT NOT NULL DEFAULT ''"),
+    ("pending", "nativeDefinition", "TEXT NOT NULL DEFAULT ''"),
+    ("usage_log", "priced", "INTEGER NOT NULL DEFAULT 1"),
+    ("usage_log", "meter", "TEXT NOT NULL DEFAULT 'ai'"),
+    ("usage_log", "cachedInputTokens", "INTEGER NOT NULL DEFAULT 0"),
+)
+
+
+def _upgrade_columns(db: sqlite3.Connection) -> None:
+    """Rename and add columns on tables that already exist (a fresh database has none)."""
+    for table in ("cards", "pending"):
+        cols = {row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
+        if "banglaDefinition" in cols and "nativeDefinition" not in cols:
+            db.execute(f"ALTER TABLE {table} RENAME COLUMN banglaDefinition TO nativeDefinition")
+    for table, column, definition in _ADDED_COLUMNS:
+        cols = {row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
+        if cols and column not in cols:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def _rows_to_list(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:

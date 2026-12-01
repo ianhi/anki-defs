@@ -7,7 +7,8 @@ The fixtures are the spec both backends must pass (``shared/DOCS/conformance.md`
     uv run --project python-server python scripts/conformance.py --write   # fill expected/error
 
 ``--write`` rewrites only each case's ``expected``/``error`` (names, order and comments stay),
-then formats the changed files with Prettier so ``npm run check`` stays green. Review the diff:
+and the fresh-database dump (``shared/conformance/schema/fresh-db.json``) from
+Python, then formats the changed files with Prettier so ``npm run check`` stays green. Review the diff:
 a rewritten ``expected`` is a behavior change both backends must agree on.
 """
 
@@ -23,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python-server"))
 
-from tests.conformance import runner  # noqa: E402
+from tests.conformance import runner, schema_dump  # noqa: E402
 from tests.conformance.registry import ERRORS, FUNCTIONS  # noqa: E402
 
 
@@ -41,12 +42,34 @@ def _check(fixtures: list[runner.Fixture]) -> int:
     return 1 if failures else 0
 
 
+def _check_schema() -> int:
+    """The fresh-database dump must equal what Python's own open path creates."""
+    expected = schema_dump.fresh_dump()
+    stored = schema_dump.read_fixture() if schema_dump.DUMP_PATH.exists() else None
+    if stored != expected:
+        print(f"FAIL {schema_dump.DUMP_PATH.relative_to(ROOT)}: differs from Python's fresh DB")
+        return 1
+    print("conformance: schema dump agrees with Python")
+    return 0
+
+
+def _write_schema() -> list[Path]:
+    dumped = schema_dump.fresh_dump()
+    path = schema_dump.DUMP_PATH
+    if path.exists() and schema_dump.read_fixture() == dumped:
+        return []
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(schema_dump.render(dumped), encoding="utf-8")
+    return [path]
+
+
 def _write(fixtures: list[runner.Fixture]) -> int:
     changed: list[Path] = []
     for fixture in fixtures:
         outcomes = {c.name: runner.run_case(c, FUNCTIONS, ERRORS) for c in fixture.cases}
         if runner.rewrite_outcomes(fixture.path, outcomes):
             changed.append(fixture.path)
+    changed.extend(_write_schema())
     for path in changed:
         print(f"wrote {path.relative_to(ROOT)}")
     if changed:
@@ -73,7 +96,9 @@ def main() -> int:
     if unknown:
         print(f"fixtures name functions missing from the registry: {unknown}")
         return 1
-    return _write(fixtures) if args.write else _check(fixtures)
+    if args.write:
+        return _write(fixtures)
+    return max(_check(fixtures), _check_schema())
 
 
 if __name__ == "__main__":
