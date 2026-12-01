@@ -16,8 +16,10 @@
 - **Android app, re-planned (2026-11-30):** native Kotlin backend (Ktor on 127.0.0.1) serving the
   same API to the unchanged client in a WebView, AnkiDroid through its ContentProvider; Chaquopy
   dropped, Android-first. Two backends kept in sync mechanically (shared conformance fixtures,
-  route scenarios, route parity, port map). Phase 0′ smoke test, then MVP (a card from Chat),
-  then parity. "Start here" and open questions in [android-app.md](android-app.md).
+  route scenarios, route parity, port map). **Phase 0′ done (2026-11-30)**: the app starts the
+  Kotlin server, shows the client and lists AnkiDroid decks (cold start 1.45 s, APK 8.5 MB). Next:
+  Phase D (anti-drift), then the MVP (a card from Chat). "Start here" in
+  [android-app.md](android-app.md).
 
 - **Next up: trim long example sentences for cards** (Ian, 2026-10-26). A long sentence from
   a text gets a shorter target-language version for the card, from the same lookup call, plus

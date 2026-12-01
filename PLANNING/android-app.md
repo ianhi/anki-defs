@@ -1,16 +1,17 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.6 done; next K0.7, then D1/D4.
+Status: **Phase 0′ done (2026-11-30)**; results below. Next: Phase D (D1, D4 first), then the MVP.
 
 ## Start here (handoff for the next coordinator)
 
 **State of the branch.** Work is on branch **`android/phase0`**, not yet merged to `main`.
 
-| Merged                          | Commit  | State                                 |
-| ------------------------------- | ------- | ------------------------------------- |
-| A0.1 emulator script + runbook  | ffaa269 | Done, keep                            |
-| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Converted to Kotlin-only (K0.2, done) |
-| A0.3 `config.py` env overrides  | 8676974 | Reverted (K0.1, 8164182)              |
+| Task                            | Commit  | State                                    |
+| ------------------------------- | ------- | ---------------------------------------- |
+| A0.1 emulator script + runbook  | ffaa269 | Done, kept                               |
+| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Converted to Kotlin-only (K0.2, e82ef3f) |
+| A0.3 `config.py` env overrides  | 8676974 | Reverted (K0.1, 8164182)                 |
+| K0.3–K0.7                       | —       | Done; see each task's status line        |
 
 **Emulator.** Use `scripts/android-emulator.sh` to start it **headless**; `--view` opens a
 scrcpy window, and there are also `--status` and `--stop`.
@@ -26,8 +27,8 @@ scrcpy window, and there are also `--status` and `--stop`.
 
 1. Read root `CLAUDE.md`, `PLANNING/team-workflow.md`, `android/CLAUDE.md` and this file's "Fixed
    vs guidance".
-2. Launch **K0.1, K0.2, D1 and D4 in parallel** (worktrees). Then K0.3/K0.4, then K0.5/K0.6
-   together with D2/D3\*/D7.
+2. Phase 0′ is done. Next: **D1 and D4** (Python + `shared/`, branch from `main`), then D2, D7,
+   D3\*, D5, D6, D8, D9, then the MVP.
 3. Ian answered every question (end of this file). For M16, ask him to enter his separate
    low-limit key in the emulator.
 
@@ -273,7 +274,7 @@ request on its own thread. Coroutines hop threads, so Kotlin uses **one connecti
 | AnkiDroid accepts a `type=1` model insert before the cloze template is written | M9c       | Insert as type 0, write the templates, then update `type=1`               |
 | `media` insert maps `audio/mpeg` → `.mp3`                                      | Parity 5  | —                                                                         |
 | R8 keep rules for Ktor and serialization                                       | Parity 11 | —                                                                         |
-| Size: `sqlite-bundled` per ABI, and the APK with the client (~2.5 MB dist)     | K0.7      | —                                                                         |
+| ~~Size: `sqlite-bundled` per ABI, APK with the client~~ measured in K0.7       | K0.7      | —                                                                         |
 
 ## Anti-drift (the heart of the plan)
 
@@ -648,6 +649,21 @@ AnkiDroid deck list arrives through the Kotlin transport.
   - idle PSS (`dumpsys meminfo`);
   - `/api/anki/decks` median of 10 curls.
 - Accept: the section has numbers. Targets: cold start ≤ 2 s, debug APK ≤ 25 MB.
+- **Status: done.** See "Phase 0′ results".
+
+#### Phase 0′ results (2026-11-30, emulator `Medium_Phone_API_36.1`, debug build, commit f5b8c53)
+
+| Measure                                     | Result                                                                         | Target  |
+| ------------------------------------------- | ------------------------------------------------------------------------------ | ------- |
+| Cold start to the client running (median 3) | **1.45 s** (1406, 1450, 1475 ms: `am start` → the client's first console line) | ≤ 2 s   |
+| Activity start (`am start -W` TotalTime)    | 535 ms                                                                         | —       |
+| Debug APK                                   | **8.45 MB** (both ABIs)                                                        | ≤ 25 MB |
+| Per ABI                                     | `libsqliteJni.so` 1.28 MB arm64-v8a, 1.19 MB x86_64, so ≈ 7.2 MB for one ABI   | —       |
+| Of which                                    | client `web/` 2.5 MB, `shared/` 0.11 MB                                        | —       |
+| Idle PSS, 10 s after start                  | 110.6 MB (most of it is the WebView)                                           | —       |
+| `/api/anki/decks` (median of 10 via adb)    | 8.4 ms                                                                         | —       |
+
+Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was tested.
 
 ### Phase D: anti-drift foundation (runs alongside Phase 0′ and MVP)
 
