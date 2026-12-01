@@ -1,12 +1,15 @@
 """``"module.function"`` → a callable taking the case ``input``; neutral error kinds.
 
+New areas go in ``parts/<area>.py`` (merged below), not in this file.
+
 Every fixture's ``function`` must be here, and every entry must have a fixture file. The Kotlin
 runner keeps the same registry (``android/core/src/test/.../conformance/Registry.kt``).
 """
 
 from __future__ import annotations
 
-import json
+import importlib
+import pkgutil
 from collections.abc import Callable
 
 from anki_defs.services import (
@@ -23,8 +26,8 @@ from anki_defs.services import prompt_builder as pb
 from anki_defs.services.http_errors import ClientError
 from anki_defs.services.models import ModelCapabilityError
 
-from . import timelines
-from .runner import ROOT, ErrorMapper, Function, Json
+from . import parts, support, timelines
+from .runner import ErrorMapper, Function, Json
 
 
 def _client_error(e: Exception) -> dict[str, Json]:
@@ -49,9 +52,7 @@ def _sentence_forms(i: Json) -> Json:
     )
 
 
-def _language(code: str) -> dict[str, Json]:
-    """A ``shared/languages`` file, read directly (no settings)."""
-    return json.loads((ROOT / "shared" / "languages" / f"{code}.json").read_text(encoding="utf-8"))
+_language = support.language
 
 
 def _matcher(i: Json) -> known_check.Matcher:
@@ -312,6 +313,18 @@ FUNCTIONS: dict[str, Function] = {
     **_CARDS,
     **_COST,
 }
+
+
+def _merge_parts() -> None:
+    for info in pkgutil.iter_modules(parts.__path__):
+        module = importlib.import_module(f"{parts.__name__}.{info.name}")
+        for name, fn in module.FUNCTIONS.items():
+            if name in FUNCTIONS:
+                raise ValueError(f"{name} registered twice (parts/{info.name}.py)")
+            FUNCTIONS[name] = fn
+
+
+_merge_parts()
 
 
 # First match wins: list subclasses before their bases. ``value_error`` stays last because

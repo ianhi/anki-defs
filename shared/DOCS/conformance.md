@@ -113,8 +113,9 @@ belongs to exactly one module.
 ## Runners
 
 - Python: `python-server/tests/conformance/` (`runner.py` loads, runs and compares;
-  `registry.py` maps functions and errors), run by `tests/test_conformance.py` and
-  `scripts/conformance.py`.
+  `registry.py` maps functions and errors; a new area adds `parts/<area>.py` exporting
+  `FUNCTIONS`, discovered automatically; `support.py` holds input helpers such as `language()`),
+  run by `tests/test_conformance.py` and `scripts/conformance.py`.
 - Kotlin: `android/core/src/test/kotlin/com/ianhuntisaak/defs/core/conformance/` (`Fixtures.kt`
   loads and validates with the same rules, `JsonCompare.kt`, `Registry.kt`, `ConformanceTest.kt`:
   one JUnit test per case). Functions without a port yet are listed in
