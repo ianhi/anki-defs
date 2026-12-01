@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import { STORY_LEVELS } from 'shared';
+import { STORY_LENGTHS, STORY_LEVELS, STORY_TARGET_WORDS_MAX } from 'shared';
 import type { StoryLength, StoryLevel, StoryRequest } from 'shared';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/hooks/useSettings';
@@ -12,9 +12,7 @@ import { Label } from '../ui/Label';
 import { Input } from '../ui/Input';
 import type { StoryGenerator } from './useStoryGenerator';
 
-const LENGTHS: StoryLength[] = [80, 150, 300];
 const PCT_CHOICES = [85, 90, 95];
-const MAX_TARGET_WORDS = 10;
 
 const LEVEL_DESCRIPTIONS: Record<StoryLevel, string> = {
   A1: 'Very short sentences, present tense',
@@ -30,12 +28,12 @@ function parseTargetWords(text: string): string[] {
     .split(/[,;\n]+/)
     .map((w) => w.trim())
     .filter(Boolean)
-    .slice(0, MAX_TARGET_WORDS);
+    .slice(0, STORY_TARGET_WORDS_MAX);
 }
 
 interface ChipsProps<T extends number> {
   label: string;
-  values: T[];
+  values: readonly T[];
   value: T;
   suffix: string;
   disabled: boolean;
@@ -161,7 +159,7 @@ export function StoryPanel({ generator }: StoryPanelProps) {
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <Chips
           label="Length (words)"
-          values={LENGTHS}
+          values={STORY_LENGTHS}
           value={length}
           suffix=""
           disabled={isGenerating}
@@ -188,7 +186,9 @@ export function StoryPanel({ generator }: StoryPanelProps) {
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="story-words">Must-use words (optional, up to {MAX_TARGET_WORDS})</Label>
+        <Label htmlFor="story-words">
+          Must-use words (optional, up to {STORY_TARGET_WORDS_MAX})
+        </Label>
         <Input
           id="story-words"
           value={wordsText}

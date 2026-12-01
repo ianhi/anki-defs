@@ -44,8 +44,10 @@ from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any
 
 from ..config import DATA_DIR
+from .limits import AI_BREAKER
 
 log = logging.getLogger(__name__)
 
@@ -218,38 +220,38 @@ def _window(name: str, seconds: float, limit: int, cooldown: float) -> Window:
     return Window(name=name, seconds=seconds, limit=limit, cooldown=cooldown)
 
 
+def _window_from(spec: dict[str, Any]) -> Window:
+    """A window from ``limits.json`` (``latch: true`` means a manual reset, else
+    ``cooldownSeconds``)."""
+    cooldown = LATCH if spec.get("latch") else float(spec["cooldownSeconds"])
+    return _window(spec["name"], seconds=spec["seconds"], limit=spec["limit"], cooldown=cooldown)
+
+
+# Thresholds are data (shared/data/limits.json, "aiBreaker"); the Kotlin backend reads the same.
 # Ordered longest-last so eviction below uses windows[-1].seconds as horizon.
-WINDOWS: tuple[Window, ...] = (
-    _window("short", seconds=10, limit=25, cooldown=60),
-    _window("medium", seconds=300, limit=120, cooldown=300),
-    _window("long", seconds=3600, limit=400, cooldown=LATCH),
-)
+WINDOWS: tuple[Window, ...] = tuple(_window_from(w) for w in AI_BREAKER["aiWindows"])
 
 # Allowance for declared work plans (bulk jobs the user started on purpose).
 # Env: ANKI_DEFS_AI_PLAN_LIMIT / ANKI_DEFS_AI_PLAN_SECONDS. Must stay below the
 # long (latched) window so the ceiling always leaves room for normal use.
-PLAN_WINDOW = _window("plan", seconds=1800, limit=300, cooldown=0)
+PLAN_WINDOW = _window_from(AI_BREAKER["planWindow"])
 
 # Bulk fan-outs run at most this many calls concurrently, so their rate is
 # bounded by construction (calls in flight) rather than by racing a window.
-BULK_WORKERS = 3
+BULK_WORKERS: int = AI_BREAKER["bulkWorkers"]
 
 # A bulk job expected to make more AI calls than this needs the user's
 # confirmation before it starts (CLAUDE.md "estimate before fanning out").
-# Mirrored as CONFIRM_ABOVE_CALLS in shared/types.ts.
-CONFIRM_ABOVE_CALLS = 5
+# shared/types.ts reads the same value.
+CONFIRM_ABOVE_CALLS: int = AI_BREAKER["confirmAboveCalls"]
 
 # How long a refused plan stays visible in ``status()`` for the UI banner.
-_REFUSAL_VISIBLE_S = 120.0
+_REFUSAL_VISIBLE_S = float(AI_BREAKER["refusalVisibleSeconds"])
 
 # TTS fragments are cheap and a single bulk card creation legitimately makes
 # many sequential calls, so the TTS meter has its own, higher limits. The
 # long window still latches: thousands of TTS calls in an hour is a loop.
-TTS_WINDOWS: tuple[Window, ...] = (
-    _window("tts_short", seconds=10, limit=60, cooldown=60),
-    _window("tts_medium", seconds=300, limit=600, cooldown=300),
-    _window("tts_long", seconds=3600, limit=2000, cooldown=LATCH),
-)
+TTS_WINDOWS: tuple[Window, ...] = tuple(_window_from(w) for w in AI_BREAKER["ttsWindows"])
 
 # Character budget for TTS, alongside the call-count windows above. Clips are capped
 # per request (``tts.MAX_SPEAK_CHARS``), so call counts alone let a loop of max-length
@@ -258,8 +260,8 @@ TTS_WINDOWS: tuple[Window, ...] = (
 # $4.00 / 4e-5 = 100,000 chars per hour; ~1,600 typical 60-char clips), then
 # converted to characters. It latches like the other long windows.
 # Env: ANKI_DEFS_TTS_CHARS_LIMIT overrides the character count.
-TTS_CHAR_BUDGET_USD = 4.0
-TTS_CHAR_WINDOW_S = 3600.0
+TTS_CHAR_BUDGET_USD = float(AI_BREAKER["ttsCharBudgetUsd"])
+TTS_CHAR_WINDOW_S = float(AI_BREAKER["ttsCharWindowSeconds"])
 
 
 def _max_tts_price_per_char() -> float:

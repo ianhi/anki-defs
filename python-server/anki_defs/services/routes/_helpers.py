@@ -25,6 +25,7 @@ from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..ai_circuit import AICircuitTripped
 from ..gateway import AICancelled
 from ..http_errors import ClientError
+from ..limits import STREAM
 from ..models import ModelCapabilityError
 from ._limits import MAX_PHOTO_BYTES, too_large
 
@@ -37,12 +38,12 @@ log = logging.getLogger(__name__)
 # finishes. Cap the total lifetime so a bug elsewhere can't park a
 # connection forever. Generous: even 30 sentences × 2s of AI = under 5
 # minutes.
-STREAM_MAX_SECONDS = 10 * 60
+STREAM_MAX_SECONDS: float = STREAM["maxSeconds"]
 # How long _generate waits on the queue before writing a heartbeat comment. A
 # threaded WSGI server only notices a closed client socket on a write, so a long
 # silent AI call would otherwise keep spending until its first event; the periodic
 # write makes the disconnect raise GeneratorExit promptly (which sets ``cancel``).
-STREAM_HEARTBEAT_SECONDS = 10
+STREAM_HEARTBEAT_SECONDS: float = STREAM["heartbeatSeconds"]
 SSE_HEARTBEAT = ": ping\n\n"  # SSE comment line; clients ignore it
 
 

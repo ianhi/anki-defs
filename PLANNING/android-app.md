@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1 done; next D4, D2, D7.
+Status: **Phase 0′ done (2026-11-30)**; results below. Phase D in progress: D1 and D4 done; next D2, D7.
 
 ## Start here (handoff for the next coordinator)
 
@@ -284,7 +284,7 @@ compared. Here every shared rule has **one spec that both backends must pass**:
 1. **Data, not code.** Shared inputs are bundled as they are, never copied by hand:
    - prompts (`shared/prompts`), languages (`shared/languages`), defaults
      (`shared/defaults/settings.json`), `shared/data/*.json` (models, note-types, text-kinds,
-     reader-limits, tts-models);
+     tts-models);
    - **new** `shared/data/limits.json` (D4): breaker windows, plan allowance, the TTS char budget,
      `CONFIRM_ABOVE_CALLS`, `BULK_WORKERS`, SSE heartbeat and cap, every `_limits.py` input cap,
      story limits;
@@ -796,6 +796,20 @@ Unverified row "Ktor CIO on Android 8 (API 26)" is still open: only API 36.1 was
   - `unzip -l` of the add-on shows `limits.json`.
   - `grep -n "limit=400" python-server -r` finds nothing.
 - Must not touch: `android/`.
+- **Status: done.** `shared/data/limits.json` has sections `aiBreaker` (windows with
+  `cooldownSeconds` or `latch: true`, plan window, TTS char budget, refusal visibility,
+  `bulkWorkers`, `confirmAboveCalls`), `stream`, `input` (every `_limits.py` cap), `reader` (it
+  absorbs `reader-limits.json`, now deleted) and `story` (lengths, bounds, known-% range, levels).
+  `settings-fields.json` also holds the mask (`maskChar`, `maskPrefixLength`). One Python loader,
+  `services/limits.py`; constant names and `ANKI_DEFS_AI_*` overrides unchanged. The client reads
+  `CONFIRM_ABOVE_CALLS`, reader limits, the story known-% bounds and the target-word cap from the
+  JSON (`PreferencesTab` and `StoryPanel` lost their copies); `STORY_LENGTHS`/`STORY_LEVELS` stay
+  literal for their union types, guarded by `client/src/lib/sharedLimits.test.ts`.
+  **Port map**: `services/limits.py` is new (D9 must list it; Kotlin reads the JSON directly).
+- Found while verifying: running `scripts/build-addon.sh` in this checkout turns Ian's dev
+  install into a release layout (copies instead of symlinks). Run `scripts/install-dev.sh`
+  afterwards (done for D4). ESLint linted `android/app/build/` after an Android build (fixed,
+  5c1cb3f).
 
 **D5 Shared DDL + schema fixture** (sonnet)
 

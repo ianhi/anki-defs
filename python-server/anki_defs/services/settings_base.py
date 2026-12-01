@@ -14,6 +14,8 @@ import os
 import sys
 from typing import Any, Callable
 
+from .limits import SETTINGS_FIELDS, STORY
+
 log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -22,42 +24,29 @@ log = logging.getLogger(__name__)
 
 KEYRING_SERVICE = "anki-defs"
 
-SECRET_FIELDS = (
-    "openRouterApiKey",
-    "apiToken",
-    "kurdishttsApiKey",
-    "ttsGoogleApiKey",
-)
+# Field lists both backends use: shared/data/settings-fields.json.
+SECRET_FIELDS: tuple[str, ...] = tuple(SETTINGS_FIELDS["secretFields"])
 
 # API key fields shown to users (excludes apiToken which is internal)
-VISIBLE_SECRET_FIELDS = (
-    "openRouterApiKey",
-    "kurdishttsApiKey",
-    "ttsGoogleApiKey",
-)
+VISIBLE_SECRET_FIELDS: tuple[str, ...] = tuple(SETTINGS_FIELDS["visibleSecretFields"])
 
 # Fields the server owns. They are read internally (e.g. the bearer-token
 # middleware) but never returned to the browser and never settable through
 # the client-facing settings API. Server-side code may still write them via
 # save_settings() directly (e.g. ensure_api_token at startup).
-SERVER_OWNED_FIELDS = (
-    "apiToken",
-    "_providerMigrationDone",
-    "_ttsEffective",
-    "_settingsSchema",
-)
+SERVER_OWNED_FIELDS: tuple[str, ...] = tuple(SETTINGS_FIELDS["serverOwnedFields"])
 
 # Graded reader: share of a story's running words the user should already know.
-STORY_PCT_MIN = 70
-STORY_PCT_MAX = 98
-STORY_PCT_DEFAULT = 90
+STORY_PCT_MIN: int = STORY["knownPctMin"]
+STORY_PCT_MAX: int = STORY["knownPctMax"]
+STORY_PCT_DEFAULT: int = STORY["knownPctDefault"]
 
-# Graded reader CEFR levels (mirrors ``STORY_LEVELS`` in shared/types.ts).
-STORY_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
-STORY_LEVEL_DEFAULT = "A2"
+# Graded reader CEFR levels (shared/types.ts ``STORY_LEVELS`` is checked against the same data).
+STORY_LEVELS: tuple[str, ...] = tuple(STORY["levels"])
+STORY_LEVEL_DEFAULT: str = STORY["levelDefault"]
 
-MASK_CHAR = "\u2022"
-_MASK_PREFIX = MASK_CHAR * 8
+MASK_CHAR: str = SETTINGS_FIELDS["maskChar"]
+_MASK_PREFIX = MASK_CHAR * SETTINGS_FIELDS["maskPrefixLength"]
 
 # ---------------------------------------------------------------------------
 # D-Bus environment fix

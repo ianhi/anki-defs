@@ -1,0 +1,66 @@
+{
+  "aiBreaker": {
+    "aiWindows": [
+      { "name": "short", "seconds": 10, "limit": 25, "cooldownSeconds": 60 },
+      { "name": "medium", "seconds": 300, "limit": 120, "cooldownSeconds": 300 },
+      { "name": "long", "seconds": 3600, "limit": 400, "latch": true }
+    ],
+    "ttsWindows": [
+      { "name": "tts_short", "seconds": 10, "limit": 60, "cooldownSeconds": 60 },
+      { "name": "tts_medium", "seconds": 300, "limit": 600, "cooldownSeconds": 300 },
+      { "name": "tts_long", "seconds": 3600, "limit": 2000, "latch": true }
+    ],
+    "planWindow": { "name": "plan", "seconds": 1800, "limit": 300, "cooldownSeconds": 0 },
+    "ttsCharBudgetUsd": 4.0,
+    "ttsCharWindowSeconds": 3600,
+    "refusalVisibleSeconds": 120,
+    "bulkWorkers": 3,
+    "confirmAboveCalls": 5
+  },
+  "stream": {
+    "maxSeconds": 600,
+    "heartbeatSeconds": 10
+  },
+  "input": {
+    "chatMessageChars": 20000,
+    "translateChars": 40000,
+    "templateChars": 50000,
+    "photoBytes": 10000000,
+    "transcriptionChars": 20000,
+    "pdfScoutJsonChars": 400000,
+    "pdfScoutSections": 500,
+    "pdfExtractChars": 100000,
+    "shortenSentenceChars": 2000,
+    "shortenNoteChars": 300,
+    "storyTopicChars": 200,
+    "storyTargetWords": 10,
+    "storyTargetWordChars": 60,
+    "deckNameChars": 200,
+    "languageCodeChars": 32,
+    "pdfFileBytes": 15000000,
+    "textPages": 2000,
+    "textPageChars": 100000,
+    "textTitleChars": 200,
+    "nameSurfaceChars": 100,
+    "markSurfaceChars": 100,
+    "recordingBytes": 60000000,
+    "comprehensibilityForms": 5000
+  },
+  "reader": {
+    "readJobMaxPages": 50,
+    "pagesPerAddMax": 30,
+    "recordingLabelMaxChars": 80
+  },
+  "story": {
+    "lengths": [80, 150, 300],
+    "minKnownWords": 30,
+    "maxPromptWords": 4000,
+    "maxParagraphs": 40,
+    "maxNewWords": 200,
+    "knownPctMin": 70,
+    "knownPctMax": 98,
+    "knownPctDefault": 90,
+    "levels": ["A1", "A2", "B1", "B2", "C1", "C2"],
+    "levelDefault": "A2"
+  }
+}

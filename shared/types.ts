@@ -89,15 +89,15 @@ export interface TranslatePassageResponse {
 }
 
 /** A bulk job expected to make more AI calls than this needs the user's confirmation
- *  before it starts. Mirrors CONFIRM_ABOVE_CALLS in python-server ai_circuit.py. */
-export const CONFIRM_ABOVE_CALLS = 5;
+ *  before it starts. From `shared/data/limits.json` (both backends read the same file). */
+export const CONFIRM_ABOVE_CALLS: number = limits.aiBreaker.confirmAboveCalls;
 
-/** Reader limits, from `shared/data/reader-limits.json` (the server reads the same file):
+/** Reader limits, from `shared/data/limits.json` (the servers read the same file):
  *  pages one read job may read (one vision call each), pages or photos per add request, and
  *  a recording label's length. */
-export const READ_JOB_MAX_PAGES = readerLimits.readJobMaxPages;
-export const PAGES_PER_ADD_MAX = readerLimits.pagesPerAddMax;
-export const RECORDING_LABEL_MAX_CHARS = readerLimits.recordingLabelMaxChars;
+export const READ_JOB_MAX_PAGES: number = limits.reader.readJobMaxPages;
+export const PAGES_PER_ADD_MAX: number = limits.reader.pagesPerAddMax;
+export const RECORDING_LABEL_MAX_CHARS: number = limits.reader.recordingLabelMaxChars;
 
 /** Response of a bulk route called with `estimateOnly: true`: no AI call is made. */
 export interface PlannedCallsResponse {
@@ -121,10 +121,17 @@ export interface LemmaForm {
 // --- Graded reader (stories from known vocabulary) ---
 
 export type StoryLength = 80 | 150 | 300;
+/** Literal for the type; a client test checks it against `limits.json` `story.lengths`. */
+export const STORY_LENGTHS: readonly StoryLength[] = [80, 150, 300];
+/** `targetKnownPct` bounds and the target-word count cap, from `shared/data/limits.json`. */
+export const STORY_KNOWN_PCT_MIN: number = limits.story.knownPctMin;
+export const STORY_KNOWN_PCT_MAX: number = limits.story.knownPctMax;
+export const STORY_TARGET_WORDS_MAX: number = limits.input.storyTargetWords;
 
 /** CEFR level: grammar, sentence length and register. Independent of `targetKnownPct`,
  *  which controls only how many unknown words appear. */
 export type StoryLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+/** Literal for the type; a client test checks it against `limits.json` `story.levels`. */
 export const STORY_LEVELS: readonly StoryLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 /** POST /api/reader/story (SSE). Validated (400) before any AI call. One paid call. */
@@ -695,7 +702,7 @@ export interface Settings {
 // Python backends). Pricing is USD per million tokens; `null` means unpriced.
 import modelRegistry from './data/models.json' with { type: 'json' };
 import textKindRules from './data/text-kinds.json' with { type: 'json' };
-import readerLimits from './data/reader-limits.json' with { type: 'json' };
+import limits from './data/limits.json' with { type: 'json' };
 import defaultSettings from './defaults/settings.json' with { type: 'json' };
 
 export type ModelCapability = 'text' | 'json' | 'vision';

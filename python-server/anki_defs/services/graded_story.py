@@ -13,16 +13,18 @@ from typing import Any
 from . import lemma_index
 from .headwords import KnownWords, normalize_word, tokenize
 from .known_check import Matcher, classify, new_words
+from .limits import STORY
 from .tts import MAX_SPEAK_CHARS
 
-STORY_LENGTHS = (80, 150, 300)
-MIN_KNOWN_WORDS = 30  # a deck with fewer known words cannot support a graded story
+STORY_LENGTHS: tuple[int, ...] = tuple(STORY["lengths"])
+# a deck with fewer known words cannot support a graded story
+MIN_KNOWN_WORDS: int = STORY["minKnownWords"]
 # Hard cap on the studied words in one prompt. Ian's deck is ~2,650 headwords plus forms
 # (about 10-12k input tokens); 4,000 words is ~1.5x that, about 16k tokens, so one call stays
 # at roughly half a cent of input even for a much larger deck.
-MAX_PROMPT_WORDS = 4000
-MAX_PARAGRAPHS = 40
-MAX_NEW_WORDS = 200  # a safety bound on the code-computed list, not a target
+MAX_PROMPT_WORDS: int = STORY["maxPromptWords"]
+MAX_PARAGRAPHS: int = STORY["maxParagraphs"]
+MAX_NEW_WORDS: int = STORY["maxNewWords"]  # a safety bound on the code-computed list, not a target
 
 # Sentence ends in Latin, Bangla/Devanagari danda, ellipsis; closing quotes stay attached.
 _SENTENCE_END = re.compile(r"(?<=[.!?…।॥؟])[\"'”’)\]]*\s+")

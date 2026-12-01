@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { STORY_LEVELS } from 'shared';
+import { STORY_KNOWN_PCT_MAX, STORY_KNOWN_PCT_MIN, STORY_LEVELS } from 'shared';
 import type { Settings as SettingsType, StoryLevel } from 'shared';
 import { hasTTS } from '@/lib/tts';
 import { Input } from '../ui/Input';
@@ -10,9 +10,6 @@ import { ApiTokenSection } from '../ApiTokenSection';
 import { BrowserVoicePicker } from './BrowserVoicePicker';
 import { ThemeSelector } from './ThemeSelector';
 import type { SettingsTabProps } from './types';
-
-const STORY_PCT_MIN = 70;
-const STORY_PCT_MAX = 98;
 
 export function PreferencesTab({ draft: localSettings, update }: SettingsTabProps) {
   const handleChange = <K extends keyof SettingsType>(key: K, value: SettingsType[K]) =>
@@ -87,21 +84,21 @@ export function PreferencesTab({ draft: localSettings, update }: SettingsTabProp
         <div className="space-y-0.5">
           <Label htmlFor="story-target-pct">Story comprehension target (%)</Label>
           <p className="text-xs text-muted-foreground">
-            Share of a generated story&apos;s words you should already know ({STORY_PCT_MIN}–
-            {STORY_PCT_MAX}). Used as the default in the Reader&apos;s story panel.
+            Share of a generated story&apos;s words you should already know ({STORY_KNOWN_PCT_MIN}–
+            {STORY_KNOWN_PCT_MAX}). Used as the default in the Reader&apos;s story panel.
           </p>
         </div>
         <Input
           id="story-target-pct"
           type="number"
           inputMode="numeric"
-          min={STORY_PCT_MIN}
-          max={STORY_PCT_MAX}
+          min={STORY_KNOWN_PCT_MIN}
+          max={STORY_KNOWN_PCT_MAX}
           value={storyPctText}
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
             setStoryPctText(e.target.value);
             const n = Number(e.target.value);
-            if (Number.isInteger(n) && n >= STORY_PCT_MIN && n <= STORY_PCT_MAX) {
+            if (Number.isInteger(n) && n >= STORY_KNOWN_PCT_MIN && n <= STORY_KNOWN_PCT_MAX) {
               handleChange('storyTargetKnownPct', n);
             }
           }}

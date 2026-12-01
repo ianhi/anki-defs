@@ -1,0 +1,7 @@
+{
+  "secretFields": ["openRouterApiKey", "apiToken", "kurdishttsApiKey", "ttsGoogleApiKey"],
+  "visibleSecretFields": ["openRouterApiKey", "kurdishttsApiKey", "ttsGoogleApiKey"],
+  "serverOwnedFields": ["apiToken", "_providerMigrationDone", "_ttsEffective", "_settingsSchema"],
+  "maskChar": "•",
+  "maskPrefixLength": 8
+}

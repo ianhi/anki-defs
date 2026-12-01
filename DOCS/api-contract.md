@@ -446,7 +446,7 @@ for storage, `services/routes/texts.py` for the routes; both backends). A Text h
 (generated, read-only); what each allows is `shared/data/text-kinds.json` (`TEXT_KIND_RULES`: add / edit /
 move / delete pages, `retakePhotos`, `scanPages`), read by the server to refuse and the client to show
 buttons. The reader limits (pages per read job, photos per add request, label length) are
-`shared/data/reader-limits.json`, read by both sides. A Text names its **language** (a code), never a
+`shared/data/limits.json` (`reader`), read by both sides. A Text names its **language** (a code), never a
 deck. Design: `PLANNING/reader-texts-v2.md`.
 
 Storage (`session.db`): `texts` (`id, language, title, titleAuto, kind, meta JSON, lastPageId,
@@ -523,7 +523,8 @@ Setting `storyTargetKnownPct` (default 90) is clamped to 70-98 by `PUT /api/sett
 ### Input limits (single-call AI routes)
 
 Over-limit input is HTTP `400` `{error}` (SSE routes: a `400` with an `error` event) before any
-AI call. All constants live in `services/routes/_limits.py`.
+AI call. The values live in `shared/data/limits.json` (`input`, read by both backends);
+`services/routes/_limits.py` names them.
 
 | Route                                                                             | Limit                                                                                                        |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
