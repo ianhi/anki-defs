@@ -6,9 +6,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
+import com.ianhuntisaak.defs.core.anki.CardTemplate
 import com.ianhuntisaak.defs.core.anki.ModelSnapshot
-import com.ianhuntisaak.defs.core.anki.TemplateTexts
-import kotlinx.serialization.json.JsonObject
+import com.ianhuntisaak.defs.core.anki.NoteInfo
 
 /**
  * [AnkiTransport] over AnkiDroid's ContentProvider. Reads and writes only: no decisions and no
@@ -61,15 +61,15 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
     }
 
     override fun findNotes(query: String): List<Long> = TODO("M9a")
-    override fun notesInfo(noteIds: List<Long>): List<JsonObject> = TODO("M9a")
+    override fun notesInfo(noteIds: List<Long>): List<NoteInfo> = TODO("M9a")
     override fun modelNames(): List<String> = TODO("M9a")
     override fun fieldNames(modelName: String): List<String> = TODO("M9a")
     override fun readModel(modelName: String): ModelSnapshot = TODO("M9a")
     override fun addNote(deck: String, modelName: String, fields: Map<String, String>, tags: List<String>): Long = TODO("M9b")
     override fun deleteNotes(noteIds: List<Long>) = TODO("M9b")
     override fun storeMedia(filename: String, data: ByteArray) = TODO("M9b")
-    override fun createModel(modelName: String, fields: List<String>, css: String, isCloze: Boolean, templates: List<Map<String, String>>) = TODO("M9c")
+    override fun createModel(modelName: String, fields: List<String>, css: String, isCloze: Boolean, templates: Map<String, CardTemplate>) = TODO("M9c")
     override fun addFields(modelName: String, fields: List<String>) = TODO("M9c")
-    override fun writeTemplatesAndCss(modelName: String, templates: TemplateTexts, css: String) = TODO("M9c")
+    override fun writeTemplatesAndCss(modelName: String, templates: Map<String, CardTemplate>, css: String) = TODO("M9c")
     override fun sync() = TODO("M9c")
 }

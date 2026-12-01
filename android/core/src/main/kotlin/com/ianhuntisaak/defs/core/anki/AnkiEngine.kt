@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 data class AnkiStatus(val connected: Boolean)
 
 /**
- * The one implementation of the Anki backend over a transport. Port of `anki_engine.AnkiEngine`;
- * methods keep the Python names in camelCase and are ported as their routes are.
+ * The one implementation of the Anki backend over a transport; matches `anki_engine.AnkiEngine`.
+ * Methods are added as their routes are ported.
  */
 class AnkiEngine(private val transport: AnkiTransport) {
     fun getDecks(): List<String> = transport.deckNames()

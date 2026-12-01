@@ -63,6 +63,19 @@ fresh-db.json` (checked by the existing `conformance.py --check`), `test_schema.
 If a worker did not finish, restart that task from its brief: the shared fixture brief is
 reproduced under "Worker brief for fixture tasks" below.
 
+**Idiomatic-Kotlin fix-ups (Ian, 2026-12-01).** Ports are idiomatic translations, not Python
+transliterations (rule under "Shared acceptance for every `:core` port task"). Done: the Anki
+transport and note-type store take typed `NoteInfo` / `CardTemplate` instead of JSON maps.
+Remaining, before the ports they affect:
+
+- Fixtures keyed on private Python helpers force Kotlin to copy Python's internal split:
+  `headwords._field_text`, `language_resolver._code_for_deck`, `language_resolver._custom_language`,
+  `models._parse`, `prompt_builder._render_prompt`. Re-target each at the public function whose
+  behavior it pins (or keep it only if the Kotlin adapter can reach it through a public API).
+- Before briefing each M task, reread its text below for "port X as Y" wording that dictates
+  Python's shape, and brief the worker on the idiomatic rule explicitly.
+- Review every port against the rule, not only against the fixtures.
+
 **Next after those merge:** move the pure pytest cases each D3 report lists into fixtures (or
 delete duplicates), then the MVP (Phase 1). Delegate per memory "delegate to cheap workers":
 haiku for fixtures, sonnet for ports, OpenCode `kimi-k3.1-pro` as a cheap option (DeepSeek is
