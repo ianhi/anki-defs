@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.3 done; next K0.4 and D1/D4.
+Status: **Phase 0′ in progress (2026-11-30).** K0.1–K0.4 done; next K0.5/K0.6 and D1/D4.
 
 ## Start here (handoff for the next coordinator)
 
@@ -577,6 +577,11 @@ AnkiDroid deck list arrives through the Kotlin transport.
     present, else a temp dir.
 - Accept: `./gradlew :core:test`.
 - Must not touch: `:app`.
+- **Status: done.** `server/WebApp.kt` (`buildServer`, `ServerDeps`, StatusPages for
+  `ClientError` and 404, the SPA), `server/Errors.kt`, `server/routes/Common.kt`,
+  `shared/AssetSource.kt` (+ `DirectoryAssetSource`, `RepoAssetSource`). No placeholder guard
+  hook: M14 adds the real one in `buildServer` (an allow-all stub would be dead code). An
+  extensionless traversal path gets the SPA index, as in Python; the file is never served.
 
 **K0.5 `DefsApp` + WebView host** (sonnet)
 
