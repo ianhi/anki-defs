@@ -51,7 +51,13 @@ fresh-db.json` (checked by the existing `conformance.py --check`), `test_schema.
   `POST /api/photo/generate` (`/api/photo/extract` has no `estimateOnly`). `usage_log` has no
   `purpose` column, so usage rows are checked by meter only. For M10: the fake Anki search subset
   (quoted `deck:`, `Field:value`, `-is:new`, `rated:` ignored) must match exactly in Kotlin.
-- **D3f** (OpenCode) was still running.
+- **D3f** finished (OpenCode, kimi-k3.1-pro): commit a4e28f8 on `android/d3f-opencode`
+  (worktree `../anki-defs-d3f`; remove it with `git worktree remove` after merging). It reports
+  465/465 agreeing and the full suite green except the expected port-map failure. Its notes:
+  `_helpers.require_confirmation` returns a 409 body and sets Bottle's `response.status` (it does
+  not raise `ClientError`), so it was left out; `lemma_index.language_code` with `None`/`{}` reads
+  settings. Review this one with extra care: it is the first non-Claude worker, so check its
+  values and whether it followed the brief before using OpenCode more.
 - `ruff format .` is not clean on `main` (about 37 old files): format them in one commit.
 
 If a worker did not finish, restart that task from its brief: the shared fixture brief is
