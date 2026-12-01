@@ -44,8 +44,15 @@ fixtures and invariants, with the Python module as the reference implementation.
 - Brief every worker on the idiomatic rule explicitly, and point it at the task's "Reference".
 - Review every port against the rule, not only against the fixtures.
 
-**Next:** the fix-ups above, then move the pure pytest cases each D3 report lists into fixtures (or
-delete duplicates), then the MVP (Phase 1). Delegate per memory "delegate to cheap workers":
+**Cleanup done (2026-12-01):** the existing Kotlin is idiomatic (typed responses, no grab-bag
+objects, sealed outcomes in the test runner; checked on the emulator); `lintDebug` passes; Python
+is `ruff format`-clean; 97 pure pytests were deleted as fixture duplicates or moved into fixtures
+(pytest 1186 → 1103, conformance 728 → 742). Candidate fixture functions not written yet:
+`prompt_builder.render_user_template`, `tts.resolve_provider` / `effective_providers` /
+`get_voices`, `language_resolver.get_language_for_deck`, `ai.parse_names`; add each before the
+port that needs it.
+
+**Next:** the MVP (Phase 1), starting with M1, M2a, M3 and M4 in parallel. Delegate per memory "delegate to cheap workers":
 haiku for fixtures, sonnet for ports, OpenCode `kimi-k3.1-pro` as a cheap option (DeepSeek is
 blocked by Ian's OpenCode region setting). Coordinator reviews every result.
 
