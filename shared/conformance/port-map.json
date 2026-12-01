@@ -2,9 +2,14 @@
   "description": "Every python-server/anki_defs/services module -> its Kotlin file(s), its conformance fixtures and a status: ported (all files exist), partial (some), pending (none yet), excluded (with a reason). $core = android/core/src/main/kotlin/com/ianhuntisaak/defs/core, $app = android/app/src/main/kotlin/com/ianhuntisaak/defs. Checked by python-server/tests/test_port_map.py and android/core PortMapTest.",
   "modules": {
     "_utils.py": {
-      "kotlin": ["$core/cost/Usage.kt", "$core/cards/ModelJson.kt"],
-      "status": "partial",
-      "note": "usage, pricing (M5) and parse_json_response (M7) done; format_http_error and the heal call are M13",
+      "kotlin": [
+        "$core/cost/Usage.kt",
+        "$core/cards/ModelJson.kt",
+        "$core/ai/AiErrorText.kt",
+        "$core/ai/JsonHeal.kt"
+      ],
+      "status": "ported",
+      "note": "usage, pricing, parse_json_response, format_http_error and the heal call",
       "fixtures": [
         "_utils/parse_json_response.json",
         "_utils/price_tokens.json",
@@ -12,7 +17,13 @@
       ]
     },
     "ai.py": {
-      "kotlin": ["$core/ai/Ai.kt"],
+      "kotlin": [
+        "$core/ai/Ai.kt",
+        "$core/ai/JsonHeal.kt",
+        "$core/ai/Relemmatize.kt",
+        "$core/ai/Shorten.kt",
+        "$core/ai/Distractors.kt"
+      ],
       "status": "partial",
       "note": "json/text completions (M5); the feature calls that parse replies come with their prompts (M6, M7)"
     },
@@ -242,8 +253,9 @@
       ]
     },
     "routes/_helpers.py": {
-      "kotlin": ["$core/server/Sse.kt", "$core/server/RouteHelpers.kt"],
-      "status": "pending",
+      "kotlin": ["$core/server/Sse.kt", "$core/server/ServerEvent.kt", "$core/server/RouteHelpers.kt"],
+      "status": "partial",
+      "note": "SSE framing, heartbeat, cap and the breaker mapping (Sse.kt, ServerEvent.kt); the upload readers and the other helpers come with their routes",
       "fixtures": ["_helpers/strip_article.json"]
     },
     "routes/_limits.py": {
@@ -267,13 +279,13 @@
       "reason": "/api/auth/token: the Android host owns the token (android/route-status.json)"
     },
     "routes/chat.py": {
-      "kotlin": ["$core/server/routes/Chat.kt"],
-      "status": "pending"
+      "kotlin": ["$core/server/routes/Chat.kt", "$core/server/routes/ChatStream.kt"],
+      "status": "ported"
     },
     "routes/common.py": {
       "kotlin": ["$core/server/routes/Common.kt", "$core/server/WebApp.kt"],
       "status": "partial",
-      "note": "health, platform; models/prices and the 429 handler pending"
+      "note": "health, platform and the 429 breaker handler; models/prices pending"
     },
     "routes/names.py": {
       "kotlin": ["$core/server/routes/Names.kt"],

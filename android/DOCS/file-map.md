@@ -27,6 +27,11 @@
 | `core/.../core/server/WebApp.kt` | `buildServer(ServerDeps)`: the one app builder (errors, routes, SPA last); `ServerDeps` = platform name, client assets, the `Backend` |
 | `core/src/test/.../core/server/TestBackend.kt` | `testBackend`/`testDeps`: route tests run on `Backend.open` (temp dir, in-memory secrets, a provider that fails on any paid call) |
 | `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
+| `core/.../core/server/Sse.kt` | `respondEventStream`/`toFrames`: a `Flow<ServerEvent>` as SSE (heartbeat, lifetime cap from `limits.json` `stream`, the breaker trip as `circuit_open`; one of the two places `AiCircuitTripped` is handled); the 429 handler is in `WebApp.kt` |
+| `core/.../core/server/ServerEvent.kt` | `ServerEvent` sealed interface (the chat stream's subset of `shared/events.ts`), `TokenUsage`, `frame()` |
+| `core/.../core/server/RequestBody.kt` | `receiveBody` (JSON body, missing = `{}`, bad = 400), `tooLarge` |
+| `core/.../core/server/routes/{Chat,ChatStream}.kt` | `/api/chat/{stream,shorten,distractors,relemmatize}`; `ChatStream` is the stream's pipeline (duplicate check, one call, one repair at most) |
+| `core/.../core/ai/{JsonHeal,Relemmatize,Shorten,Distractors,AiErrorText}.kt` | The chat-feature calls over `Ai` (typed outcomes), the one JSON repair call, and `AiRequestException.userMessage()` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
 | `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` refuses `mcCloze` with 501 (its distractors are a paid call) and adds no audio (Phase 2) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
