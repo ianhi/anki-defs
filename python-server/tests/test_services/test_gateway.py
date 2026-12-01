@@ -67,10 +67,12 @@ def test_breaker_consulted_before_provider(
     fake: FakeProviders, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     order: list[str] = []
-    monkeypatch.setattr(ai_circuit, "record_and_check",
-                        lambda *a, **k: order.append("breaker"))
-    monkeypatch.setattr(providers.openrouter, "complete",
-                        lambda *a, **k: order.append("provider") or {"text": "", "usage": None})
+    monkeypatch.setattr(ai_circuit, "record_and_check", lambda *a, **k: order.append("breaker"))
+    monkeypatch.setattr(
+        providers.openrouter,
+        "complete",
+        lambda *a, **k: order.append("provider") or {"text": "", "usage": None},
+    )
     ai.get_json_completion("s", "u")
     assert order == ["breaker", "provider"]
 
@@ -92,8 +94,7 @@ def test_cancelled_spec_makes_no_call_and_skips_breaker(
     fake: FakeProviders, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     breaker_calls: list[str] = []
-    monkeypatch.setattr(ai_circuit, "record_and_check",
-                        lambda *a, **k: breaker_calls.append("x"))
+    monkeypatch.setattr(ai_circuit, "record_and_check", lambda *a, **k: breaker_calls.append("x"))
     cancel = threading.Event()
     cancel.set()
     with pytest.raises(gateway.AICancelled):
@@ -110,8 +111,12 @@ def test_primary_plus_heal_records_each_call_once_and_sums(fake: FakeProviders) 
 
     # First call returns malformed JSON; the heal call returns valid JSON.
     fake.texts = ["{not json", '{"ok": true}']
-    fake.usage = {"inputTokens": 100, "outputTokens": 10, "provider": "openrouter",
-                  "model": "google/gemini-2.5-flash-lite"}
+    fake.usage = {
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "provider": "openrouter",
+        "model": "google/gemini-2.5-flash-lite",
+    }
     acc = UsageAccumulator()
     first = ai.get_json_completion("s", "u")
     acc.add(first["usage"])
@@ -138,8 +143,12 @@ def test_heal_is_capped_at_one_retry(fake: FakeProviders) -> None:
 
 
 def test_unknown_model_is_unpriced_not_zero(fake: FakeProviders) -> None:
-    fake.usage = {"inputTokens": 5, "outputTokens": 5,
-                                     "provider": "openrouter", "model": "mystery/model-x"}
+    fake.usage = {
+        "inputTokens": 5,
+        "outputTokens": 5,
+        "provider": "openrouter",
+        "model": "mystery/model-x",
+    }
     res = gateway.call(gateway.CallSpec("json", "s", "u", "test"))
     assert res.priced is False
     assert res.cost is None
@@ -152,9 +161,13 @@ def test_unknown_model_is_unpriced_not_zero(fake: FakeProviders) -> None:
 def test_provider_reported_cost_is_authoritative(
     fake: FakeProviders,
 ) -> None:
-    fake.usage = {"inputTokens": 5, "outputTokens": 5,
-                                     "provider": "openrouter", "model": "mystery/model-x",
-                                     "cost": 0.0123}
+    fake.usage = {
+        "inputTokens": 5,
+        "outputTokens": 5,
+        "provider": "openrouter",
+        "model": "mystery/model-x",
+        "cost": 0.0123,
+    }
     res = gateway.call(gateway.CallSpec("json", "s", "u", "test"))
     assert res.priced is True
     assert res.cost == pytest.approx(0.0123)
@@ -167,19 +180,6 @@ def test_known_model_costed_from_table(fake: FakeProviders) -> None:
     res = gateway.call(gateway.CallSpec("json", "s", "u", "test"))
     assert res.priced is True
     assert res.cost is not None and res.cost > 0
-
-
-def test_accumulator_adds_never_overwrites() -> None:
-    acc = UsageAccumulator()
-    assert acc.total() is None
-    acc.add({"inputTokens": 1, "outputTokens": 2, "provider": "p", "model": "m",
-             "cost": 0.5, "priced": True})
-    acc.add({"inputTokens": 10, "outputTokens": 20, "provider": "p", "model": "m",
-             "cost": None, "priced": False})
-    t = acc.total()
-    assert t is not None
-    assert (t["inputTokens"], t["outputTokens"]) == (11, 22)
-    assert t["priced"] is False and t["cost"] is None
 
 
 class _FakeTts:

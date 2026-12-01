@@ -43,6 +43,16 @@
         "kind": "capability_error",
         "message": "The model 'deepseek/deepseek-v3.2' (setting openRouterVisionModel) does not support vision. Choose a vision-capable model in Settings, e.g. anthropic/claude-haiku-5.5, google/gemini-2.5-flash, google/gemini-2.5-flash-lite."
       }
+    },
+    {
+      "name": "the default vision model passes the vision check",
+      "comment": "from test_models.py",
+      "input": {
+        "model": "google/gemini-3.8-flash",
+        "capability": "vision",
+        "setting": "openRouterVisionModel"
+      },
+      "expected": null
     }
   ]
 }

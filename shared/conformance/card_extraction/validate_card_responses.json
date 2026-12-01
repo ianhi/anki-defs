@@ -466,6 +466,29 @@
           "sentenceTranslation": "My **book** is new"
         }
       ]
+    },
+    {
+      "name": "a top-level string is refused",
+      "comment": "from test_card_extraction.py",
+      "input": {
+        "parsed": "not an object"
+      },
+      "error": {
+        "kind": "value_error"
+      }
+    },
+    {
+      "name": "a blank word on a found card is refused",
+      "comment": "from test_card_extraction.py",
+      "input": {
+        "parsed": {
+          "word": "  ",
+          "definition": "market"
+        }
+      },
+      "error": {
+        "kind": "value_error"
+      }
     }
   ]
 }

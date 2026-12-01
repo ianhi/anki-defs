@@ -1,11 +1,16 @@
-"""Unit tests for the shared request guard (pure functions, no Bottle)."""
+"""The request guard where the verdict depends on the environment: this machine's hostname,
+DNS for ``*.ts.net`` names, ``ANKI_DEFS_ALLOWED_HOSTS`` and the verdict cache.
+
+The pure rules (header parsing, address ranges, token check, CORS) are conformance fixtures:
+``shared/conformance/request_guard/``.
+"""
 
 from __future__ import annotations
 
 import pytest
 
 from anki_defs.services import request_guard as g
-from anki_defs.services.request_guard import check_request, cors_headers
+from anki_defs.services.request_guard import check_request
 
 TOKEN = "s3cret-token"
 REAL_RESOLVE = g._resolve
@@ -43,22 +48,9 @@ def guard(
 
 
 ALLOWED = [
-    pytest.param(
-        dict(host="localhost:3001", origin="http://localhost:3001"), id="desktop-same-origin"
-    ),
-    pytest.param(dict(host="[::1]:5173", origin="http://[::1]:5173"), id="ipv6-loopback"),
     pytest.param(dict(host="pop-os:28735", origin="http://pop-os:28735"), id="own-hostname"),
     pytest.param(dict(host="pop-os.example:3001"), id="own-hostname-short-form"),
     pytest.param(dict(host="localhost:3001", origin="http://pop-os:5173"), id="vite-proxy-phone"),
-    pytest.param(dict(host="127.0.0.1:3001"), id="curl-no-origin"),
-    pytest.param(
-        dict(
-            host="100.101.102.103:28735",
-            origin="http://100.101.102.103:28735",
-            peer="100.101.102.103",
-        ),
-        id="tailscale-ip",
-    ),
     pytest.param(
         dict(host="laptop.tail1234.ts.net:3001", origin="http://laptop.tail1234.ts.net:5173"),
         id="ts-net-resolving-to-cgnat",
@@ -67,40 +59,17 @@ ALLOWED = [
         dict(host="pop-os:3001", peer="203.0.113.9", auth=f"Bearer {TOKEN}"),
         id="remote-valid-token",
     ),
-    pytest.param(dict(sec_fetch_site="same-origin"), id="fetch-site-same-origin"),
-    pytest.param(dict(sec_fetch_site="none"), id="fetch-site-none"),
 ]
 
 REFUSED = [
-    pytest.param(
-        dict(host="localhost:28735", origin="https://evil.example"), 403, id="csrf-foreign-origin"
-    ),
-    pytest.param(dict(host="evil.example:28735"), 403, id="dns-rebinding"),
-    pytest.param(dict(sec_fetch_site="cross-site"), 403, id="cross-site"),
-    pytest.param(dict(origin="null"), 403, id="null-origin"),
-    pytest.param(dict(host=""), 403, id="empty-host"),
-    pytest.param(dict(host="localhost.evil.example"), 403, id="lookalike-localhost"),
     pytest.param(dict(host="evil.ts.net.evil.example"), 403, id="lookalike-ts-net"),
-    pytest.param(dict(host="100.200.1.1"), 403, id="outside-cgnat"),
-    pytest.param(dict(host="[::2]"), 403, id="non-loopback-ipv6"),
-    pytest.param(
-        dict(host="evil.example", peer="203.0.113.9"), 403, id="host-checked-before-token"
-    ),
-    pytest.param(dict(host="pop-os:3001", peer="203.0.113.9"), 401, id="remote-no-token"),
-    pytest.param(
-        dict(host="pop-os:3001", peer="203.0.113.9", auth="Bearer nope"),
-        401,
-        id="remote-wrong-token",
-    ),
-    pytest.param(
-        dict(host="pop-os:3001", peer="203.0.113.9", token=""), 401, id="remote-token-unconfigured"
-    ),
     pytest.param(
         dict(host="localhost:28735", origin="https://funnel.tail9.ts.net"), 403, id="funnel-origin"
     ),
     pytest.param(dict(host="funnel.tail9.ts.net:3001"), 403, id="ts-net-resolving-public"),
     pytest.param(dict(host="mixed.tail9.ts.net"), 403, id="ts-net-mixed-resolution"),
     pytest.param(dict(host="nope.tail9.ts.net"), 403, id="ts-net-unresolvable"),
+    pytest.param(dict(host="pop-os:3001", peer="203.0.113.9"), 401, id="own-hostname-no-token"),
 ]
 
 
@@ -155,17 +124,3 @@ def test_resolver_catches_only_resolver_errors(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(g.socket, "getaddrinfo", raising)
     assert REAL_RESOLVE("x.ts.net") == []
-
-
-def test_cors_echoes_allowed_origin_only():
-    h = cors_headers("http://pop-os:5173")
-    assert h["Access-Control-Allow-Origin"] == "http://pop-os:5173"
-    assert h["Vary"] == "Origin"
-    for origin in ("https://evil.example", "null", ""):
-        assert "Access-Control-Allow-Origin" not in cors_headers(origin)
-
-
-def test_preflight_checks():
-    assert g.check_preflight(host="localhost:3001", origin="http://localhost:5173") is None
-    r = g.check_preflight(host="localhost:3001", origin="https://evil.example")
-    assert r is not None and r.status == 403

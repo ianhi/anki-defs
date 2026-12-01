@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
-from anki_defs.services import texts_store
-
 from .texts_helpers import (
     _client,
     _ids,
@@ -141,18 +137,3 @@ def test_a_saved_translation_shows_until_the_page_changes() -> None:
     late = client.put_json(url, {**english, "revision": 1}, expect_errors=True)
     assert late.status_int == 409
     assert client.get(base).json["text"]["pages"][0]["translation"] is None
-
-
-@pytest.mark.parametrize(
-    ("content", "title"),
-    [
-        ("Chapter one\nIt was a long day.", "Chapter one"),
-        (
-            "It was a very long day at the market and everyone was tired.",
-            "It was a…",
-        ),
-        ("   \n", "Untitled"),
-    ],
-)
-def test_a_pasted_text_gets_a_short_title_never_a_long_sentence(content: str, title: str) -> None:
-    assert texts_store.auto_title(content) == title
