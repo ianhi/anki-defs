@@ -227,6 +227,14 @@ fixture and Kotlin together):
   reads them leniently at the edge to match. Rejecting them on save would be simpler.
 - `json.loads` accepts `NaN`/`Infinity`; Kotlin's parser rejects them (a heal call in Kotlin
   where Python parses). Not covered by a fixture.
+- Routes (M11–M13): a request body field of the wrong type is a 400 in Kotlin where Python
+  coerces or 500s; SSE frames are compact JSON (Python: `", "` separators, ASCII-escaped); the
+  Kotlin heartbeat fires every 10 s, Python's only after 10 s of silence. Harmless to the client.
+- The JSON heal call ignores a request's `model` override and uses the configured model, in both
+  backends; an override with JSON support could heal on a model without it. Likely accidental.
+- `relemmatize` parses the reply with plain `json.loads`: a fenced reply falls back to
+  `{lemma: word}`. Stripping fences (`parse_json_response`) would be better, in both backends.
+- `_ttsEffective` is `{}` on Android until TTS is ported (the client falls back to browser speech).
 
 ### Headword field per note type (custom note types)
 
