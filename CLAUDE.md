@@ -220,8 +220,12 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   raising `http_errors.ClientError(status, message)` from any layer: `common.py`'s plugin turns it
   (and an uncaught `sqlite3.Error`) into JSON for every route.
 - `services/ai.py` — the paid AI calls (thin wrappers over `gateway.call`). Nothing else.
-- `services/prompt_builder.py` — prompt loading, rendering and per-feature builders. Add new
-  prompts here.
+- `services/prompt_builder.py` — prompt rendering and per-feature builders. Add new prompts here
+  (and their file to `shared_files._PROMPT_FILES`).
+- `services/shared_files.py` — the prompt templates and language files as ONE snapshot: every
+  request is pinned to one (`common.py`'s plugin), and work handed to another thread takes it along
+  (`shared_files.bind`; `sse_stream` does this). Read them only through `shared_files.current()`.
+  With `ANKI_DEFS_DEV`, a request that starts after a file changed gets a fresh snapshot.
 - `services/language_resolver.py` — deck or code → language definition (settings-aware;
   `languages.py` stays settings-free).
 - `services/note_type_sync.py` — note-type create/migrate/template-check logic shared by both

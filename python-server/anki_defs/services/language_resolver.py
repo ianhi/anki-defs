@@ -10,18 +10,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import languages
+from . import languages, shared_files
 from .settings import get_settings
 
 DEFAULT_LANGUAGE_CODE = "bn-IN"
 
-# Cached at startup; reload_languages() refreshes from disk
-_languages: dict[str, dict[str, Any]] = languages.load_all_languages()
 
+def _languages() -> dict[str, dict[str, Any]]:
+    return shared_files.current().languages
 
-def reload_languages() -> None:
-    global _languages
-    _languages = languages.load_all_languages()
 
 def _default_language(code: str, name: str) -> dict[str, Any]:
     """Generate a minimal language config for languages without a dedicated file."""
@@ -78,13 +75,9 @@ def _resolve_language(code: str, settings: dict[str, Any]) -> dict[str, Any]:
     Falls back through BCP-47 variants: a regional code like ``es-MX`` will
     fall back to the bare language ``es`` if no region-specific file exists.
     """
-    if code in _languages:
-        return _languages[code]
-    # Fallback: strip region subtag (es-MX -> es).
-    if "-" in code:
-        base = code.split("-", 1)[0]
-        if base in _languages:
-            return _languages[base]
+    found = languages.file_language(code)  # exact, then the base code (es-MX -> es)
+    if found is not None:
+        return found
     custom = _custom_language(code, settings)
     if custom is not None:
         return _default_language(code, custom["name"])
@@ -170,10 +163,10 @@ def get_language_by_code(code: str) -> dict[str, Any] | None:
     # _resolve_language always returns a dict (falls back to default),
     # but we return None if the code doesn't match any known language file
     # and isn't a custom entry in ``languages``.
-    if code not in _languages and _custom_language(code, settings) is None:
+    if code not in _languages() and _custom_language(code, settings) is None:
         # Check base code for regional variants (es-MX → es)
         base = code.split("-", 1)[0] if "-" in code else ""
-        if base and base not in _languages:
+        if base and base not in _languages():
             return None
     return lang
 
@@ -195,5 +188,5 @@ def get_available_languages() -> list[dict[str, str]]:
             "ttsLocale": lang.get("ttsLocale") or lang["code"],
             "script": lang.get("script", "latin"),
         }
-        for lang in _languages.values()
+        for lang in _languages().values()
     ]

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from anki_defs.services import language_resolver, prompt_builder
+from anki_defs.services import language_resolver, prompt_builder, shared_files
 from anki_defs.services._utils import parse_json_response
 from anki_defs.services.language_resolver import _default_language, get_language_for_deck
 from anki_defs.services.prompt_builder import (
@@ -23,12 +23,12 @@ _PLACEHOLDER = re.compile(r"\{\{\w+\}\}")
 
 def _all_languages() -> list[dict[str, Any]]:
     # Every shipped language file plus the generated default used for custom languages.
-    return [*language_resolver._languages.values(), _default_language("zz", "Zedish")]
+    return [*shared_files.current().languages.values(), _default_language("zz", "Zedish")]
 
 
 _SYSTEM_TEMPLATES = [
     (key, field)
-    for key, tpl in prompt_builder._prompt_templates.items()
+    for key, tpl in shared_files.current().prompts.items()
     for field, value in tpl.items()
     if field.startswith("system") and isinstance(value, str)
 ]
@@ -39,7 +39,7 @@ class TestPromptRendering:
     @pytest.mark.parametrize("key,field", _SYSTEM_TEMPLATES)
     def test_no_unrendered_placeholders(self, key: str, field: str, transliteration: bool):
         """Every system prompt renders cleanly against every language."""
-        template = prompt_builder._prompt_templates[key][field]
+        template = shared_files.current().prompts[key][field]
         # relemmatize fills {{word}}/{{context}} per call, outside _render_prompt.
         per_call = {"{{word}}", "{{context}}"} if key == "relemmatize" else set()
         for lang in _all_languages():
@@ -171,7 +171,7 @@ class TestLocaleFallback:
 
     def test_regional_falls_back_to_base_language(self):
         bn = {"bn": {"code": "bn", "name": "Bangla"}}
-        with patch.dict(language_resolver._languages, bn, clear=True):
+        with patch.dict(shared_files.current().languages, bn, clear=True):
             assert language_resolver._resolve_language("bn-BD", {})["code"] == "bn"
 
     def test_unknown_code_generates_default(self):

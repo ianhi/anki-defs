@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import queue
 import threading
 from collections.abc import Iterator
@@ -57,8 +56,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
             try:
                 if cancel.is_set():
                     return
-                if os.environ.get("ANKI_DEFS_DEV"):
-                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)

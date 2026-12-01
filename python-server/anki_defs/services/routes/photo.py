@@ -6,7 +6,6 @@ import base64
 import json
 import logging
 import math
-import os
 import queue
 import threading
 from collections.abc import Iterator
@@ -15,7 +14,14 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from .. import ai, ai_circuit, card_extraction, language_resolver, prompt_builder
+from .. import (
+    ai,
+    ai_circuit,
+    card_extraction,
+    language_resolver,
+    prompt_builder,
+    shared_files,
+)
 from .._utils import UsageAccumulator
 from ..settings import get_settings
 from ._helpers import (
@@ -41,9 +47,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
         instructions: str = request.forms.get("instructions", "")  # type: ignore[attr-defined]
         ((data, mime_type),) = read_photos()
         image_base64 = base64.b64encode(data).decode()
-
-        if os.environ.get("ANKI_DEFS_DEV"):
-            prompt_builder.reload_prompts()
 
         language = language_resolver.get_language_for_deck(
             deck or language_resolver.chat_deck(get_settings())
@@ -101,9 +104,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
         ((data, mime_type),) = read_photos()
         image_base64 = base64.b64encode(data).decode()
 
-        if os.environ.get("ANKI_DEFS_DEV"):
-            prompt_builder.reload_prompts()
-
         try:
             result = ai.get_cloze_transcription(image_base64, mime_type)
             usage = result.get("usage")
@@ -132,9 +132,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if len(transcription) > MAX_TRANSCRIPTION_CHARS:
             response.status = 400
             return too_large("transcription", len(transcription), MAX_TRANSCRIPTION_CHARS)
-
-        if os.environ.get("ANKI_DEFS_DEV"):
-            prompt_builder.reload_prompts()
 
         settings = get_settings()
         target_deck = deck or language_resolver.chat_deck(settings)
@@ -265,8 +262,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:
-                if os.environ.get("ANKI_DEFS_DEV"):
-                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)
@@ -310,7 +305,8 @@ def register(app: Any, anki: AnkiBackend) -> None:
                                 failed.set()
                                 raise
 
-                        futures = [pool.submit(_guarded, chunk) for chunk in chunks]
+                        guarded = shared_files.bind(_guarded)
+                        futures = [pool.submit(guarded, chunk) for chunk in chunks]
                         for f in futures:
                             f.result()
 

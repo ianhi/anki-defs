@@ -14,6 +14,8 @@ platform routes and the cost-breaker mapping are written exactly once:
 * It maps ``http_errors.ClientError`` (raised while parsing or by a store) to its status
   with ``{"error": <message>}``, and an uncaught ``sqlite3.Error`` to a logged 500
   ``{"error": "Storage error"}``, so routes need no per-route error wrapper.
+* A plugin that pins one snapshot of the prompt and language files to each request
+  (``shared_files.pinned``).
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from typing import Any
 
 from bottle import HTTPResponse
 
-from .. import gateway, models
+from .. import gateway, models, shared_files
 from ..ai_circuit import AICircuitTripped
 from ..http_errors import ClientError
 from ..models import ModelCapabilityError
@@ -69,8 +71,20 @@ class CircuitBreakerPlugin:
         return wrapper
 
 
+def _pin_shared_files(callback: Callable[..., Any]) -> Callable[..., Any]:
+    """Bottle plugin: a request reads one snapshot of the prompt and language files from start
+    to end (``shared_files.pinned``), even if a dev reload happens meanwhile."""
+
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        with shared_files.pinned():
+            return callback(*args, **kwargs)
+
+    return wrapper
+
+
 def register(app: Any, platform: str) -> None:
     app.install(CircuitBreakerPlugin())
+    app.install(_pin_shared_files)
 
     @app.get("/api/health")
     def health() -> dict:

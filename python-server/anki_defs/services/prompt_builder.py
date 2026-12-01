@@ -1,6 +1,7 @@
 """Prompt loading, rendering and building (no network, no paid calls).
 
-Loads the templates in shared/prompts/*.json, substitutes language and global
+Renders the templates in shared/prompts/*.json (the request's ``shared_files``
+snapshot), substitutes language and global
 variables, and builds the ``(system_prompt, user_message)`` pairs that
 ``ai.py`` sends through the gateway. ``select_prompt`` matches Express
 selectPrompt() logic.
@@ -11,20 +12,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ..config import PROMPTS_DIR
-from . import language_resolver
+from . import shared_files
 from .language_resolver import get_default_language
-
-
-def _load_json(filename: str) -> Any:
-    """Load a JSON file from the shared prompts directory."""
-    path = PROMPTS_DIR / filename
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def _load_variables() -> dict[str, Any]:
-    return _load_json("variables.json")
 
 
 def _build_language_rules(lang: dict[str, Any]) -> str:
@@ -41,41 +30,8 @@ def _build_language_rules(lang: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
-def _load_all_prompts() -> dict[str, Any]:
-    return {
-        "word": _load_json("single-word.json"),
-        "focusedWords": _load_json("focused-words.json"),
-        "relemmatize": _load_json("relemmatize.json"),
-        "englishToTarget": _load_json("english-to-target.json"),
-        "sentence": _load_json("sentence.json"),
-        "distractors": _load_json("distractors.json"),
-        "photoExtract": _load_json("photo-extract.json"),
-        "photoGenerate": _load_json("photo-generate.json"),
-        "pdfScout": _load_json("pdf-scout.json"),
-        "pdfVocabExtract": _load_json("pdf-vocab-extract.json"),
-        "pdfPassageExtract": _load_json("pdf-passage-extract.json"),
-        "photoClozeTranscribe": _load_json("photo-cloze-transcribe.json"),
-        "photoClozeExtract": _load_json("photo-cloze-extract.json"),
-        "translatePassage": _load_json("translate-passage.json"),
-        "lemmatizeBatch": _load_json("lemmatize-batch.json"),
-        "gradedStory": _load_json("graded-story.json"),
-        "readerTranscribe": _load_json("reader-transcribe.json"),
-        "textTitle": _load_json("text-title.json"),
-        "shortenSentence": _load_json("shorten-sentence.json"),
-    }
-
-
-# Cached at startup; reload_prompts() refreshes from disk
-_variables: dict[str, Any] = _load_variables()
-_prompt_templates: dict[str, Any] = _load_all_prompts()
-
-
-def reload_prompts() -> None:
-    """Reload prompt templates, variables, and languages from disk."""
-    global _variables, _prompt_templates
-    _variables = _load_variables()
-    language_resolver.reload_languages()
-    _prompt_templates = _load_all_prompts()
+def _templates() -> dict[str, Any]:
+    return shared_files.current().prompts
 
 
 def _render_prompt(
@@ -84,8 +40,9 @@ def _render_prompt(
     """Apply variable and language substitutions to a prompt template."""
     lang = language or get_default_language()
     key = "true" if transliteration else "false"
+    variables = shared_files.current().variables
     # Shared rule blocks first: they contain language placeholders themselves.
-    result = template.replace("{{shortenRules}}", _variables.get("shortenRules", ""))
+    result = template.replace("{{shortenRules}}", variables.get("shortenRules", ""))
     # Language substitutions
     result = result.replace("{{preamble}}", lang["preamble"])
     result = result.replace("{{targetLanguage}}", lang["name"])
@@ -108,8 +65,8 @@ def _render_prompt(
     result = result.replace("{{phraseRules}}", lang.get("phraseRules", ""))
     result = result.replace("{{clozeExtractionRules}}", lang.get("clozeExtractionRules", ""))
     # Global substitutions
-    result = result.replace("{{outputRules}}", _variables["outputRules"])
-    result = result.replace("{{jsonOutputRule}}", _variables.get("jsonOutputRule", ""))
+    result = result.replace("{{outputRules}}", variables["outputRules"])
+    result = result.replace("{{jsonOutputRule}}", variables.get("jsonOutputRule", ""))
     return result
 
 
@@ -117,18 +74,18 @@ def get_system_prompts(
     transliteration: bool, language: dict[str, Any] | None = None
 ) -> dict[str, str]:
     """Get rendered system prompts for all modes."""
-    et = _prompt_templates["englishToTarget"]
+    et = _templates()["englishToTarget"]
     return {
-        "word": _render_prompt(_prompt_templates["word"]["system"], transliteration, language),
+        "word": _render_prompt(_templates()["word"]["system"], transliteration, language),
         "focusedWords": _render_prompt(
-            _prompt_templates["focusedWords"]["system"], transliteration, language
+            _templates()["focusedWords"]["system"], transliteration, language
         ),
         "englishToTarget": _render_prompt(et["system"], transliteration, language),
         "englishToTargetFocused": _render_prompt(
             et.get("system_focused", et["system"]), transliteration, language
         ),
         "sentence": _render_prompt(
-            _prompt_templates["sentence"]["system"], transliteration, language
+            _templates()["sentence"]["system"], transliteration, language
         ),
     }
 
@@ -139,7 +96,7 @@ def render_user_template(
     variant: str | None = None,
 ) -> str | None:
     """Render a user_template from a prompt file with variable substitution."""
-    template = _prompt_templates.get(template_key)
+    template = _templates().get(template_key)
     if not template:
         return None
 
@@ -172,7 +129,7 @@ def _shorten_request(sentence: str) -> str:
     count = len(sentence.split())
     if count <= SHORTEN_MIN_WORDS:
         return ""
-    template = _prompt_templates["focusedWords"].get("shorten_request", "")
+    template = _templates()["focusedWords"].get("shorten_request", "")
     return template.replace("{{wordCount}}", str(count))
 
 
@@ -277,7 +234,7 @@ def get_relemmatize_prompt(
     lang = language or get_default_language()
     context = f"\nContext sentence: {sentence}" if sentence else ""
     raw = (
-        _prompt_templates["relemmatize"]["system"]
+        _templates()["relemmatize"]["system"]
         .replace("{{word}}", word)
         .replace("{{context}}", context)
     )
@@ -299,7 +256,7 @@ def get_shorten_prompt(
 
     ``previous`` is the shortening the user wants replaced; ``note`` is their hint.
     """
-    template = _prompt_templates["shortenSentence"]
+    template = _templates()["shortenSentence"]
     system = _render_prompt(template["system"], False, language)
     user = (
         template["user_template"]
@@ -322,7 +279,7 @@ def get_lemmatize_batch_prompt(
     ``(system_prompt, user_message)``.
     """
     lang = language or get_default_language()
-    template = _prompt_templates["lemmatizeBatch"]
+    template = _templates()["lemmatizeBatch"]
     system_prompt = _render_prompt(template["system"], False, lang)
 
     seen_sentences: dict[str, int] = {}
@@ -366,7 +323,7 @@ def get_graded_story_prompt(
     shares one long prefix. Everything that varies per request comes after the list.
     """
     lang = language or get_default_language()
-    template = _prompt_templates["gradedStory"]
+    template = _templates()["gradedStory"]
     system_prompt = _render_prompt(template["system"], False, lang)
     user_message = (
         template["user_template"]
@@ -385,7 +342,7 @@ def get_graded_story_prompt(
 def build_reader_transcribe_prompt(language: dict[str, Any] | None = None) -> tuple[str, str]:
     """Build the page-photo transcription prompt for the Reader. ``(system, user)``."""
     lang = language or get_default_language()
-    template = _prompt_templates["readerTranscribe"]
+    template = _templates()["readerTranscribe"]
     return _render_prompt(template["system"], False, lang), template["user_template"]
 
 
@@ -397,7 +354,7 @@ def build_text_title_prompt(
 ) -> tuple[str, str]:
     """The title-suggestion prompt for a Text's first page (its start only). ``(system, user)``."""
     lang = language or get_default_language()
-    template = _prompt_templates["textTitle"]
+    template = _templates()["textTitle"]
     user = template["user_template"].replace("{{text}}", text[:TITLE_SOURCE_CHARS])
     return _render_prompt(template["system"], False, lang), user
 
@@ -414,7 +371,7 @@ def get_translate_passage_prompt(
     context and the numbered sentences to translate.
     """
     lang = language or get_default_language()
-    template = _prompt_templates["translatePassage"]
+    template = _templates()["translatePassage"]
     system_prompt = _render_prompt(template["system"], False, lang)
     numbered = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(sentences))
     user_message = (
@@ -436,7 +393,7 @@ def get_distractor_prompt(
     Returns (system_prompt, user_message) tuple. The system prompt names the
     target language so the model does not answer in English.
     """
-    template = _prompt_templates["distractors"]
+    template = _templates()["distractors"]
     system_prompt = _render_prompt(template["system"], False, language)
     user_message = (
         template["user_template"]
@@ -456,7 +413,7 @@ def build_cloze_extract_prompt(
 
     Returns (system_prompt, user_message).
     """
-    template = _prompt_templates["photoClozeExtract"]
+    template = _templates()["photoClozeExtract"]
     system_prompt = _render_prompt(template["system"], transliteration, language)
     user_message = template["user_template"].replace(
         "{{transcription}}", transcription
@@ -473,7 +430,7 @@ def build_photo_generate_prompt(
 
     Returns (system_prompt, user_message).
     """
-    template = _prompt_templates["photoGenerate"]
+    template = _templates()["photoGenerate"]
     system_prompt = _render_prompt(template["system"], transliteration, language)
 
     word_lines = []
@@ -496,7 +453,7 @@ def build_pdf_scout_prompt(
     section with contentType, suggestedTags, worthExtracting, confidence,
     relatedTo.
     """
-    template = _prompt_templates["pdfScout"]
+    template = _templates()["pdfScout"]
     system_prompt = _render_prompt(template["system"], False, language)
     outline_json = json.dumps(sections, ensure_ascii=False, indent=2)
     user_message = template["user_template"].replace("{{outline}}", outline_json)
@@ -508,7 +465,7 @@ def build_pdf_vocab_extract_prompt(
     language: dict[str, Any],
 ) -> tuple[str, str]:
     """Build the PDF vocab-extract prompt — text block of pairs → VocabPair[]."""
-    template = _prompt_templates["pdfVocabExtract"]
+    template = _templates()["pdfVocabExtract"]
     system_prompt = _render_prompt(template["system"], False, language)
     user_message = template["user_template"].replace("{{sectionText}}", section_text)
     return system_prompt, user_message
@@ -521,7 +478,7 @@ def build_pdf_passage_extract_prompt(
     transliteration: bool,
 ) -> tuple[str, str]:
     """Build the PDF passage-extract prompt — passage + optional glossary → cards."""
-    template = _prompt_templates["pdfPassageExtract"]
+    template = _templates()["pdfPassageExtract"]
     system_prompt = _render_prompt(template["system"], transliteration, language)
     user_message = (
         template["user_template"]
@@ -535,7 +492,7 @@ def build_photo_extract_prompt(
     instructions: str = "", language: dict[str, Any] | None = None
 ) -> tuple[str, str]:
     """Build the photo vocab-extraction prompt; ``language`` None = primary language."""
-    template = _prompt_templates["photoExtract"]
+    template = _templates()["photoExtract"]
     system_prompt = _render_prompt(template["system"], False, language)
     user_message = template.get("user_template", "Extract vocabulary from this image.")
     if instructions:
@@ -548,6 +505,6 @@ def build_photo_extract_prompt(
 
 def build_cloze_transcribe_prompt() -> tuple[str, str]:
     """Build the (language-independent) cloze-exercise transcription prompt."""
-    template = _prompt_templates["photoClozeTranscribe"]
+    template = _templates()["photoClozeTranscribe"]
     user_message = template.get("user_template", "Transcribe this textbook exercise page.")
     return template["system"], user_message

@@ -26,7 +26,7 @@ from typing import Any
 
 import httpx
 
-from . import ai, ai_circuit, language_resolver
+from . import ai, ai_circuit, language_resolver, shared_files
 from ._utils import UsageAccumulator
 from .gateway import AICancelled
 from .headwords import normalize_word
@@ -206,7 +206,7 @@ def _lemmatize_chunks_into(
     acc: UsageAccumulator,
 ) -> None:
     """Run the chunks concurrently, storing each result; re-raise the first failure."""
-    fn: Callable[..., Any] = ai.lemmatize_batch
+    fn: Callable[..., Any] = shared_files.bind(ai.lemmatize_batch)
     with ThreadPoolExecutor(max_workers=min(ai_circuit.BULK_WORKERS, len(chunks))) as pool:
         futures = [pool.submit(fn, chunk, language, cancel, plan) for chunk in chunks]
         error: BaseException | None = None
@@ -325,7 +325,7 @@ def _lemmatize_in_chunks(
         return result, names, False
     partial = False
     max_workers = min(ai_circuit.BULK_WORKERS, len(chunks))
-    fn: Callable[..., Any] = ai.lemmatize_batch
+    fn: Callable[..., Any] = shared_files.bind(ai.lemmatize_batch)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = [pool.submit(fn, chunk, language, cancel, plan) for chunk in chunks]
         for f in futures:

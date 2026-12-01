@@ -149,13 +149,6 @@ list doesn't include the TTS models.
 
 ## Medium Priority
 
-### Dev only: prompt reload swaps three caches one at a time (2026-11-30)
-
-With `ANKI_DEFS_DEV` set, chat/photo/PDF requests call `prompt_builder.reload_prompts()`, which
-replaces the variables, languages and templates in three steps; a request rendering at that
-moment can mix old and new files if they were edited on disk just then. Production never
-reloads. Fix by holding one immutable snapshot that each builder reads once.
-
 ### Unmarked sentence mode (auto-detect unknown words)
 
 - Paste a sentence → auto-detect which words are NOT in Anki
@@ -185,7 +178,8 @@ reloads. Fix by holding one immutable snapshot that each builder reads once.
   lock with the rows that name them; check-then-write under the lock; read jobs never pay twice for
   a page nor land on a retaken photo; translations tagged with the revision translated (409 when
   stale); settings reads/writes under one lock with an atomic file write; client caches ignore late
-  replies. Cleanup: ESLint `no-undef` off for TS (tsc checks names; no hand-kept globals list);
+  replies; each request reads one snapshot of the prompt and language files (`shared_files`), so a
+  dev reload never reaches a request already running. Cleanup: ESLint `no-undef` off for TS (tsc checks names; no hand-kept globals list);
   session routes rely on the shared error plugin; dead `reader_deck`, `planned_calls`,
   `pdfFileHash`, `ReadPagesEstimate` removed.
 

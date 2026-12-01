@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from bottle import request, response
@@ -14,9 +13,6 @@ from ..settings import get_settings
 def register(app: Any) -> None:
     @app.post("/api/prompts/preview")
     def preview() -> dict:
-        if os.environ.get("ANKI_DEFS_DEV"):
-            prompt_builder.reload_prompts()
-
         body = request.json or {}
         new_message: str = body.get("newMessage", "")
         highlighted_words: list[str] | None = body.get("highlightedWords")

@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import os
 import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -75,9 +74,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if outline_chars > MAX_PDF_SCOUT_JSON_CHARS:
             response.status = 400
             return too_large("sections", outline_chars, MAX_PDF_SCOUT_JSON_CHARS)
-
-        if os.environ.get("ANKI_DEFS_DEV"):
-            prompt_builder.reload_prompts()
 
         try:
             settings = get_settings()
@@ -198,8 +194,6 @@ def register(app: Any, anki: AnkiBackend) -> None:
 
         def worker(q: Any, cancel: threading.Event) -> None:
             try:
-                if os.environ.get("ANKI_DEFS_DEV"):
-                    prompt_builder.reload_prompts()
                 settings = get_settings()
                 target_deck = deck or language_resolver.chat_deck(settings)
                 language = language_resolver.get_language_for_deck(target_deck)

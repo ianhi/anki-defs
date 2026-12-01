@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from bottle import request, response
 
-from .. import ai_circuit, card_extraction, text_files
+from .. import ai_circuit, card_extraction, shared_files, text_files
 
 # Re-export utilities from services/_utils.py so existing route imports
 # (`from ._helpers import format_http_error`) keep working. The redundant
@@ -144,7 +144,7 @@ def check_words_parallel(
             results[word] = None
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda w: _check(w), words))
+        list(pool.map(shared_files.bind(_check), words))
     return results
 
 
@@ -200,7 +200,8 @@ def sse_stream(
         finally:
             q.put(None)
 
-    worker_thread = threading.Thread(target=_wrapper, daemon=True)
+    # The worker reads the request's prompt and language files, not ones reloaded meanwhile.
+    worker_thread = threading.Thread(target=shared_files.bind(_wrapper), daemon=True)
     worker_thread.start()
 
     def _generate() -> Iterator[str]:
