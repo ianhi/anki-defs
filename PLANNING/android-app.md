@@ -215,6 +215,11 @@ Phase 0 work goes on branch `android/phase0`. Unfinished transport methods raise
 
 **A0.1 Emulator + AnkiDroid runbook** (haiku)
 
+- Status: **done** (ffaa269). AnkiDroid 2.25.3 (x86_64 APK, sha256 checked) installed and
+  onboarded; the collection is empty, so AnkiDroid's UI hides the Default deck (it still
+  exists; A0.7 reads it through the provider). Script: `scripts/android-emulator.sh`
+  [`--view` | `--stop` | `--status`].
+
 - Scope: `scripts/android-emulator.sh` (new), `android/DOCS/emulator.md` (new).
 - Do: write a script that starts the AVD headless
   (`emulator -avd Medium_Phone_API_36.1 -no-window -gpu host -no-audio -no-boot-anim -no-snapshot -cores 4 -memory 3072`;
