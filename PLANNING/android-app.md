@@ -254,6 +254,9 @@ Phase 0 work goes on branch `android/phase0`. Unfinished transport methods raise
 
 **A0.3 `config.py` env overrides** (haiku)
 
+- Status: **done** (8676974). Constant names in code: `CONFIG_DIR`, `SHARED_DIR`, `CLIENT_DIST`
+  (the web dir). Blank values count as unset. Documented in `DOCS/api-contract.md`.
+
 - Scope: `python-server/anki_defs/config.py`, `python-server/tests/` (one new test file),
   `DOCS/api-contract.md` (env vars section, if one exists, else `python-server/DOCS/`).
 - Do: `CONFIG_DIR` = `$ANKI_DEFS_DATA_DIR` or `~/.config/anki-defs`; `SHARED_DIR` =
