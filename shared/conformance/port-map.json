@@ -332,7 +332,11 @@
       "reason": "Migrates legacy desktop settings; the Android app starts on the current schema"
     },
     "shared_files.py": {
-      "kotlin": ["$core/shared/SharedFiles.kt", "$core/shared/Prompts.kt", "$core/shared/AssetSource.kt"],
+      "kotlin": [
+        "$core/shared/SharedFiles.kt",
+        "$core/shared/Prompts.kt",
+        "$core/shared/AssetSource.kt"
+      ],
       "status": "ported",
       "note": "One immutable snapshot read through AssetSource at startup. No dev reload or per-request pinning: APK assets never change"
     },
