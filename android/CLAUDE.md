@@ -1,13 +1,45 @@
-# android/ -- Android app (third backend, Chaquopy)
+# android/ -- Android app (native Kotlin backend)
 
-Plan: `PLANNING/android-app.md`. The app embeds CPython (Chaquopy) and runs the shared
-`anki_defs` Bottle app on loopback inside a WebView host. Kotlin and Python here are thin I/O
-only; every paid AI/TTS call stays in `services/gateway.py`.
+The plan, its decision log and the "Start here" handoff are in `PLANNING/android-app.md`. Read it
+before starting work here; it says which parts are fixed and which are guidance you may adapt.
+
+The app is a **native Kotlin backend** that serves the same HTTP API as `python-server`
+(`shared/api-routes.json`) on `127.0.0.1`, plus the built React client (`client/dist`) in a
+WebView. The client is shared with the other backends and changes only through deliberate
+platform branches. This is the one sanctioned second implementation of the backend (Ian,
+2026-11-30), so drift is fought mechanically (below).
+
+Current state: the Gradle project is a Chaquopy skeleton (`hello.py`) from the first smoke test.
+Converting it to Kotlin-only is the first Phase 0' task; until then the Build section below
+describes the skeleton.
+
+## Invariants (changing one needs Ian)
+
+- **Same API, same client.** Routes, request and response shapes, and SSE events match
+  `shared/api-routes.json`, `shared/types.ts` and `client/src/shared/events.ts`. A route
+  parity test fails the build on drift.
+- **Shared data is bundled as-is.** Prompts, languages, defaults, the model registry and
+  text-kind rules come from `shared/` at build time. Never copy or hand-edit them under `android/`.
+- **Conformance fixtures.** Pure logic shared with `python-server` (tokenizing, known/new
+  words, prompt rendering, card validation, pricing, breaker rules, request guard, settings
+  merge) is checked by the JSON fixtures in `shared/conformance/`; pytest and the Kotlin tests
+  both run every fixture. Change behavior by changing the fixture first, then both backends,
+  in one commit.
+- **Cost safety is ported whole.** One Kotlin gateway is the only path to a paid provider
+  (cancel check, breaker, provider call, usage recorded once). Same breaker thresholds as
+  `ai_circuit.py`, no automatic retries, `circuit_open` SSE event and HTTP 429 `{error, notice}`.
+  Root CLAUDE.md "Cost Safety" applies here in full.
+- **Loopback is not trusted on the phone.** Every installed app can reach `127.0.0.1`, so every
+  `/api/*` request needs the app's token (set by the WebView host), unlike on the desktop.
+- **AnkiDroid I/O stays thin.** Reading and writing go through AnkiDroid's ContentProvider in
+  one small class; decisions (duplicate query, known words, delete guard, card building) live
+  in the backend logic, mirroring `anki_engine.py`.
+- **Secrets** live in the Android Keystore, never in files or SharedPreferences in plain text.
 
 ## Build
 
-Machine-specific paths live in `android/local.properties` (gitignored): `sdk.dir` and
-`buildPython` (a Python 3.13 interpreter whose major.minor matches `chaquopy.defaultConfig.version`).
+Machine-specific paths live in `android/local.properties` (gitignored): `sdk.dir` (and, while
+the Chaquopy skeleton remains, `buildPython`).
 
 ```bash
 cd android
@@ -16,16 +48,29 @@ cd android
 ADB=~/Android/Sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
 $ADB shell am start -n com.ianhuntisaak.defs/.MainActivity
-$ADB logcat -s python.stdout python.stderr AnkiDefs
+$ADB logcat -s AnkiDefs
 ```
 
-Versions: AGP 9.5.3 (built-in Kotlin, needs Gradle >= 9.6.0), Gradle 9.6.0, Chaquopy 17.2.0,
-Python 3.13, minSdk 26, compile/targetSdk 36 (compile 36.1).
+Versions: AGP 9.5.3 (built-in Kotlin, needs Gradle >= 9.6.0), Gradle 9.6.0, minSdk 26,
+compileSdk 36.1 (`release(36) { minorApiLevel = 1 }`), targetSdk 36. App id
+`com.ianhuntisaak.defs`, label "Defs" (no "Anki" in the name). ABIs: `arm64-v8a` (Ian's
+Pixel 7a) and `x86_64` (emulator).
+
+## Emulator
+
+- **Never launch it without `-no-window`**: its own X11 window froze Ian's desktop. Use
+  `scripts/android-emulator.sh` (`--view` opens scrcpy, a native Wayland window, to watch it).
+- Stop it with `adb emu kill`, never `pkill -f qemu` (the pattern matches the calling script).
+- One emulator is shared by every agent: only install, clear or uninstall your own package,
+  and leave AnkiDroid's collection alone unless your task says otherwise.
+- Paid AI calls from the emulator use a separate low-limit OpenRouter key that Ian enters
+  himself; a task states how many paid calls it makes and never loops or retries them.
+- Recipes (screenshots, taps, uiautomator, logcat, DevTools for the WebView):
+  `android/DOCS/emulator.md`.
 
 ## Rules
 
-- **Emulator: never launch without `-no-window`** (its X11 window froze the desktop). Stop it
-  with `adb emu kill`, never `pkill -f qemu`. Recipes: `android/DOCS/emulator.md`.
 - Never commit `local.properties`, APKs or build directories.
 - Gradle daemon memory is capped in `gradle.properties`; keep it that way.
-- Update `android/DOCS/file-map.md` when adding or moving files.
+- Update `android/DOCS/file-map.md` when adding or moving files, and record plan changes in
+  `PLANNING/android-app.md` (decision log for anything that changes direction).

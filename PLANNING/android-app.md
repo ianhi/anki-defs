@@ -1,666 +1,1182 @@
-# Android app: the shared Python backend on the phone (Chaquopy)
+# Android app: a native Kotlin backend on the phone
 
-Status: **Planned (2026-11-30), not started.** Phase 0 (the smoke test) decides go/no-go.
+Status: **Re-planned (2026-11-30), not started.** The Chaquopy plan is replaced; Phase 0′ (the
+new smoke test) is next.
 
-Ian wants anki-defs to run entirely on his Android phone: no desktop, no Tailscale. The desktop
-python-server and the Anki add-on stay as they are. This is the plan for a **third backend**.
+## Start here (handoff for the next coordinator)
 
-## Decided approach
+**State of the branch.** Work is on branch **`android/phase0`**, not yet merged to `main`.
 
-Embed CPython in the APK with **Chaquopy**. Run the existing `anki_defs` Bottle app
-(`web_app.build_app`) on `127.0.0.1` inside the app process, and show the built React client
-(`client/dist`) in a WebView. Android-specific code is only thin I/O behind the protocols that
-already exist:
+| Merged                          | Commit  | State                                              |
+| ------------------------------- | ------- | -------------------------------------------------- |
+| A0.1 emulator script + runbook  | ffaa269 | Done, keep                                         |
+| A0.2 Gradle + Chaquopy skeleton | 0ce2096 | Builds and runs; **convert** to Kotlin-only (K0.2) |
+| A0.3 `config.py` env overrides  | 8676974 | **Revert** (K0.1): nothing will use it             |
 
-| Concern                    | Desktop server                          | Anki add-on                          | Android (this plan)                                                                                                         |
-| -------------------------- | --------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Anki I/O (`AnkiTransport`) | `anki_connect._Transport` (HTTP)        | `anki_service._Transport` (`mw.col`) | `anki_defs_android/anki_transport.py` `_Transport` → Kotlin `AnkiDroidIo` → AnkiDroid ContentProvider                       |
-| Settings (`SettingsStore`) | `services/settings.py` JSON file        | Anki add-on config                   | **Same JSON file store as the desktop**, in app-private storage (no new store)                                              |
-| Secrets                    | `keyring` (system)                      | `keyring` (system)                   | `keyring` with a **custom backend** over Android Keystore (Kotlin `SecretStore`). `settings_base`/`settings_core` unchanged |
-| Paths (`config.py`)        | repo-relative                           | add-on's own `config.py`             | `python-server/anki_defs/config.py` + env overrides (`ANKI_DEFS_DATA_DIR`, `ANKI_DEFS_SHARED_DIR`, `ANKI_DEFS_WEB_DIR`)     |
-| Bind / trust               | `0.0.0.0`, loopback + Tailscale trusted | same                                 | `127.0.0.1` only; **loopback NOT trusted** (every app on the phone shares loopback); token cookie set by the WebView host   |
-| Platform value             | `web`                                   | `anki-addon`                         | `android`                                                                                                                   |
+**Emulator.** Use `scripts/android-emulator.sh` to start it **headless**; `--view` opens a
+scrcpy window, and there are also `--status` and `--stop`.
 
-Nothing Android-side may call an AI or TTS provider: every paid call stays in
-`services/gateway.py`, unchanged.
+- **Never start the emulator without `-no-window`**: its own window froze Ian's desktop.
+- Stop it with `adb emu kill` (`--stop`), never `pkill -f qemu`.
+- Recipes (screenshot, tap, uiautomator, logcat, port forward, DevTools):
+  `android/DOCS/emulator.md`.
+- `adb` is at `~/Android/Sdk/platform-tools/adb`.
+- AnkiDroid 2.25.3 is already installed and onboarded.
 
-### Why each choice
+**What to do first.**
 
-- **Keyring backend, not a new secret path.** `settings_base` probes `keyring.get_keyring()` at
-  import. If the bootstrap calls `keyring.set_keyring(AndroidKeystoreBackend())` before anything
-  imports `anki_defs.services`, all of `settings_core` (merge order, consent fallback, masking)
-  works unchanged. The secret logic stays in one implementation.
-- **Same JSON settings store.** `services/settings.py` writes `CONFIG_DIR/settings.json`
-  atomically and owner-only. On Android `CONFIG_DIR` is `filesDir/anki-defs`, which is
-  app-private, so the store needs no Android adapter.
-- **Env-overridable `config.py`** rather than a copied, sed-patched package (the add-on's
-  approach). Chaquopy packages `anki_defs` as-is, and the Android bootstrap sets three env vars
-  before importing it. The desktop gets the same defaults as today.
-- **Loopback is untrusted on Android.** `request_guard.check_request` trusts any loopback peer.
-  On a phone, any installed app with INTERNET permission can reach `127.0.0.1:<port>` and could
-  spend money or read settings. So the Android app builds the app with `trust_loopback=False`
-  (a new guard option), and the token rides in an `HttpOnly; SameSite=Strict` cookie that Kotlin
-  sets in the WebView's `CookieManager` before the first load. The client needs no change.
-- **Fixed port (28737).** The client keeps drafts, the route and per-viewer state in
-  `localStorage`, which is keyed by origin. A random port would wipe that on every launch. If the
-  port is taken, show an error screen. Do not fall back to another port.
-- **Kotlin helper for the ContentProvider.** Iterating a `Cursor` from Python costs one JNI hop
-  per cell. `AnkiDroidIo` (Kotlin) does one ContentProvider operation per method and returns
-  JSON strings or primitive arrays. Python's `_Transport` maps those to the protocol shapes.
-  Neither side makes decisions: the engine keeps all of them.
-- **Back at the root screen calls `moveTaskToBack(true)`, not `finish()`.** This follows the "leaving
-  never silently drops paid work" rule: the WebView, and any stream it holds, stays alive. Below
-  the root, Back calls `webView.goBack()`. The client router keeps exactly the parent chain in
-  history (`client/src/lib/router.ts`), and its leave guard runs on popstate.
+1. Read root `CLAUDE.md`, `PLANNING/team-workflow.md`, `android/CLAUDE.md` and this file's "Fixed
+   vs guidance".
+2. Launch **K0.1, K0.2, D1 and D4 in parallel** (worktrees). Then K0.3/K0.4, then K0.5/K0.6
+   together with D2/D3\*/D7.
+3. Hand Ian the proposed CLAUDE.md rule (below) to approve and apply.
+4. Ask Ian the open questions at the end of this file. Question 3 (the emulator key) blocks M16.
 
-## Verified facts and versions (checked 2026-11-30)
+**Coordinator lessons from the first session (2026-11-30).**
 
-- **Chaquopy 17.2.0** (2026-10-26): Python 3.10–3.15, AGP 7.3–9.5, minSdk 24. 17.0 made pip
-  `--only-binary` (pure-Python wheels are fine) and requires `buildPython` to match the app's
-  Python major.minor. For 16 KB-page devices it recommends Python 3.13+. Chaquopy has been MIT
-  licensed since 2022, so no license key. **Use Python 3.13.** The host has uv's
-  `cpython-3.13.5` at `~/.local/share/uv/python/cpython-3.13.5-linux-x86_64-gnu/bin/python3.13`
-  for `buildPython`; the system `python3` is 3.12 and will not do.
-- **AGP 9.x**: built-in Kotlin (no `org.jetbrains.kotlin.android` plugin). 9.0 needs Gradle
-  ≥ 9.1.0; 9.1 needs Gradle ≥ 9.3.1. AGP 9.0 maxes out at API 36.1; 9.1.1 supports up to 37.0.
-  **Pick the newest AGP ≤ 9.5 that Chaquopy 17.2 lists**, with the Gradle version it requires.
-- **Runtime deps are pure Python.** `uv export --no-dev --no-emit-project` gives httpx, httpcore,
-  h11, anyio, idna, certifi, bottle, keyring, jaraco.\*, more-itertools. `cryptography`, `cffi`,
-  `jeepney` and `secretstorage` carry `sys_platform == 'linux'`. On Python 3.13 Android,
-  `sys.platform == "android"`, so they should drop out. **Unverified: whether Chaquopy's pip
-  evaluates the marker that way.** If it does not, strip those lines from the generated
-  requirements file (cryptography would need a binary wheel).
-- **AnkiDroid API.** The permission is `com.ichi2.anki.permission.READ_WRITE_DATABASE`, a
-  runtime permission. `<queries><package android:name="com.ichi2.anki"/></queries>` is required
-  on Android 11+. Authority: `com.ichi2.anki.flashcards`. Checked against the `CardContentProvider.kt` source
-  on `main`:
-  - `notes` query: the `selection` is an **Anki search string**, run through `col.findNotes`
-    with no limit and no sort. `notes_v2`: the selection is raw SQL on the notes table.
-  - `notes/<id>` **delete is supported** (`col.removeNotes`). The bulk `notes` delete throws.
+- **Check each worktree's base.** Agent worktrees were created from an older `main` commit, not
+  from `android/phase0`, so one agent could not find this file. Tell every agent to run
+  `git merge --ff-only android/phase0` (or the branch you are on) first, or check `git log -1`
+  in its worktree before it starts.
+- **One emulator, many agents.** Agents may install and launch only their own package. Only the
+  coordinator starts or stops the emulator.
+- **Gradle daemons are shared.** `./gradlew --stop` stops every agent's daemon. Agents build with
+  `--no-daemon` or leave daemons running; the coordinator stops them at the end of a session.
+- **Ask before writing to AnkiDroid's collection** unless the task says so (an agent rightly
+  refused to add test cards on its own). Writing test notes on the emulator is fine when a task
+  states it.
+
+**Branches.** `android/phase0` should not live long: Ian keeps using the desktop on `main`.
+Merge it to `main` once Phase 0′ passes (the app id, the emulator script and the Gradle project
+are harmless on `main`). Phase D tasks change `python-server/` and `shared/`; branch them from
+`main` and merge them to `main` one at a time, so the desktop app never waits on Android work.
+
+**Where things are.**
+
+- Open questions for Ian: "Questions for Ian" at the end of this file.
+- Decisions so far: "Decision log", which you append to.
+- Task status: the status line under each task.
+
+## Fixed vs guidance
+
+**Fixed.** Changing any of these needs Ian:
+
+- A **native Kotlin backend** in the APK (no Chaquopy, no embedded Python), serving the **same HTTP
+  API** (`shared/api-routes.json`) and SSE events (`shared/events.ts`) on `127.0.0.1:28737`.
+- The **client is unchanged** except for deliberate platform branches inside a component.
+- Python (python-server + add-on) and Kotlin are the **only** two implementations.
+- The **cost-safety rules** ("Cost safety port"):
+  - one gateway;
+  - the breaker with the Python thresholds;
+  - no auto-retry;
+  - the `circuit_open` event and the 429 `{error, notice}`;
+  - estimate and confirm before fanning out;
+  - a started call is always recorded;
+  - counted paid calls per task;
+  - a separate low-limit key that only Ian enters.
+- **Loopback is untrusted**: the token is required on every `/api/*` request. The port is fixed,
+  with no fallback.
+- The **anti-drift mechanisms** ("Anti-drift" items 1–8). Their file formats are guidance; their
+  existence and their "fail on drift" behavior are fixed.
+- The **emulator safety rules** (headless only; `adb emu kill`).
+- AnkiDroid only through its ContentProvider. Transports make no decisions and contain no search
+  syntax.
+- Back behavior: `goBack()` below the root, `moveTaskToBack` at the root.
+
+**Guidance.** Agents may change these when they find a better way:
+
+- library picks and versions;
+- module and package layout;
+- file names;
+- the task breakdown, order and models;
+- the fixture and scenario formats;
+- which modules get fixtures versus scenarios;
+- the parity order.
+
+Record each change in the "Decision log" and update the affected sections in the same commit. Do
+not silently diverge from this file.
+
+## Decision (Ian, 2026-11-30)
+
+The Android app gets a **native Kotlin backend**. Chaquopy is dropped. Development becomes
+**Android-first**. The desktop python-server and the Anki add-on stay and keep getting features;
+most new features are expected to be frontend-only.
+
+The project has two backend implementations now, Python and Kotlin, and Ian accepts that. It is a
+**sanctioned exception** to the CLAUDE.md rule "Shared fundamentals, thin adapters". The add-on
+and the python-server still share one Python implementation. Kotlin is the only second copy, and
+the plan prevents drift **mechanically**, not with good intentions (see "Anti-drift").
+
+Why native Kotlin instead of Chaquopy: Ian chose a phone-first app that is not tied to a CPython
+runtime inside the APK. That removes JNI hops on every ContentProvider cell, the reflection-based
+Python↔Kotlin boundary, the pip/ABI build constraints and the startup cost of an embedded
+interpreter. The price is a second implementation of every rule, paid for with fixtures.
+
+### Phase 0 history (Chaquopy, short)
+
+- **A0.1 Emulator + AnkiDroid runbook: done** (ffaa269). Still used:
+  `scripts/android-emulator.sh`, `android/DOCS/emulator.md`.
+- **A0.2 Gradle + Chaquopy skeleton: done** (0ce2096). AGP 9.5.3, Gradle 9.6.0, built-in Kotlin,
+  compileSdk 36.1, app id `com.ianhuntisaak.defs`, label "Defs". It built and ran Python 3.13 on
+  the emulator. **To be converted** (K0.2): the Chaquopy plugin, `hello.py` and `buildPython` go;
+  the Gradle project, wrapper, ids and manifest stay.
+- **A0.3 `config.py` env overrides: done** (8676974). **To be reverted** (K0.1). Nothing will
+  read `ANKI_DEFS_DATA_DIR`, `ANKI_DEFS_SHARED_DIR` or `ANKI_DEFS_WEB_DIR`, and per "no shims"
+  unused code goes.
+- A0.4–A0.8 (staging Python, bootstrap, Python→Kotlin transport, Chaquopy go/no-go): **dropped**.
+
+## Architecture
+
+```
+WebView (client/dist, unchanged)  ──HTTP──▶  Ktor CIO on 127.0.0.1:28737 (in the app process)
+                                                 │  same API as shared/api-routes.json
+                                                 ├─ core: guard, routes, gateway, breaker, stores …
+                                                 ├─ SQLite (bundled driver) in filesDir/anki-defs/
+                                                 ├─ OkHttp ──▶ OpenRouter / TTS (gateway only)
+                                                 └─ AnkiTransport ──▶ AnkiDroid ContentProvider
+```
+
+The React client is unchanged except for deliberate platform branches (`/api/platform` returns
+`"android"`). The Kotlin server implements the **same HTTP API**, the same SSE events
+(`shared/events.ts`) and the same SQLite schema as the Python server.
+
+### Gradle modules
+
+| Module  | Plugin                                      | Contents                                                                                                           | Tests                                                         |
+| ------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `:core` | `org.jetbrains.kotlin.jvm` + serialization  | All backend logic and the Ktor routes; interfaces for platform I/O (`AnkiTransport`, `SecretStore`, `AssetSource`) | JVM JUnit: conformance fixtures, route scenarios, enforcement |
+| `:app`  | `com.android.application` (built-in Kotlin) | `DefsApp` (starts the server), `MainActivity` (WebView), `AnkiDroidTransport`, `KeystoreSecretStore`, assets       | Emulator checks (adb/curl/screenshot); no logic to unit-test  |
+
+`:core` is pure JVM so every rule is tested in seconds with `./gradlew :core:test`, with no
+emulator. `:app` is thin I/O, the Kotlin equivalent of the Python transports.
+
+Package layout in `:core` (`com.ianhuntisaak.defs.core`). File names mirror the Python module they
+port (`headwords.py` → `Headwords.kt`), so `shared/conformance/port-map.json` can map one to one:
+
+```
+shared/      SharedFiles.kt (prompts, languages, models.json …), Models.kt, LanguageResolver.kt
+settings/    SettingsCore.kt, SettingsBase.kt, JsonFileSettingsStore.kt, SecretStore (interface)
+db/          Database.kt (bundled SQLite, shared DDL), Session.kt, TextsStore.kt, TextFiles.kt
+cost/        AiCircuit.kt, Gateway.kt, Usage.kt (UsageAccumulator, price_tokens)
+ai/          Ai.kt (dispatch wrappers), providers/OpenRouter.kt   ← only Gateway.kt imports providers
+tts/         Tts.kt, providers/{OpenRouterTts,GoogleTts,KurdishTts}.kt ← only Gateway.kt imports
+anki/        AnkiTransport.kt, NoteTypeStore.kt, AnkiEngine.kt, Headwords.kt, NoteTypes.kt,
+             NoteTypeSync.kt, WordCache.kt
+reader/      KnownCheck.kt, LemmaIndex.kt, GradedStory.kt
+prompts/     PromptBuilder.kt
+cards/       CardExtraction.kt
+server/      WebApp.kt (buildServer: the ONE app builder), RequestGuard.kt, Sse.kt, Errors.kt,
+             routes/{Common,Anki,Chat,Settings,Session,Usage,Texts,Photo,Pdf,Tts,Story,Translate,…}.kt
+```
+
+### Library choices
+
+| Concern     | Choice                                                                                 | Why                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP server | **Ktor 3.6.1, CIO engine** (`ktor-server-core`, `-cio`, `-test-host` for tests)        | Coroutine-native. A client disconnect cancels the handler's coroutine, which maps directly onto the Python `cancel` event. Streaming via `respondBytesWriter`. CIO is pure Kotlin (no Netty: several MB more and no benefit for one user). `testApplication` runs routes in JVM tests without sockets. NanoHTTPD (used by the removed app) is unmaintained since 2016, thread-per-request, and SSE needs pipe hacks. |
+| SSE         | Our own writer over `respondBytesWriter`, not the `ktor-server-sse` plugin             | Byte-identical to Python's `sse_event` (`data: <json>\n\n`) and heartbeat (`: ping\n\n`), with the same 10 s heartbeat and 10 min cap.                                                                                                                                                                                                                                                                               |
+| HTTP client | **OkHttp 5.5.x** (`okhttp`, `okhttp-coroutines`)                                       | Small, standard on Android, `Call.cancel()`. Ktor client would add an engine layer for nothing. Only provider packages may import `okhttp3` (enforced).                                                                                                                                                                                                                                                              |
+| SQLite      | **androidx.sqlite 2.7.1 `sqlite-bundled`** (+ `sqlite-bundled-jvm` for tests); no Room | Plain SQL keeps the schema **identical** to `session.py`/`texts_store.py` (Room generates and validates its own schema). The bundled driver gives the same SQLite version on device and in JVM tests, including JSON1 (`texts_store` uses `json_extract`), whatever the phone's framework SQLite has. Cost: about 1–2 MB per ABI (measure in K0.7).                                                                  |
+| JSON        | **kotlinx.serialization 1.13.0** (`JsonElement` + `@Serializable`)                     | Typed `@Serializable` classes at API boundaries that mirror `shared/types.ts`. Open-ended dicts (settings, language definitions, note-type definitions) stay `JsonObject`, as in Python, so the port is mechanical.                                                                                                                                                                                                  |
+| Coroutines  | **kotlinx-coroutines 1.11.0**                                                          | `BULK_WORKERS = 3` → `Semaphore(3)`; cancellation as below.                                                                                                                                                                                                                                                                                                                                                          |
+| Secrets     | Android Keystore AES-256-GCM key; ciphertext + IV in private SharedPreferences         | `androidx.security:security-crypto` is deprecated (2025). `SecretStore` is an interface in `:core` (in-memory fake in tests).                                                                                                                                                                                                                                                                                        |
+| Logging     | `slf4j-nop` (Ktor pulls in slf4j-api); our own `Log` wrapper with redaction            | No secret ever reaches logcat (port of `log_redaction.py`, fixture-tested).                                                                                                                                                                                                                                                                                                                                          |
+| Tests       | `kotlin-test` + JUnit 5 on `:core`                                                     | JVM only.                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+**Cancellation mapping.** Python's SSE worker gets a `threading.Event`. The gateway checks it
+**before** a paid call, and a call that has started runs to completion and is recorded once. Kotlin
+does exactly the same. The handler coroutine is cancelled when the client disconnects. `Gateway.call`
+calls `ensureActive()` before the breaker; the provider call and the usage write run in
+`withContext(NonCancellable)`, so a started call is never abandoned unrecorded. (Cancelling the
+OkHttp call mid-flight would not stop billing, and it would lose the usage row.) Plain JSON routes
+behave as in Python: at most one call plus one JSON heal.
+
+**Threads and the database.** Python uses one connection per thread because Bottle answers each
+request on its own thread. Coroutines hop threads, so Kotlin uses **one connection behind a
+`Mutex`** (`Database.write { }` / `read { }`). A multi-statement write holds the lock, which is the
+`DB_LOCK` equivalent. That is ample for one user.
+
+### Verified facts and versions (checked 2026-11-30)
+
+- **Build**: AGP 9.5.3 and Gradle 9.6.0 are built and work (A0.2). With built-in Kotlin, AGP 9.0–9.5
+  defaults to **KGP 2.2.10**. Declaring another Kotlin Gradle plugin at the top level, such as
+  `org.jetbrains.kotlin.plugin.serialization` or `org.jetbrains.kotlin.jvm` at a version ≥ 2.2.10,
+  **aligns KGP to that version** (developer.android.com, "Migrate to built-in Kotlin"). Applying
+  `org.jetbrains.kotlin.multiplatform` together with the application plugin is not allowed, but
+  `kotlin.jvm` in a separate module is.
+- **Library ↔ Kotlin**: Ktor 3.6.1 depends on kotlin-stdlib **2.3.21**. kotlinx.serialization
+  1.13.0 depends on **2.4.10** (Maven Central POMs). The default 2.2.10 compiler cannot read 2.4
+  metadata, so **pin KGP 2.4.21** through the serialization and `kotlin.jvm` plugin versions in the
+  catalog. Ktor 3.6.2 was released 2026-11-26; use 3.6.1 until 3.6.2 has aged. Latest on Central:
+  OkHttp 5.5.1, coroutines 1.11.0, androidx.sqlite 2.7.1 stable (2.8 is alpha).
+- **AnkiDroid API** (checked against `CardContentProvider.kt` on `main`):
+  - Permission: `com.ichi2.anki.permission.READ_WRITE_DATABASE`, a runtime permission.
+  - Android 11+ needs `<queries><package android:name="com.ichi2.anki"/></queries>`.
+  - Authority: `com.ichi2.anki.flashcards`.
+  - `notes` query: the `selection` is an **Anki search string**, run through `col.findNotes` with
+    no limit and no sort. `notes_v2`: the selection is raw SQL on the notes table.
+  - `notes/<id>` delete is supported (`col.removeNotes`). The bulk `notes` delete throws.
   - `models` insert needs `name`, `field_names` and `num_cards`, and reads `css` and `type`
-    (`1` = cloze). **Templates are auto-generated**, so the real templates must be written
-    afterwards with `models/<id>/templates/<ord>` update (name, question_format,
-    answer_format) or `models/<id>/templates` insert.
+    (`1` = cloze). **Templates are auto-generated**, so write the real ones afterwards with the
+    `models/<id>/templates/<ord>` update (name, question_format, answer_format) or the
+    `models/<id>/templates` insert.
   - `models/<id>` update accepts `name`, `css`, `type`, `deck_id` and `sort_field_index`.
-  - `models/<id>/fields` insert adds a field (`field_name`), which covers `add_fields`.
-  - `field_names` is **separated by `\x1f`**. The removed Kotlin app parsed it as JSON, which
-    was a bug.
-  - `media` insert takes `file_uri` (a content URI the app grants to AnkiDroid through a
-    FileProvider) and `preferred_name` **without extension**. The extension comes from the MIME
-    type. The stored name may be renamed to avoid overwriting different content. Our clip names
-    are content hashes (`tts_providers.audio_filename`), so a rename should never happen. The
-    transport checks the returned name and raises `RuntimeError` on a mismatch rather than
-    writing a broken `[sound:]` reference.
-  - Sync: start an Activity with action `com.ichi2.anki.DO_SYNC`. AnkiDroid errors on more than
-    one sync per 5 minutes.
-  - Permission enforcement: query, insert, update and delete all require the permission and throw
-    `SecurityException` otherwise.
-- **Prior art**: `git show a8eaa55^:android/...` (the word2anki app, removed in `a8eaa55`).
-  `AnkiRepository.kt` and `FlashCardsContract.kt` show the provider calls and the
-  permission-launcher flow. `MainActivity.kt` shows WebView setup. Reuse the constants. Do not
-  reuse its JSON `field_names` parsing or its `catch (e: Exception)` swallowing.
-- **Local toolchain**: SDK at `~/Android/Sdk` with `platforms/android-36.1`,
-  `build-tools/36.1.0`, `platform-tools/adb`, `emulator`, and system image
-  `android-36.1/google_apis_playstore/x86_64`. AVD `Medium_Phone_API_36.1` (x86_64, 2 GB RAM).
-  Java 21. **No `cmdline-tools`** (no `sdkmanager`/`avdmanager`); AGP can auto-install missing
-  components when the licenses are accepted. **No `gradle` on PATH**, but a cached
-  `~/.gradle/wrapper/dists/gradle-9.0.0-bin/*/gradle-9.0.0/bin/gradle` can generate the wrapper.
-  `adb` is not on PATH, so use `~/Android/Sdk/platform-tools/adb`.
+    `models/<id>/fields` insert adds a field (`field_name`).
+  - **`field_names` is separated by `\x1f`.** The removed Kotlin app parsed it as JSON, which was a
+    bug.
+  - `media` insert takes `file_uri` (a FileProvider content URI granted to AnkiDroid) and
+    `preferred_name` without an extension. The MIME type decides the extension. AnkiDroid may
+    rename the file to avoid overwriting different content. Our clip names are content hashes, so
+    the transport **fails loudly on a renamed file** rather than writing a broken `[sound:]`.
+  - Sync: start an Activity with action `com.ichi2.anki.DO_SYNC`. AnkiDroid refuses more than one
+    sync per 5 minutes.
+  - Query, insert, update and delete all throw `SecurityException` without the permission.
+- **Security finding (still valid): loopback is untrusted on a phone.** Every app with INTERNET
+  permission can reach `127.0.0.1:28737`, so another app could spend the OpenRouter key or read
+  settings. The Kotlin guard therefore **requires the token on every `/api/*` request, from every
+  peer**. The token is in an `anki_defs_token` cookie (`HttpOnly; SameSite=Strict`) that
+  `MainActivity` sets in `CookieManager` before the first load, or in `Authorization: Bearer` for
+  adb/curl. The Host, Origin and `Sec-Fetch-Site` checks are kept. No CORS headers are sent (the
+  client is same-origin). The WebView gets no `addJavascriptInterface` and no file access.
+- **Fixed port 28737.** The client keeps drafts, route and per-viewer state in `localStorage`,
+  keyed by origin. A random port would wipe that on every launch. If the port is taken, show an
+  error screen; never fall back to another port.
+- **Back**: below the root, `webView.goBack()` (the client router keeps exactly the parent chain;
+  its leave guard runs on popstate). At the root, `moveTaskToBack(true)`, not `finish()`: leaving
+  never silently drops paid work.
+- **Prior art** (`git show a8eaa55^:android/...`, the word2anki app). Reuse:
+  `FlashCardsContract.kt` constants, the `resolveContentProvider` + `checkSelfPermission`
+  availability check, the Gradle `Copy` of `client/dist` into assets, and the WebView setup. **Do not
+  reuse**:
+  - `catch (e: Exception)` everywhere, returning empty lists (it hid "not connected");
+  - JSON `field_names` parsing;
+  - Anki search strings built in the repository (`deck:"…"` belongs in `Headwords.kt` only);
+  - `Access-Control-Allow-Origin: *`;
+  - NanoHTTPD;
+  - hand-mirrored prompts (`PromptTemplates.kt`, which drifted from the server: the exact failure
+    this plan is built to prevent).
+- **Local toolchain**:
+  - Android SDK at `~/Android/Sdk` (`platforms/android-36.1`, `build-tools/36.1.0`), with AVD
+    `Medium_Phone_API_36.1` (x86_64).
+  - Java 21. No `cmdline-tools`.
+  - `adb` is at `~/Android/Sdk/platform-tools/adb` (not on PATH).
+- **Phone**: Pixel 7a (arm64-v8a). `abiFilters("arm64-v8a", "x86_64")` (the bundled SQLite is
+  native). minSdk 26.
 
-**Unverified (check during the task named):**
+**Unverified (check in the task named):**
 
-- Chaquopy extracts non-`.py` data files of a package on first import, so `open()` relative
-  paths work (A0.4/A0.5). Fallback: Kotlin copies assets to `filesDir` once per app version.
-- Exact AGP DSL for `compileSdk` 36.1 (A0.2).
-- The `notes_v2` SQL selection `id in (...)` works for batched `notes_info` (M3a).
-- AnkiDroid accepts a `type=1` model insert whose auto-generated template has no `{{cloze:}}`,
-  before we overwrite the template (M3c). If it does not, insert as type 0, write the templates,
-  then update `type=1`.
-- The `media` insert MIME→extension for `audio/mpeg` gives `.mp3` (M3b).
-- `androidx.security:security-crypto` (EncryptedSharedPreferences) was deprecated in 2025.
-  Plan: raw Android Keystore AES-GCM with ciphertext in SharedPreferences (M2).
-- Android WebView has no Web Speech `speechSynthesis`. `client/src/lib/tts.ts` already guards
-  `typeof speechSynthesis`. Server TTS is unaffected (P6).
+| What to check                                                                  | Task      | Fallback                                                                  |
+| ------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------- |
+| KGP 2.4.21 + AGP 9.5.3 + a `kotlin.jvm` module build cleanly                   | K0.2      | Ktor 3.3.x + kotlinx.serialization 1.9.x on the default KGP 2.2.10        |
+| Ktor CIO runs on Android 8 (API 26)                                            | K0.5      | Only the emulator (36.1) and the Pixel are tested; raise minSdk if needed |
+| `RoutingRoot.getAllRoutes()` lists method + path for the parity test           | D7        | Register routes through one helper that records them                      |
+| `notes_v2` selection `id in (...)` works for batched `notes_info`              | M9a       | `notes/<id>` per id                                                       |
+| AnkiDroid accepts a `type=1` model insert before the cloze template is written | M9c       | Insert as type 0, write the templates, then update `type=1`               |
+| `media` insert maps `audio/mpeg` → `.mp3`                                      | Parity 5  | —                                                                         |
+| R8 keep rules for Ktor and serialization                                       | Parity 11 | —                                                                         |
+| Size: `sqlite-bundled` per ABI, and the APK with the client (~2.5 MB dist)     | K0.7      | —                                                                         |
 
-## Code layout (new `android/` scope)
+## Anti-drift (the heart of the plan)
 
+The removed word2anki app died of drift: hand-copied prompts and parallel logic that no test
+compared. Here every shared rule has **one spec that both backends must pass**:
+
+1. **Data, not code.** Shared inputs are bundled as they are, never copied by hand:
+   - prompts (`shared/prompts`), languages (`shared/languages`), defaults
+     (`shared/defaults/settings.json`), `shared/data/*.json` (models, note-types, text-kinds,
+     reader-limits, tts-models);
+   - **new** `shared/data/limits.json` (D4): breaker windows, plan allowance, the TTS char budget,
+     `CONFIRM_ABOVE_CALLS`, `BULK_WORKERS`, SSE heartbeat and cap, every `_limits.py` input cap,
+     story limits;
+   - **new** `shared/data/settings-fields.json` (D4): `SECRET_FIELDS`, `VISIBLE_SECRET_FIELDS`,
+     `SERVER_OWNED_FIELDS`;
+   - **new** `shared/schema/*.sql` (D5).
+
+   Python reads them from `SHARED_DIR`. Gradle stages them into the APK's assets at build time,
+   and `:core` tests read `../../shared` directly. A constant that both backends need goes in
+   `shared/data/`, never as a literal in two languages.
+
+2. **Conformance fixtures** (`shared/conformance/`). Language-neutral JSON cases (input →
+   expected) for every pure rule. pytest and Kotlin JUnit **both run every file**. Format below
+   (D1).
+3. **Route scenarios** (`shared/conformance/routes/`). HTTP-level cases: Anki state, scripted
+   provider replies, a request sequence, the expected status/JSON/SSE events, **the prompts sent to
+   the provider**, and the usage rows recorded. They run against the Bottle app (Python) and the
+   Ktor app (Kotlin). This catches drift in the glue code that pure fixtures cannot (D6, M10).
+4. **Schema fixture.** The DDL lives once in `shared/schema/session.sql` and `texts.sql`.
+   `shared/conformance/schema/fresh-db.json` is a dump of a fresh database: tables, columns, types,
+   defaults and indexes, generated from Python. Kotlin's fresh database must dump identically
+   (D5, M3).
+5. **Route parity.** The routes Kotlin registers must equal `shared/api-routes.json` minus
+   `android/route-status.json`. That file has two lists: `excluded` (with a reason; permanent) and
+   `pending` (not yet ported). The test fails on any route that is in neither, on any extra route,
+   and on any route that is both registered and listed (D7).
+6. **Port map.** `shared/conformance/port-map.json` maps every Python module under
+   `anki_defs/services/` to its Kotlin file(s), its fixture files and a status: `ported`,
+   `pending` or `excluded: <reason>`. pytest fails if a services module is missing from the map.
+   The Kotlin test fails if a `ported` file does not exist. A new Python module therefore cannot
+   land without a decision about Kotlin (D9).
+7. **Enforcement tests in Kotlin**, mirroring the Python ones (D7):
+   - only `Gateway.kt` imports the `ai.providers` or `tts.providers` packages;
+   - only the provider packages import `okhttp3`;
+   - `:app` never imports `okhttp3`;
+   - no Anki search syntax (`deck:`, `is:new`, `rated:`, `note:`, `tag:`) outside `Headwords.kt`,
+     which covers `AnkiDroidTransport.kt`;
+   - no `catch (e: Exception)`, `catch (e: Throwable)` or `runCatching` around gateway calls;
+   - `AiCircuitTripped` is never caught outside `Sse.kt` and the 429 handler.
+8. **Pending lists only shrink.** `route-status.json` and the per-function pending list of the
+   Kotlin conformance runner (`android/core/src/test/resources/conformance-pending.json`) each carry
+   `"frozen": false`. At parity close-out (parity area 13) they are set to `true`, and from then on any `pending` entry
+   fails the build.
+
+### Conformance fixture format (D1 decides the details; this is the contract)
+
+```json
+{
+  "function": "headwords.tokenize",
+  "description": "Word tokens: letters + combining marks, NFC, lowercased",
+  "cases": [
+    {
+      "name": "Bangla vowel signs stay inside the word",
+      "input": { "text": "বাড়িতে গেলাম।" },
+      "expected": ["বাড়িতে", "গেলাম"]
+    },
+    {
+      "name": "oversized input is refused",
+      "input": { "text": "…" },
+      "error": { "kind": "client_error", "status": 413 }
+    }
+  ]
+}
 ```
-android/
-  CLAUDE.md, DOCS/file-map.md, DOCS/emulator.md, PLANNING/   (agent docs for this scope)
-  settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml, gradlew, gradle/wrapper/
-  pyproject.toml            ruff + pyright + pytest for the Android Python (host-side)
-  typings/java/__init__.pyi stub for Chaquopy's `java` module
-  tests/                    host pytest with a fake `java` module
-  app/build.gradle.kts      Chaquopy, staging tasks (python-server/anki_defs, shared/, client/dist)
-  app/src/main/AndroidManifest.xml
-  app/src/main/kotlin/<pkg>/
-    AnkiDefsApp.kt          starts Python + the server once per process
-    MainActivity.kt         WebView, Back, permission launcher, cookie, file chooser
-    AnkiDroidIo.kt          ContentProvider I/O, one method per provider operation
-    AnkiDroidContract.kt    URIs/columns (from the old FlashCardsContract.kt)
-    SecretStore.kt          Keystore AES-GCM get/set/delete
-  app/src/main/python/anki_defs_android/
-    bootstrap.py            env + keyring backend, then build_app(..., "android", trust_loopback=False)
-    anki_transport.py       `_Transport` (exact AnkiTransport methods) + `engine = AnkiEngine(...)`
-    keystore_keyring.py     keyring backend over SecretStore
-```
 
-Generated, gitignored: `android/app/build/generated/python/` (a copy of
-`python-server/anki_defs` plus the package `anki_defs_assets/{shared,web}`) and
-`requirements.txt` from `uv export`.
+- **One file per function, grouped by area** (`shared/conformance/headwords/tokenize.json`).
+  Inputs and outputs are plain JSON. Errors use neutral `kind`s that a registry maps to
+  exceptions: `client_error` (+status), `value_error`, `circuit_tripped` (+window),
+  `plan_refused`, `capability_error`.
+- **Stateful rules** (the breaker, `UsageAccumulator`, `WordCache` TTL) are tested with
+  **timelines**: `steps: [{ "at": 0.0, "op": "call", "meter": "ai" }, …]`, each step with an
+  expected outcome. Python passes `now=`; Kotlin injects a clock.
+- **The generator** is `scripts/conformance.py`. `--write` fills `expected` from the current Python
+  code. `--check` (in `npm run check:py`) fails when Python disagrees with any fixture. In
+  Android-first work, you write the expected value by hand; `--check` then makes Python agree.
+  Either way, the fixture is the spec.
+- **The runners**:
+  - Python: `python-server/tests/test_conformance.py` with a registry `function → callable`.
+  - Kotlin: `android/core/src/test/kotlin/.../ConformanceTest.kt` with a registry `when`.
 
-### Kotlin ↔ Python interface (fixed up front so M3 and M4 can run in parallel)
+  Each enumerates the whole directory. An unknown `function` fails, so a new fixture can never be
+  silently skipped.
 
-`AnkiDroidIo` is a Kotlin `object` with `@JvmStatic` methods and no logic. It raises
-`AnkiDroidUnavailable` (an `IllegalStateException` subclass) when AnkiDroid is missing, the
-permission is denied, or a provider call returns null or throws `SecurityException`. Python
-catches that one class and raises `RuntimeError`, which the engine already treats as "not
-connected".
+**Which modules get fixtures (pure) and which are I/O (tested by route scenarios or on the
+emulator):**
 
-| Kotlin                                                                              | Returns                                                        | Used by `_Transport.`                                    |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------- |
-| `isAvailable()`                                                                     | `Boolean` (installed and permission granted)                   | `is_connected`                                           |
-| `decks()`                                                                           | JSON `[{"id":Long,"name":String}]`                             | `deck_names`, `add_note` (name→id)                       |
-| `findNotes(query: String)`                                                          | `LongArray`                                                    | `find_notes`                                             |
-| `notesByIds(ids: LongArray)`                                                        | JSON `[{"id","mid","tags","flds"}]` (`flds` raw `\x1f`-joined) | `notes_info`                                             |
-| `models()`                                                                          | JSON `[{"id","name","fieldNames":[...],"css","type"}]`         | `model_names`, `field_names`, `notes_info`, `read_model` |
-| `templates(mid: Long)`                                                              | JSON `[{"ord","name","qfmt","afmt"}]`                          | `read_model`, `write_templates_and_css`                  |
-| `addNote(mid, deckId, flds: String, tags: String)`                                  | `Long` note id                                                 | `add_note`                                               |
-| `deleteNote(id: Long)`                                                              | `Int` rows                                                     | `delete_notes`                                           |
-| `addMedia(preferredName, mime, data: ByteArray)`                                    | `String` stored file name                                      | `store_media`                                            |
-| `insertModel(name, fieldNames: Array<String>, css, type: Int, numCards: Int)`       | `Long` mid                                                     | `create_model`                                           |
-| `updateTemplate(mid, ord, name, qfmt, afmt)` / `addTemplate(mid, name, qfmt, afmt)` | `Unit`                                                         | `create_model`, `write_templates_and_css`                |
-| `updateModelCss(mid, css)` / `addField(mid, name)`                                  | `Unit`                                                         | `write_templates_and_css`, `create_model`, `add_fields`  |
-| `requestSync()`                                                                     | `Unit` (starts the `DO_SYNC` Activity)                         | `sync`                                                   |
+| Fixtures (pure logic)                                                                                                                                                                                      | Route scenarios (glue)                                                 | I/O only / not ported                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `headwords` (all), `known_check` (all), `prompt_builder` (every builder × 4 languages × translit), `card_extraction`, `note_types` (render, fields, cloze, template version, audio embed)                  | chat stream / relemmatize / shorten / distractors                      | `anki_connect` (desktop only)                                             |
+| `_utils` (price_tokens, UsageAccumulator, parse_json_response), `gateway.normalize_usage`, `models` (registry parse, capability check), `ai.parse_names`/`split_title_line`                                | anki notes add/get/delete/search, duplicate check                      | `settings_migration` (legacy desktop settings: excluded)                  |
+| `ai_circuit` (timelines: storm windows, the 400/h latch, `work_plan` admit/refuse, TTS char budget, seed, status)                                                                                          | settings get/put (masking, server-owned stripped)                      | `secure_files` (app-private storage: excluded)                            |
+| `request_guard` (host, origin and fetch-site decisions for loopback names; `effective_peer`); the Android token rule is Kotlin-only                                                                        | session cards/pending/usage, `/api/ai/circuit`, usage series           | `log_redaction`: patterns get fixtures; the handler is per platform       |
+| `settings_base`/`settings_core` (merge order without env, mask, `normalize_languages`/`normalize_updates`/`strip_masked`/clamp), `language_resolver`                                                       | texts CRUD/pages/marks/recordings                                      | `shared_files` (loader; Android assets are immutable: one snapshot)       |
+| `graded_story` (prompt_words, code_new_words, split_paragraph, clean_story), `lemma_index` (pure parts), `texts_store.auto_title`, `tts` (spoken_text, resolve_locale, select_provider_id, audio_filename) | photo/pdf/read with `estimateOnly` + confirm, story, comprehensibility | `request_guard` DNS/Tailscale (not applicable on a phone)                 |
+| `routes/_limits.too_large`, `_helpers.strip_article`/`require_confirmation`, `providers/openrouter` `build_payload`/`parse_response` (from `tests/fixtures/openrouter`)                                    | the 429 `{error, notice}` and the `circuit_open` event                 | `api_token` CLI and `/api/auth/token` (excluded: the host owns the token) |
 
-Anki search strings are built only in `headwords.py`, as today. No `deck:`, `is:new`, `rated:`,
-`note:` or `tag:` literal may appear in `AnkiDroidIo.kt` or `anki_transport.py`; M4 extends
-`test_thin_adapters.py` to check both.
+**Porting hazards the fixtures must cover**: each has at least one case, so a naive port fails.
+
+- **Case folding**:
+  - Python `str.lower()` vs Kotlin `lowercase()`: use `Locale.ROOT`, and note the final-sigma
+    difference.
+  - `unicodedata.category` and `combining` vs ICU `UCharacter`: which Unicode version each runtime
+    has.
+- **Counting and sorting**:
+  - `len()` counts code points; Kotlin `length` counts UTF-16 units. This matters for every char
+    cap, the TTS char budget and `MAX_SPEAK_CHARS`.
+  - `sorted()` on strings orders by code point; Kotlin orders by UTF-16 unit.
+- **Regex**: `\w` and `\s` differ between Python and Java (`UNICODE_CHARACTER_CLASS`). Check
+  lookbehind in `graded_story._SENTENCE_END`.
+- **Rounding and floats**: `round()` (banker's) vs `roundToInt` (half-up); float formatting in
+  cost math.
+- **Library behavior**:
+  - `html.unescape` covers all HTML5 entities; Kotlin needs a full table.
+  - `json.dumps` output inside prompts (separators, `ensure_ascii`): the **prompt fixtures compare
+    exact strings**.
+
+## Cost safety port (non-negotiable)
+
+- **One `Gateway.kt`** with `call(spec, plan?)` and `synthesizeSpeech(...)`, in the Python order:
+  1. cancel check (`ensureActive`);
+  2. model resolution and capability check (400-class, no breaker hit);
+  3. seed the breaker from `usage_log` once;
+  4. `AiCircuit.recordAndCheck(meter, units, plan)`;
+  5. the provider call and usage normalization;
+  6. record the usage **exactly once**.
+
+  Steps 5–6 run under `NonCancellable`. An unknown price is `priced=false` and cost `null`, never
+  `$0`. **No retry anywhere** in the gateway or providers (OkHttp `retryOnConnectionFailure(false)`).
+
+- **`AiCircuit.kt`** with the same numbers, read from `shared/data/limits.json`:
+  - storm windows short 25/10 s (60 s cooldown) and medium 120/300 s (300 s), and the long
+    400/3600 s that **latches**;
+  - the plan allowance of 300 calls per 30 min;
+  - the TTS windows 60/10 s, 600/300 s and 2000/3600 s (latched);
+  - the TTS char budget of $4/h at the registry's maximum price per char;
+  - refusals visible for 120 s;
+  - `workPlan(calls, label)` admits the whole plan or refuses it before any paid call;
+  - calls beyond the plan or without the handle are storm-metered;
+  - the hourly latch counts plan calls too.
+
+  It is fixture-tested against Python (D3d) through the same timelines.
+
+- **Breaker trips are reported in exactly two places**:
+  - `Sse.kt` turns `AiCircuitTripped` into `{"type":"circuit_open","data":notice}`;
+  - a Ktor `StatusPages` handler turns it into **429 `{error, notice}`**.
+
+  `AiCircuitTripped` is a sealed exception outside the `RuntimeException`/`IllegalStateException`
+  families that route code catches, and enforcement (D7) bans catching it elsewhere.
+
+- **Estimate before fanning out**: `estimateOnly`, `require_confirmation` and
+  `indexBuildCalls`/`confirmIndexBuild` are ported with the routes. A route scenario asserts that an
+  unconfirmed request makes **0** provider calls.
+- **Enforcement test** (D7): no Kotlin file outside `Gateway.kt` imports a provider package, and
+  `okhttp3` appears only in the provider packages.
+- **Host-side loops are banned**:
+  - the splash polls only `/api/health` (free), ≤15 s;
+  - render-process recovery runs at most once a minute;
+  - no Kotlin code replays a request.
+- **Agents' paid calls are counted per task**: M16 ≤ 3; parity budgets per area (photos ≤ 3,
+  TTS ≤ 2, story ≤ 2, background ≤ 2). Everything else is free. The emulator uses a **separate low-limit OpenRouter
+  key** that Ian enters himself; agents never type or read a key. A failed paid step is not
+  re-run: stop and report.
+
+## Proposed CLAUDE.md rule (for Ian/coordinator to apply; not applied by this plan)
+
+> **Two backends, one spec.** The Kotlin backend (`android/core`) is a sanctioned second
+> implementation of `python-server/anki_defs/services/`. A change to shared backend behavior (a rule,
+> prompt rendering, a route's request/response, a limit, the schema) lands in **one commit** that
+> updates the spec and both backends:
+>
+> - the spec: `shared/conformance/` fixtures and/or route scenarios, `shared/data/`,
+>   `shared/schema/`;
+> - `python-server` (and therefore the add-on);
+> - `android/core`.
+>
+> `npm run check:py` and `npm run check:android` must both pass. Constants both backends use live
+> in `shared/data/`, never as literals in two languages. A new Python services module needs a
+> `shared/conformance/port-map.json` entry in the same commit. `android/route-status.json` pending
+> lists only shrink, and are frozen at parity. Never edit a fixture's `expected` to make one side
+> pass without making the other side agree. Kotlin follows the same cost-safety rules: only
+> `Gateway.kt` reaches a provider, nothing auto-retries, and no catch swallows `AiCircuitTripped`.
+
+Already applied: the "Architecture" list in root `CLAUDE.md` has an `android/` line. Still to apply: in
+"Network & Security" add: "On Android, loopback is untrusted: every `/api/*` request needs the token
+(cookie set by the WebView host, or bearer)."
 
 ## Phases and tasks
 
 Conventions for every task:
 
-- Worktree per agent (`PLANNING/team-workflow.md`). Each task's commit updates the docs in its
-  scope (`android/DOCS/file-map.md`, this file's status lines).
-- **Scope** is the set of files the task may change. Cross-scope needs go in the agent's output
-  for the coordinator.
-- Any python-server change must keep `npm run check:py` green. That covers both existing
-  backends, because the add-on is built from the same `services/`; also run
-  `cd anki-addon && uv run pytest tests/ -q`.
-- `ADB=~/Android/Sdk/platform-tools/adb`. The emulator recipes are in `android/DOCS/emulator.md`
-  (A0.1).
-- **Paid calls in tasks**: only M9, P6 and P5 make paid calls, each with an explicit count. No
-  task may script a loop of taps on lookup or "speak", or re-run a paid step to "check again"
-  after an error; it stops and reports instead. The emulator uses a **separate low-limit
-  OpenRouter key** that Ian enters himself (see Questions).
+- **Worktree per agent** (`PLANNING/team-workflow.md`).
+- **Docs**: each commit updates the docs in its scope (`android/DOCS/file-map.md`, this file's
+  status lines, `port-map.json` status).
+- **Scope**: the files a task may change. Cross-scope needs go in the agent's output.
+- **Python changes** keep `npm run check:py` green and `cd anki-addon && uv run pytest tests/ -q`
+  green.
+- **Kotlin changes** keep `cd android && ./gradlew :core:test` green, plus `:app:assembleDebug`
+  when `:app` changes. Do not run `./gradlew --stop` while other agents may be building (it stops
+  their daemons too); the coordinator stops daemons at the end (shared 16 GB machine).
+- **Emulator**: `ADB=~/Android/Sdk/platform-tools/adb`, recipes in `android/DOCS/emulator.md`.
+  For curl from the host: `$ADB forward tcp:28737 tcp:28737`. The debug token comes from
+  `run-as com.ianhuntisaak.defs cat files/anki-defs/debug-token` (a debug-build-only file, M14).
+- **Cost**: tasks with no stated paid calls make **zero**. Never call a paid route "to see if it
+  works"; use `estimateOnly` and route scenarios.
+- **Models**: **haiku** for mechanical, well-specified work; **sonnet** for judgment or debugging.
+- **Parallelism**: parallel tasks are marked ∥.
+- **Shared files**: tasks touching `shared/`, root `package.json` or CI are merged by the
+  coordinator (team-workflow: cross-cutting).
 
-Models: **haiku** = mechanical and well specified; **sonnet** = needs judgment or debugging.
+### Phase 0′: the Kotlin smoke test
 
-### Phase 0: smoke test (de-risk; nothing merged to `main` until Go)
+Goal: the app starts a Kotlin server, the WebView shows the client, `/api/health` answers, and the
+AnkiDroid deck list arrives through the Kotlin transport.
 
-Phase 0 work goes on branch `android/phase0`. Unfinished transport methods raise
-`RuntimeError("not implemented on Android yet")`. `test_thin_adapters` is not extended until M4.
+| id   | Task                                                                  | Model  | Deps       | ∥          |
+| ---- | --------------------------------------------------------------------- | ------ | ---------- | ---------- |
+| K0.1 | Revert A0.3 (`config.py` env overrides)                               | haiku  | –          | ∥ K0.2, D1 |
+| K0.2 | Convert the skeleton: drop Chaquopy, add `:core`, catalog             | sonnet | –          | ∥ K0.1, D1 |
+| K0.3 | Stage `shared/` + `client/dist` into assets                           | haiku  | K0.2       | ∥ K0.4     |
+| K0.4 | `buildServer` skeleton: errors, health, platform, SPA                 | sonnet | K0.2       | ∥ K0.3     |
+| K0.5 | `DefsApp` + WebView host                                              | sonnet | K0.3, K0.4 | ∥ K0.6     |
+| K0.6 | AnkiDroid permission + `deckNames`/`isConnected`, decks/status routes | sonnet | K0.4       | ∥ K0.5     |
+| K0.7 | Measure and record Phase 0′ results                                   | haiku  | K0.5, K0.6 | –          |
 
-| id   | Task                                                    | Model  | Deps       | Parallel        |
-| ---- | ------------------------------------------------------- | ------ | ---------- | --------------- |
-| A0.1 | Emulator + AnkiDroid runbook                            | haiku  | –          | with A0.2, A0.3 |
-| A0.2 | Gradle + Chaquopy skeleton                              | sonnet | –          | with A0.1, A0.3 |
-| A0.3 | `config.py` env overrides                               | haiku  | –          | with A0.1, A0.2 |
-| A0.4 | Stage Python, shared files, client, deps into the build | haiku  | A0.2       | –               |
-| A0.5 | Bootstrap: Bottle serves inside the app                 | sonnet | A0.3, A0.4 | –               |
-| A0.6 | WebView host loads the client                           | sonnet | A0.5       | with A0.7       |
-| A0.7 | AnkiDroid permission + deck list through Python→Kotlin  | sonnet | A0.5, A0.1 | with A0.6       |
-| A0.8 | Measure and write go/no-go                              | sonnet | A0.6, A0.7 | –               |
+**K0.1 Revert A0.3** (haiku)
 
-**A0.1 Emulator + AnkiDroid runbook** (haiku)
+- Scope: `python-server/anki_defs/config.py`, `python-server/tests/test_config_env.py` (delete),
+  `DOCS/api-contract.md` (the env table rows).
+- Do: `git revert 8676974`, or restore the file by hand if the revert conflicts.
+- Accept: `grep -rn ANKI_DEFS_DATA_DIR python-server DOCS` finds nothing.
+  `npm run check:py` and `cd anki-addon && uv run pytest tests/ -q` pass.
+- Must not touch: `android/`, `anki-addon/`.
 
-- Status: **done** (ffaa269). AnkiDroid 2.25.3 (x86_64 APK, sha256 checked) installed and
-  onboarded; the collection is empty, so AnkiDroid's UI hides the Default deck (it still
-  exists; A0.7 reads it through the provider). Script: `scripts/android-emulator.sh`
-  [`--view` | `--stop` | `--status`].
+**K0.2 Convert the Gradle skeleton** (sonnet)
 
-- Scope: `scripts/android-emulator.sh` (new), `android/DOCS/emulator.md` (new).
-- Do: write a script that starts the AVD headless
-  (`emulator -avd Medium_Phone_API_36.1 -no-window -gpu host -no-audio -no-boot-anim -no-snapshot -cores 4 -memory 3072`;
-  verified 2026-11-30 on Ian's machine: boots in ~18s on the AMD GPU. **Never** start it without `-no-window`:
-  the emulator's own X11 window froze the desktop. `-gpu swiftshader_indirect` is the fallback),
-  waits for `sys.boot_completed`, and is idempotent. A `--view` flag also opens scrcpy as a
-  native Wayland window (`ADB=$ADB SDL_VIDEODRIVER=wayland ${SCRCPY:-scrcpy} --no-audio --max-size 1200`;
-  Ian's copy is `~/.local/opt/scrcpy-linux-x86_64-v5.0.1/scrcpy`). Stop with `adb emu kill`, never
-  `pkill -f qemu` (it matches the calling script). Download the latest AnkiDroid release APK
-  (x86*64 or universal) from GitHub releases into the scratchpad, verify it against the
-  release's published checksum if one exists, and `adb install -r`. Document recipes:
-  `screencap -p` → `adb pull`, `input tap/text/keyevent`,
-  `uiautomator dump` + grep for button bounds, `logcat -s python.stdout python.stderr AnkiDefs`,
-  `pm grant <pkg> com.ichi2.anki.permission.READ_WRITE_DATABASE`, `adb forward tcp:28737 tcp:28737`,
-  and Chrome DevTools: `adb forward tcp:9222 localabstract:webview_devtools_remote*<pid>`, then
-`curl localhost:9222/json`. Open AnkiDroid once so it creates its collection (onboarding taps
-  via uiautomator), and confirm the "Default" deck.
-- Accept: `$ADB shell pm list packages | grep -x package:com.ichi2.anki`. A screenshot shows
-  AnkiDroid's deck list with "Default".
-- Must not touch: `python-server/`, `client/`, `anki-addon/`, `android/app/`.
-
-**A0.2 Gradle + Chaquopy skeleton** (sonnet)
-
-- **Status: done (2026-11-30).** AGP 9.5.3, Gradle 9.6.0, Chaquopy 17.2.0, Python 3.13;
-  `assembleDebug` builds (~80 s cold), logcat shows `3.13.16 android`.
-
-- Scope: `android/` except `android/app/src/main/python/` and `android/DOCS/emulator.md`.
-- Do: create a Gradle project (Kotlin DSL, version catalog). Generate the wrapper with the
-  cached `gradle-9.0.0/bin/gradle wrapper --gradle-version <what AGP needs>`. Use the newest AGP
-  ≤ 9.5 that Chaquopy 17.2 supports, built-in Kotlin, Chaquopy `com.chaquo.python` 17.2.0,
-  Python `"3.13"`, and `buildPython` set to uv's 3.13 path through a `local.properties` key (do
-  not hardcode it in the tracked file). Set `abiFilters("arm64-v8a", "x86_64")`, minSdk 26,
-  compileSdk/targetSdk 36(.1), and applicationId `com.ianhuntisaak.defs`, app name "Defs"
-  (no "Anki" in the name; display name may change later). Add an empty `MainActivity` and an
-  `android/.gitignore` (build/, .gradle/, local.properties, \*.apk). Add one Python file
-  `hello.py` called from `MainActivity` that logs `sys.version` and `sys.platform`.
-- Accept: `cd android && ./gradlew assembleDebug` succeeds. After install and launch, logcat
-  shows `3.13.* android`.
+- Scope: `android/` except `android/DOCS/emulator.md`.
+- Do:
+  - Remove the Chaquopy plugin, `app/src/main/python/`, the `buildPython` property and its
+    `local.properties` requirement.
+  - Add module `:core` (`org.jetbrains.kotlin.jvm`, `org.jetbrains.kotlin.plugin.serialization`,
+    JVM bytecode target 17, compiled with the installed JDK 21; do not configure a toolchain that
+    makes Gradle download another JDK).
+  - Catalog: KGP 2.4.21 (through those plugin aliases; check KGP alignment in
+    `./gradlew buildEnvironment`), Ktor 3.6.1 (`server-core`, `server-cio`, `server-status-pages`,
+    `server-test-host`), OkHttp 5.5.1 (+ `okhttp-coroutines`), kotlinx.serialization-json 1.13.0,
+    coroutines 1.11.0, androidx.sqlite 2.7.1 (`sqlite-bundled`, `sqlite-bundled-jvm`), slf4j-nop,
+    kotlin-test + JUnit 5.
+  - `:app` depends on `:core`. `MainActivity` becomes an empty Activity that logs "Defs started".
+  - Update `android/CLAUDE.md` (drop the Chaquopy text; add the module rules and commands) and
+    `android/DOCS/file-map.md`.
+- Accept: `cd android && ./gradlew :core:test :app:assembleDebug` succeeds from a clean clone
+  without `buildPython`. One trivial `:core` test passes. The APK installs, and logcat shows
+  "Defs started". If KGP 2.4.21 does not build, use the fallback row in "Unverified" and record it
+  here.
 - Must not touch: anything outside `android/`.
 
-**A0.3 `config.py` env overrides** (haiku)
+**K0.3 Stage assets** (haiku)
 
-- Status: **done** (8676974). Constant names in code: `CONFIG_DIR`, `SHARED_DIR`, `CLIENT_DIST`
-  (the web dir). Blank values count as unset. Documented in `DOCS/api-contract.md`.
+- Scope: `android/app/build.gradle.kts`.
+- Do:
+  - A `Sync` task copies `shared/{prompts,languages,defaults,data,schema}/**` →
+    `build/generated/assets/shared/`, and `client/dist/**` → `build/generated/assets/web/`.
+  - Register the directory with
+    `androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(...) }`.
+  - An `Exec` runs `npm run build:client` when `client/dist/index.html` is missing or older than
+    any file in `client/src` (inputs/outputs declared, so it is incremental).
+  - Nothing is copied into `src/`.
+- Accept: `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'assets/shared/prompts/'`
+  ≥ 20, and `assets/web/index.html` is present. `git status` is clean after a build.
+- Must not touch: `client/`, `shared/` (read only).
 
-- Scope: `python-server/anki_defs/config.py`, `python-server/tests/` (one new test file),
-  `DOCS/api-contract.md` (env vars section, if one exists, else `python-server/DOCS/`).
-- Do: `CONFIG_DIR` = `$ANKI_DEFS_DATA_DIR` or `~/.config/anki-defs`; `SHARED_DIR` =
-  `$ANKI_DEFS_SHARED_DIR` or repo `shared/`; `CLIENT_DIST` = `$ANKI_DEFS_WEB_DIR` or repo
-  `client/dist`. Derive the other paths from these as now. Test: with the env set, reloading
-  `config` points every path under the override. With it unset, the paths are unchanged.
-- Accept: `npm run check:py` passes and `cd anki-addon && uv run pytest tests/ -q` passes.
-- Must not touch: `anki-addon/config.py` (the add-on keeps its own), any other module.
+**K0.4 `buildServer` skeleton** (sonnet)
 
-**A0.4 Stage Python, shared files, client and deps into the build** (haiku)
+- Scope: `android/core/src/main/kotlin/.../server/{WebApp,Errors}.kt`, `routes/Common.kt`,
+  `shared/AssetSource.kt` (interface: `read(path): ByteArray?`), and their tests.
+- Do:
+  - `buildServer(deps: ServerDeps): Application.() -> Unit` is **the one app builder**, the
+    Kotlin `web_app.build_app`: JSON errors (`{error}`, a `ClientError(status, message)` →
+    status), a placeholder guard hook (allow all; M14 replaces it), `/api/health`
+    `{"status":"ok"}`, `/api/platform` `{"platform":"android"}`, and SPA static from
+    `AssetSource` (`web/`) with an `index.html` fallback for non-`/api` paths.
+  - Unknown `/api/*` returns a 404 JSON.
+  - A JVM test uses `testApplication` with a directory-backed `AssetSource` over `client/dist` if
+    present, else a temp dir.
+- Accept: `./gradlew :core:test`.
+- Must not touch: `:app`.
 
-- Scope: `android/app/build.gradle.kts`, `android/build-logic/` if needed.
-- Do: Gradle `Sync` tasks, wired before Chaquopy's merge:
-  1. `python-server/anki_defs/**` (no `__pycache__`, no `main.py`/`__main__.py`, no
-     `services/anki_connect.py`) → `build/generated/python/anki_defs/`;
-  2. `shared/{prompts,languages,defaults,data}/*.json` →
-     `build/generated/python/anki_defs_assets/shared/...`, plus an empty `__init__.py`;
-  3. `client/dist/**` → `build/generated/python/anki_defs_assets/web/`. Run `npm run
-build:client` first if `client/dist` is missing or older than `client/src` (an Exec task);
-  4. `uv export --no-dev --no-hashes --no-emit-project --format requirements-txt` (in
-     `python-server/`) → `build/generated/requirements.txt`, then Chaquopy
-     `pip { install("-r", <that file>) }`.
+**K0.5 `DefsApp` + WebView host** (sonnet)
 
-  Add `build/generated/python` to Chaquopy's `python.srcDir`.
+- Scope: `app/.../DefsApp.kt`, `MainActivity.kt`, `AndroidAssetSource.kt`, `res/`,
+  `AndroidManifest.xml` (INTERNET; `network_security_config.xml` allowing cleartext only to
+  `127.0.0.1`).
+- Do:
+  - `DefsApp.onCreate` starts `embeddedServer(CIO, host = "127.0.0.1", port = 28737)` on
+    `Dispatchers.IO`. Bind failure → a flag that `MainActivity` shows as an error view.
+  - `MainActivity`:
+    - shows a splash until `/api/health` answers (poll ≤ 15 s, 200 ms apart), then
+      `loadUrl("http://127.0.0.1:28737/")`;
+    - enables JS and DOM storage, and `setWebContentsDebuggingEnabled(BuildConfig.DEBUG)`; no
+      JS interface, file access off;
+    - Back: `goBack()` if `canGoBack()`, else `moveTaskToBack(true)`;
+    - `onRenderProcessGone`: recreate the WebView at most once per minute.
+- Accept:
+  - A screenshot shows the client (it may show "not connected"/no key banners).
+  - With `adb forward`, `curl -s localhost:28737/api/health` returns `{"status":"ok"}`.
+  - Back at the root backgrounds the app, and `pidof` still shows the process.
+  - `logcat -s chromium` shows no uncaught errors other than failed calls to routes not yet
+    ported.
+- Must not touch: `client/`, `:core` (except an `AssetSource` fix, reported).
 
-- Accept: `./gradlew assembleDebug` succeeds. The build log shows pip installing
-  httpx/bottle/keyring and **not** `cryptography`/`cffi`. If they appear, filter `sys_platform ==
-'linux'` lines and note it here. `unzip -l app/build/outputs/apk/debug/*.apk | grep -c
-anki_defs_assets` > 0.
-- Must not touch: `python-server/`, `shared/`, `client/` (read only).
+**K0.6 AnkiDroid deck list** (sonnet)
 
-**A0.5 Bootstrap: Bottle serves inside the app** (sonnet)
+- Scope:
+  - `:core`: `anki/AnkiTransport.kt` (the full interface, a 1:1 port of `AnkiTransport` +
+    `NoteTypeStore` signatures; types from `notes_info` as `JsonObject` lists), and
+    `anki/AnkiEngine.kt` (only `getDecks`, `getStatus`);
+  - routes `GET /api/anki/decks`, `GET /api/anki/status`;
+  - `:app`: `AnkiDroidContract.kt` (constants from the old `FlashCardsContract.kt`),
+    `AnkiDroidTransport.kt` (`isConnected`, `deckNames`; every other method throws
+    `NotImplementedError`), the `MainActivity` permission launcher, and the manifest
+    (`uses-permission`, `<queries>`).
+- Do: catch only `SecurityException`, `IllegalArgumentException` and `SQLiteException`, and
+  rethrow `AnkiUnavailable`. The engine reports it as `connected: false`.
+- Accept:
+  - Clear app data, launch, and tap "Allow" through uiautomator.
+  - `curl localhost:28737/api/anki/decks` contains `"Default"`, and `/api/anki/status` returns
+    `{"connected": true}`.
+  - After `pm revoke`, status is `connected:false` and nothing crashes.
+- Must not touch: `client/`, `python-server/`.
 
-- Scope: `android/app/src/main/python/anki_defs_android/{__init__,bootstrap,anki_transport}.py`,
-  `android/app/src/main/kotlin/<pkg>/AnkiDefsApp.kt`.
-- Do: `bootstrap.start(data_dir, port) -> str` sets `ANKI_DEFS_DATA_DIR` (filesDir/anki-defs),
-  `ANKI_DEFS_SHARED_DIR` and `ANKI_DEFS_WEB_DIR` (from `anki_defs_assets.__file__`). Only then
-  does it import `anki_defs.services.web_app`. It runs `settings.run_startup_migrations()` and
-  `api_token.ensure_token()`, then
-  `build_app(engine, engine.word_cache, "android", web_dir)` and
-  `make_threaded_server("127.0.0.1", port, app)` in a daemon thread, and returns `"ok"`.
-  `anki_transport.py` holds `_Transport` with every protocol method; unimplemented ones raise
-  `RuntimeError`. `AnkiDefsApp.onCreate` calls `Python.start(AndroidPlatform(this))` and
-  `bootstrap.start` on a background thread.
-- Accept: `$ADB forward tcp:28737 tcp:28737 && curl -s localhost:28737/api/health` returns
-  JSON. `curl -s localhost:28737/api/platform` returns `{"platform": "android"}`. `curl -s
-localhost:28737/ | grep -c '<div id="root"'` returns 1. `curl -s -o /dev/null -w '%{http_code}'
-localhost:28737/api/settings` returns 200. Note in the output: `ls` of the data dir via
-  `run-as <pkg>` shows `session.db`, `settings.json`.
-- Must not touch: `python-server/` (if a change is needed, describe it).
-- Cost: no AI routes exercised. Do not call `/api/chat*`, `/api/tts*` or `/api/photo*`.
+**K0.7 Phase 0′ results** (haiku)
 
-**A0.6 WebView host loads the client** (sonnet)
+- Scope: this file ("Phase 0′ results").
+- Record:
+  - cold start to the client screen (median of 3, emulator);
+  - APK size (debug, and each ABI alone);
+  - idle PSS (`dumpsys meminfo`);
+  - `/api/anki/decks` median of 10 curls.
+- Accept: the section has numbers. Targets: cold start ≤ 2 s, debug APK ≤ 25 MB.
 
-- Scope: `android/app/src/main/kotlin/<pkg>/MainActivity.kt`, `res/`, `AndroidManifest.xml`
-  (INTERNET, `android:usesCleartextTraffic` limited to 127.0.0.1 through a
-  `network_security_config.xml`).
-- Do: a splash view until `GET /api/health` answers (poll ≤ 15 s, 200 ms apart; this is free),
-  then `loadUrl("http://127.0.0.1:28737/")`. Enable JavaScript and DOM storage, and
-  `setWebContentsDebuggingEnabled(BuildConfig.DEBUG)`. Back: `goBack()` if `canGoBack()`,
-  else `moveTaskToBack(true)`. `onRenderProcessGone`: recreate the WebView at most once per
-  minute, never in a loop. Show a plain error view if the server never comes up.
-- Accept: screenshot after launch shows the Chat screen. DevTools `/json` lists the page.
-  `logcat -s chromium` shows no uncaught errors. Back from Settings returns to Chat. Back at Chat
-  backgrounds the app (`dumpsys activity activities | grep mResumed` no longer shows it, and the
-  process stays alive).
-- Must not touch: `client/`, Python files.
+### Phase D: anti-drift foundation (runs alongside Phase 0′ and MVP)
 
-**A0.7 AnkiDroid permission + deck list** (sonnet)
+| id  | Task                                                                                      | Model  | Deps     | ∥       |
+| --- | ----------------------------------------------------------------------------------------- | ------ | -------- | ------- |
+| D1  | Fixture format, Python runner, `scripts/conformance.py` (`--write`/`--check`)             | sonnet | –        | ∥ K0.\* |
+| D2  | Kotlin conformance runner + pending list                                                  | haiku  | D1, K0.2 | ∥ D3\*  |
+| D3a | Fixtures: `headwords`, `known_check`                                                      | haiku  | D1       | ∥ D3b–g |
+| D3b | Fixtures: `prompt_builder` (every builder)                                                | haiku  | D1       | ∥       |
+| D3c | Fixtures: `card_extraction`, `note_types`, `_utils`                                       | haiku  | D1       | ∥       |
+| D3d | Fixtures: `ai_circuit` timelines, `gateway.normalize_usage`, `models`                     | sonnet | D1, D4   | ∥       |
+| D3e | Fixtures: settings, `request_guard`, `language_resolver`, `log_redaction`                 | haiku  | D1, D4   | ∥       |
+| D3f | Fixtures: `graded_story`, `lemma_index`, `texts_store.auto_title`, `tts`, limits, helpers | haiku  | D1, D4   | ∥       |
+| D3g | Fixtures: OpenRouter `build_payload`/`parse_response`                                     | haiku  | D1       | ∥       |
+| D4  | Constants as data: `shared/data/limits.json`, `settings-fields.json`                      | sonnet | –        | ∥ D1    |
+| D5  | Shared DDL `shared/schema/*.sql` + fresh-DB dump fixture                                  | sonnet | D1       | ∥ D3\*  |
+| D6  | Route-scenario format + Python harness + first 6 scenarios                                | sonnet | D1       | ∥ D3\*  |
+| D7  | Kotlin enforcement + route-parity tests                                                   | haiku  | K0.4     | ∥ D2    |
+| D8  | `npm run check:android` + CI job (JVM tests, no emulator)                                 | haiku  | D2, D7   | –       |
+| D9  | `port-map.json` + checks on both sides                                                    | haiku  | D1, K0.2 | ∥       |
 
-- Scope: `AnkiDroidContract.kt`, `AnkiDroidIo.kt` (only `isAvailable`, `decks`), `MainActivity.kt`
-  (permission launcher only), `AndroidManifest.xml` (`uses-permission`, `<queries>`),
-  `anki_transport.py` (`deck_names`, `is_connected`).
-- Do: request the permission at first launch with `ActivityResultContracts.RequestPermission`.
-  Python: `jclass("<pkg>.AnkiDroidIo")`; catch `AnkiDroidUnavailable` only and raise
-  `RuntimeError`.
-- Accept: clear the app's data, launch, and use uiautomator to tap "Allow" on the dialog.
-  `curl -s localhost:28737/api/anki/decks` (with `adb forward`) contains `"Default"`.
-  `/api/anki/status` returns `{"connected": true}`. After `pm revoke`, status is
-  `connected:false`, the app does not crash, and logcat shows no traceback storm (the client's
-  poll interval only).
-- Must not touch: engine or `python-server/`.
+**D1 Fixture format + Python runner + generator** (sonnet)
 
-**A0.8 Measure and write go/no-go** (sonnet)
+- Scope: `shared/conformance/` (new; one sample fixture: `headwords/normalize_word.json`),
+  `shared/DOCS/conformance.md` (the format: errors, timelines, matchers for route scenarios),
+  `scripts/conformance.py`, `python-server/tests/test_conformance.py`,
+  `python-server/tests/conformance_registry.py`, root `package.json` (`check:py` gains
+  `uv run python ../scripts/conformance.py --check`; coordinator merges).
+- Do:
+  - The registry maps `"module.function"` to a callable plus an input adapter. The runner
+    enumerates every `*.json` under `shared/conformance/` except `routes/` and `schema/`.
+  - Unknown function → fail.
+  - Every case has a unique `name`.
+  - Output is compared as parsed JSON. Floats compare with a tolerance of 1e-12. Sets serialize
+    sorted.
+  - `--write` rewrites only `expected`/`error` and keeps names and order.
+- Accept:
+  - `npm run check:py` passes.
+  - Editing the sample's expected value by hand makes both `--check` and pytest fail (then revert).
+  - An unknown function name fails pytest.
+- Must not touch: `android/`, `client/`, any `anki_defs` module.
 
-- Scope: this file (a "Phase 0 results" section).
-- Do and record: cold start from launch to the Chat screen (median of 3, emulator); APK size per
-  ABI (`./gradlew assembleDebug` with each `abiFilters` alone); `dumpsys meminfo <pkg>` PSS
-  at idle on Chat; one Bottle-thread → Kotlin → provider round trip time (`/api/anki/decks`,
-  10 sequential curls, median).
-- Accept: the section exists with numbers and a Go/No-go line for Ian.
+**D2 Kotlin conformance runner** (haiku)
 
-**Go criterion (all must hold):**
+- Scope: `android/core/src/test/kotlin/.../conformance/{ConformanceTest,Registry,Json}.kt`,
+  `android/core/src/test/resources/conformance-pending.json`.
+- Do: read the repo's `shared/conformance` (path from a Gradle `systemProperty`). Same rules as
+  D1. A function that is in the pending list is skipped and reported. A function that is in
+  neither the registry nor the pending list fails. A function that is in both fails.
+  `"frozen": true` makes any pending entry fail.
+- Accept: `./gradlew :core:test` runs the sample (pending at first). Removing it from pending
+  without a registry entry fails the build.
 
-1. `assembleDebug` is reproducible from a clean checkout with the documented commands.
-2. `anki_defs` imports and Bottle serves on the device with **no change to shared code** beyond
-   A0.3.
-3. The WebView renders the client and its API calls succeed.
-4. AnkiDroid's permission flow works, and the deck list comes through Python→Kotlin→provider from a
-   Bottle request thread.
-5. Cold start to the Chat screen is ≤ 6 s on the emulator (target; record the real phone later).
-   The APK is ≤ 80 MB per ABI.
+**D3a–D3g Fixture sets** (haiku except D3d)
 
-**No-go** if any of these fails after two focused debugging sessions. Typical causes: Chaquopy
-cannot build with the local SDK/AGP, Java calls from Bottle threads crash or deadlock, `sqlite3`
-or threading misbehaves, or startup is above 10 s.
+- Scope: `shared/conformance/<area>/*.json` and registry entries in
+  `python-server/tests/conformance_registry.py`.
+- Do: turn the cases of the existing pytest tests for that module into fixture cases (keep the
+  pytest tests that test I/O). Add the **porting hazards** listed above that apply to the area.
+  Fill `expected` with `--write`. Add every new function to the Kotlin pending list (D2 file) in
+  the same commit.
+- Coverage targets:
+  - **D3a**: `tokenize` with Bangla/Tamil/Kurdish/Spanish, ZWJ/ZWNJ, digits, final sigma;
+    `sentence_forms`; `normalize_word`; `escape_search_term`; `deck_scope`/`decks_scope`;
+    `known_query`; `word_search_query`; `headword_fields`/`headword`; `field_text` (cloze, sound,
+    HTML entities); `grapheme_count` (virama conjuncts); `Matcher.match` with the suffixes of each
+    language; `classify`; `new_words`.
+  - **D3b**: every public builder in `prompt_builder.py` × each `shared/languages/*.json` ×
+    transliteration on/off, with exact strings.
+  - **D3c**: `validate_card_responses`, `split_not_found`, `apply_spelling_correction`,
+    `usable_shortening`, `build_card_previews`, `inject_textbook_definitions`,
+    `render_note_type` (vocab/cloze/mcCloze × locales), `build_card_fields`, `cloze_text`,
+    `extract_template_version`, `embed_audio_fields`, `price_tokens`, `UsageAccumulator`
+    (timeline), `parse_json_response` (fenced, trailing text, broken).
+  - **D3d** (sonnet: the timeline runner needs judgment):
+    - each window tripping at limit+1;
+    - cooldown expiry;
+    - the long-window latch surviving time until `reset`;
+    - a `work_plan` admitted, then the call over the plan storm-metered;
+    - a plan refused when the allowance is short;
+    - plan calls counting toward the hourly latch;
+    - the TTS char budget;
+    - `seed` from rows;
+    - `status()` shape;
+    - `to_notice()` payloads;
+    - `normalize_usage` priced/unpriced;
+    - `models` capability errors.
+  - **D3e**:
+    - `normalize_languages`, `normalize_updates`, `strip_masked_keys`, `mask_key`/`is_masked`,
+      `clamp_story_pct`, `normalize_story_level`, `strip_server_owned`;
+    - a `SettingsService.get_settings` merge-order case with a fake store and secrets (env
+      empty);
+    - `request_guard` `is_host_allowed`/`is_origin_allowed`/`check_request` for loopback hosts,
+      foreign hosts and `Sec-Fetch-Site`;
+    - `effective_peer`;
+    - `language_resolver`;
+    - `log_redaction` patterns.
+  - **D3f**: `prompt_words`, `code_new_words`, `split_paragraph` (each language's sentence ends),
+    `clean_story`, `auto_title`, `spoken_text`, `resolve_locale`, `select_provider_id`,
+    `audio_filename`, `too_large`, `strip_article`, `require_confirmation`.
+  - **D3g**: from `python-server/tests/fixtures/openrouter/*.json`: the payload for text, JSON
+    and vision specs; `parse_response` for each recorded reply, including the usage fields.
+- Accept: `npm run check:py`. Every new fixture file has ≥ 3 cases. `./gradlew :core:test` lists
+  the new functions as pending.
+- Must not touch: `anki_defs/` code. If a function is not reachable purely, report it rather than
+  refactor. Exception: D3d may add an injectable `now` where one is missing, with a test.
 
-**Fallbacks, in order:**
+**D4 Constants as data** (sonnet)
 
-- **(B) Chaquopy + AnkiConnect Android.** The third-party "AnkiConnect Android" app serves the
-  AnkiConnect HTTP API on the phone. The existing `anki_connect._Transport` would work unchanged,
-  with no Kotlin transport. Unverified: which actions it supports (`createModel`,
-  `updateModelTemplates` and `storeMediaFile` are the likely gaps). This applies only if the
-  ContentProvider part fails while Python itself works.
-- **(C) Kotlin rewrite.** Port the backend to Kotlin: gateway, breaker, prompts, engine,
-  settings, Texts, around 40 modules. That is a **second implementation of every rule**, which
-  the project forbids ("Shared fundamentals, thin adapters"). It is the drift the removed
-  word2anki app (`a8eaa55`) suffered. Every cost-safety guard would need re-proving. Treat it as
-  a separate project needing Ian's explicit decision, not a fallback an agent starts.
-- **(D) Status quo.** The phone uses the desktop over Tailscale.
+- Scope:
+  - `shared/data/limits.json` (new) and `shared/data/settings-fields.json` (new);
+  - `python-server/anki_defs/services/{ai_circuit,settings_base}.py`, `routes/_limits.py`,
+    `routes/_helpers.py` (stream constants), `graded_story.py` (story limits);
+  - `shared/types.ts` (`CONFIRM_ABOVE_CALLS` imported from the JSON if the client build allows,
+    else a test that they match);
+  - `shared/DOCS/types-reference.md`.
+- Do: the Python constants keep their names and are loaded from the JSON at import. Env
+  overrides (`ANKI_DEFS_AI_*`) still apply on top. The add-on picks the files up through its own
+  `SHARED_DIR` (check `anki-addon` packaging copies `shared/data`).
+- Accept:
+  - `npm run check:py`, `npm run check`, add-on pytest, and `scripts/build-addon.sh` all succeed.
+  - `unzip -l` of the add-on shows `limits.json`.
+  - `grep -n "limit=400" python-server -r` finds nothing.
+- Must not touch: `android/`.
+
+**D5 Shared DDL + schema fixture** (sonnet)
+
+- Scope: `shared/schema/{session,texts}.sql` (new), `session.py` and `texts_store.py` (run the
+  files' DDL; the legacy ALTER/rename migrations stay in Python), `shared_files.py` or `config.py`
+  (the path), `scripts/conformance.py` (`schema` target),
+  `shared/conformance/schema/fresh-db.json`, a pytest, and add-on packaging if it does not ship
+  `shared/schema`.
+- Do: the dump format is a sorted list of tables with `PRAGMA table_info` rows and
+  `sqlite_master` index SQL, whitespace-normalized. Also test that a **legacy** database migrated by
+  Python dumps the same as a fresh one (this guards Python migrations, not just Kotlin).
+- Accept: `npm run check:py` and add-on pytest pass. `scripts/build-addon.sh` packages
+  `shared/schema`.
+- Must not touch: `android/`.
+
+**D6 Route scenarios: format + Python harness** (sonnet)
+
+- Scope: `shared/conformance/routes/` (format in `shared/DOCS/conformance.md`),
+  `python-server/tests/test_route_scenarios.py`, `python-server/tests/scenario_fakes.py`.
+- Do:
+  - A scenario has `settings`, `anki` (decks, models with fields/templates, notes), `ai` (a list
+    of scripted replies `{text, usage}` or `{error: "http_500"}`) and `steps` (request: method,
+    path, json or multipart; expect: status, body matcher or the SSE event list).
+  - `expectAiRequests` lists `{purpose, capability, system, user}` with exact strings or
+    `{"$fixture": "<prompt fixture case>"}`. `expectUsage` gives the rows by meter/purpose.
+  - Matchers: `{"$any": "string"|"number"|"id"}` and `{"$ignore": true}`. Bodies compare as parsed
+    JSON.
+  - The fake provider replaces only the provider function the gateway calls; the breaker and usage
+    stay real.
+  - Each scenario gets a fresh tmp `DATA_DIR` and a reset breaker.
+- First scenarios:
+  1. chat stream, one word → `card_preview`, `usage` and `done`, with 1 AI request;
+  2. chat stream with a tripped breaker → a `circuit_open` event and 0 provider calls;
+  3. a plain route with a tripped breaker → 429 `{error, notice}`;
+  4. add a note, then GET and DELETE it (the `auto-generated` guard: deleting a hand-made note is
+     refused);
+  5. settings PUT then GET: a masked key, and `apiToken` stripped;
+  6. a photo extract with `estimateOnly` → an estimate and 0 provider calls.
+- Accept: `npm run check:py`.
+- Must not touch: `anki_defs/` code (a missing injection seam is reported).
+
+**D7 Kotlin enforcement + route parity** (haiku)
+
+- Scope: `android/core/src/test/kotlin/.../enforcement/*.kt`, `android/route-status.json` (new).
+- Do:
+  - Source scans over `android/core/src/main` and `android/app/src/main` for the rules in
+    Anti-drift item 7.
+  - Route parity per item 5. Normalize Ktor `{param}` to `:param`.
+  - `route-status.json` starts with every route except health/platform and decks/status in
+    `pending`, and `excluded`:
+    - `GET`/`POST /api/auth/token` ("the host owns the token on Android");
+    - `GET /api/anki/models` and `GET /api/anki/models/:name/fields` ("no client caller"; see
+      Questions).
+- Accept: `./gradlew :core:test`. A temporary `import okhttp3.OkHttpClient` in
+  `routes/Common.kt` fails the build, and so does a temporary extra route (revert both).
+
+**D8 Scripts + CI** (haiku)
+
+- Scope: root `package.json` (`"check:android": "cd android && ./gradlew :core:test --console=plain"`),
+  `.github/workflows/ci.yml` (a job: JDK 21, Gradle cache, `:core:test`; no SDK needed for
+  `:core`).
+- Accept: `npm run check:android` passes locally. The workflow YAML parses
+  (`npx prettier --check`). The coordinator merges.
+
+**D9 Port map** (haiku)
+
+- Scope: `shared/conformance/port-map.json`, a pytest in `test_conformance.py`, and a Kotlin test.
+- Do: every `anki_defs/services/**/*.py` module → `{kotlin: [...], fixtures: [...], status}`.
+  Statuses come from the tables in this plan.
+- Accept: both test suites pass. A new empty `services/foo.py` fails pytest (then revert).
 
 ### Phase 1 (MVP): add a card from Chat on the phone
 
-Merge `android/phase0` to `main` after Go. "Done" for the MVP: on the emulator, then on Ian's
-phone, the app does all of the following with the desktop off:
+"Done" means: on the emulator, then on Ian's phone, with the desktop off:
 
-- set the OpenRouter key and a language with a Chat deck;
-- look up a word in Chat;
-- add the card (the note type is auto-created);
-- see the note in AnkiDroid;
-- delete it again from the app.
+1. set the OpenRouter key and a language with a Chat deck;
+2. look up a word in Chat;
+3. add the card (the note type is auto-created);
+4. see the note in AnkiDroid;
+5. delete it from the app;
+6. see the usage on the dashboard and the breaker banner state.
 
-| id  | Task                                                      | Model  | Deps            | Parallel              |
-| --- | --------------------------------------------------------- | ------ | --------------- | --------------------- |
-| M1  | Guard: `trust_loopback=False` + token cookie              | sonnet | –               | with M2, M3\*, M5, M7 |
-| M2  | Keystore `SecretStore` + keyring backend                  | sonnet | A0.5            | with M1, M3\*         |
-| M3a | `AnkiDroidIo` reads                                       | sonnet | A0.7            | with M3b, M3c, M4     |
-| M3b | `AnkiDroidIo` note + media writes                         | sonnet | A0.7            | with M3a, M3c, M4     |
-| M3c | `AnkiDroidIo` note types + sync                           | sonnet | A0.7            | with M3a, M3b, M4     |
-| M4  | Python `_Transport` complete + adapter tests              | sonnet | interface above | with M3\*             |
-| M5  | Android Python tooling (ruff/pyright/pytest, `java` stub) | haiku  | A0.5            | with M1–M4            |
-| M6  | Bootstrap: secure startup, cookie, platform               | sonnet | M1, M2          | –                     |
-| M7  | Gateway enforcement covers Android Python                 | haiku  | –               | with M1–M5            |
-| M8  | Install script + phone run                                | haiku  | M6              | with M10              |
-| M9  | End-to-end card on the emulator                           | sonnet | M3\*, M4, M6    | –                     |
-| M10 | Docs: CLAUDE, file maps, INDEX, api-contract              | haiku  | M6              | with M8               |
+| id  | Task                                                                                  | Model  | Deps                | ∥             |
+| --- | ------------------------------------------------------------------------------------- | ------ | ------------------- | ------------- |
+| M1  | `SharedFiles`, `Models`, `LanguageResolver`                                           | sonnet | K0.3, D2, D3e       | ∥ M2a, M3, M4 |
+| M2a | Settings core + JSON store + `SecretStore` interface                                  | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
+| M2b | `KeystoreSecretStore` (app)                                                           | sonnet | K0.2                | ∥ everything  |
+| M3  | `Database` (bundled SQLite, shared DDL) + `Session.kt`                                | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
+| M4  | `AiCircuit.kt`                                                                        | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
+| M5  | `Gateway.kt`, `providers/OpenRouter.kt`, `Ai.kt` (chat wrappers), `Usage.kt`          | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
+| M6  | `PromptBuilder.kt` (all builders)                                                     | sonnet | M1, D3b             | ∥ M5, M7      |
+| M7  | `CardExtraction.kt`, `NoteTypes.kt`, JSON healing                                     | sonnet | M1, D3c             | ∥ M5, M6      |
+| M8  | `Headwords.kt`, `AnkiEngine.kt` (full), `NoteTypeSync.kt`, `WordCache.kt` (dup set)   | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
+| M9a | `AnkiDroidTransport` reads                                                            | sonnet | K0.6                | ∥ M9b, M9c    |
+| M9b | `AnkiDroidTransport` note + media writes                                              | sonnet | K0.6                | ∥ M9a, M9c    |
+| M9c | `AnkiDroidTransport` note types + sync                                                | sonnet | K0.6                | ∥ M9a, M9b    |
+| M10 | Kotlin route-scenario harness (runs `shared/conformance/routes/`)                     | sonnet | D6, K0.4            | ∥ M5–M9       |
+| M11 | Routes: settings, session, usage series, `/api/ai/circuit`, models/prices             | sonnet | M2a, M3, M4, M10    | ∥ M12         |
+| M12 | Routes: anki (notes add/get/delete, search, health-check, languages, templates, sync) | sonnet | M8, M10             | ∥ M11         |
+| M13 | `Sse.kt` + 429 handler + chat routes (stream, relemmatize, shorten, distractors)      | sonnet | M5, M6, M7, M8, M10 | –             |
+| M14 | Android guard: token always, cookie, Host/Origin/fetch-site                           | sonnet | M2b, K0.5           | ∥ M11–M13     |
+| M15 | Install script + phone run                                                            | haiku  | M14                 | ∥ M16         |
+| M16 | End-to-end card on the emulator                                                       | sonnet | M9\*, M11–M14       | –             |
+| M17 | Docs: `android/CLAUDE.md`, file maps, INDEX, api-contract, security-audit             | haiku  | M16                 | –             |
 
-**M1 Guard: untrusted loopback + token cookie** (sonnet)
+Shared acceptance for every `:core` port task:
 
-- Scope: `python-server/anki_defs/services/{request_guard,web_app}.py`,
-  `python-server/tests/test_services/test_request_guard.py` (+ a web_app test),
-  `PLANNING/security-audit.md` (a short note).
-- Do: add `trust_loopback: bool = True` to `check_request` and `build_app`. When it is False, a
-  loopback peer is not trusted; the request needs the token from `Authorization: Bearer` or the
-  `anki_defs_token` cookie (cookie accepted **only** when `trust_loopback` is False). Use
-  `hmac.compare_digest` as now. `/api/auth/token` must not reveal the token to an
-  unauthenticated loopback peer in this mode (the guard runs first; assert it in a test).
-  Desktop and add-on behavior is byte-for-byte unchanged.
-- Tests (one per rule): Android mode with loopback and no token → 401; with the right cookie →
-  allowed; with a wrong cookie → 401; the cookie is ignored in desktop mode for a non-loopback
-  peer; desktop loopback with no token is still allowed; `/api/auth/token` in Android mode
-  without a token → 401.
-- Accept: `npm run check:py`; `cd anki-addon && uv run pytest tests/ -q`;
-  `uv run python ../scripts/export-api-contract.py --check` shows no drift.
-- Must not touch: `android/`, `client/`, `anki-addon/`.
+- `./gradlew :core:test` passes, and the task's fixture functions **move from pending to the
+  registry** (the pending list shrinks; `git diff` shows it).
+- Each port is a **faithful translation of the Python module**, the same structure and names in
+  camelCase, so later diffs map line to line. Comments cite the Python function.
+- No `catch (e: Exception)`.
 
-**M2 Keystore secrets** (sonnet)
+**M1 SharedFiles, Models, LanguageResolver** (sonnet)
 
-- Scope: `SecretStore.kt`, `anki_defs_android/keystore_keyring.py`, `android/tests/`.
-- Do: Kotlin `SecretStore` (`get(name): String?`, `set(name, value)`, `delete(name)`) using an
-  Android Keystore AES-256-GCM key (`KeyGenParameterSpec`, no user auth) and ciphertext + IV in
-  private SharedPreferences. Python `AndroidKeystoreBackend(keyring.backend.KeyringBackend)`
-  with `priority = 10`, `get_password`/`set_password`/`delete_password` mapped by
-  `service + "/" + username`. Raise `keyring.errors.PasswordDeleteError` when missing. Wrap
-  Kotlin failures (`GeneralSecurityException` → `keyring.errors.KeyringError`). Do not install
-  it here; M6 does. Host test with a fake `SecretStore` covering round trip and delete-missing.
-- Accept: `cd android && uv run pytest tests/ -q`. On the emulator, after M6: save a dummy key
-  (`sk-or-v1-TEST…`, not a real one) in Settings. `$ADB shell run-as <pkg> cat
-files/anki-defs/settings.json | grep -c openRouterApiKey` returns 0. After a force-stop and
-  relaunch, Settings shows the masked key `••••••••…TEST`.
-- Must not touch: `python-server/` (`settings_base`/`settings_core` stay unchanged; if the
-  probe needs a change, describe it).
-- Data safety: never log values. A decryption failure (for example, a Keystore key lost after a
-  restore) returns `None` and logs the field name only.
+- Scope: `core/.../shared/*.kt`, tests.
+- Do: load `shared/**` through `AssetSource` once, into an immutable snapshot. This is the Kotlin
+  `shared_files.current()`; Android assets never change, so there is no per-request pinning. Port
+  the `models.json` registry (capabilities, limits, pricing, live-price override) and
+  `language_resolver`.
 
-**M3a `AnkiDroidIo` reads** (sonnet)
+**M2a Settings** (sonnet)
 
-- Scope: `AnkiDroidIo.kt`, `AnkiDroidContract.kt`.
-- Do: `findNotes` (`notes` URI, projection `_id`, selection = the query as given), `notesByIds`
-  (`notes_v2`, selection `id in (...)` in chunks of 500; if the provider rejects it, fall back
-  to `notes/<id>` per id and note it), `models` (split `field_names` on `\x1f`), and `templates`.
-  `Cursor.use {}` everywhere. Catch `SecurityException`, `IllegalArgumentException` and
-  `SQLiteException` only, and rethrow as `AnkiDroidUnavailable` with the cause.
-- Accept: a debug-only instrumented smoke (or a temporary curl to the A0.5 routes once M4
-  lands) shows `/api/anki/models` lists AnkiDroid's stock models and
-  `/api/anki/models/Basic/fields` returns `["Front","Back"]`.
-- Must not touch: Python, `python-server/`.
+- Scope: `core/.../settings/*.kt`, tests.
+- Do:
+  - Port `SettingsService`: merge order defaults < stored < secrets (no env on Android); masking;
+    `normalize_*`; `SERVER_OWNED_FIELDS`/`SECRET_FIELDS` from `settings-fields.json`.
+  - Saves run under one lock, and the file is written atomically (tmp + `ATOMIC_MOVE`).
+  - The keyring "insecure consent" fallback is **excluded** (Keystore is always present): mark it
+    in the port map.
+- Accept: fixtures plus a test that a secret is never written to `settings.json`.
 
-**M3b `AnkiDroidIo` note + media writes** (sonnet)
+**M2b KeystoreSecretStore** (sonnet)
 
-- Scope: `AnkiDroidIo.kt` (its methods only), `res/xml/file_paths.xml`, manifest `<provider>`
-  (FileProvider).
-- Do: `addNote` (`mid`, `deckId`, `flds`, `tags` columns; return the id from the URI);
-  `deleteNote` (`notes/<id>`); `addMedia`: write bytes to `cacheDir/media-out/<name>`, grant
-  read on the FileProvider URI to `com.ichi2.anki`, insert `file_uri` + `preferred_name`
-  (without extension), return the stored file name from the result URI, then delete the temp
-  file.
-- Accept: verified through M9. Standalone: the instrumented smoke adds and deletes one note
-  in "Default".
-- Must not touch: Python.
+- Scope: `app/.../KeystoreSecretStore.kt`.
+- Do:
+  - AES-256-GCM key in AndroidKeyStore (no user auth), with ciphertext and IV in private
+    SharedPreferences.
+  - A decryption failure (a key lost after a restore) returns `null` and logs the **field name
+    only**.
+- Accept:
+  - On the emulator after M11: save the dummy key `sk-or-v1-TEST…` in Settings.
+    `run-as … grep -c openRouterApiKey files/anki-defs/settings.json` returns 0.
+  - After force-stop and relaunch, Settings shows `••••••••…TEST`.
 
-**M3c `AnkiDroidIo` note types + sync** (sonnet)
+**M3 Database + Session** (sonnet)
 
-- Scope: `AnkiDroidIo.kt` (its methods only).
-- Do: `insertModel`, `updateTemplate`, `addTemplate`, `updateModelCss`, `addField`, and
-  `requestSync` (`Intent("com.ichi2.anki.DO_SYNC")` with `FLAG_ACTIVITY_NEW_TASK`). Confirm the
-  cloze insert question in "Unverified".
-- Accept: after M4/M9, the card add creates the `<prefix>-<lang>-vocab` model.
-  `/api/anki/template-versions` (or the route `check_template_versions` serves) reports it
-  current. Ian's question: does sync need to work in the MVP? If yes, after a sync tap,
-  AnkiDroid's sync screen appears in a screenshot.
-- Must not touch: Python.
+- Scope: `core/.../db/{Database,Session}.kt`, tests.
+- Do:
+  - Open `filesDir/anki-defs/session.db` with the bundled driver and run `shared/schema/*.sql`.
+    One connection behind a Mutex.
+  - Port `session.py`: cards, pending, usage_log (`record_usage`, `usage_for_breaker`, totals,
+    series, breakdown, reset marker), history search, word_cache, language_lemmas/names,
+    app_meta.
+  - Legacy migrations are excluded.
+- Accept: the schema-dump test equals `shared/conformance/schema/fresh-db.json` (texts tables
+  included, created but unused until P1). Session round-trip tests pass.
 
-**M4 Python `_Transport` complete** (sonnet)
+**M4 AiCircuit** (sonnet)
 
-- Scope: `anki_defs_android/anki_transport.py`, `android/tests/test_anki_transport.py`,
-  `python-server/tests/test_services/test_thin_adapters.py` (add the Android transport to
-  `ENGINES`, `bootstrap.py` to `SERVER_MODULES`, and scan `AnkiDroidIo.kt` with the same
-  `_SEARCH_SYNTAX` substrings).
-- Do: implement every `AnkiTransport` + `NoteTypeStore` method by delegating to the interface
-  table. `notes_info` builds `{"noteId","modelName","tags","fields":{name:{"value","order"}}}`
-  in input order, skipping missing ids (the add-on's shape). `add_note` maps deck name → id and
-  orders fields by the model's `fieldNames`. `store_media` checks the returned name equals
-  `filename`, else `RuntimeError`. `create_model` inserts with `numCards=len(templates)`, then
-  `updateTemplate` per ord. Module-level `engine = AnkiEngine(_Transport(_io), get_settings)`.
-  `_io` is typed by a `Protocol` of the Kotlin methods; the only untyped point is the `jclass`
-  stub (M5).
-- Tests (pure logic that can corrupt cards): field order in `add_note` when the model's order
-  differs from the dict's; `notes_info` order, the missing-id skip and the `\x1f` split;
-  `store_media` raises on a renamed file; `AnkiDroidUnavailable` → `RuntimeError`.
-- Accept: `cd android && uv run pytest tests/ -q && uv run pyright && uv run ruff check .`;
-  `npm run check:py` (the thin-adapter test now covers three transports).
-- Must not touch: `anki_engine.py` and other shared services. If the engine needs something,
-  report it.
+- Scope: `core/.../cost/AiCircuit.kt`, tests.
+- Do: a complete port, including plans, TTS windows, the char budget, `seed`, `status`, `reset`
+  and `to_notice`. An injectable clock. Thread-safe (`synchronized` or a Mutex).
+- Accept: every `ai_circuit` fixture passes.
 
-**M5 Android Python tooling** (haiku)
+**M5 Gateway + OpenRouter** (sonnet)
 
-- Scope: `android/pyproject.toml`, `android/typings/java/__init__.pyi`, `android/tests/conftest.py`
-  (a fake `java` module in `sys.modules`), root `package.json` (`"check:android-py"` script;
-  coordinator-approved exception), `.github/workflows/ci.yml` (a job running it, no Gradle).
-- Do: mirror `anki-addon/pyproject.toml`. Python path includes `../python-server` so
-  `anki_defs` imports resolve. ruff `target-version = "py313"`. pyright basic, `stubPath =
-"typings"`.
-- Accept: `npm run check:android-py` passes on the A0.5 code.
-- Must not touch: `python-server/`.
+- Scope: `core/.../cost/{Gateway,Usage}.kt`, `ai/Ai.kt`, `ai/providers/OpenRouter.kt`, tests.
+- Do:
+  - The order and `NonCancellable` rules in "Cost safety port".
+  - The OkHttp client is built in `OpenRouter.kt` only, with no retries.
+  - `Gateway` takes a `Provider` interface: the real one in production, a scripted one in tests.
+  - Port the stale-price refresh (free).
+  - `Ai.kt` gets `getJsonCompletion`/`getTextCompletion` plus the chat-feature wrappers. The rest
+    come in the parity tasks.
+- Tests:
+  - a cancelled coroutine before the call → 0 provider calls and 0 usage rows;
+  - cancellation during the call → the call completes and 1 usage row;
+  - a tripped breaker → 0 provider calls;
+  - an unknown price → `priced=false`, cost null.
+- Accept: the enforcement test (D7) passes with the real provider.
 
-**M6 Bootstrap: secure startup** (sonnet)
+**M6 PromptBuilder** (sonnet): a complete port. Accept: every `prompt_builder` fixture passes,
+with exact strings.
 
-- Scope: `bootstrap.py`, `AnkiDefsApp.kt`, `MainActivity.kt` (cookie only).
-- Do: the import order is env → `keyring.set_keyring(AndroidKeystoreBackend(...))` →
-  `anki_defs` imports. Then `run_startup_migrations()`, `secure_files.sweep(files=[SETTINGS_FILE],
-db_file=DB_FILE, private_dirs=[CONFIG_DIR/"backups", CONFIG_DIR/"files"])`,
-  `api_token.ensure_token()`, and `build_app(..., "android", web_dir, trust_loopback=False)`.
-  Return the token to Kotlin, which sets the cookie
-  `anki_defs_token=<t>; Path=/; HttpOnly; SameSite=Strict` for `http://127.0.0.1:28737` and
-  calls `CookieManager.flush()` before `loadUrl`. Install `log_redaction` on the root handlers
-  (as `main.py` does). If this startup sequence is now a third copy of `main.run`/the add-on's
-  `start_server`, **extract the shared part first**
-  (`services/startup.py`, coordinator merges the python-server half) per "Extract before copying".
-- Accept: from the host, with `adb forward`, `curl -s -o /dev/null -w '%{http_code}'
-localhost:28737/api/settings` returns **401**. The app's WebView loads Settings fine (screenshot).
-  `curl -H "Authorization: Bearer $(…token from run-as…)"` returns 200. The token never appears
-  in `logcat -d | grep -c <last 8 chars>` (expect 0).
-- Must not touch: `client/`.
+**M7 CardExtraction + NoteTypes** (sonnet): a complete port of `card_extraction.py`,
+`note_types.py`, and `_utils.parse_json_with_healing` (heal = at most one extra call, through the
+gateway). Accept: fixtures.
 
-**M7 Gateway enforcement covers Android Python** (haiku)
+**M8 Anki engine** (sonnet)
 
-- Scope: `python-server/tests/test_services/test_gateway_enforcement.py`.
-- Do: also scan `android/app/src/main/python/**/*.py`. No import of `providers`,
-  `tts_providers`, `gateway`, `ai` or `httpx` is allowed there.
-- Accept: `npm run check:py`. A temporary `import httpx` in `bootstrap.py` makes it fail (revert).
+- Scope: `core/.../anki/*.kt`, plus `FakeTransport` in tests (a port of the Python test fake).
+- Do: port `headwords`, `anki_engine` (create_card, delete guard on `auto-generated`, search_word,
+  known_words, ensure_language_models, template versions), `note_type_sync` and `word_cache`
+  (`cached_words`, `add_word`, the TTL refresh; `studied_words`/`refresh_for` come in P2).
+- Accept: fixtures, plus engine tests ported from `test_note_type_sync.py` and the relevant parts
+  of `test_word_cache.py`.
 
-**M8 Install script + phone run** (haiku)
+**M9a/b/c AnkiDroidTransport** (sonnet ×3)
+
+- Scope: `app/.../AnkiDroidTransport.kt` (each task owns its methods), `AnkiDroidContract.kt`,
+  and, for M9b only, the FileProvider (`res/xml/file_paths.xml`, manifest `<provider>`).
+- Do: implement the interface from K0.6. **No decisions and no search syntax** (enforced).
+  - **M9a reads**:
+    - `find_notes` (`notes` URI, `_id`, selection = the query as given);
+    - `notes_info` (`notes_v2`, `id in (...)` in chunks of 500; the result shape is
+      `{noteId, modelName, tags, fields:{name:{value, order}}}`, in input order, skipping missing
+      ids);
+    - `model_names`, `field_names` (split on `\x1f`), `read_model` (templates + CSS).
+  - **M9b writes**:
+    - `add_note` (deck name → id, fields ordered by the model's field order);
+    - `delete_notes` (`notes/<id>`);
+    - `store_media`: write to `cacheDir/media-out/`, grant read to `com.ichi2.anki`, insert
+      `file_uri` + `preferred_name` without the extension, **fail on a rename**, delete the temp
+      file.
+  - **M9c note types**: `create_model` (insert, then write each template), `add_fields`,
+    `write_templates_and_css`, and `sync` (`DO_SYNC` Activity, `FLAG_ACTIVITY_NEW_TASK`).
+- Accept (each): a debug-only instrumented smoke or curl, once M12 lands.
+  - M9a: `/api/anki/search` returns notes after M9b adds one.
+  - M9b: add and delete one note in "Default".
+  - M9c: the card add creates `<prefix>-<lang>-vocab`, and the template check reports it current.
+
+**M10 Kotlin scenario harness** (sonnet)
+
+- Scope: `core/src/test/.../scenarios/*.kt`.
+- Do: run every `shared/conformance/routes/*.json` through `testApplication` with `FakeTransport`,
+  the scripted provider, a temp data dir and a fresh breaker. Same matchers as D6. A scenario whose
+  routes are all `pending` is skipped and reported; a scenario that touches a ported route must
+  pass.
+- Accept: the harness runs; no scenario passes yet beyond health/decks.
+
+**M11 Settings/session/usage routes** (sonnet): a port of `routes/settings.py`, `session.py`,
+`usage.py`, plus `/api/models/prices`. Accept: scenarios 5 and the usage/session scenarios pass
+(add one session and one usage scenario in this task, generated through the Python harness first).
+`route-status.json` shrinks.
+
+**M12 Anki routes** (sonnet): a port of `routes/anki.py` except `comprehensibility` (parity area 2).
+Accept: scenario 4 passes, plus a duplicate-check scenario (add it, Python first).
+
+**M13 SSE + chat** (sonnet)
+
+- Scope: `server/Sse.kt` (heartbeat 10 s, cap 10 min, cancel on disconnect, the `circuit_open`,
+  `error` and capability mappings), the `StatusPages` 429 handler, and `routes/Chat.kt`.
+- Accept:
+  - Scenarios 1–3 pass.
+  - A Kotlin test: the client disconnects before the AI step → 0 provider calls.
+  - A heartbeat test with a virtual clock.
+
+**M14 Android guard** (sonnet)
+
+- Scope: `server/RequestGuard.kt`, `app/.../DefsApp.kt`, `MainActivity.kt` (the cookie only).
+- Do:
+  - Port the host/origin/fetch-site checks (fixtures).
+  - **Every `/api/*` request needs the token** (cookie or bearer, constant-time compare). The token
+    is 32 random bytes, stored in `SecretStore` and created on first run.
+  - In debug builds only, write it to `files/anki-defs/debug-token` for adb tests.
+  - `MainActivity` sets the cookie `anki_defs_token=<t>; Path=/; HttpOnly; SameSite=Strict` for
+    `http://127.0.0.1:28737` and calls `flush()` before `loadUrl`.
+  - The SPA and static files need no token, so the page can load.
+- Accept:
+  - `curl -s -o /dev/null -w '%{http_code}' localhost:28737/api/settings` → **401**.
+  - With `-H "Authorization: Bearer $(run-as … cat …/debug-token)"` → 200.
+  - A wrong cookie → 401.
+  - The WebView loads Settings (screenshot).
+  - `logcat -d | grep -c <last 8 chars of token>` → 0.
+
+**M15 Install script + phone run** (haiku)
 
 - Scope: `scripts/android-install.sh`, `android/DOCS/emulator.md` (phone section).
-- Do: `./gradlew assembleDebug` + `adb -s <serial> install -r`, and print the device ABI. Ian
-  enables USB debugging (or wireless debugging) and runs it.
-- Accept: the script installs on the emulator. Ian confirms on the phone (cold start time
-  recorded here).
+- Do: `./gradlew :app:assembleDebug`, then `adb -s <serial> install -r`, then print the device ABI.
+- Accept: installs on the emulator. Ian runs it on the Pixel (USB or wireless debugging) and the
+  cold start is recorded here.
 
-**M9 End-to-end card on the emulator** (sonnet)
+**M16 End-to-end card on the emulator** (sonnet)
 
-- Scope: none (a test pass). Fixes go back to the owning task's scope as a follow-up task.
-- Precondition: Ian has entered a **low-limit** OpenRouter key in the emulator's Settings, and
-  card audio is **off** for the first run.
-- Do: Settings → Languages: add Bangla (or Spanish) with Chat deck "Default". In Chat, type
-  one word and send: **exactly 1 paid call**. Add the vocab card. Check: `/api/anki/...`
-  search shows the note; a screenshot of AnkiDroid's Browse shows it under the new note type;
-  delete it from the app (the auto-generated tag guard); check it is gone. Then turn audio on
-  and add a second word: **≤ 2 paid calls** (lookup + TTS). The note has `[sound:<hash>.mp3]`
-  and AnkiDroid plays it. Look at the Usage dashboard; it must show exactly those calls.
-- Cost: if any step fails, stop and report. No retries of a paid step. Total budget ≤ 3 paid
-  calls.
-- Accept: the screenshots and the usage numbers are in this file's "MVP results".
+- Scope: none (a test pass). Fixes go back as follow-up tasks to the owning scope.
+- Precondition: Ian has entered a **low-limit** OpenRouter key in the emulator's Settings. Card
+  audio is **off**.
+- Do:
+  1. Settings → Languages: add Bangla with Chat deck "Default".
+  2. In Chat, look up one word: **exactly 1 paid call**.
+  3. Add the vocab card.
+  4. Check: `/api/anki/search` shows the note, and a screenshot of AnkiDroid's Browse shows it.
+  5. Delete it from the app, and confirm it is gone.
+  6. The Usage dashboard and `/api/session/usage` show exactly 1 call with a cost.
+- Cost: **≤ 3 paid calls in total** (1 + at most 1 heal + 1 spare). On any failure, stop and
+  report; never re-run a paid step.
+- Accept: screenshots and numbers in "MVP results" in this file.
 
-**M10 Docs** (haiku)
+**M17 Docs** (haiku): `android/CLAUDE.md` (module rules, build/test commands, the drift rule
+pointer), `android/DOCS/file-map.md`, `DOCS/api-contract.md` (platform `android`; Android guard
+mode), `PLANNING/security-audit.md` (the loopback finding and its fix), and the INDEX row. Accept:
+`npx prettier --check` on the changed Markdown.
 
-- Scope: `android/CLAUDE.md` (scope rules, build/test commands, the interface table pointer),
-  `android/DOCS/file-map.md`, `DOCS/api-contract.md` (`/api/platform` gains `android`; the
-  guard's Android mode), `PLANNING/INDEX.md` (component row "Android app"). The coordinator
-  updates root `CLAUDE.md` (Architecture list, Network & Security: "on Android, loopback is
-  untrusted; the token cookie").
-- Accept: `npx prettier --check` on the changed Markdown.
+### Phase 2: parity (outline; the coordinator refines each area into tasks when it gets there)
 
-### Phase 2: parity (each independent unless noted; all can run in parallel after M6)
+Each area below has a goal and an acceptance bar. It is not yet a task list: break it into
+≤ ~1 h tasks, in the style of the MVP, when you reach it. The order is a recommendation (guidance).
 
-| id  | Task                                                                      | Model  | Deps |
-| --- | ------------------------------------------------------------------------- | ------ | ---- |
-| P1  | File chooser: photo/PDF/audio upload (`onShowFileChooser`)                | sonnet | M6   |
-| P2  | Camera capture for photos (TakePicture + FileProvider)                    | sonnet | P1   |
-| P3  | Recording: `RECORD_AUDIO` + `onPermissionRequest` for `getUserMedia`      | sonnet | M6   |
-| P4  | Reader performance: known words on a large deck                           | sonnet | M9   |
-| P5  | Paid work while backgrounded                                              | sonnet | M9   |
-| P6  | Audio playback + missing `speechSynthesis`                                | sonnet | M9   |
-| P7  | Release build (signing, R8 keep rules for Chaquopy, versionCode from git) | haiku  | M8   |
-| P8  | Platform UI branches (hide Tailscale/API-token prefs on Android)          | sonnet | M10  |
-| P9  | Gradle build in CI (assembleDebug, no emulator)                           | haiku  | M5   |
+The acceptance bar for every area:
 
-- **P1** Scope: `MainActivity.kt`. Accept: in Reader → Photo, "Choose photo" opens the system
-  picker; picking a pushed test JPEG (`adb push` to `/sdcard/Pictures`, then media scan) shows
-  the crop step (screenshot); PDF pick shows the chapter picker. **Cost:** stop before "Read
-  it"/"Make cards". `estimateOnly` screens are free; any paid confirm is Ian's.
-- **P2** Scope: `MainActivity.kt`, `file_paths.xml`. Accept: "Take photo" opens the camera (the
-  emulator's virtual scene) and the photo lands in the crop step.
-- **P3** Scope: `MainActivity.kt`, manifest. Accept: the Reader AudioBar records 3 s and the clip
-  appears on the page. A denied permission shows the client's own error, with no crash.
-- **P4** Scope: `AnkiDroidIo.kt`, `anki_transport.py`. Import a ~5k-note `.apkg` fixture into
-  AnkiDroid. Measure `/api/anki/known-words` (or the route behind `known_words`); target ≤ 3 s
-  on the emulator. Tune the chunk size and the projection. **Cost:** the comprehensibility
-  route may start a paid lemma-index build. Use only `estimateOnly`/`indexBuildCalls` and never
-  confirm.
-- **P5** Scope: `AnkiDefsApp.kt`, and maybe a `ForegroundService`. Question: does a 10-page photo
-  read survive 60 s in the background? Measure with 1–2 pages (**≤ 2 paid calls**, Ian
-  confirms in the UI). If Android kills it, add a foreground service while any SSE or paid route is
-  open: a server-side in-flight counter exposed to Kotlin, not a client change. Usage must still
-  be recorded for every call that ran.
-- **P6** Scope: `MainActivity.kt` (`mediaPlaybackRequiresUserGesture`), no client change unless
-  needed. Accept: the chat speaker button plays (≤ 1 paid TTS call), and a card's audio plays
-  in AnkiDroid. Confirm the browser-voice option is hidden or harmless when `speechSynthesis` is
-  absent. If a client change is needed, it is a separate client-scope task.
-- **P7** Accept: `./gradlew assembleRelease` with a keystore from `~/.android/anki-defs.jks`
-  (never committed). The release APK starts and serves (R8 must keep Chaquopy and
-  `AnkiDroidIo`/`SecretStore`, which Python reaches through reflection).
-- **P8** Scope: `client/` and the coordinator's `shared/` change if a `Platform` type is added.
-  The client never calls `/api/platform` today (`grep -rn api/platform client/src`: no hits), so
-  this adds the first caller. Decide with Ian which preferences to hide.
-- **P9** Scope: `.github/workflows/ci.yml`. Accept: the CI job builds the debug APK.
+- The area's routes leave `pending` in `android/route-status.json`, and its functions leave the
+  Kotlin pending list.
+- Route scenarios for those routes are written through the **Python harness first**, and then pass
+  in Kotlin.
+- No paid call beyond the area's stated budget. Paid calls on the emulator happen only after Ian has
+  entered the low-limit key.
 
-Deferred until Ian asks: a share target / `PROCESS_TEXT` entry (the client has no receiver;
-the old `sharedText` listener was dead and deleted), Android `TextToSpeech` as a free browser
-voice, backup/restore of `session.db`.
+1. **Reader Texts** (free).
+   - Goal: port `texts_store.py`, `text_files.py` (content-addressed files, `new_files()` so no file
+     goes missing), recordings, marks, `routes/texts.py` (all routes except `/read`), and
+     `routes/names.py`.
+   - Acceptance: the Reader library, pages, marks and recordings work in the WebView.
+   - Budget: 0 paid calls.
+2. **Known words and comprehensibility.**
+   - Goal: `known_check`, the studied set (`WordCache.studiedWords`, sentence forms),
+     `lemma_index` (cache first, backoff, `work_plan`), and `/api/anki/comprehensibility` with
+     `indexBuildCalls`/`confirmIndexBuild`.
+   - Acceptance: an unconfirmed build makes 0 provider calls (scenario). The paid build is tested
+     only with the scripted provider. On the emulator, estimate only.
+   - Budget: 0 paid calls.
+3. **Photos and Reader page reading.**
+   - Goal:
+     - the WebView file chooser and camera (`onShowFileChooser`, TakePicture + FileProvider; no
+       client change);
+     - the photo routes (`read_photos` sniffing and caps; extract, generate and the two cloze
+       routes);
+     - `POST /api/reader/texts/:id/read` (`estimateOnly`, `require_confirmation`, `work_plan`,
+       ≤ 50 pages, skip pages another job is reading).
+   - Budget: ≤ 3 paid calls in total, each confirmed by Ian in the UI.
+4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
+   - Budget: 0 paid calls (`estimateOnly` + scenarios).
+5. **TTS and card audio.**
+   - Goal: `tts.py`, the OpenRouter and Google providers (KurdishTTS only if question 8 says yes),
+     `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and
+     WebView autoplay.
+   - Acceptance: the chat speaker plays, and a card's audio plays in AnkiDroid.
+   - Budget: ≤ 2 paid calls.
+6. **Graded story** (`graded_story`, `/api/reader/story`).
+   - Budget: ≤ 2 paid calls (1 + at most 1 heal).
+7. **The rest of the routes**: translate passage, title suggestion, prompts preview.
+   - Budget: 0 paid calls (scenarios).
+8. **Recording**: `RECORD_AUDIO` + `onPermissionRequest` for `getUserMedia`.
+   - Acceptance: the Reader AudioBar records 3 s. A denied permission shows the client's own error.
+9. **Background work.**
+   - Goal: measure whether a 1–2-page read survives 60 s in the background. If Android kills it,
+     add a foreground service while any SSE or paid route is open (question 5). Usage is still
+     recorded for every call that ran.
+   - Budget: ≤ 2 paid calls.
+10. **Client platform branches** (client scope).
+    - Goal: hide the API-token and Tailscale preferences on Android. This makes the client the
+      first caller of `/api/platform`.
+11. **Release and CI.**
+    - Goal: a signed release build (keystore outside the repo, R8 keep rules for Ktor and
+      serialization, versionCode from git) and `assembleDebug` in CI.
+12. **Dev loop**: the Vite dev server proxies to the phone (`adb forward` + a bearer header from
+    env), so Android-first frontend work has hot reload.
+13. **Parity close-out**: `route-status.json` and the Kotlin pending list are empty except for
+    `excluded`, and `"frozen": true` is set in both.
 
-## Cost-safety summary
+**Deferred or dropped on Android:**
 
-- The Android code never imports a provider, `gateway`, `ai` or `httpx` (M7 enforces it). Kotlin
-  has no network code except the WebView pointed at `127.0.0.1`.
-- The breaker, work plans, `estimateOnly` and cancel events all live in the shared server and
-  apply unchanged. Usage is recorded in `filesDir/anki-defs/session.db`.
-- Host-side loops are banned: the health wait polls only `/api/health` (free), and the
-  render-process recovery is capped at once a minute. No Kotlin code replays a request.
-- Agents' paid calls are counted per task (M9 ≤ 3, P5 ≤ 2, P6 ≤ 1); everything else is free.
-- The new risk is that another app on the phone spends the key over loopback. M1 + M6 close it,
-  and M6's acceptance proves a token-less local request gets 401.
+- **Dropped** (in the port map as `excluded`):
+  - `settings_migration.py` (legacy desktop settings);
+  - `secure_files.py` (app-private storage);
+  - the keyring insecure-consent fallback;
+  - `request_guard` DNS/Tailscale/`ANKI_DEFS_ALLOWED_HOSTS`;
+  - `api_token.py` and `/api/auth/token`;
+  - `ANKI_DEFS_DEV` hot reload;
+  - Python's legacy DB migrations;
+  - `anki_connect.py`.
+- **Deferred until Ian asks**:
+  - a share target / `PROCESS_TEXT` entry;
+  - Android `TextToSpeech` as a free voice (WebView has no `speechSynthesis`; `client/src/lib/tts.ts`
+    already guards for it);
+  - backup/restore of `session.db` and Texts;
+  - desktop ↔ phone data sync (the phone's Texts, session and usage are its own; question 10).
 
-## Task count
+## Size estimate
 
-Phase 0: 8 tasks (3 haiku, 5 sonnet). MVP: 12 tasks (4 haiku, 8 sonnet). Parity: 9 tasks
-(2 haiku, 7 sonnet). Total 29.
+| Phase               | Tasks   | haiku   | sonnet  |
+| ------------------- | ------- | ------- | ------- |
+| 0′ smoke test       | 7       | 3       | 4       |
+| D anti-drift        | 15      | 10      | 5       |
+| 1 MVP               | 19      | 2       | 17      |
+| 2 parity (estimate) | ~20     | ~5      | ~15     |
+| **Total**           | **~61** | **~20** | **~41** |
+
+The Python services to port come to about 12k lines: about 9k after the excluded modules, and
+likely 8–11k lines of Kotlin. Phase 0′ + D are 2–3 coordinator sessions (D runs alongside K0),
+MVP 4–5 sessions, and parity 5–7 sessions. That is **about 12–15 sessions** at 3–4 parallel
+agents. The fixtures (D3) are cheap haiku work and pay for themselves in M1–M13.
+
+## Decision log
+
+Append new entries at the bottom: date, decision, why. Changes to "guidance" go here. Changes to
+"fixed" items need Ian, and record that he agreed.
+
+| Date       | Decision                                                                                              | Why                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-30 | Pixel 7a; app id `com.ianhuntisaak.defs`; label "Defs"; minSdk 26; ABIs arm64-v8a + x86_64            | Ian's phone and the emulator; no "Anki" in the name                                                                                        |
+| 2026-11-30 | **Native Kotlin backend, Android-first; Chaquopy dropped** (Ian)                                      | A phone-first app without an embedded CPython. Two backends accepted; drift is fought mechanically (fixtures, scenarios, parity, port map) |
+| 2026-11-30 | A0.2 skeleton converted, not discarded; A0.3 reverted                                                 | The Gradle/AGP/wrapper setup is proven; the env overrides have no reader                                                                   |
+| 2026-11-30 | Ktor CIO + OkHttp + bundled SQLite (no Room) + kotlinx.serialization; KGP pinned to 2.4.21 (guidance) | SSE + coroutine cancellation; schema identical to Python's; JSON1 on every device; the libraries need a Kotlin ≥ 2.3/2.4 compiler          |
+| 2026-11-30 | Pure-JVM `:core` module holds all logic; `:app` is thin I/O (guidance)                                | Every rule is tested in seconds without an emulator                                                                                        |
+| 2026-11-30 | A started paid call runs under `NonCancellable` and is recorded                                       | Same semantics as Python (cancel is checked only before a call); cancelling mid-flight would still bill but lose the usage row             |
+| 2026-11-30 | Merge `android/phase0` to `main` after Phase 0′; Phase D branches from `main` (guidance)              | Ian keeps using the desktop on `main`; a long-lived branch with Python changes would diverge                                               |
 
 ## Questions for Ian
 
-Answered 2026-11-30:
+Answered 2026-11-30: phone = Pixel 7a (arm64-v8a); app id `com.ianhuntisaak.defs`, label "Defs";
+a debug build is enough for the MVP; native Kotlin backend, Android-first (this document).
 
-1. **Phone**: Pixel 7a (Tensor G2, arm64-v8a, 4 KB pages). `abiFilters("arm64-v8a", "x86_64")`
-   (phone + emulator). The app itself targets minSdk 26 (Android 8+); the ABI list only decides
-   which compiled CPython copies the APK carries.
-2. **applicationId / name**: `com.ianhuntisaak.defs`, display name "Defs" for now (Ian avoids
-   "Anki" in the name). Debug build is enough for the MVP.
+Open:
 
-Still open (needed by Phase 1, not Phase 0):
-
-3. **Emulator API key**: will you create a separate low-limit OpenRouter key for agent testing
-   and enter it yourself? Agents should not handle your main key.
-4. **Sync in the MVP**: should the app's Sync button trigger AnkiDroid's sync (M3c), or leave
-   it to AnkiDroid?
+3. **Emulator key**: will you create a separate low-limit OpenRouter key for agent testing and
+   enter it in the emulator yourself?
+4. **Sync in the MVP**: should the app's Sync button start AnkiDroid's sync (M9c), or leave it to
+   AnkiDroid?
 5. **Backgrounding**: may the app show a foreground-service notification while a long paid job
-   (photo/PDF reading) runs (P5)?
-6. **Backup**: `allowBackup=false` (planned; Keystore keys do not survive restore anyway), or
-   back up `session.db` and Texts?
+   (photo/PDF reading) runs (parity area 9)?
+6. **Backup**: keep `allowBackup=false` (Keystore keys do not survive a restore anyway), or back up
+   `session.db` and Texts?
+7. **Drift rule strictness**: after parity, a backend change cannot merge until both backends pass
+   the same fixtures. Is that OK, even when you only want it on one platform first? (The
+   alternative is a dated `pending` entry, which weakens the guarantee.)
+8. **Kurdish TTS** (`kurdishtts`) on the phone: needed?
+9. **Unused routes**: `GET /api/anki/models` and `/api/anki/models/:name/fields` have no client
+   caller. Delete them from the Python server (preferred, per "prove code is live") rather than
+   exclude them on Android?
+10. **Separate data**: is it fine that the phone's Texts, session history and usage are separate
+    from the desktop's (no sync)?

@@ -13,6 +13,7 @@ client/              -- React frontend (shared by all backends)
 shared/              -- TypeScript types + prompt templates (API contract: shared/types.ts)
 python-server/       -- Backend #1: Python Bottle + AnkiConnect (desktop/web)
 anki-addon/          -- Backend #2: Python inside Anki Desktop (shares services with python-server)
+android/             -- Backend #3 (in progress): native Kotlin app + WebView (PLANNING/android-app.md)
 docs/                -- Astro Starlight documentation site (GitHub Pages)
 scripts/             -- Build/install scripts (build-addon.sh, install-dev.sh)
 ```
