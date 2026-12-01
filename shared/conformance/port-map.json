@@ -3,7 +3,8 @@
   "modules": {
     "_utils.py": {
       "kotlin": ["$core/cost/Usage.kt"],
-      "status": "pending",
+      "status": "partial",
+      "note": "usage and pricing done (M5); parse_json_response, format_http_error and healing are M7/M13",
       "fixtures": [
         "_utils/parse_json_response.json",
         "_utils/price_tokens.json",
@@ -12,7 +13,8 @@
     },
     "ai.py": {
       "kotlin": ["$core/ai/Ai.kt"],
-      "status": "pending"
+      "status": "partial",
+      "note": "json/text completions (M5); the feature calls that parse replies come with their prompts (M6, M7)"
     },
     "ai_circuit.py": {
       "kotlin": [
@@ -58,8 +60,9 @@
       ]
     },
     "gateway.py": {
-      "kotlin": ["$core/cost/Gateway.kt"],
-      "status": "pending",
+      "kotlin": ["$core/cost/Gateway.kt", "$core/cost/CallSpec.kt", "$core/cost/AiConfig.kt"],
+      "status": "partial",
+      "note": "completions and the price refresh; speech synthesis is Phase 2",
       "fixtures": ["gateway/normalize_usage.json"]
     },
     "graded_story.py": {
@@ -194,8 +197,12 @@
       ]
     },
     "providers/openrouter.py": {
-      "kotlin": ["$core/ai/providers/OpenRouter.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/ai/providers/OpenRouter.kt",
+        "$core/ai/providers/OpenRouterWire.kt",
+        "$core/ai/providers/CompletionProvider.kt"
+      ],
+      "status": "ported",
       "fixtures": ["openrouter/build_payload.json", "openrouter/parse_response.json"]
     },
     "request_guard.py": {
