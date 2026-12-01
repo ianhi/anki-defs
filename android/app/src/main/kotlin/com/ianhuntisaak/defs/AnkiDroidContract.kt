@@ -12,6 +12,9 @@ object AnkiDroidContract {
     /** Separates fields in `flds` and field names in `field_names`. */
     const val FIELD_SEPARATOR = '\u001f'
 
+    /** Activity action that makes AnkiDroid start a sync (`IntentHandler`). */
+    const val ACTION_DO_SYNC = "com.ichi2.anki.DO_SYNC"
+
     object Note {
         val CONTENT_URI: Uri = Uri.parse("content://$AUTHORITY/notes")
         val CONTENT_URI_V2: Uri = Uri.parse("content://$AUTHORITY/notes_v2")
@@ -54,8 +57,20 @@ object AnkiDroidContract {
         const val TYPE = "type"
 
         /** `models/<id>/templates`: one row per card template, in Anki's order. */
-        fun templatesUri(modelId: Long): Uri =
-            Uri.withAppendedPath(ContentUris.withAppendedId(CONTENT_URI, modelId), "templates")
+        fun uri(modelId: Long): Uri = ContentUris.withAppendedId(CONTENT_URI, modelId)
+
+        fun fieldsUri(modelId: Long): Uri = Uri.withAppendedPath(uri(modelId), "fields")
+
+        fun templatesUri(modelId: Long): Uri = Uri.withAppendedPath(uri(modelId), "templates")
+
+        fun templateUri(modelId: Long, ordinal: Int): Uri = Uri.withAppendedPath(templatesUri(modelId), ordinal.toString())
+
+        /** `type` value of a cloze note type (0 is a standard one). */
+        const val TYPE_CLOZE = 1
+    }
+
+    object Field {
+        const val NAME = "field_name"
     }
 
     object Template {

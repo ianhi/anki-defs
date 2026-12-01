@@ -99,3 +99,8 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
   fails on 2.25.3. `notes` insert puts a note in the current deck; the transport moves the new
   cards with `cards/<ord>` and `deck_id`. A model insert takes `field_names` joined by `\x1f`,
   `num_cards`, `css` and `type`, and a cloze `type=1` insert works before its templates are written.
+- Note-type writes: an update of `models/<id>/templates/<ord>` with the three template columns
+  writes a template; an update of `models/<id>` takes `css`. `field_names` is **refused** on
+  update ("Field names cannot be changed via provider"); a field is added by inserting
+  `field_name` into `models/<id>/fields` (one insert per field, appended). `sync` starts
+  AnkiDroid's `IntentHandler` through the `com.ichi2.anki.DO_SYNC` action.

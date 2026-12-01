@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs
 
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -240,10 +241,66 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
         }
     }
 
-    override fun createModel(modelName: String, fields: List<String>, css: String, isCloze: Boolean, templates: Map<String, CardTemplate>) = TODO("M9c")
-    override fun addFields(modelName: String, fields: List<String>) = TODO("M9c")
-    override fun writeTemplatesAndCss(modelName: String, templates: Map<String, CardTemplate>, css: String) = TODO("M9c")
-    override fun sync() = TODO("M9c")
+    /** Inserts the note type with one placeholder card per template, then writes each template's text. */
+    override fun createModel(modelName: String, fields: List<String>, css: String, isCloze: Boolean, templates: Map<String, CardTemplate>) {
+        val values = ContentValues().apply {
+            put(AnkiDroidContract.Model.NAME, modelName)
+            put(AnkiDroidContract.Model.FIELD_NAMES, fields.joinToString(AnkiDroidContract.FIELD_SEPARATOR.toString()))
+            put(AnkiDroidContract.Model.NUM_CARDS, templates.size)
+            put(AnkiDroidContract.Model.CSS, css)
+            put(AnkiDroidContract.Model.TYPE, if (isCloze) AnkiDroidContract.Model.TYPE_CLOZE else 0)
+        }
+        provider("create note type $modelName") {
+            val modelId = resolver.insert(AnkiDroidContract.Model.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+                ?: throw AnkiUnavailable("AnkiDroid did not create note type \"$modelName\"")
+            writeTemplates(modelId, templates)
+        }
+    }
+
+    /** The fields URI takes one insert per field and appends it after the existing ones. */
+    override fun addFields(modelName: String, fields: List<String>) {
+        val modelId = model(modelName).id
+        provider("add fields to $modelName") {
+            for (name in fields) {
+                val values = ContentValues().apply { put(AnkiDroidContract.Field.NAME, name) }
+                resolver.insert(AnkiDroidContract.Model.fieldsUri(modelId), values)
+                    ?: throw AnkiUnavailable("AnkiDroid did not add field \"$name\" to \"$modelName\"")
+            }
+        }
+    }
+
+    override fun writeTemplatesAndCss(modelName: String, templates: Map<String, CardTemplate>, css: String) {
+        val model = model(modelName)
+        val values = ContentValues().apply { put(AnkiDroidContract.Model.CSS, css) }
+        provider("update $modelName") {
+            writeTemplates(model.id, templates)
+            resolver.update(AnkiDroidContract.Model.uri(model.id), values, null, null)
+        }
+    }
+
+    /** Writes [templates] over the model's cards by position, so the first entry is card 1. */
+    private fun writeTemplates(modelId: Long, templates: Map<String, CardTemplate>) {
+        templates.entries.forEachIndexed { ordinal, (name, template) ->
+            val values = ContentValues().apply {
+                put(AnkiDroidContract.Template.NAME, name)
+                put(AnkiDroidContract.Template.QUESTION_FORMAT, template.front)
+                put(AnkiDroidContract.Template.ANSWER_FORMAT, template.back)
+            }
+            resolver.update(AnkiDroidContract.Model.templateUri(modelId, ordinal), values, null, null)
+        }
+    }
+
+    /** Opens AnkiDroid's sync screen; the sync itself runs in AnkiDroid, so this returns at once. */
+    override fun sync() {
+        val intent = Intent(AnkiDroidContract.ACTION_DO_SYNC)
+            .setPackage(AnkiDroidContract.PACKAGE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            throw AnkiUnavailable("AnkiDroid is not installed or cannot sync", e)
+        }
+    }
 
     private companion object {
         /** Ids per `id in (...)` read, well under SQLite's statement limits. */

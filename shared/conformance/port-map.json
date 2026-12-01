@@ -51,7 +51,7 @@
         "$app/AnkiDroidTransport.kt"
       ],
       "status": "ported",
-      "note": "the engine over the transport interface; the AnkiDroid transport is M9"
+      "note": "the engine over the transport interface; the AnkiDroid transport is `$app/AnkiDroidTransport.kt`"
     },
     "api_token.py": {
       "kotlin": [],
