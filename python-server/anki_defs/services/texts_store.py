@@ -29,7 +29,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
-from ..config import DATA_DIR
+from ..config import DATA_DIR, SCHEMA_DIR
 from . import session, settings_migration, text_files
 from .http_errors import ClientError
 
@@ -66,67 +66,16 @@ class _Unset:
 
 UNSET: Any = _Unset()
 
-_DDL = """
-    CREATE TABLE IF NOT EXISTS texts (
-        id TEXT PRIMARY KEY,
-        language TEXT NOT NULL,
-        title TEXT NOT NULL,
-        titleAuto INTEGER NOT NULL DEFAULT 0,
-        kind TEXT NOT NULL,
-        meta TEXT NOT NULL DEFAULT '{}',
-        lastPageId TEXT,
-        createdAt INTEGER NOT NULL,
-        updatedAt INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_texts_updated ON texts(updatedAt);
+_DDL = (SCHEMA_DIR / "texts.sql").read_text(encoding="utf-8")
 
-    CREATE TABLE IF NOT EXISTS text_pages (
-        id TEXT PRIMARY KEY,
-        textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
-        ord REAL NOT NULL,
-        content TEXT,
-        origin TEXT NOT NULL,
-        revision INTEGER NOT NULL DEFAULT 1,
-        imageHash TEXT,
-        imageMime TEXT,
-        titleHint TEXT,
-        translation TEXT,
-        createdAt INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_text_pages_text ON text_pages(textId, ord);
-    CREATE INDEX IF NOT EXISTS idx_text_pages_image ON text_pages(imageHash);
-
-    CREATE TABLE IF NOT EXISTS text_marks (
-        textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
-        surface TEXT NOT NULL,
-        state TEXT NOT NULL,
-        updatedAt INTEGER NOT NULL,
-        PRIMARY KEY (textId, surface)
-    );
-
-    CREATE TABLE IF NOT EXISTS text_recordings (
-        id TEXT PRIMARY KEY,
-        textId TEXT NOT NULL REFERENCES texts(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL,
-        label TEXT NOT NULL,
-        mime TEXT NOT NULL,
-        durationMs INTEGER NOT NULL,
-        fileHash TEXT NOT NULL,
-        createdAt INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_text_recordings_text ON text_recordings(textId);
-    CREATE INDEX IF NOT EXISTS idx_text_recordings_file ON text_recordings(fileHash);
-
-    CREATE TABLE IF NOT EXISTS text_recording_segments (
-        recordingId TEXT NOT NULL REFERENCES text_recordings(id) ON DELETE CASCADE,
-        pageId TEXT NOT NULL REFERENCES text_pages(id) ON DELETE CASCADE,
-        ord INTEGER NOT NULL,
-        pageRevision INTEGER NOT NULL,
-        startMs INTEGER,
-        PRIMARY KEY (recordingId, pageId)
-    );
-    CREATE INDEX IF NOT EXISTS idx_text_segments_page ON text_recording_segments(pageId);
-"""
+# The DDL one statement at a time (a transaction cannot run executescript).
+_DDL_STATEMENTS = [
+    stmt
+    for stmt in "\n".join(
+        line for line in _DDL.splitlines() if not line.lstrip().startswith("--")
+    ).split(";")
+    if stmt.strip()
+]
 
 
 # --- Setup and migrations -------------------------------------------------------------
@@ -214,9 +163,8 @@ def _migrate_v1_texts(db: sqlite3.Connection) -> None:
         db.execute("DROP TABLE text_pages")
         db.execute("DROP INDEX IF EXISTS idx_texts_updated")
         db.execute("ALTER TABLE texts RENAME TO texts_v1")
-        for stmt in _DDL.split(";"):
-            if stmt.strip():
-                db.execute(stmt)
+        for stmt in _DDL_STATEMENTS:
+            db.execute(stmt)
         for t in old_texts:
             source = t["source"]
             pages = [(p["idx"], p["content"]) for p in pages_by_text.get(t["id"], [])]

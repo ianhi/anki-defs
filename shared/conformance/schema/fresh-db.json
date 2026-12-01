@@ -1,0 +1,709 @@
+{
+  "tables": [
+    {
+      "name": "app_meta",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "key",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "value",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    },
+    {
+      "name": "cards",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "deckName",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "definition",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "exampleSentence",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "modelName",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "nativeDefinition",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "noteId",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "sentenceTranslation",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "word",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "idx_cards_definition",
+          "sql": "CREATE INDEX idx_cards_definition ON cards(definition)"
+        },
+        {
+          "name": "idx_cards_native_def",
+          "sql": "CREATE INDEX idx_cards_native_def ON cards(nativeDefinition)"
+        },
+        {
+          "name": "idx_cards_sentence_trans",
+          "sql": "CREATE INDEX idx_cards_sentence_trans ON cards(sentenceTranslation)"
+        },
+        {
+          "name": "idx_cards_word",
+          "sql": "CREATE INDEX idx_cards_word ON cards(word)"
+        }
+      ]
+    },
+    {
+      "name": "language_lemmas",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "language",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "lemma",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "surface",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 2
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    },
+    {
+      "name": "language_names",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "language",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "surface",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 2
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    },
+    {
+      "name": "pending",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "deckName",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "definition",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "exampleSentence",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "modelName",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "nativeDefinition",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "sentenceTranslation",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "word",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    },
+    {
+      "name": "text_marks",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "state",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "surface",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "textId",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "updatedAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "from": "textId",
+          "table": "texts",
+          "to": "id",
+          "onDelete": "CASCADE"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "text_pages",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "content",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "imageHash",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "imageMime",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "ord",
+          "type": "REAL",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "origin",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": "1",
+          "pk": 0
+        },
+        {
+          "name": "textId",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "titleHint",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "translation",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "from": "textId",
+          "table": "texts",
+          "to": "id",
+          "onDelete": "CASCADE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_text_pages_image",
+          "sql": "CREATE INDEX idx_text_pages_image ON text_pages(imageHash)"
+        },
+        {
+          "name": "idx_text_pages_text",
+          "sql": "CREATE INDEX idx_text_pages_text ON text_pages(textId, ord)"
+        }
+      ]
+    },
+    {
+      "name": "text_recording_segments",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "ord",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "pageId",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "pageRevision",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "recordingId",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "startMs",
+          "type": "INTEGER",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "from": "pageId",
+          "table": "text_pages",
+          "to": "id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "from": "recordingId",
+          "table": "text_recordings",
+          "to": "id",
+          "onDelete": "CASCADE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_text_segments_page",
+          "sql": "CREATE INDEX idx_text_segments_page ON text_recording_segments(pageId)"
+        }
+      ]
+    },
+    {
+      "name": "text_recordings",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "durationMs",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "fileHash",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "mime",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "textId",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [
+        {
+          "from": "textId",
+          "table": "texts",
+          "to": "id",
+          "onDelete": "CASCADE"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_text_recordings_file",
+          "sql": "CREATE INDEX idx_text_recordings_file ON text_recordings(fileHash)"
+        },
+        {
+          "name": "idx_text_recordings_text",
+          "sql": "CREATE INDEX idx_text_recordings_text ON text_recordings(textId)"
+        }
+      ]
+    },
+    {
+      "name": "texts",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "language",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "lastPageId",
+          "type": "TEXT",
+          "notnull": 0,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "meta",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "'{}'",
+          "pk": 0
+        },
+        {
+          "name": "title",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "titleAuto",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": "0",
+          "pk": 0
+        },
+        {
+          "name": "updatedAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "idx_texts_updated",
+          "sql": "CREATE INDEX idx_texts_updated ON texts(updatedAt)"
+        }
+      ]
+    },
+    {
+      "name": "usage_log",
+      "autoincrement": true,
+      "columns": [
+        {
+          "name": "cachedInputTokens",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": "0",
+          "pk": 0
+        },
+        {
+          "name": "cost",
+          "type": "REAL",
+          "notnull": 1,
+          "default": "0",
+          "pk": 0
+        },
+        {
+          "name": "createdAt",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "inputTokens",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "meter",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "'ai'",
+          "pk": 0
+        },
+        {
+          "name": "model",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "name": "outputTokens",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "priced",
+          "type": "INTEGER",
+          "notnull": 1,
+          "default": "1",
+          "pk": 0
+        },
+        {
+          "name": "provider",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "idx_usage_created",
+          "sql": "CREATE INDEX idx_usage_created ON usage_log(createdAt)"
+        }
+      ]
+    },
+    {
+      "name": "word_cache",
+      "autoincrement": false,
+      "columns": [
+        {
+          "name": "deck",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "word",
+          "type": "TEXT",
+          "notnull": 1,
+          "default": null,
+          "pk": 1
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": []
+    }
+  ]
+}

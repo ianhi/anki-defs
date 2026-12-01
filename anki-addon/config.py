@@ -21,6 +21,7 @@ PROMPTS_DIR = SHARED_DIR / "prompts"
 DEFAULTS_DIR = SHARED_DIR / "defaults"
 LANGUAGES_DIR = SHARED_DIR / "languages"
 DATA_DIR = SHARED_DIR / "data"
+SCHEMA_DIR = SHARED_DIR / "schema"
 
 # User data stored in addon's user_files dir
 CONFIG_DIR = _ADDON_DIR / "user_files"

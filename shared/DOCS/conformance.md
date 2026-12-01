@@ -11,7 +11,7 @@ fixture; a fixture is never edited to make one side pass unless the other side a
 shared/conformance/
   <area>/<function>.json     pure-function fixtures, one file per function (this document)
   routes/                    HTTP route scenarios (format added with task D6)
-  schema/                    the fresh-database dump (task D5)
+  schema/fresh-db.json       the fresh-database dump ("Schema dump" below)
   port-map.json              Python module → Kotlin file(s), fixtures, status (see below)
 ```
 
@@ -122,3 +122,38 @@ belongs to exactly one module.
   `android/core/src/test/resources/conformance-pending.json` and skipped (reported). A function in
   neither the registry nor the pending list fails, one in both fails, a pending entry without a
   fixture fails, and `"frozen": true` makes any pending entry fail. The list only shrinks.
+
+## Schema dump
+
+The SQLite schema lives once, in `shared/schema/session.sql` and `shared/schema/texts.sql`
+(`CREATE ... IF NOT EXISTS`, so running them on an open database is harmless). Both backends run
+those files on open. Python-only migrations (renames, column adds on older databases, the v1 and
+stories/PDF conversions) stay in `texts_store.py` and `session.py`.
+
+`shared/conformance/schema/fresh-db.json` is the dump of a fresh database, generated from Python
+by `scripts/conformance.py --write` and verified by `--check` (part of `npm run check:py`):
+
+```json
+{
+  "tables": [
+    {
+      "name": "cards",
+      "autoincrement": false,
+      "columns": [{ "name": "id", "type": "TEXT", "notnull": 0, "default": null, "pk": 1 }],
+      "foreignKeys": [{ "from": "textId", "table": "texts", "to": "id", "onDelete": "CASCADE" }],
+      "indexes": [{ "name": "idx_cards_word", "sql": "CREATE INDEX idx_cards_word ON cards(word)" }]
+    }
+  ]
+}
+```
+
+- Tables sorted by name (without `sqlite_*`); columns sorted by name, each a `PRAGMA table_info`
+  row (`notnull`, `pk` as SQLite reports them, `default` the raw default expression or `null`).
+  Sorting lets a migrated database, whose added columns sit last, dump like a fresh one.
+- `foreignKeys` from `PRAGMA foreign_key_list`, sorted by `from`; `indexes` are the explicit ones
+  in `sqlite_master` (SQL whitespace-collapsed to single spaces), sorted by name.
+- `autoincrement` is true when the table's SQL declares `AUTOINCREMENT`.
+
+Kotlin dumps its fresh database in this shape and must match. The Python test
+`tests/test_services/test_schema.py` also dumps legacy databases after migration and requires the
+same result.
