@@ -1,0 +1,7 @@
+[versions]
+agp = "9.5.3"
+chaquopy = "17.2.0"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+chaquopy = { id = "com.chaquo.python", version.ref = "chaquopy" }

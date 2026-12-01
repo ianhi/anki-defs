@@ -243,6 +243,9 @@ Phase 0 work goes on branch `android/phase0`. Unfinished transport methods raise
 
 **A0.2 Gradle + Chaquopy skeleton** (sonnet)
 
+- **Status: done (2026-11-30).** AGP 9.5.3, Gradle 9.6.0, Chaquopy 17.2.0, Python 3.13;
+  `assembleDebug` builds (~80 s cold), logcat shows `3.13.16 android`.
+
 - Scope: `android/` except `android/app/src/main/python/` and `android/DOCS/emulator.md`.
 - Do: create a Gradle project (Kotlin DSL, version catalog). Generate the wrapper with the
   cached `gradle-9.0.0/bin/gradle wrapper --gradle-version <what AGP needs>`. Use the newest AGP
