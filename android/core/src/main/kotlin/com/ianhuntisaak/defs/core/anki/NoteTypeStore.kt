@@ -1,6 +1,9 @@
 package com.ianhuntisaak.defs.core.anki
 
-/** One card template's two sides. */
+import kotlinx.serialization.Serializable
+
+/** One card template's two sides (`TemplateContent` in `shared/types.ts`). */
+@Serializable
 data class CardTemplate(val front: String, val back: String)
 
 /** A note type's live templates, by name in Anki's order, and its CSS. Matches `note_type_sync.ModelSnapshot`. */

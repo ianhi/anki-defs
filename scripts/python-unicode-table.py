@@ -4,7 +4,9 @@
 The JVM has no ``str.casefold()``, and its whitespace and Unicode data differ from Python's (and
 from one Android device to another). ``android/core`` therefore reads this table, generated from
 the Python that runs python-server: every code point whose ``casefold()`` differs from itself,
-and every code point for which ``isspace()`` is true. ``PyStr.kt`` uses it.
+and every code point for which ``isspace()`` is true. ``PyStr.kt`` uses it. The same table holds
+the HTML5 named character references of ``html.entities.html5`` (``html.unescape`` reads them);
+``PyHtml.kt`` uses them.
 
     uv run --project python-server python scripts/python-unicode-table.py --check  # check:py
     uv run --project python-server python scripts/python-unicode-table.py --write
@@ -20,6 +22,7 @@ import argparse
 import json
 import sys
 import unicodedata
+from html.entities import html5
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +36,7 @@ def build() -> dict[str, object]:
         "unicodeVersion": unicodedata.unidata_version,
         "casefold": {f"{ord(c):X}": c.casefold() for c in chars if c.casefold() != c},
         "space": [f"{ord(c):X}" for c in chars if c.isspace()],
+        "htmlEntities": dict(html5),
     }
 
 

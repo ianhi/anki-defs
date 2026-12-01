@@ -1,9 +1,18 @@
 package com.ianhuntisaak.defs.core.text
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+/** The generated table of Python's Unicode and HTML data (resource `defs/python-unicode.json`), read once. */
+internal val pythonTable: JsonObject by lazy {
+    val text = checkNotNull(PyStr::class.java.getResource("/defs/python-unicode.json")) {
+        "defs/python-unicode.json missing from :core resources"
+    }.readText()
+    Json.parseToJsonElement(text).jsonObject
+}
 
 /**
  * Python `str` semantics the JVM lacks or differs on, from a table generated from python-server's
@@ -14,10 +23,7 @@ object PyStr {
     private class Table(val casefold: Map<Int, String>, val space: Set<Int>)
 
     private val table: Table by lazy {
-        val text = checkNotNull(PyStr::class.java.getResource("/defs/python-unicode.json")) {
-            "defs/python-unicode.json missing from :core resources"
-        }.readText()
-        val raw = Json.parseToJsonElement(text).jsonObject
+        val raw = pythonTable
         Table(
             casefold = raw.getValue("casefold").jsonObject.entries.associate { (cp, folded) ->
                 cp.toInt(16) to folded.jsonPrimitive.content

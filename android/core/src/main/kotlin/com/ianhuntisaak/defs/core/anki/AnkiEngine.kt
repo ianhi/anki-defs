@@ -1,28 +1,204 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.db.WordCacheStore
+import com.ianhuntisaak.defs.core.language.LanguageResolver
+import com.ianhuntisaak.defs.core.language.languageRootDecks
+import com.ianhuntisaak.defs.core.settings.Settings
+import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+
+/** Notes this app created carry this tag; only they may be deleted through the API. */
+const val AUTO_GENERATED_TAG = "auto-generated"
 
 /** `GET /api/anki/status` body. */
 @Serializable
 data class AnkiStatus(val connected: Boolean)
 
+/** A card added to Anki. */
+data class CreatedCard(val noteId: Long, val modelName: String)
+
+/** The outcome of asking to delete a note. */
+sealed interface NoteDeletion {
+    data object Deleted : NoteDeletion
+    data object NotFound : NoteDeletion
+
+    /** The note lacks the [AUTO_GENERATED_TAG], so it is not the app's to delete. */
+    data object NotDeletable : NoteDeletion
+}
+
 /**
- * The one implementation of the Anki backend over a transport; matches `anki_engine.AnkiEngine`.
- * Methods are added as their routes are ported.
+ * Makes the audio of a card: the `[sound:file.mp3]` reference for [text] spoken in [language] with
+ * [ttsLocale], after saving the clip with [saveMedia], or null when it could not be made (that
+ * field stays empty). This is where a paid TTS call goes, through the gateway; an implementation
+ * does not retry, and lets a tripped breaker propagate.
  */
-class AnkiEngine(private val transport: AnkiTransport) {
+fun interface AudioClips {
+    suspend fun clip(
+        text: String,
+        language: LanguageDefinition,
+        ttsLocale: String,
+        saveMedia: (filename: String, data: ByteArray) -> Unit,
+    ): String?
+}
+
+/**
+ * The one implementation of the Anki backend over a [transport]: every decision (which deck and
+ * fields a duplicate check searches, which tag guards deletion, how a card is built, which note
+ * types to create) is here, and the transport only reads and writes. Matches `anki_engine.AnkiEngine`.
+ *
+ * The transport blocks, so call the engine from `Dispatchers.IO` (`withContext` at the route). The
+ * [settings] provider is read on each call, so a saved change applies at once. Thread-safe: the
+ * parts with state ([NoteTypeSync], [WordCache]) guard it themselves.
+ */
+class AnkiEngine(
+    private val transport: AnkiTransport,
+    noteTypes: NoteTypeCatalog,
+    private val languages: LanguageResolver,
+    wordCacheStore: WordCacheStore,
+    private val settings: () -> Settings,
+    clock: Clock = Clock.System,
+) {
+    private val noteTypeSync = NoteTypeSync(transport, noteTypes, languages)
+
+    /** The duplicate set; the engine adds each word it makes a card of. */
+    val wordCache = WordCache(wordCacheStore, languages, clock) { rootDeck -> searchNotes(deckScope(rootDeck)) }
+
+    // --- reads ---
+
     fun decks(): List<String> = transport.deckNames()
 
+    fun models(): List<String> = transport.modelNames()
+
+    fun modelFields(modelName: String): List<String> = transport.fieldNames(modelName)
+
+    /** The notes matching an Anki search, in Anki's order. */
+    fun searchNotes(query: String): List<NoteInfo> =
+        transport.findNotes(query).takeIf { it.isNotEmpty() }?.let(transport::notesInfo).orEmpty()
+
+    fun note(noteId: Long): NoteInfo? = transport.notesInfo(listOf(noteId)).firstOrNull()
+
     /**
-     * Whether the collection is reachable. Python's `get_status` also refreshes the word cache
-     * (free); that part is ported with `WordCache` (M8).
+     * The first note whose headword field is [word], in any deck of [deck]'s language (the
+     * top-level deck of every deck mapped to it). With Anki unreachable, falls back to the word
+     * cache and returns a stub note (id 0), so duplicate detection still works offline.
      */
-    fun status(): AnkiStatus {
+    suspend fun searchWord(word: String, deck: String): NoteInfo? {
+        val languageSettings = settings().languageSettings
+        return try {
+            searchNotes(wordSearchQuery(word, languageSettings.languageRootDecks(deck))).firstOrNull()
+        } catch (_: AnkiUnavailable) {
+            NoteInfo(noteId = 0, modelName = "", tags = emptyList(), fields = emptyMap())
+                .takeIf { word.lowercase() in wordCache.cachedWords(deck, languageSettings) }
+        }
+    }
+
+    /**
+     * The headwords of [deck]'s language whose cards have left the new queue (every deck mapped to
+     * the language, with subdecks), recently reviewed first when [recentFirst], plus the words only
+     * seen in sentences. Free. Matches `anki_engine.known_words`.
+     */
+    fun knownWords(deck: String, recentFirst: Boolean = true): KnownWords {
+        val languageSettings = settings().languageSettings
+        val roots = languageSettings.languageRootDecks(deck)
+        val recent = if (recentFirst) transport.findNotes(knownQuery(roots, recentOnly = true)) else emptyList()
+        val ids = (recent + transport.findNotes(knownQuery(roots))).distinct()
+        if (ids.isEmpty()) return KnownWords(emptyList(), emptyList())
+        val skipAscii = !languages.forDeck(deck, languageSettings).isLatinScript
+        return knownVocabulary(transport.notesInfo(ids), roots, skipAscii)
+    }
+
+    /**
+     * Whether the collection is reachable. When it is, refreshes the chat deck's word cache: free
+     * only, since this is the status poll and must never start paid work.
+     */
+    suspend fun status(): AnkiStatus {
         val connected = try {
             transport.isConnected()
         } catch (_: AnkiUnavailable) {
             false
         }
+        if (connected) refreshChatDeckWords()
         return AnkiStatus(connected)
+    }
+
+    private suspend fun refreshChatDeckWords() {
+        val languageSettings = settings().languageSettings
+        val chatDeck = languageSettings.chatDeck().ifEmpty { return }
+        try {
+            wordCache.refresh(chatDeck, languageSettings)
+        } catch (_: AnkiUnavailable) {
+            // The collection went away between the two calls; a failed refresh is not stamped, so the next poll retries.
+        }
+    }
+
+    // --- writes ---
+
+    /**
+     * Adds a note for [content] to [deck]: resolves the deck's language, creates its note type on
+     * first use, builds the fields, and adds audio when [audio] is given (the caller decides
+     * whether TTS is on). [tags] default to the auto-generated tag. [vocabTemplates] default to the settings'. Throws
+     * [IllegalArgumentException] for a cloze whose example marks no word. Matches
+     * `anki_engine.create_card`.
+     */
+    suspend fun createCard(
+        deck: String,
+        type: CardType,
+        content: NoteContent,
+        vocabTemplates: VocabTemplates? = null,
+        distractors: List<Distractor> = emptyList(),
+        tags: List<String> = emptyList(),
+        audio: AudioClips? = null,
+    ): CreatedCard {
+        val current = settings()
+        val language = languages.forDeck(deck, current.languageSettings)
+        val ttsLocale = current.languageSettings.ttsLocale(language)
+        val templates = vocabTemplates ?: current.vocabCardTemplates.let { VocabTemplates(it.recognition, it.production, it.listening) }
+        // Before the note type is ensured, so a refused card leaves the collection untouched.
+        var fields = content.cardFields(type, templates, distractors)
+        val modelName = noteTypeSync.ensure(language, current.noteTypePrefix, ttsLocale, listOf(type)).getValue(type)
+        if (audio != null) {
+            fields = embedAudioFields(fields, type, content.word, content.example) { text ->
+                audio.clip(text, language, ttsLocale, transport::storeMedia)
+            }
+        }
+        val noteId = transport.addNote(deck, modelName, fields, tags.ifEmpty { listOf(AUTO_GENERATED_TAG) })
+        if (content.word.isNotEmpty()) wordCache.addWord(content.word, deck)
+        return CreatedCard(noteId, modelName)
+    }
+
+    /** Deletes the note [noteId] if this app created it. */
+    fun deleteNote(noteId: Long): NoteDeletion {
+        val note = note(noteId) ?: return NoteDeletion.NotFound
+        if (AUTO_GENERATED_TAG !in note.tags) return NoteDeletion.NotDeletable
+        transport.deleteNotes(listOf(noteId))
+        return NoteDeletion.Deleted
+    }
+
+    fun sync() = transport.sync()
+
+    // --- note types ---
+
+    /** Note types of [deck]'s language for [types] that exist but lack fields; changes nothing. */
+    fun pendingMigrations(deck: String, types: List<CardType> = CardType.entries): List<PendingMigration> {
+        val current = settings()
+        val language = languages.forDeck(deck, current.languageSettings)
+        return noteTypeSync.pendingMigrations(language, current.noteTypePrefix, current.languageSettings.ttsLocale(language), types)
+    }
+
+    /** The app's note types in the collection that are out of date; changes nothing. */
+    fun templateIssues(): List<NoteTypeIssue> {
+        val current = settings()
+        return noteTypeSync.templateIssues(current.languageSettings, current.noteTypePrefix)
+    }
+
+    /** Rewrites [modelName]'s templates and CSS after the user approved the update. */
+    fun updateTemplates(
+        modelName: String,
+        overrides: Map<String, TemplateOverride> = emptyMap(),
+        cssOverride: String? = null,
+    ): TemplateUpdate {
+        val current = settings()
+        return noteTypeSync.updateTemplates(modelName, current.noteTypePrefix, current.languageSettings, overrides, cssOverride)
     }
 }
