@@ -66,6 +66,7 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
   `$ADB $S forward tcp:9222 localabstract:webview_devtools_remote_<pid>` and
   `curl localhost:9222/json` to list the pages.
 - **Package check:** `$ADB $S shell pm list packages | grep -x package:com.ichi2.anki`
+- **Build and install in one step:** `scripts/android-install.sh [-s <serial>] [--launch]` (see "Phone").
 
 ## AnkiDroid
 
@@ -104,3 +105,20 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
   update ("Field names cannot be changed via provider"); a field is added by inserting
   `field_name` into `models/<id>/fields` (one insert per field, appended). `sync` starts
   AnkiDroid's `IntentHandler` through the `com.ichi2.anki.DO_SYNC` action.
+
+## Phone (Ian's Pixel 7a)
+
+`scripts/android-install.sh` builds the debug APK and installs it on one attached device
+(`-s <serial>` when several are attached); `--launch` also starts the app and prints the cold
+start (`am start -W` TotalTime). Reinstalling keeps the app's data.
+
+1. On the phone: Settings → About phone → tap Build number 7 times; then Developer options →
+   USB debugging (or Wireless debugging).
+2. Connect:
+   - USB: plug in, accept the "Allow USB debugging" prompt; `adb devices` lists the serial.
+   - Wireless: Developer options → Wireless debugging → Pair device with pairing code, then on
+     the computer `adb pair <ip>:<pair-port>` (enter the code) and `adb connect <ip>:<port>`.
+3. `scripts/android-install.sh -s <serial> --launch`.
+4. AnkiDroid must be installed; the app asks for its database permission on first start.
+
+Paid calls from the phone use whatever key is entered in its Settings; the same cost rules apply.

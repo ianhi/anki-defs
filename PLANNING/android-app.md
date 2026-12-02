@@ -1380,6 +1380,8 @@ usage routes and `/api/models/prices` (request and response shapes of `shared/ap
 - Do: `./gradlew :app:assembleDebug`, then `adb -s <serial> install -r`, then print the device ABI.
 - Accept: installs on the emulator. Ian runs it on the Pixel (USB or wireless debugging) and the
   cold start is recorded here.
+- **Status: emulator done** (2026-12-01): `scripts/android-install.sh --launch` installs the 9.6 MB
+  APK on `emulator-5554` (x86_64), cold start 630 ms to the first frame. Waiting on Ian's Pixel run.
 
 **M16 End-to-end card on the emulator** (sonnet)
 
