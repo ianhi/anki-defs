@@ -42,7 +42,6 @@
 | `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |
 | `core/.../core/server/routes/Usage.kt` | `/api/ai/circuit`, `/api/ai/circuit/reset`, `/api/usage/series`, `/api/models/prices` |
 | `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
-| `core/.../core/server/routes/Anki.kt` | `/api/anki/decks`, `/api/anki/status` (more as ported) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `CardTemplate` |
 | `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), `deleteNote` (sealed `NoteDeletion`), note-type checks. Blocking: call on `Dispatchers.IO` |
@@ -51,13 +50,14 @@
 | `core/.../core/anki/WordCache.kt` | `WordCache`: the duplicate set per top-level deck, 5-minute refresh, persisted in `WordCacheStore` (studied set and lemma index are Phase 2) |
 | `core/.../core/anki/Headwords.kt` | Matches `headwords.py`: headword fields, deck scopes and search builders (the only place Anki search syntax may be built), `tokenize`, `sentenceForms`, `knownVocabulary` |
 | `core/.../core/cost/Meter.kt` | `Meter` (`Ai`/`Tts`, `wire` form): the one meter enum for the breaker, usage rows and the gateway |
-| `core/.../core/db/` | `Database` (one connection behind a Mutex, `read`/`write`), repositories `SessionCards`, `UsageLog`, `WordCacheStore`, `LanguageLexicon` over `shared/schema/*.sql` (reference `session.py`) |
+| `core/.../core/db/` | `Database` (one connection behind a Mutex, `read`/`write`), repositories `SessionCards`, `UsageLog`, `WordCacheStore`, `LanguageLexicon` over `shared/schema/*.sql` (reference `session.py`); `Sql.kt` statement helpers, `AppMeta.kt` the `app_meta` facts |
 | `core/.../core/cost/AiCircuit.kt` | `AiCircuit`: the breaker (storm windows, hourly latch, work plans, TTS windows and character budget, seeding, status, reset); injected `Clock`, one lock |
 | `core/.../core/cost/AiCircuitTripped.kt` | sealed `AiCircuitTripped` (`WindowExceeded`, `PlanRefused`, outside `RuntimeException`) and its `CircuitNotice` payload |
 | `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown`, `parseAiBreakerLimits` |
 | `core/.../core/cost/{Plan,BreakerStatus,SlidingLog}.kt` | `Plan` + `padded`; `BreakerStatus` + `SeedRow`; the timestamp log the windows count over |
 | `core/.../core/settings/Settings.kt` | `Settings` (merged, typed), `SettingsPatch` (a client update and the stored file's shape), `mergeSettings` (defaults < stored < secrets) |
 | `core/.../core/settings/SettingsService.kt` | `SettingsService`: `settings()`/`save()` under one lock; secrets only to `SecretStore` (reference `settings_core.py`) |
+| `core/.../core/settings/SettingsJson.kt` | The one settings `Json` (unknown keys ignored, defaults not written) |
 | `core/.../core/settings/SettingsStore.kt` | `SettingsStore`, `SecretStore` interfaces; `JsonFileSettingsStore` (atomic write) |
 | `core/.../core/settings/SettingsAiConfig.kt` | `SettingsAiConfig`: the gateway's `AiConfig` over the settings (chosen models, saved OpenRouter key) |
 | `core/.../core/settings/SettingsFields.kt` | `SettingsFields` (parsed `settings-fields.json`: masking, strip server-owned/masked, `parseUpdate`), `SecretField` |
@@ -70,7 +70,7 @@
 | `core/.../core/ai/providers/` | `CompletionProvider` (only `Gateway` may use the package), `OpenRouterProvider` (OkHttp, no retries or redirects), `OpenRouterWire` (typed payload and reply) |
 | `core/.../core/cards/ModelJson.kt` | `parseModelJson` (one fence dropped, sealed `Valid`/`Malformed`) and `parseModelJsonHealing`: the one-repair seam, the paid call is the caller's `heal` lambda |
 | `core/.../core/cards/{ValidatedCard,CardValidation,CardExtraction,CardPreviews}.kt` | Card extraction (reference `card_extraction.py`): `validateCardResponses` to `ValidatedCard` (`Finding`, `Shortening`), `splitNotFound`, `withTextbookDefinitions`, `applySpellingCorrection`, `buildCardPreviews` to wire `CardPreview` |
-| `core/.../core/text/PySpace.kt` | `PY_SPACE` and `pyRegex`: Python `re` whitespace and line-break semantics for ported patterns |
+| `core/.../core/text/PySpace.kt` | `pyRegex` and Python's regex classes spelled out (`PY_SPACE`, `PY_DIGIT`, `PY_WORD_END`): the same meaning on the JVM and Android's ICU engine |
 | `core/.../core/anki/NoteTypes.kt` | `CardType`, `NoteTypeCatalog` (`note-types.json`), `render` to `RenderedNoteType`, `templateVersion`, `toAnkiLocale` (reference `note_types.py`) |
 | `core/.../core/anki/CardFields.kt` | `NoteContent.cardFields`, `clozeText`, `embedAudioFields` (`speak` lambda is where TTS plugs in) |
 | `core/.../core/text/PyStr.kt` | Python `casefold`/`isspace`/`strip` from `resources/defs/python-unicode.json` (the table also holds `html.entities.html5`) |

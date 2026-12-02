@@ -2,6 +2,7 @@
 
 **Date**: 2026-03-07
 **Scope**: All three backends (ankiconnect-server/, android/, anki-addon/) and client/ configuration
+(the Android update below covers the 2026-12 Kotlin rewrite)
 **Focus**: Anki database safety, network exposure, data integrity
 
 ---
@@ -50,6 +51,29 @@ unresolvable is refused).
   for static `style=` attributes, `img/media` allow `data:`/`blob:`). Not applied in dev (the
   React-refresh preamble is inline). Not yet exercised in a real browser.
 - **`ANKI_DEFS_BIND`** overrides the bind host on both servers (default `0.0.0.0`).
+
+**Update 2026-12-01 (Android: native Kotlin backend)**: the NanoHTTPd app this audit
+describes (`LocalServer.kt`, `AnkiHandler.kt`, `AnkiRepository.kt`, port 18765) is gone. The new
+app (`android/`, `PLANNING/android-app.md`) runs a Ktor server bound to `127.0.0.1:28737` only.
+
+- **Loopback is untrusted on the phone.** Every installed app can reach `127.0.0.1`, so the
+  desktop rule "loopback needs no token" would let any app spend the user's OpenRouter key or
+  delete notes. `server/RequestGuard.kt` therefore requires the token on **every** `/api/*`
+  request, after the same Host (loopback names only), Origin and `Sec-Fetch-Site` checks as
+  `request_guard.py` (fixtures shared with Python). The token is a bearer header or the
+  `anki_defs_token` cookie (`HttpOnly; SameSite=Strict`) that `MainActivity` sets for its own
+  origin before loading the page; constant-time compare.
+- **Token.** 32 random bytes, created on first run and kept in the Android Keystore with the
+  other secrets (`KeystoreSecretStore`); never logged (checked with `logcat`). There is no
+  `/api/auth/token` on Android (`route-status.json` `excluded`). A **debug** build also writes it
+  to the app-private `files/anki-defs/debug-token` for `adb run-as` testing; release builds don't.
+- **CORS** echoes only an allowlisted (loopback) Origin, never `*`.
+- **WebView** loads only the app's own origin (other URLs are refused in
+  `shouldOverrideUrlLoading`), with file and content access off.
+- **Deletion** keeps the `auto-generated` tag guard (`AnkiEngine.deleteNote`).
+- Same cost safety as the desktop: one gateway, the same breaker (ported with fixtures).
+
+H4's and M2's Android parts below are historical.
 
 ---
 
@@ -388,6 +412,7 @@ for the supported platforms.
 | Static file traversal    | normpath + `..` check in add-on              | Yes                                 |
 | Express body size        | `express.json({ limit: '1mb' })`             | Yes                                 |
 | Android permissions      | Requires explicit AnkiDroid permission grant | Yes                                 |
+| Android loopback         | Token on every `/api/*` request (2026-12-01) | Yes                                 |
 
 ---
 

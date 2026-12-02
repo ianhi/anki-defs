@@ -72,6 +72,7 @@ ADB=~/Android/Sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
 $ADB shell am start -n com.ianhuntisaak.defs/.MainActivity
 $ADB logcat -s AnkiDefs
+../scripts/android-install.sh -s <serial> --launch   # build + install on one device (emulator or phone)
 ```
 
 Versions: AGP 9.5.3 (built-in Kotlin, needs Gradle >= 9.6.0), Gradle 9.6.0, minSdk 26,

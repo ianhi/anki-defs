@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 in progress (2026-12-01): M1–M14 and M2b merged (M9a–c on the emulator); next M15–M17.** See "Start here".
+Status: **Phase 1 in progress (2026-12-01): M1–M15 (M15's phone run pending) and M17 done; M16 waits on Ian's test key.** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
@@ -1403,6 +1403,11 @@ usage routes and `/api/models/prices` (request and response shapes of `shared/ap
 pointer), `android/DOCS/file-map.md`, `DOCS/api-contract.md` (platform `android`; Android guard
 mode), `PLANNING/security-audit.md` (the loopback finding and its fix), and the INDEX row. Accept:
 `npx prettier --check` on the changed Markdown.
+
+- **Status: done** (2026-12-01, by the coordinator, before M16 since M16 waits on Ian's key):
+  install command in `android/CLAUDE.md`, file map brought up to date, api-contract "Android"
+  section (guard mode, excluded token routes, settings storage), security-audit "Update
+  2026-12-01" (the NanoHTTPd findings are historical), INDEX row. Add "MVP results" after M16.
 
 ### Phase 2: parity (outline; the coordinator refines each area into tasks when it gets there)
 

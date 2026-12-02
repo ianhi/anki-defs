@@ -26,6 +26,17 @@ route may start the paid lemma-index build, which keeps all its gates. The dupli
 (`headwords.word_search_query`).
 A missing note is `404 {"error":"Note not found"}` on both backends.
 
+### Android (`platform: "android"`)
+
+The Android app (`android/`) is a second implementation of this contract in Kotlin, serving the
+same client on `127.0.0.1:28737` inside a WebView. Its route list is checked against
+`shared/api-routes.json` by `RouteParityTest`; routes not yet ported are listed in
+`android/route-status.json` (`pending`), and `/api/auth/token` (GET and POST) is `excluded`: the
+app owns its token. **Guard mode:** loopback is not trusted on a phone (every app can reach
+`127.0.0.1`), so every `/api/*` request needs the token, as the `anki_defs_token` cookie the
+WebView host sets or `Authorization: Bearer`; Host and Origin must be loopback names. Request and
+response shapes are the same as on the desktop.
+
 ## Endpoints
 
 ### Health Check
@@ -663,6 +674,8 @@ Settings are stored per-platform:
 
 - **Python server**: `~/.config/anki-defs/settings.json`
 - **Anki addon**: Anki's addon config (`meta.json`)
+- **Android**: `files/anki-defs/settings.json` in the app's private storage; secrets in the
+  Android Keystore
 
 API keys stored in system keyring when available, with fallback to config
 file (requires user consent). See `settings_base.py` for shared logic.
