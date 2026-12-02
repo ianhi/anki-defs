@@ -1453,6 +1453,10 @@ The acceptance bar for every area:
    - Goal: TTS (reference `tts.py`), the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and
      WebView autoplay.
+   - Known blocker: AnkiDroid 2.25.3 stores every media insert as `<name>_<random>.<ext>`, so
+     `AnkiDroidTransport.storeMedia` (which requires the requested name) always fails
+     (`android/DOCS/emulator.md`). The `[sound:…]` field must use the name AnkiDroid returns:
+     change the transport contract (and `anki_engine`'s use of it) in both backends first.
    - Acceptance: the chat speaker plays, and a card's audio plays in AnkiDroid.
    - Budget: ≤ 2 paid calls.
 6. **Graded story** (reference `graded_story.py`; `/api/reader/story`).
