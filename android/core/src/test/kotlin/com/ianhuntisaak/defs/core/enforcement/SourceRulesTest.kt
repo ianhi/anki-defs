@@ -64,6 +64,19 @@ class SourceRulesTest {
     }
 
     @Test
+    fun regexShorthandIsRefused() {
+        listOf(
+            "val r = Regex(\"\"\"a\\s+b\"\"\")",
+            "val r = Regex(\"\"\"\\d+\"\"\")",
+            "val r = Regex(\"\\\\w+\")",
+            "val r = Regex(\"\"\"x\\b\"\"\")",
+        ).forEach { assertEquals(1, SourceRules.regexShorthand(src(routes, it)).size, it) }
+        assertTrue(SourceRules.regexShorthand(src(routes, "val r = Regex(\"\"\"[\\t ]\\p{Nd}+\"\"\")")).isEmpty())
+        assertTrue(SourceRules.regexShorthand(src(routes, "val r = Regex(\"\"\"[\\\\]s\"\"\") + \"\\\\b\"")).isEmpty())
+        assertTrue(SourceRules.regexShorthand(src(routes, "// matches \\s\nval x = 1")).isEmpty())
+    }
+
+    @Test
     fun lexerKeepsLineNumbersAcrossCommentsAndStrings() {
         val s = src(routes, "/* a\nb */\nval x = \"\"\"\nraw\n\"\"\"\ncatch (e: Exception) {}\n")
         assertEquals(listOf(6), lines(SourceRules.broadCatch(s)))

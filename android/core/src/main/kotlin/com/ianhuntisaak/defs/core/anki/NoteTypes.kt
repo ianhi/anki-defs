@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.text.PY_WORD_END
+import com.ianhuntisaak.defs.core.text.PY_DIGIT
 import com.ianhuntisaak.defs.core.text.PY_SPACE
 import com.ianhuntisaak.defs.core.text.pyRegex
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
@@ -103,7 +105,7 @@ class NoteTypeCatalog private constructor(private val definitions: Map<CardType,
  */
 fun String.toAnkiLocale(): String = replace('-', '_')
 
-private val TEMPLATE_VERSION = pyRegex("""<!--$PY_SPACE*card-template:v(\d+)\b""")
+private val TEMPLATE_VERSION = pyRegex("""<!--$PY_SPACE*card-template:v($PY_DIGIT+)$PY_WORD_END""")
 
 /**
  * The version in a card template's `<!-- card-template:vN -->` comment; null for a template that

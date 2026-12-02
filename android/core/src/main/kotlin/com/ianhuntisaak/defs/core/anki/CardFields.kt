@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.text.PY_DIGIT
 import com.ianhuntisaak.defs.core.text.pyRegex
 import kotlinx.serialization.Serializable
 
@@ -26,7 +27,7 @@ data class Distractor(val word: String, val definition: String = "")
 private const val DISTRACTOR_SLOTS = 3
 
 private val BOLD = Regex("""\*\*([^*]+)\*\*""")
-private val CLOZE = pyRegex("""\{\{c\d+::(.*?)(?:::.*?)?\}\}""")
+private val CLOZE = pyRegex("""\{\{c$PY_DIGIT+::(.*?)(?:::.*?)?\}\}""")
 
 /**
  * The field map of an Anki note for [type]. [distractors] fill a multiple-choice cloze's wrong

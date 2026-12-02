@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 in progress (2026-12-01): M1–M8, M10 and M2b merged; wave 3 (routes M11–M13) running, then M14, M9a–c, M15–M17.** See "Start here".
+Status: **Phase 1 in progress (2026-12-01): M1–M14 and M2b merged (M9a–c on the emulator); next M15–M17.** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
@@ -494,8 +494,11 @@ emulator):**
   - `len()` counts code points; Kotlin `length` counts UTF-16 units. This matters for every char
     cap, the TTS char budget and `MAX_SPEAK_CHARS`.
   - `sorted()` on strings orders by code point; Kotlin orders by UTF-16 unit.
-- **Regex**: `\w` and `\s` differ between Python and Java (`UNICODE_CHARACTER_CLASS`). Check
-  the lookbehind in the graded-story sentence-end pattern.
+- **Regex**: `\w`, `\s`, `\d` and `\b` differ between Python, the JVM and Android's ICU engine,
+  which rejects `Pattern.UNICODE_CHARACTER_CLASS` at runtime (the JVM tests pass, the app crashes).
+  Spell classes out with `text/PySpace.kt` (`PY_SPACE`, `PY_DIGIT`, `PY_WORD_END`); the
+  `regexShorthand` enforcement rule refuses shorthand in main sources. Check the lookbehind in
+  the graded-story sentence-end pattern.
 - **Rounding and floats**: `round()` (banker's) vs `roundToInt` (half-up); float formatting in
   cost math.
 - **Library behavior**:
@@ -1520,6 +1523,7 @@ Append new entries at the bottom: date, decision, why. Changes to "guidance" go 
 | 2026-12-01 | **Kotlin ports are idiomatic translations, not transliterations** (Ian)                                                                                                                                                       | Equal or better behavior is the goal, never line-for-line matching; Kotlin naming and code split; a Python quirk Kotlin would beat is fixed in Python and the fixture together |
 | 2026-12-01 | `Backend.open(Platform)` is the one composition root; `ServerDeps` carries the `Backend` (guidance)                                                                                                                           | One copy of each service (breaker, usage log, settings lock); the app and the scenario harness run the same wiring; route tasks never widen a shared constructor               |
 | 2026-12-01 | Spec fixes from the ports, Python and fixtures together: unknown bare language code is unknown; `null` in a settings update means unchanged; a non-string field in a model reply reads as absent; `-mc-cloze` before `-cloze` | Each was a Python quirk the Kotlin port would otherwise copy or silently differ on                                                                                             |
+| 2026-12-01 | No regex shorthand classes in Kotlin main sources; Python's classes spelled out in `text/PySpace.kt` (guidance, enforced)                                                                                                     | Android's ICU regex rejects `UNICODE_CHARACTER_CLASS` and reads `\s`/`\d`/`\w`/`\b` unlike the JVM the tests run on, so a JVM-green pattern can fail or drift on the phone     |
 
 ## Questions for Ian
 

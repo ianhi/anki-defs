@@ -35,7 +35,8 @@ Two Gradle modules:
 - **Enforced by `:core:test`** (`enforcement/SourceRules.kt`): only `Gateway.kt` uses the provider
   packages, `okhttp3` only inside them, no `catch (e: Exception)`/`Throwable`/`runCatching`,
   `AiCircuitTripped` handled only in `Sse.kt` and `WebApp.kt`, Anki search syntax only in
-  `Headwords.kt`.
+  `Headwords.kt`, no regex shorthand (`\s`, `\d`, `\w`, `\b`): Android's ICU engine differs from
+  the JVM, so classes are spelled out (`text/PySpace.kt`).
 - **Shared data is bundled as-is.** Prompts, languages, defaults, the model registry and
   text-kind rules come from `shared/` at build time. Never copy or hand-edit them under `android/`.
 - **Conformance fixtures.** Pure logic shared with `python-server` (tokenizing, known/new

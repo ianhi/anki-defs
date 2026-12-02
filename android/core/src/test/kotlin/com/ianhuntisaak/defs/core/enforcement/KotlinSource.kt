@@ -1,7 +1,7 @@
 package com.ianhuntisaak.defs.core.enforcement
 
-/** The contents of one string literal and the line it starts on. */
-data class StringLiteral(val line: Int, val text: String)
+/** The contents of one string literal, the line it starts on, and whether it is a raw `"""…"""` string. */
+data class StringLiteral(val line: Int, val text: String, val raw: Boolean = false)
 
 /**
  * A Kotlin file split into what the enforcement rules look at: [code] (comments and string
@@ -33,7 +33,7 @@ class KotlinSource(val path: String, text: String) {
                 }
                 text.startsWith("\"\"\"", i) -> {
                     val end = text.indexOf("\"\"\"", i + 3).let { if (it < 0) text.length else it + 3 }
-                    strings += StringLiteral(line, text.substring(i + 3, maxOf(i + 3, end - 3)))
+                    strings += StringLiteral(line, text.substring(i + 3, maxOf(i + 3, end - 3)), raw = true)
                     while (i < end) { if (text[i] == '\n') line++; blank(text[i]); i++ }
                     continue
                 }

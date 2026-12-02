@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.text.PY_DIGIT
 import com.ianhuntisaak.defs.core.text.CodePointOrder
 import com.ianhuntisaak.defs.core.text.PyStr
 import com.ianhuntisaak.defs.core.text.pyRegex
@@ -39,7 +40,7 @@ private val DEFINITION_FIELD_MARKERS = listOf(
     "back",
 )
 
-private val CLOZE = pyRegex("""(?s)\{\{c\d+::(.*?)(?:::.*?)?\}\}""")
+private val CLOZE = pyRegex("""(?s)\{\{c$PY_DIGIT+::(.*?)(?:::.*?)?\}\}""")
 private val SOUND = Regex("""\[sound:[^\]]*\]""")
 private val TAG = Regex("<[^>]*>")
 

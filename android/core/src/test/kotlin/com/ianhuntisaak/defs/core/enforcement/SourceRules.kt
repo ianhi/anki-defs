@@ -25,6 +25,11 @@ object SourceRules {
     // A search term is glued to its value (`note:Basic`, `deck:"X"`); prose such as "User note: …" is not.
     private val SEARCH_SYNTAX = Regex("""(?<!\w)(?:deck|note|tag|rated|added|nid|cid|mid):(?=\S)|(?<!\w)is:(?:new|due|review|learn|suspended|buried)""")
 
+    // `\s`, `\d`, `\w`, `\b` and their negations as a raw string spells them (`\s`, not the escaped
+    // backslash `\\s`); an escaped string spells them `\\s`, where `\\b` is also JSON's backspace escape.
+    private val RAW_SHORTHAND = Regex("""(?<!\\)(?:\\\\)*\\[sSdDwWbB]""")
+    private val ESCAPED_SHORTHAND = Regex("""(?<!\\)(?:\\\\\\\\)*\\\\[sSdDwW]""")
+
     private fun isProviderFile(path: String) = "/core/ai/providers/" in path || "/core/tts/providers/" in path
     private fun fileName(path: String) = path.substringAfterLast('/')
 
@@ -56,6 +61,14 @@ object SourceRules {
         else source.strings.filter { SEARCH_SYNTAX.containsMatchIn(it.text) }
             .map { Violation(source.path, it.line, "Anki search syntax only in Headwords.kt") }
 
+    /**
+     * No regex shorthand class in a string: Android's ICU engine reads `\s`, `\d`, `\w` and `\b`
+     * differently from the JVM the tests run on, so a pattern spells its class out (`text/PySpace.kt`).
+     */
+    fun regexShorthand(source: KotlinSource): List<Violation> =
+        source.strings.filter { (if (it.raw) RAW_SHORTHAND else ESCAPED_SHORTHAND).containsMatchIn(it.text) }
+            .map { Violation(source.path, it.line, "no \\s \\d \\w \\b in a regex: spell the class out (PySpace.kt)") }
+
     val ALL: List<(KotlinSource) -> List<Violation>> =
-        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax)
+        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax, ::regexShorthand)
 }
