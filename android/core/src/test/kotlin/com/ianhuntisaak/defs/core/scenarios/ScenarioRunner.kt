@@ -9,6 +9,7 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -34,7 +35,8 @@ fun runScenario(scenario: Scenario): List<String> {
             world.prepare()
             application(buildServer(world.serverDeps()))
             val client = authorizedClient()
-            scenario.steps.forEach { diffs += runStep(client, it) }
+            val variables = Variables()
+            scenario.steps.forEach { diffs += runStep(client, it, variables) }
             diffs += mismatches(
                 Expected.Items(scenario.expectAiRequests.map { it.asExpected() }),
                 JsonArray(world.aiRequests().map { it.asJson() }),
@@ -50,31 +52,75 @@ fun runScenario(scenario: Scenario): List<String> {
     return diffs
 }
 
-private suspend fun runStep(client: HttpClient, step: Step): List<String> {
-    val response = client.request(step.request.path) {
-        method = HttpMethod.parse(step.request.method.name)
-        step.request.json?.let {
+private suspend fun runStep(client: HttpClient, step: Step, variables: Variables): List<String> {
+    val request = try {
+        step.request.filled(variables)
+    } catch (e: UnknownVariable) {
+        return listOf("${step.name}: ${e.message}")
+    }
+    val response = client.request(request.path) {
+        method = HttpMethod.parse(request.method.name)
+        request.json?.let {
             contentType(ContentType.Application.Json)
             setBody(it.toString())
         }
-        step.request.multipart?.let { setBody(MultiPartFormDataContent(it.toFormData())) }
+        request.multipart?.let { setBody(MultiPartFormDataContent(it.toFormData())) }
     }
-    val statusDiffs = mismatches(step.expect.status, JsonPrimitive(response.status.value), "${step.name}: status")
-    return statusDiffs + when (val expected = step.expect.response) {
-        is ExpectedResponse.Json -> jsonDiffs(step, expected, response)
+    val isJson = response.contentType()?.match(ContentType.Application.Json) == true
+    val captured = if (isJson) Json.parseToJsonElement(response.bodyAsText()) else null
+    val captureDiffs = step.capture.mapNotNull { (name, path) ->
+        val found = captured?.captureAt(path)
+        if (found == null) {
+            "${step.name}: capture '$name': nothing at '$path'"
+        } else {
+            variables[name] = found
+            null
+        }
+    }
+    val expected: ExpectedResponse
+    val status: Expected
+    try {
+        expected = step.expect.resolve(variables)
+        status = variables.fill(step.expect.status)
+    } catch (e: UnknownVariable) {
+        return captureDiffs + "${step.name}: ${e.message}"
+    }
+    val statusDiffs = mismatches(status, JsonPrimitive(response.status.value), "${step.name}: status")
+    return captureDiffs + statusDiffs + when (expected) {
+        is ExpectedResponse.Json -> jsonDiffs(step, expected, captured, response)
         is ExpectedResponse.EventStream -> streamDiffs(step, expected, response)
+        is ExpectedResponse.File -> fileDiffs(step, expected, response)
     }
 }
 
-private suspend fun jsonDiffs(step: Step, expected: ExpectedResponse.Json, response: HttpResponse): List<String> {
-    val type = response.contentType()
-    if (type?.match(ContentType.Application.Json) != true) {
-        return listOf("${step.name}: expected JSON, got $type: ${response.bodyAsText().take(200)}")
-    }
-    val body = Json.parseToJsonElement(response.bodyAsText())
-    val absent = step.expect.bodyAbsent.filter { body is JsonObject && it in body }
+private fun StepExpectation.resolve(variables: Variables): ExpectedResponse = when {
+    body != null -> ExpectedResponse.Json(variables.fill(body), subset = false, bodyAbsent)
+    bodySubset != null -> ExpectedResponse.Json(variables.fill(bodySubset), subset = true, bodyAbsent)
+    bodyBase64 != null -> ExpectedResponse.File(checkNotNull(contentType), Base64.getDecoder().decode(bodyBase64))
+    else -> ExpectedResponse.EventStream(events.orEmpty().map { ExpectedEvent(variables.fill(it.type), variables.fill(it.data)) })
+}
+
+private fun ScenarioRequest.filled(variables: Variables) = ScenarioRequest(
+    method = method,
+    path = variables.fill(path),
+    json = json?.let(variables::fill),
+    multipart = multipart?.let { mp -> Multipart(mp.fields.mapValues { variables.fill(it.value) }, mp.files) },
+)
+
+private fun jsonDiffs(step: Step, expected: ExpectedResponse.Json, body: JsonElement?, response: HttpResponse): List<String> {
+    if (body == null) return listOf("${step.name}: expected JSON, got ${response.contentType()}")
+    val absent = expected.absent.filter { body is JsonObject && it in body }
         .map { "${step.name}: body has '$it', which must be absent" }
     return mismatches(expected.body, body, "${step.name}: body", expected.subset) + absent
+}
+
+private suspend fun fileDiffs(step: Step, expected: ExpectedResponse.File, response: HttpResponse): List<String> {
+    val type = response.contentType()?.withoutParameters()?.toString()
+    val bytes = response.readRawBytes()
+    return listOfNotNull(
+        "${step.name}: expected ${expected.contentType}, got $type".takeIf { type != expected.contentType },
+        "${step.name}: the response bytes differ (${bytes.size} bytes)".takeIf { !bytes.contentEquals(expected.bytes) },
+    )
 }
 
 private suspend fun streamDiffs(step: Step, expected: ExpectedResponse.EventStream, response: HttpResponse): List<String> {

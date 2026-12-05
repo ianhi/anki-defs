@@ -1,0 +1,231 @@
+{
+  "name": "reader-text-marks",
+  "description": "Word marks: a mark only upgrades from lookedUp to added.",
+  "steps": [
+    {
+      "name": "create",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "look a word up",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "surface": "  Hola ",
+          "state": "lookedUp"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mark": {
+            "surface": "hola",
+            "state": "lookedUp"
+          }
+        }
+      }
+    },
+    {
+      "name": "adding upgrades it",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "surface": "hola",
+          "state": "added"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mark": {
+            "surface": "hola",
+            "state": "added"
+          }
+        }
+      }
+    },
+    {
+      "name": "a lookup does not downgrade it",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "surface": "HOLA",
+          "state": "lookedUp"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mark": {
+            "surface": "hola",
+            "state": "added"
+          }
+        }
+      }
+    },
+    {
+      "name": "another word",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "surface": "mundo",
+          "state": "lookedUp"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mark": {
+            "surface": "mundo",
+            "state": "lookedUp"
+          }
+        }
+      }
+    },
+    {
+      "name": "the marks are in the Text",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [
+              {
+                "surface": "hola",
+                "state": "added"
+              },
+              {
+                "surface": "mundo",
+                "state": "lookedUp"
+              }
+            ],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "a surface is required",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "state": "added"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "surface is required"
+        }
+      }
+    },
+    {
+      "name": "a state is required",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/marks",
+        "json": {
+          "surface": "x",
+          "state": "known"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "state must be lookedUp or added"
+        }
+      }
+    },
+    {
+      "name": "an unknown Text",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/nope/marks",
+        "json": {
+          "surface": "x",
+          "state": "added"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    }
+  ]
+}

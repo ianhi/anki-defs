@@ -1,0 +1,133 @@
+{
+  "name": "reader-names",
+  "description": "Marking a surface as a name (or not) is free and answers with the trimmed surface.",
+  "steps": [
+    {
+      "name": "mark a name",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Spanish",
+          "surface": " María ",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "surface": "María",
+          "isName": true
+        }
+      }
+    },
+    {
+      "name": "unmark it",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Spanish",
+          "surface": "María",
+          "isName": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "surface": "María",
+          "isName": false
+        }
+      }
+    },
+    {
+      "name": "a deck is required",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "surface": "x",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "deck is required"
+        }
+      }
+    },
+    {
+      "name": "a surface is required",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Spanish",
+          "surface": "  ",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "surface is required"
+        }
+      }
+    },
+    {
+      "name": "isName must be a boolean",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Spanish",
+          "surface": "x",
+          "isName": "yes"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "isName must be true or false"
+        }
+      }
+    },
+    {
+      "name": "a deck name over the limit",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "surface": "x",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "deck name is too large (201 characters; the limit is 200)"
+        }
+      }
+    },
+    {
+      "name": "a word over the limit",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Spanish",
+          "surface": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "word is too large (101 characters; the limit is 100)"
+        }
+      }
+    }
+  ]
+}

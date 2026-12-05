@@ -137,7 +137,8 @@ fakes in `tests/scenario_fakes.py`); Kotlin runs the same files through Ktor's `
 }
 ```
 
-Required: `name`, `description`, `steps` (non-empty). Everything else is optional.
+Required: `name`, `description`, `steps` (non-empty). Everything else is optional. A scenario's
+data directory starts empty, so a Text, its files and its recordings exist only through its steps.
 
 ### Setup
 
@@ -172,14 +173,22 @@ Required: `name`, `description`, `steps` (non-empty). Everything else is optiona
 
 A step is `{name, request, expect}`; steps run in order against the same app and state.
 
-- **`request`**: `method` (`GET`, `POST`, `PUT`, `DELETE`), `path`, and optionally `json` (the
-  body) or `multipart` (`fields`: name → string; `files`: `{field, filename, contentBase64}`).
-  The peer is loopback.
+- **`request`**: `method` (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), `path`, and optionally `json`
+  (the body) or `multipart` (`fields`: name → string; `files`: `{field, filename, contentBase64}`,
+  several files may share a field). A `multipart` request is always sent as `multipart/form-data`,
+  even with no files. The peer is loopback.
+- **`capture`** (optional): `{"name": "dotted.path"}` reads a string or number out of this step's
+  JSON response (`text.pages.0.id`; a list item by index). From then on `{{name}}` inside any string
+  of a later step's `request` (path, JSON, multipart fields) and of any later `expect` is replaced by
+  the captured text; this step's own `expect` may use it too. It is how a scenario names an id the
+  server made. A capture that finds nothing, or a `{{name}}` nothing captured, fails the step.
 - **`expect`**: `status` (compared like any JSON value), and exactly one of:
   - `body`: the parsed JSON body, compared exactly (key set and values);
   - `bodySubset`: the listed keys must be present and match, other keys are ignored. Applies
     recursively to nested objects (a list still needs the same length);
-  - `events`: an SSE response (below).
+  - `events`: an SSE response (below);
+  - `bodyBase64` with `contentType`: a non-JSON answer (a stored file). The media type (parameters
+    left out) is compared as a string and the bytes exactly.
 
   `bodyAbsent` (optional, with `body` or `bodySubset`) lists top-level keys that must not be in
   the body.

@@ -256,10 +256,12 @@
       "kotlin": [
         "$core/server/Sse.kt",
         "$core/server/ServerEvent.kt",
-        "$core/server/RouteHelpers.kt"
+        "$core/server/RouteHelpers.kt",
+        "$core/server/Multipart.kt",
+        "$core/server/ByteRange.kt"
       ],
       "status": "partial",
-      "note": "SSE framing, heartbeat, cap and the breaker mapping (Sse.kt, ServerEvent.kt); the upload readers and the other helpers come with their routes",
+      "note": "SSE framing, heartbeat, cap and the breaker mapping (Sse.kt, ServerEvent.kt); multipart reading (Multipart.kt) and the byte ranges of stored files (ByteRange.kt); the upload size/sniff checks are TextInputs.kt (routes/texts.py); the other helpers come with their routes",
       "fixtures": ["_helpers/strip_article.json"]
     },
     "routes/_limits.py": {
@@ -293,7 +295,7 @@
     },
     "routes/names.py": {
       "kotlin": ["$core/server/routes/Names.kt"],
-      "status": "pending"
+      "status": "ported"
     },
     "routes/pdf.py": {
       "kotlin": ["$core/server/routes/Pdf.kt"],
@@ -321,8 +323,9 @@
       "status": "pending"
     },
     "routes/texts.py": {
-      "kotlin": ["$core/server/routes/Texts.kt"],
-      "status": "pending"
+      "kotlin": ["$core/server/routes/Texts.kt", "$core/server/routes/TextInputs.kt"],
+      "status": "partial",
+      "note": "POST .../read and POST .../title-suggestion (the two paid routes) are pending"
     },
     "routes/translate.py": {
       "kotlin": ["$core/server/routes/Translate.kt"],

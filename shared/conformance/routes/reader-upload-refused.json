@@ -1,0 +1,331 @@
+{
+  "name": "reader-upload-refused",
+  "description": "A file that is not what the route stores is a 400, and nothing is stored.",
+  "steps": [
+    {
+      "name": "a text file as a photo",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each photo must be a JPEG, PNG or WebP image"
+        }
+      }
+    },
+    {
+      "name": "a good photo with a bad one",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each photo must be a JPEG, PNG or WebP image"
+        }
+      }
+    },
+    {
+      "name": "no photo at all",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX"
+          },
+          "files": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "image file is required"
+        }
+      }
+    },
+    {
+      "name": "a text file as a PDF",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "a.pdf",
+            "pages": "[\"x\"]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "file is not a PDF"
+        }
+      }
+    },
+    {
+      "name": "a photo as a PDF",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "a.pdf",
+            "pages": "[\"x\"]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "file is not a PDF"
+        }
+      }
+    },
+    {
+      "name": "kind must be notes or pdf",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "story",
+            "language": "es-MX"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "kind must be notes or pdf"
+        }
+      }
+    },
+    {
+      "name": "nothing was stored",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": []
+        }
+      }
+    },
+    {
+      "name": "a pasted Text to add to",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "a text file as a page photo",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each photo must be a JPEG, PNG or WebP image"
+        }
+      }
+    },
+    {
+      "name": "a text file as a retake",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each photo must be a JPEG, PNG or WebP image"
+        }
+      }
+    },
+    {
+      "name": "a text file as a recording",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not an audio file this app can store"
+        }
+      }
+    },
+    {
+      "name": "the Text is unchanged",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    }
+  ]
+}

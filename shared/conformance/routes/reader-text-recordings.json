@@ -1,0 +1,639 @@
+{
+  "name": "reader-text-recordings",
+  "description": "Recordings: upload audio, play it, relabel and relink it, delete it; a deleted page keeps the clip.",
+  "steps": [
+    {
+      "name": "create two pages",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "add a page",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["Dos."]
+        }
+      },
+      "capture": {
+        "p2": "pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{p2}}",
+              "content": "Dos.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "upload a recording",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "native",
+            "label": " Rina ",
+            "durationMs": "61000",
+            "pageIds": "[\"{{p1}}\"]"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "r": "recording.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "recording": {
+            "id": "{{r}}",
+            "kind": "native",
+            "label": "Rina",
+            "mime": "audio/webm",
+            "durationMs": 61000,
+            "segments": [
+              {
+                "pageId": "{{p1}}",
+                "pageRevision": 1,
+                "startMs": null
+              }
+            ],
+            "createdAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "play it",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "audio/webm",
+        "bodyBase64": "GkXfo2Zha2Utd2VibQ=="
+      }
+    },
+    {
+      "name": "relabel it",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "label": "Nueva"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "recording": {
+            "id": "{{r}}",
+            "kind": "native",
+            "label": "Nueva",
+            "mime": "audio/webm",
+            "durationMs": 61000,
+            "segments": [
+              {
+                "pageId": "{{p1}}",
+                "pageRevision": 1,
+                "startMs": null
+              }
+            ],
+            "createdAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty label is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "label": " "
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "label must not be empty"
+        }
+      }
+    },
+    {
+      "name": "link it to both pages",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "segments": [
+            {
+              "pageId": "{{p1}}",
+              "startMs": 0
+            },
+            {
+              "pageId": "{{p2}}",
+              "startMs": 1500
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "recording": {
+            "id": "{{r}}",
+            "kind": "native",
+            "label": "Nueva",
+            "mime": "audio/webm",
+            "durationMs": 61000,
+            "segments": [
+              {
+                "pageId": "{{p1}}",
+                "pageRevision": 1,
+                "startMs": 0
+              },
+              {
+                "pageId": "{{p2}}",
+                "pageRevision": 1,
+                "startMs": 1500
+              }
+            ],
+            "createdAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a page twice is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "segments": [
+            {
+              "pageId": "{{p1}}"
+            },
+            {
+              "pageId": "{{p1}}"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "a page appears twice in segments"
+        }
+      }
+    },
+    {
+      "name": "a negative start is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "segments": [
+            {
+              "pageId": "{{p1}}",
+              "startMs": -1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "startMs must be a non-negative integer or null"
+        }
+      }
+    },
+    {
+      "name": "a page of another Text is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}",
+        "json": {
+          "segments": [
+            {
+              "pageId": "nope"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not a page of this text: nope"
+        }
+      }
+    },
+    {
+      "name": "an unknown recording",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/recordings/nope",
+        "json": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Recording not found"
+        }
+      }
+    },
+    {
+      "name": "a deleted page leaves the recording",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "the Text has the recording",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Dos.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p2}}",
+                "content": "Dos.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": [
+              {
+                "id": "{{r}}",
+                "kind": "native",
+                "label": "Nueva",
+                "mime": "audio/webm",
+                "durationMs": 61000,
+                "segments": [
+                  {
+                    "pageId": "{{p2}}",
+                    "pageRevision": 1,
+                    "startMs": 1500
+                  }
+                ],
+                "createdAt": {
+                  "$any": "number"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the library counts it",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": [
+            {
+              "id": "{{t}}",
+              "language": "es-MX",
+              "title": "Dos.",
+              "kind": "notes",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 1,
+              "recordingCount": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "upload with no pages",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "recording": {
+            "id": {
+              "$any": "id"
+            },
+            "kind": "self",
+            "label": "",
+            "mime": "audio/webm",
+            "durationMs": 5,
+            "segments": [],
+            "createdAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a recording cannot be of kind tts",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "tts",
+            "durationMs": "5"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "kind must be self, native or upload"
+        }
+      }
+    },
+    {
+      "name": "a duration must be a whole number",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5.5"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "durationMs must be a whole number"
+        }
+      }
+    },
+    {
+      "name": "pageIds must be a JSON list",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5",
+            "pageIds": "x"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "pageIds must be a JSON list"
+        }
+      }
+    },
+    {
+      "name": "an unknown page in pageIds",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5",
+            "pageIds": "[\"nope\"]"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not a page of this text: nope"
+        }
+      }
+    },
+    {
+      "name": "no audio",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5"
+          },
+          "files": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "audio file is required"
+        }
+      }
+    },
+    {
+      "name": "an unknown Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/nope/recordings",
+        "multipart": {
+          "fields": {
+            "kind": "self",
+            "durationMs": "5"
+          },
+          "files": [
+            {
+              "field": "audio",
+              "filename": "p0.jpg",
+              "contentBase64": "GkXfo2Zha2Utd2VibQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "delete the recording",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "it is gone",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Recording not found"
+        }
+      }
+    },
+    {
+      "name": "delete it again",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/recordings/{{r}}"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Recording not found"
+        }
+      }
+    }
+  ]
+}

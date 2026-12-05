@@ -12,20 +12,9 @@
     }
   ],
   "pending": [
-    "DELETE /api/reader/texts/:text_id",
-    "DELETE /api/reader/texts/:text_id/pages/:page_id",
-    "DELETE /api/reader/texts/:text_id/recordings/:recording_id",
-    "GET /api/reader/texts",
-    "GET /api/reader/texts/:text_id",
-    "GET /api/reader/texts/:text_id/file",
-    "GET /api/reader/texts/:text_id/pages/:page_id/image",
-    "GET /api/reader/texts/:text_id/recordings/:recording_id",
     "GET /api/tts/check",
     "GET /api/tts/providers",
     "GET /api/tts/voices",
-    "PATCH /api/reader/texts/:text_id",
-    "PATCH /api/reader/texts/:text_id/pages/:page_id",
-    "PATCH /api/reader/texts/:text_id/recordings/:recording_id",
     "POST /api/anki/comprehensibility",
     "POST /api/anki/merge-templates",
     "POST /api/pdf/extract",
@@ -36,16 +25,9 @@
     "POST /api/photo/generate",
     "POST /api/prompts/preview",
     "POST /api/reader/story",
-    "POST /api/reader/texts",
-    "POST /api/reader/texts/:text_id/pages",
     "POST /api/reader/texts/:text_id/read",
-    "POST /api/reader/texts/:text_id/recordings",
     "POST /api/reader/texts/:text_id/title-suggestion",
     "POST /api/translate/passage",
-    "POST /api/tts/speak",
-    "PUT /api/reader/names",
-    "PUT /api/reader/texts/:text_id/marks",
-    "PUT /api/reader/texts/:text_id/pages/:page_id/image",
-    "PUT /api/reader/texts/:text_id/pages/:page_id/translation"
+    "POST /api/tts/speak"
   ]
 }
