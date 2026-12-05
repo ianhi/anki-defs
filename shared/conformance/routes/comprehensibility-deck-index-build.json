@@ -1,0 +1,170 @@
+{
+  "name": "comprehensibility-deck-index-build",
+  "description": "With aiDeckLemmatization on, the first check builds the deck's lemma index (one call for a small deck, no confirmation needed): a studied headword stored inflected (বাজারে) makes its dictionary form known. The build is attempted once per deck; the next check makes no call",
+  "settings": {
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ],
+    "aiDeckLemmatization": true
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বাজারে",
+          "Back": "x"
+        },
+        "studied": true
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "{\"lemmas\": {\"বাজারে\": \"বাজার\"}, \"names\": []}",
+      "usage": {
+        "inputTokens": 300,
+        "cachedInputTokens": 0,
+        "outputTokens": 15,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0001
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "first check builds the index",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "json": {
+          "forms": [
+            {
+              "surface": "বাজার",
+              "sentence": "বাজার বড়"
+            }
+          ],
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "cache_check",
+            "data": {
+              "total": 1,
+              "cacheKnown": 1,
+              "needingAi": 0,
+              "lemmaIndexDegraded": false
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "total": 1,
+              "knownCount": 1,
+              "unknownSurfaces": [],
+              "nameSurfaces": [],
+              "newWords": [],
+              "lemmas": {
+                "বাজার": "বাজার"
+              },
+              "usage": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "second check builds nothing",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "json": {
+          "forms": [
+            {
+              "surface": "বাজার",
+              "sentence": "বাজার বড়"
+            }
+          ],
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "cache_check",
+            "data": {
+              "total": 1,
+              "cacheKnown": 1,
+              "needingAi": 0,
+              "lemmaIndexDegraded": false
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "total": 1,
+              "knownCount": 1,
+              "unknownSurfaces": [],
+              "nameSurfaces": [],
+              "newWords": [],
+              "lemmas": {
+                "বাজার": "বাজার"
+              },
+              "usage": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "lemmatize-batch",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_lemmatize_batch_prompt.json#one deck headword, no sentence",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_lemmatize_batch_prompt.json#one deck headword, no sentence",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 300,
+      "cachedInputTokens": 0,
+      "outputTokens": 15,
+      "cost": 0.0001,
+      "priced": true
+    }
+  ]
+}

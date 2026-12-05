@@ -51,6 +51,38 @@
         "system": "You are lemmatizing Bangla (India) surface forms to their dictionary form for a vocabulary tool. The user will paste a list of surface forms; for each, return the lemma.\n\n## Rules\nBangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)\n\n## Disambiguation\nWhen a surface form is ambiguous, use the sentence context (if provided) to pick the lemma that best fits. If a surface form is ALREADY in lemma form, return it unchanged.\n\n## Proper names\nAlso list the surface forms that are proper names: a person (including a name with a kinship or honorific suffix, such as a first name plus a respectful \"elder brother\" ending), a place, or a title plus a name. Do not list ordinary words that merely resemble a name. List none when there are none.\n\n## Output\nReturn ONLY a JSON object mapping each surface form (exactly as given) to its lemma, plus the proper names:\n```\n{\"lemmas\": {\"surface1\": \"lemma1\", \"surface2\": \"lemma2\", ...}, \"names\": [\"surfaceN\", ...]}\n```\n- \"names\" holds exact surface forms from the input (an empty list when none).\n- The keys MUST be the exact surface forms from the input — do not normalize, lowercase, or alter them.\n- Every input surface form MUST appear as a key.\n- - Return ONLY valid JSON — no markdown fences, no explanation before or after.",
         "user": "## Sentences (for disambiguation context)\n(none)\n\n## Surface forms to lemmatize\n- a\n- b"
       }
+    },
+    {
+      "name": "one passage form with its sentence",
+      "input": {
+        "forms": [
+          {
+            "surface": "নদীতে",
+            "sentence": "আমি নদীতে যাই"
+          }
+        ],
+        "language": "bn-IN"
+      },
+      "expected": {
+        "system": "You are lemmatizing Bangla (India) surface forms to their dictionary form for a vocabulary tool. The user will paste a list of surface forms; for each, return the lemma.\n\n## Rules\nBangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)\n\n## Disambiguation\nWhen a surface form is ambiguous, use the sentence context (if provided) to pick the lemma that best fits. If a surface form is ALREADY in lemma form, return it unchanged.\n\n## Proper names\nAlso list the surface forms that are proper names: a person (including a name with a kinship or honorific suffix, such as a first name plus a respectful \"elder brother\" ending), a place, or a title plus a name. Do not list ordinary words that merely resemble a name. List none when there are none.\n\n## Output\nReturn ONLY a JSON object mapping each surface form (exactly as given) to its lemma, plus the proper names:\n```\n{\"lemmas\": {\"surface1\": \"lemma1\", \"surface2\": \"lemma2\", ...}, \"names\": [\"surfaceN\", ...]}\n```\n- \"names\" holds exact surface forms from the input (an empty list when none).\n- The keys MUST be the exact surface forms from the input — do not normalize, lowercase, or alter them.\n- Every input surface form MUST appear as a key.\n- - Return ONLY valid JSON — no markdown fences, no explanation before or after.",
+        "user": "## Sentences (for disambiguation context)\n1. আমি নদীতে যাই\n\n## Surface forms to lemmatize\n- নদীতে (sentence 1)"
+      }
+    },
+    {
+      "name": "one deck headword, no sentence",
+      "input": {
+        "forms": [
+          {
+            "surface": "বাজারে",
+            "sentence": ""
+          }
+        ],
+        "language": "bn-IN"
+      },
+      "expected": {
+        "system": "You are lemmatizing Bangla (India) surface forms to their dictionary form for a vocabulary tool. The user will paste a list of surface forms; for each, return the lemma.\n\n## Rules\nBangla Lemmatization Rules:\n- Nouns: Remove case endings. বাজারে→বাজার, বাজারের→বাজার, বাজারকে→বাজার\n- Verbs: Convert to verbal noun. কাঁদতে→কাঁদা, যাব→যাওয়া, খাচ্ছি→খাওয়া, করেছিল→করা, গেছে→যাওয়া\n- Adjectives: Use base form. বড়ো→বড়\n- Pronouns: keep case forms as their own lemma. তার→তার, তাকে→তাকে, আমার→আমার (never →সে/আমি)\n\n## Disambiguation\nWhen a surface form is ambiguous, use the sentence context (if provided) to pick the lemma that best fits. If a surface form is ALREADY in lemma form, return it unchanged.\n\n## Proper names\nAlso list the surface forms that are proper names: a person (including a name with a kinship or honorific suffix, such as a first name plus a respectful \"elder brother\" ending), a place, or a title plus a name. Do not list ordinary words that merely resemble a name. List none when there are none.\n\n## Output\nReturn ONLY a JSON object mapping each surface form (exactly as given) to its lemma, plus the proper names:\n```\n{\"lemmas\": {\"surface1\": \"lemma1\", \"surface2\": \"lemma2\", ...}, \"names\": [\"surfaceN\", ...]}\n```\n- \"names\" holds exact surface forms from the input (an empty list when none).\n- The keys MUST be the exact surface forms from the input — do not normalize, lowercase, or alter them.\n- Every input surface form MUST appear as a key.\n- - Return ONLY valid JSON — no markdown fences, no explanation before or after.",
+        "user": "## Sentences (for disambiguation context)\n(none)\n\n## Surface forms to lemmatize\n- বাজারে"
+      }
     }
   ]
 }

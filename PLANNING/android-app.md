@@ -1510,6 +1510,17 @@ The acceptance bar for every area:
    - Acceptance: an unconfirmed build makes 0 provider calls (scenario). The paid build is tested
      only with the scripted provider. On the emulator, estimate only.
    - Budget: 0 paid calls.
+   - Tasks (2026-12-05):
+     - **Spec** (coordinator): scenarios `comprehensibility-free-from-cache` (studied, suffix,
+       deck-but-unstudied and name words with no call), `comprehensibility-lemmatize-once` (one
+       call, then the language cache answers) and `comprehensibility-deck-index-build` (the small
+       opt-in build, one call, attempted once per deck), Python first. The size gate (an
+       unconfirmed build of more than `confirmAboveCalls` calls makes none) needs > 750 uncached
+       headwords, too large for a scenario file: it is a `:core` unit test against the real
+       gateway with a scripted provider, as in Python (`test_comprehensibility.py`).
+     - **K1** classify, new words, language code (pure; sonnet).
+     - **K2** lemma index service, `Ai.lemmatizeBatch`, the studied set and index build in
+       `WordCache`, and the route.
 3. **Photos and Reader page reading.**
    - Goal:
      - the WebView file chooser and camera (`onShowFileChooser`, TakePicture + FileProvider; no

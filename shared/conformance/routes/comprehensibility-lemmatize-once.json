@@ -1,0 +1,187 @@
+{
+  "name": "comprehensibility-lemmatize-once",
+  "description": "A word never seen before costs one lemmatize call, whose lemma is kept per language: the same check again is free and gives the same answer",
+  "settings": {
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "নদী",
+          "Back": "x"
+        },
+        "studied": false
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "{\"lemmas\": {\"নদীতে\": \"নদী\"}, \"names\": []}",
+      "usage": {
+        "inputTokens": 400,
+        "cachedInputTokens": 0,
+        "outputTokens": 20,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0001
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "first check lemmatizes the new word",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "json": {
+          "forms": [
+            {
+              "surface": "নদীতে",
+              "sentence": "আমি নদীতে যাই"
+            }
+          ],
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "cache_check",
+            "data": {
+              "total": 1,
+              "cacheKnown": 0,
+              "needingAi": 1,
+              "lemmaIndexDegraded": false
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "total": 1,
+              "knownCount": 0,
+              "unknownSurfaces": ["নদীতে"],
+              "nameSurfaces": [],
+              "newWords": [
+                {
+                  "word": "নদী",
+                  "gloss": ""
+                }
+              ],
+              "lemmas": {
+                "নদীতে": "নদী"
+              },
+              "usage": {
+                "inputTokens": 400,
+                "cachedInputTokens": 0,
+                "outputTokens": 20,
+                "provider": "openrouter",
+                "model": "google/gemini-3.8-flash",
+                "cost": 0.0001,
+                "priced": true
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "second check reads the cache",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "json": {
+          "forms": [
+            {
+              "surface": "নদীতে",
+              "sentence": "আমি নদীতে যাই"
+            }
+          ],
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "cache_check",
+            "data": {
+              "total": 1,
+              "cacheKnown": 1,
+              "needingAi": 0,
+              "lemmaIndexDegraded": false
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "total": 1,
+              "knownCount": 0,
+              "unknownSurfaces": ["নদীতে"],
+              "nameSurfaces": [],
+              "newWords": [
+                {
+                  "word": "নদী",
+                  "gloss": ""
+                }
+              ],
+              "lemmas": {
+                "নদীতে": "নদী"
+              },
+              "usage": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "lemmatize-batch",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_lemmatize_batch_prompt.json#one passage form with its sentence",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_lemmatize_batch_prompt.json#one passage form with its sentence",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 400,
+      "cachedInputTokens": 0,
+      "outputTokens": 20,
+      "cost": 0.0001,
+      "priced": true
+    }
+  ]
+}

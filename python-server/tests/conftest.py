@@ -48,10 +48,15 @@ def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Each test's DB is a new file: connections and setup are keyed by its path.
 
-    # The language lemma cache is loaded from that DB on first use; start each test empty.
+    # The language lemma cache and names are loaded from that DB on first use, and the per-deck
+    # build state lives in memory; start each test empty.
     import anki_defs.services.lemma_index as lemma_index_mod
 
     lemma_index_mod._index.clear()
+    lemma_index_mod._names.clear()
+    lemma_index_mod._degraded.clear()
+    lemma_index_mod._pending.clear()
+    lemma_index_mod._failed_at.clear()
     lemma_index_mod._loaded = False
 
     # Reset settings caches so tests don't bleed

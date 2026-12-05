@@ -1,0 +1,134 @@
+{
+  "name": "comprehensibility-free-from-cache",
+  "description": "A passage whose words are all decided without AI: a studied word, its inflected form (a known suffix), a deck word not yet studied (new as it stands) and a word marked as a name. No provider call; the deck index build is off by default",
+  "settings": {
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 501,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বাজার",
+          "Back": "x"
+        },
+        "studied": false
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "mark a name",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/names",
+        "json": {
+          "deck": "Bangla::Chat",
+          "surface": "সুমন",
+          "isName": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "surface": "সুমন",
+          "isName": true
+        }
+      }
+    },
+    {
+      "name": "check the passage",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/comprehensibility",
+        "json": {
+          "forms": [
+            {
+              "surface": "বই",
+              "sentence": "সুমন বই পড়ে"
+            },
+            {
+              "surface": "বইগুলো",
+              "sentence": "বইগুলো নতুন"
+            },
+            {
+              "surface": "বাজার",
+              "sentence": "বাজার বড়"
+            },
+            {
+              "surface": "সুমন",
+              "sentence": "সুমন বই পড়ে"
+            }
+          ],
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "cache_check",
+            "data": {
+              "total": 4,
+              "cacheKnown": 4,
+              "needingAi": 0,
+              "lemmaIndexDegraded": false
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "total": 3,
+              "knownCount": 2,
+              "unknownSurfaces": ["বাজার"],
+              "nameSurfaces": ["সুমন"],
+              "newWords": [
+                {
+                  "word": "বাজার",
+                  "gloss": ""
+                }
+              ],
+              "lemmas": {
+                "বই": "বই",
+                "বইগুলো": "বই",
+                "বাজার": "বাজার"
+              },
+              "usage": null
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
