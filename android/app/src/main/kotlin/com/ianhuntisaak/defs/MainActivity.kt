@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +15,9 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
+import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -163,6 +166,28 @@ class MainActivity : Activity() {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         webViewClient = HostClient()
+        webChromeClient = HostChromeClient()
+    }
+
+    /**
+     * Shows the client's `window.confirm` as a native dialog. Without it a WebView answers every
+     * confirm with false, so each action that asks first (delete a page, bulk add, a paid
+     * estimate) would silently do nothing. Back or a tap outside answers false.
+     */
+    private inner class HostChromeClient : WebChromeClient() {
+        override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+            if (isFinishing || isDestroyed) {
+                result.cancel()
+                return true
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
     }
 
     private inner class HostClient : WebViewClient() {

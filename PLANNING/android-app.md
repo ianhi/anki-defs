@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 done but R3 (WebView check).** See "Start here".
+Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 done (R3 passed 2026-12-05).** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
@@ -22,8 +22,7 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 **Next, in order:**
 
-1. **R3** (coordinator, free): the Reader in the WebView on the emulator (library, pages, marks,
-   recordings), then mark area 1 done.
+1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
 3. **Phase 2 area 2 and the other free areas** (outline below); 17 routes still `pending` in
    `android/route-status.json`. A quality pass after each area (Ian's rule).
@@ -1493,8 +1492,17 @@ The acceptance bar for every area:
        single-word limit, parallel lookups, provider timeouts, word-cache TTL, session page bounds)
        are in new `limits.json` sections `ai`, `chat`, `wordCache`, `session`. `DEFAULT_LANGUAGE_CODE`
        stays in both (not a limit; no shared home).
-     - **R3** (coordinator): install on the emulator, try the Reader library, pages, marks and a
-       recording upload in the WebView; then the area's code-quality pass (below).
+     - **R3** done (2026-12-05, coordinator, 0 paid calls; usage stayed at 2 requests). On the
+       emulator, in the WebView: paste text → Read saves a Text and opens it; the library lists
+       it (with its recording count) and reopens it after an app restart on the last page; Pages
+       sheet: add text page, move up, delete; marks (`lookedUp` underline, `added` dotted) and an
+       uploaded recording (PUT/POST through the API) show on reopen, and it plays; a Bengali Text
+       renders; deleting a Text removes its stored audio file. **Found:** the host set no
+       `WebChromeClient`, so every `window.confirm` answered false and silently did nothing (page
+       and Text delete, bulk add, the leave guard, the paid estimate confirms of PDF/photo/story
+       audio). `MainActivity.HostChromeClient.onJsConfirm` shows a native dialog (Back = cancel);
+       verified Cancel keeps and OK deletes. Not covered here: the AudioBar's Record (area 8) and
+       Upload (needs `onShowFileChooser`, area 3).
 2. **Known words and comprehensibility.**
    - Goal: the known-word check (reference `known_check.py`), the studied set (`WordCache.studiedWords`, sentence forms),
      `lemma_index` (cache first, backoff, `work_plan`), and `/api/anki/comprehensibility` with
