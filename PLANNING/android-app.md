@@ -24,7 +24,7 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. **Phase 2 area 2 and the other free areas** (outline below); 13 routes still `pending` in
+3. **Phase 2 area 2 and the other free areas** (outline below); 11 routes still `pending` in
    `android/route-status.json`. A quality pass after each area (Ian's rule).
 4. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
 5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
@@ -1552,7 +1552,19 @@ The acceptance bar for every area:
        early 400 went out as `text/html` (Kotlin already sends `text/event-stream`): one
        `_helpers.sse_refusal` now serves all six. Scenarios `pdf-scout`, `pdf-extract-gate`
        (free), `pdf-extract-passage`.
-     - **K4**: `Pdf.kt` routes and `planned_calls` in Kotlin (worker).
+     - **K4**: done 2026-12-05 (sonnet worker, 34b3572). Shared on the way: `Ai.cardsFromReply`
+       (parse, one repair, validate; Chat and PDF), `AnkiEngine.searchWords`, `requireConfirmation`
+       (the 409 gate, ready for photo and `/read`), `respondSseRefusal`, `PyStr.splitlines`.
+       **Area 4 done** (0 paid calls). `log_redaction` was ported alongside (f682983).
+     - **Follow-ups found by the port** (both backends, spec first):
+       - Cost: the plan is `padded(planned)`, but every batch may cost a repair, so a job with
+         several malformed replies runs past its declared plan (the extra calls are storm-metered,
+         not refused). Decide: declare `2 × planned`, or stop the job at the first repair beyond
+         the padding.
+       - A non-extractable type (`prose`) streams `skipped` and then ends without `done`.
+       - A short glossary goes to the prompt raw, a batched one as stripped non-blank lines.
+       - A card reply that fails validation reaches the PDF client as the validator's message;
+         Chat says "Failed to parse AI response as JSON".
 5. **TTS and card audio.**
    - Goal: TTS (reference `tts.py`), the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and
