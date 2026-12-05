@@ -80,7 +80,7 @@ fun readStoryRequest(body: JsonElement?, settings: Settings, story: StoryLimits,
         return refuse(tooLargeMessage("deck name", deck.codePointLength(), input.deckNameChars))
     }
 
-    val lengthWords = fields["lengthWords"].longOrNull()?.toInt()?.takeIf { it.toLong() == fields["lengthWords"].longOrNull() && it in story.lengths }
+    val lengthWords = fields["lengthWords"].longOrNull()?.let { n -> story.lengths.firstOrNull { it.toLong() == n } }
         ?: return refuse("lengthWords must be one of ${story.lengths.joinToString(", ")}")
 
     val rawPct = fields["targetKnownPct"]?.takeUnless { it is JsonNull }
