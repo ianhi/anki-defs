@@ -1,0 +1,111 @@
+{
+  "name": "pdf-extract-passage",
+  "description": "A passage with a short glossary is one paid call: the stream carries the usage, one card preview with the cleaned tags, and done",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [
+    {
+      "text": "[{\"word\": \"বাড়ি\", \"definition\": \"home\", \"nativeDefinition\": \"ঘর\", \"exampleSentence\": \"আমি **বাড়ি** যাই।\", \"sentenceTranslation\": \"I go **home**.\"}]",
+      "usage": {
+        "inputTokens": 900,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "extract",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "primary": {
+            "contentType": "passage",
+            "text": "আমি বাড়ি যাই।"
+          },
+          "supporting": [
+            {
+              "contentType": "glossary",
+              "text": "বাড়ি: home"
+            }
+          ],
+          "tags": [" lesson-1 ", "lesson-1", ""]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 900,
+              "outputTokens": 60,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0003,
+              "cachedInputTokens": {
+                "$ignore": true
+              },
+              "priced": true
+            }
+          },
+          {
+            "type": "card_preview",
+            "data": {
+              "word": "বাড়ি",
+              "definition": "home",
+              "nativeDefinition": "ঘর",
+              "exampleSentence": "আমি **বাড়ি** যাই।",
+              "sentenceTranslation": "I go **home**.",
+              "alreadyExists": false,
+              "tags": ["lesson-1"]
+            }
+          },
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "pdf-extract",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_pdf_passage_extract_prompt.json#with glossary",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_pdf_passage_extract_prompt.json#with glossary",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

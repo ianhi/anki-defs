@@ -20,6 +20,7 @@ from ._helpers import (
     format_http_error,
     parse_cards_with_healing,
     sse_event,
+    sse_refusal,
     sse_stream,
 )
 from ._limits import (
@@ -46,12 +47,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
         model: str | None = body.get("model") or None
 
         if not new_message:
-            response.status = 400
-            return iter([sse_event({"type": "error", "data": "newMessage is required"})])
+            return sse_refusal(response, 400, "newMessage is required")
         if len(new_message) > MAX_CHAT_MESSAGE_CHARS:
-            response.status = 400
             msg = too_large("newMessage", len(new_message), MAX_CHAT_MESSAGE_CHARS)["error"]
-            return iter([sse_event({"type": "error", "data": msg})])
+            return sse_refusal(response, 400, msg)
 
         def worker(q: queue.Queue[str | None], cancel: threading.Event) -> None:
             try:

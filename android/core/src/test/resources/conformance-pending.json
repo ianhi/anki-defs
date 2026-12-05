@@ -6,6 +6,7 @@
     "graded_story.prompt_words",
     "graded_story.split_paragraph",
     "log_redaction.redact",
+    "pdf.planned_calls",
     "request_guard.check_request",
     "request_guard.cors_headers",
     "request_guard.effective_peer",

@@ -309,7 +309,8 @@
     },
     "routes/pdf.py": {
       "kotlin": ["$core/server/routes/Pdf.kt"],
-      "status": "pending"
+      "status": "pending",
+      "fixtures": ["pdf/planned_calls.json"]
     },
     "routes/photo.py": {
       "kotlin": ["$core/server/routes/Photo.kt"],

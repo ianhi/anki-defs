@@ -115,6 +115,14 @@ def sse_event(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event)}\n\n"
 
 
+def sse_refusal(response_obj: Any, status: int, message: str) -> Iterator[str]:
+    """An SSE route's answer to a request it refuses before any work: [status] and one
+    ``error`` event, served as an event stream like the route's other answers."""
+    response_obj.status = status
+    response_obj.content_type = "text/event-stream"
+    return iter([sse_event({"type": "error", "data": message})])
+
+
 def strip_article(word: str, language: dict[str, Any]) -> str | None:
     """Strip a leading article/particle, return stripped form or None."""
     particles_str = language.get("sentenceAnalysis", {}).get("skipParticles", "")

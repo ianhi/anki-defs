@@ -1,0 +1,105 @@
+{
+  "function": "pdf.planned_calls",
+  "description": "AI calls a PDF extract will make, from its text alone (no AI): the estimate the confirmation gate compares; lines are Python splitlines with strip",
+  "cases": [
+    {
+      "name": "a passage without a glossary is one call",
+      "input": {
+        "contentType": "passage",
+        "primaryText": "text",
+        "glossaryText": ""
+      },
+      "expected": 1
+    },
+    {
+      "name": "a passage with 12 glossary lines is one call",
+      "input": {
+        "contentType": "passage",
+        "primaryText": "text",
+        "glossaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11"
+      },
+      "expected": 1
+    },
+    {
+      "name": "a passage with 13 glossary lines is two calls",
+      "input": {
+        "contentType": "passage",
+        "primaryText": "text",
+        "glossaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12"
+      },
+      "expected": 2
+    },
+    {
+      "name": "vocab with no lines is the pair call and none more",
+      "input": {
+        "contentType": "vocab",
+        "primaryText": "",
+        "glossaryText": ""
+      },
+      "expected": 1
+    },
+    {
+      "name": "vocab with 12 lines is two calls",
+      "input": {
+        "contentType": "vocab",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11",
+        "glossaryText": ""
+      },
+      "expected": 2
+    },
+    {
+      "name": "vocab with 25 lines is four calls",
+      "input": {
+        "contentType": "vocab",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24",
+        "glossaryText": ""
+      },
+      "expected": 4
+    },
+    {
+      "name": "a glossary counts as vocab",
+      "input": {
+        "contentType": "glossary",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12",
+        "glossaryText": ""
+      },
+      "expected": 3
+    },
+    {
+      "name": "blank and whitespace-only lines do not count (Python strip: NBSP, ideographic space): 12 lines, not 17",
+      "input": {
+        "contentType": "vocab",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\n\n   \n \n　\n\t",
+        "glossaryText": ""
+      },
+      "expected": 2
+    },
+    {
+      "name": "Python splitlines breaks on CR, LS, PS, VT, FF, FS, GS, RS and NEL too: 13 lines",
+      "input": {
+        "contentType": "vocab",
+        "primaryText": "x0\rx1\rx2\rx3\rx4 y z\u000bv\ff\u001cg\u001dh\u001eij",
+        "glossaryText": ""
+      },
+      "expected": 3
+    },
+    {
+      "name": "an exercise makes none",
+      "input": {
+        "contentType": "exercise",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24\nw25 - d25\nw26 - d26\nw27 - d27\nw28 - d28\nw29 - d29",
+        "glossaryText": ""
+      },
+      "expected": 0
+    },
+    {
+      "name": "an unknown type makes none",
+      "input": {
+        "contentType": "prose",
+        "primaryText": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24\nw25 - d25\nw26 - d26\nw27 - d27\nw28 - d28\nw29 - d29",
+        "glossaryText": ""
+      },
+      "expected": 0
+    }
+  ]
+}

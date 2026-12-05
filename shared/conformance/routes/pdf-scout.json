@@ -1,0 +1,248 @@
+{
+  "name": "pdf-scout",
+  "description": "Scout is one paid call that classifies sections; a section the reply leaves out comes back as unclassified prose; bad input is a 400 before any call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [
+    {
+      "text": "{\"sections\": [{\"id\": \"s1\", \"contentType\": \"vocab\", \"suggestedTags\": [\"lesson-1\"], \"worthExtracting\": true, \"confidence\": 0.9, \"relatedTo\": []}]}",
+      "usage": {
+        "inputTokens": 900,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "text": "{\"sections\": []}",
+      "usage": {
+        "inputTokens": 900,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "classify",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "json": {
+          "sections": [
+            {
+              "id": "s1",
+              "heading": "পাঠ ১ \"quoted\"",
+              "pageStart": 1,
+              "pageEnd": 2.0,
+              "bodySnippet": "line\nnext\ttab \u0001   / \\",
+              "fontProfile": {
+                "size": 11.5,
+                "bold": true,
+                "family": null
+              },
+              "tags": [],
+              "extra": {}
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "sections": [
+            {
+              "id": "s1",
+              "heading": "পাঠ ১ \"quoted\"",
+              "pageStart": 1,
+              "pageEnd": 2.0,
+              "bodySnippet": "line\nnext\ttab \u0001   / \\",
+              "fontProfile": {
+                "size": 11.5,
+                "bold": true,
+                "family": null
+              },
+              "tags": [],
+              "extra": {},
+              "contentType": "vocab",
+              "suggestedTags": ["lesson-1"],
+              "worthExtracting": true,
+              "confidence": 0.9,
+              "relatedTo": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 900,
+            "outputTokens": 60,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0003,
+            "cachedInputTokens": {
+              "$ignore": true
+            },
+            "priced": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a section the reply leaves out",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "json": {
+          "sections": [
+            {
+              "id": "s1",
+              "heading": "পাঠ ১ \"quoted\"",
+              "pageStart": 1,
+              "pageEnd": 2.0,
+              "bodySnippet": "line\nnext\ttab \u0001   / \\",
+              "fontProfile": {
+                "size": 11.5,
+                "bold": true,
+                "family": null
+              },
+              "tags": [],
+              "extra": {}
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "sections": [
+            {
+              "id": "s1",
+              "heading": "পাঠ ১ \"quoted\"",
+              "pageStart": 1,
+              "pageEnd": 2.0,
+              "bodySnippet": "line\nnext\ttab \u0001   / \\",
+              "fontProfile": {
+                "size": 11.5,
+                "bold": true,
+                "family": null
+              },
+              "tags": [],
+              "extra": {},
+              "contentType": "prose",
+              "suggestedTags": [],
+              "worthExtracting": false,
+              "confidence": 0.0,
+              "relatedTo": []
+            }
+          ],
+          "usage": {
+            "inputTokens": 900,
+            "outputTokens": 60,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0003,
+            "cachedInputTokens": {
+              "$ignore": true
+            },
+            "priced": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a section without an id",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "json": {
+          "sections": [
+            {
+              "heading": "x"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each section needs a string id"
+        }
+      }
+    },
+    {
+      "name": "no sections",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/scout",
+        "json": {
+          "sections": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "sections is required"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "pdf-scout",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_pdf_scout_prompt.json#json formatting hazards",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_pdf_scout_prompt.json#json formatting hazards",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "pdf-scout",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_pdf_scout_prompt.json#json formatting hazards",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_pdf_scout_prompt.json#json formatting hazards",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

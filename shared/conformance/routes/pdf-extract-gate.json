@@ -1,0 +1,154 @@
+{
+  "name": "pdf-extract-gate",
+  "description": "A PDF extract is estimated without any AI call; above the confirm threshold the job is refused (409) until the client confirms; an exercise or a section without text is a 400 before any call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "steps": [
+    {
+      "name": "estimate a vocab list of 25 lines",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "estimateOnly": true,
+          "primary": {
+            "contentType": "vocab",
+            "text": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "plannedCalls": 4
+        }
+      }
+    },
+    {
+      "name": "estimate a passage with a 13-line glossary",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "estimateOnly": true,
+          "primary": {
+            "contentType": "passage",
+            "text": "আমি বাড়ি যাই।"
+          },
+          "supporting": [
+            {
+              "contentType": "glossary",
+              "text": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "plannedCalls": 2
+        }
+      }
+    },
+    {
+      "name": "eight calls unconfirmed",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "primary": {
+            "contentType": "vocab",
+            "text": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24\nw25 - d25\nw26 - d26\nw27 - d27\nw28 - d28\nw29 - d29\nw30 - d30\nw31 - d31\nw32 - d32\nw33 - d33\nw34 - d34\nw35 - d35\nw36 - d36\nw37 - d37\nw38 - d38\nw39 - d39\nw40 - d40\nw41 - d41\nw42 - d42\nw43 - d43\nw44 - d44\nw45 - d45\nw46 - d46\nw47 - d47\nw48 - d48\nw49 - d49\nw50 - d50\nw51 - d51\nw52 - d52\nw53 - d53\nw54 - d54\nw55 - d55\nw56 - d56\nw57 - d57\nw58 - d58\nw59 - d59\nw60 - d60\nw61 - d61\nw62 - d62\nw63 - d63\nw64 - d64\nw65 - d65\nw66 - d66\nw67 - d67\nw68 - d68\nw69 - d69\nw70 - d70\nw71 - d71\nw72 - d72"
+          }
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "$any": "string"
+          },
+          "estimatedCalls": 8
+        }
+      }
+    },
+    {
+      "name": "eight calls confirmed as seven",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "confirmedCalls": 7,
+          "primary": {
+            "contentType": "vocab",
+            "text": "w0 - d0\nw1 - d1\nw2 - d2\nw3 - d3\nw4 - d4\nw5 - d5\nw6 - d6\nw7 - d7\nw8 - d8\nw9 - d9\nw10 - d10\nw11 - d11\nw12 - d12\nw13 - d13\nw14 - d14\nw15 - d15\nw16 - d16\nw17 - d17\nw18 - d18\nw19 - d19\nw20 - d20\nw21 - d21\nw22 - d22\nw23 - d23\nw24 - d24\nw25 - d25\nw26 - d26\nw27 - d27\nw28 - d28\nw29 - d29\nw30 - d30\nw31 - d31\nw32 - d32\nw33 - d33\nw34 - d34\nw35 - d35\nw36 - d36\nw37 - d37\nw38 - d38\nw39 - d39\nw40 - d40\nw41 - d41\nw42 - d42\nw43 - d43\nw44 - d44\nw45 - d45\nw46 - d46\nw47 - d47\nw48 - d48\nw49 - d49\nw50 - d50\nw51 - d51\nw52 - d52\nw53 - d53\nw54 - d54\nw55 - d55\nw56 - d56\nw57 - d57\nw58 - d58\nw59 - d59\nw60 - d60\nw61 - d61\nw62 - d62\nw63 - d63\nw64 - d64\nw65 - d65\nw66 - d66\nw67 - d67\nw68 - d68\nw69 - d69\nw70 - d70\nw71 - d71\nw72 - d72"
+          }
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "$any": "string"
+          },
+          "estimatedCalls": 8
+        }
+      }
+    },
+    {
+      "name": "an exercise",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "primary": {
+            "contentType": "exercise",
+            "text": "x"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": {
+              "$any": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "no text",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "primary": {
+            "contentType": "vocab"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "primary.contentType and text required"
+          }
+        ]
+      }
+    }
+  ]
+}

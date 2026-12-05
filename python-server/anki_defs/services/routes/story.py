@@ -26,7 +26,7 @@ from ..settings_base import (
     clamp_story_pct,
     normalize_story_level,
 )
-from ._helpers import format_http_error, sse_event, sse_stream
+from ._helpers import format_http_error, sse_event, sse_refusal, sse_stream
 from ._limits import (
     MAX_DECK_NAME_CHARS,
     MAX_STORY_TARGET_WORD_CHARS,
@@ -113,11 +113,6 @@ def _parse_request(body: Any) -> _Request | str:
     return _Request(deck, length_words, pct, topic, target_words, level)
 
 
-def _error_stream(status: int, message: str) -> Iterator[str]:
-    response.status = status
-    return iter([sse_event({"type": "error", "data": message})])
-
-
 def register(app: Any, anki: AnkiBackend) -> None:
     @app.post("/api/reader/story")
     def create_story() -> Iterator[str]:
@@ -130,7 +125,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         """
         parsed = _parse_request(request.json)
         if isinstance(parsed, str):
-            return _error_stream(400, parsed)
+            return sse_refusal(response, 400, parsed)
         rq = parsed
         # Known words come from every deck mapped to the deck's language, wherever the user
         # files new cards -- same scope as the word cache.
@@ -140,13 +135,14 @@ def register(app: Any, anki: AnkiBackend) -> None:
             known = anki.known_words(rq.deck)
         except httpx.HTTPError as e:
             log.error("story: known words fetch failed: %s", e)
-            return _error_stream(502, format_http_error(e))
+            return sse_refusal(response, 502, format_http_error(e))
         except (RuntimeError, ValueError) as e:
             log.error("story: known words fetch failed: %s", e)
-            return _error_stream(500, str(e))
+            return sse_refusal(response, 500, str(e))
         studied = len(known.headwords) + len(known.forms)
         if studied < graded_story.MIN_KNOWN_WORDS:
-            return _error_stream(
+            return sse_refusal(
+                response,
                 400,
                 f"{language['name']} has {studied} studied words; a story needs at least "
                 f"{graded_story.MIN_KNOWN_WORDS}. Study more cards first.",

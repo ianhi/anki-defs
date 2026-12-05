@@ -16,7 +16,7 @@ from .. import ai, known_check, language_resolver, lemma_index
 from ..headwords import normalize_word
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
-from ._helpers import format_http_error, sse_event, sse_stream
+from ._helpers import format_http_error, sse_event, sse_refusal, sse_stream
 from ._limits import MAX_COMPREHENSIBILITY_FORMS, MAX_TEMPLATE_CHARS, too_large
 from ._protocol import AnkiBackend, WordCacheBackend
 
@@ -309,13 +309,10 @@ def register(app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = 
         glosses = glosses[:MAX_COMPREHENSIBILITY_FORMS]
 
         if not forms:
-            response.status = 400
-            msg = "forms (non-empty list) is required"
-            return iter([sse_event({"type": "error", "data": msg})])
+            return sse_refusal(response, 400, "forms (non-empty list) is required")
         if len(forms) > MAX_COMPREHENSIBILITY_FORMS:
-            response.status = 400
             msg = f"too many forms (got {len(forms)}, max {MAX_COMPREHENSIBILITY_FORMS})"
-            return iter([sse_event({"type": "error", "data": msg})])
+            return sse_refusal(response, 400, msg)
 
         if word_cache is None:
             response.status = 501

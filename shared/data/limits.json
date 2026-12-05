@@ -1,16 +1,51 @@
 {
   "aiBreaker": {
     "aiWindows": [
-      { "name": "short", "seconds": 10, "limit": 25, "cooldownSeconds": 60 },
-      { "name": "medium", "seconds": 300, "limit": 120, "cooldownSeconds": 300 },
-      { "name": "long", "seconds": 3600, "limit": 400, "latch": true }
+      {
+        "name": "short",
+        "seconds": 10,
+        "limit": 25,
+        "cooldownSeconds": 60
+      },
+      {
+        "name": "medium",
+        "seconds": 300,
+        "limit": 120,
+        "cooldownSeconds": 300
+      },
+      {
+        "name": "long",
+        "seconds": 3600,
+        "limit": 400,
+        "latch": true
+      }
     ],
     "ttsWindows": [
-      { "name": "tts_short", "seconds": 10, "limit": 60, "cooldownSeconds": 60 },
-      { "name": "tts_medium", "seconds": 300, "limit": 600, "cooldownSeconds": 300 },
-      { "name": "tts_long", "seconds": 3600, "limit": 2000, "latch": true }
+      {
+        "name": "tts_short",
+        "seconds": 10,
+        "limit": 60,
+        "cooldownSeconds": 60
+      },
+      {
+        "name": "tts_medium",
+        "seconds": 300,
+        "limit": 600,
+        "cooldownSeconds": 300
+      },
+      {
+        "name": "tts_long",
+        "seconds": 3600,
+        "limit": 2000,
+        "latch": true
+      }
     ],
-    "planWindow": { "name": "plan", "seconds": 1800, "limit": 300, "cooldownSeconds": 0 },
+    "planWindow": {
+      "name": "plan",
+      "seconds": 1800,
+      "limit": 300,
+      "cooldownSeconds": 0
+    },
     "ttsCharBudgetUsd": 4.0,
     "ttsCharWindowSeconds": 3600,
     "refusalVisibleSeconds": 120,
@@ -88,5 +123,10 @@
     "knownPctDefault": 90,
     "levels": ["A1", "A2", "B1", "B2", "C1", "C2"],
     "levelDefault": "A2"
+  },
+  "pdf": {
+    "batchLines": 12,
+    "scoutMinOutputTokens": 4096,
+    "scoutOutputTokensPerSection": 120
   }
 }

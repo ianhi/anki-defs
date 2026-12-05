@@ -1543,6 +1543,16 @@ The acceptance bar for every area:
    - Budget: ≤ 3 paid calls in total, each confirmed by Ian in the UI.
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
    - Budget: 0 paid calls (`estimateOnly` + scenarios).
+   - Tasks:
+     - **Spec**: done 2026-12-05. Python first: the batch size and scout token formula moved to
+       `limits.json` (`pdf`); `planned_calls` (the confirmation gate's estimate) is public with a
+       fixture whose cases fail on a wrong line split (Python `splitlines`/`strip`); a section
+       without an id is a 400 instead of a `KeyError` 500; the exercise refusal no longer probes
+       the filesystem for a prompt that does not exist. The scenarios found that every SSE route's
+       early 400 went out as `text/html` (Kotlin already sends `text/event-stream`): one
+       `_helpers.sse_refusal` now serves all six. Scenarios `pdf-scout`, `pdf-extract-gate`
+       (free), `pdf-extract-passage`.
+     - **K4**: `Pdf.kt` routes and `planned_calls` in Kotlin (worker).
 5. **TTS and card audio.**
    - Goal: TTS (reference `tts.py`), the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and

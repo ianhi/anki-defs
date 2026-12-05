@@ -28,6 +28,7 @@ SESSION: dict[str, int] = LIMITS["session"]
 STREAM: dict[str, Any] = LIMITS["stream"]
 INPUT: dict[str, int] = LIMITS["input"]
 READER: dict[str, int] = LIMITS["reader"]
+PDF: dict[str, int] = LIMITS["pdf"]
 STORY: dict[str, Any] = LIMITS["story"]
 
 SETTINGS_FIELDS: dict[str, Any] = _load("settings-fields.json")

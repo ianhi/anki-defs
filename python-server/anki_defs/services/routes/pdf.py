@@ -19,9 +19,9 @@ from typing import Any
 import httpx
 from bottle import request, response
 
-from ...config import PROMPTS_DIR
 from .. import ai, ai_circuit, card_extraction, language_resolver, prompt_builder
 from .._utils import UsageAccumulator, parse_json_response
+from ..limits import PDF
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -30,6 +30,7 @@ from ._helpers import (
     parse_json_with_healing,
     require_confirmation,
     sse_event,
+    sse_refusal,
     sse_stream,
 )
 from ._limits import (
@@ -55,8 +56,9 @@ def _normalize_tags(tags: list[str]) -> list[str]:
     return out
 
 
-def _prompt_exists(filename: str) -> bool:
-    return (PROMPTS_DIR / filename).is_file()
+# Lines (vocab pairs or glossary entries) per card call: the card prompts silently truncate
+# beyond about a dozen words.
+_BATCH_LINES: int = PDF["batchLines"]
 
 
 def register(app: Any, anki: AnkiBackend) -> None:
@@ -68,6 +70,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
         if not sections:
             response.status = 400
             return {"error": "sections is required"}
+        if not isinstance(sections, list) or not all(
+            isinstance(s, dict) and isinstance(s.get("id"), str) and s["id"] for s in sections
+        ):
+            response.status = 400
+            return {"error": "each section needs a string id"}
         if len(sections) > MAX_PDF_SCOUT_SECTIONS:
             response.status = 400
             return too_large("sections", len(sections), MAX_PDF_SCOUT_SECTIONS, "sections")
@@ -82,9 +89,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             language = language_resolver.get_language_for_deck(target_deck)
 
             system_prompt, user_message = prompt_builder.build_pdf_scout_prompt(sections, language)
-            # Scout output scales with section count (~100 tokens each).
-            # Default 4096 truncates at ~40 sections.
-            max_tokens = max(4096, len(sections) * 120)
+            # Scout output scales with section count (~100 tokens each); the minimum alone
+            # truncates at ~40 sections.
+            max_tokens = max(
+                PDF["scoutMinOutputTokens"], len(sections) * PDF["scoutOutputTokensPerSection"]
+            )
             # One call plus at most one heal retry (parse_json_with_healing). No
             # cancel: a plain request can't observe a client disconnect (see
             # _helpers.sse_stream), and the gateway only checks it before a call.
@@ -163,34 +172,17 @@ def register(app: Any, anki: AnkiBackend) -> None:
         content_type = primary.get("contentType", "")
         primary_text = primary.get("text", "")
         if not content_type or not primary_text:
-            response.status = 400
-            return iter(
-                [sse_event({"type": "error", "data": "primary.contentType and text required"})]
-            )
+            return sse_refusal(response, 400, "primary.contentType and text required")
 
-        if content_type == "exercise" and not _prompt_exists("pdf-cloze-extract.json"):
-            response.status = 400
-            return iter(
-                [
-                    sse_event(
-                        {
-                            "type": "error",
-                            "data": (
-                                "Cloze extraction prompt (pdf-cloze-extract.json) is not yet "
-                                "available. Exercise sections cannot be extracted yet."
-                            ),
-                        }
-                    )
-                ]
-            )
+        if content_type == "exercise":
+            return sse_refusal(response, 400, "Exercise sections cannot be extracted yet.")
 
         glossary_text = _join_supporting_text(supporting, ("glossary", "vocab"))
         for what, text in (("primary text", primary_text), ("supporting text", glossary_text)):
             if len(text) > MAX_PDF_EXTRACT_CHARS:
-                response.status = 400
                 msg = too_large(what, len(text), MAX_PDF_EXTRACT_CHARS)["error"]
-                return iter([sse_event({"type": "error", "data": msg})])
-        planned = _planned_calls(content_type, primary_text, glossary_text)
+                return sse_refusal(response, 400, msg)
+        planned = planned_calls(content_type, primary_text, glossary_text)
         if body.get("estimateOnly") is True:
             # Count only: lets the client ask the user to confirm before any AI call.
             return {"plannedCalls": planned}
@@ -286,23 +278,19 @@ def _stream_previews(ctx: _ExtractCtx, cards: list[dict[str, Any]]) -> None:
         ctx.q.put(sse_event({"type": "card_preview", "data": preview}))
 
 
-_VOCAB_BATCH_SIZE = 12
-_PASSAGE_GLOSSARY_BATCH = 12
-
-
-def _planned_calls(content_type: str, primary_text: str, glossary_text: str) -> int:
+def planned_calls(content_type: str, primary_text: str, glossary_text: str) -> int:
     """Expected AI calls for an extract, from the text alone (no AI).
 
-    Vocab: one pair-extraction call, then one card call per 12 pairs (a pair
-    is estimated as one non-empty line). Passage: one call per 12 glossary
+    Vocab: one pair-extraction call, then one card call per ``_BATCH_LINES`` pairs (a pair
+    is estimated as one non-empty line). Passage: one call per ``_BATCH_LINES`` glossary
     lines, or a single call without a glossary. Exercises/others make none.
     """
     if content_type == "passage":
         lines = sum(1 for ln in glossary_text.splitlines() if ln.strip())
-        return max(1, math.ceil(lines / _PASSAGE_GLOSSARY_BATCH))
+        return max(1, math.ceil(lines / _BATCH_LINES))
     if content_type in ("vocab", "glossary"):
         lines = sum(1 for ln in primary_text.splitlines() if ln.strip())
-        return 1 + math.ceil(lines / _VOCAB_BATCH_SIZE)
+        return 1 + math.ceil(lines / _BATCH_LINES)
     return 0
 
 
@@ -319,8 +307,8 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
     if not pairs:
         return
 
-    for i in range(0, len(pairs), _VOCAB_BATCH_SIZE):
-        batch = pairs[i : i + _VOCAB_BATCH_SIZE]
+    for i in range(0, len(pairs), _BATCH_LINES):
+        batch = pairs[i : i + _BATCH_LINES]
         sys2, usr2 = prompt_builder.build_photo_generate_prompt(
             batch, ctx.language, ctx.transliteration
         )
@@ -345,7 +333,7 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
         [ln for ln in glossary_text.splitlines() if ln.strip()] if glossary_text else []
     )
 
-    if len(glossary_lines) <= _PASSAGE_GLOSSARY_BATCH:
+    if len(glossary_lines) <= _BATCH_LINES:
         # Small enough for one call
         sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
             passage_text, glossary_text, ctx.language, ctx.transliteration
@@ -358,8 +346,8 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
         )
         _stream_previews(ctx, cards)
     else:
-        for i in range(0, len(glossary_lines), _PASSAGE_GLOSSARY_BATCH):
-            batch_text = "\n".join(glossary_lines[i : i + _PASSAGE_GLOSSARY_BATCH])
+        for i in range(0, len(glossary_lines), _BATCH_LINES):
+            batch_text = "\n".join(glossary_lines[i : i + _BATCH_LINES])
             sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
                 passage_text, batch_text, ctx.language, ctx.transliteration
             )

@@ -32,6 +32,7 @@ from ._helpers import (
     read_photos,
     require_confirmation,
     sse_event,
+    sse_refusal,
     sse_stream,
     strip_article,
 )
@@ -174,8 +175,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
         deck: str | None = body.get("deck")
 
         if not pairs:
-            response.status = 400
-            return iter([sse_event({"type": "error", "data": "pairs is required"})])
+            return sse_refusal(response, 400, "pairs is required")
 
         CHUNK_SIZE = 5
         n_chunks = math.ceil(len(pairs) / CHUNK_SIZE)

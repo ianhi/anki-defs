@@ -368,8 +368,15 @@ structural outline data; the server classifies and extracts via AI.
   then `photo-generate.json` (reused) for full cards.
 - `passage` → single-pass `pdf-passage-extract.json`. Supporting sections of
   type `glossary` or `vocab` are concatenated and passed as the glossary block.
-- `exercise` → `pdf-cloze-extract.json` (maintained by the cloze agent).
-  Returns 400 until that prompt file lands.
+- `exercise` → 400 "Exercise sections cannot be extracted yet." (no prompt exists for them;
+  photo cloze routes cover exercises). Any other type streams one `skipped` event.
+
+Calls per extract (`pdf.planned_calls`, fixture `pdf/planned_calls.json`): vocab/glossary make
+one pair call plus one card call per `pdf.batchLines` (12) non-blank lines; a passage one call
+per 12 glossary lines (at least one). Scout asks for `max(pdf.scoutMinOutputTokens,
+sections × pdf.scoutOutputTokensPerSection)` output tokens; every section needs a string `id`
+(400 otherwise). Every SSE route refuses a bad request (400) as one `error` event served as
+`text/event-stream` (`_helpers.sse_refusal`).
 
 Tags on the request are attached to every emitted `CardPreview` via its
 optional `tags` field, and flow through `CardPreview.extraTags` → addNote.

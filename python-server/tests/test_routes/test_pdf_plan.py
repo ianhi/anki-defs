@@ -39,7 +39,7 @@ def test_batched_passage_heal_retries_are_attributed_to_the_plan(
         cancel=threading.Event(),
         plan=plan,  # type: ignore[arg-type]
     )
-    glossary = "\n".join(f"w{i} - d{i}" for i in range(pdf._PASSAGE_GLOSSARY_BATCH + 1))
+    glossary = "\n".join(f"w{i} - d{i}" for i in range(pdf._BATCH_LINES + 1))
 
     pdf._run_passage(ctx, "passage text", glossary)
 
