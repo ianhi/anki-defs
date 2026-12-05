@@ -4,10 +4,9 @@ Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP r
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-05 (end of session).** Branch `android/phase-d`; local `main` points at the
-same commit. **Nothing is pushed** (the unpushed history was rewritten on 2026-12-05 to drop
-`Co-Authored-By` trailers; the tag `backup/pre-cosign-rewrite` keeps the old head, delete it once
-pushed). No worker is in flight. Tree clean. Checks green: `npm run check`, `npm run check:py`,
+**Handoff 2026-12-05 (end of session).** Branch `android/phase-d`, **pushed** to
+`origin/android/phase-d` (Ian: push regularly, after every merge); local `main` points at the same
+commit and is not pushed (`origin/main` is an ancestor; ask Ian before pushing `main`). No worker is in flight. Tree clean. Checks green: `npm run check`, `npm run check:py`,
 `npm run check:android` (includes `:app:compileDebugKotlin`), add-on ruff + pytest. The emulator
 runs the current build with AnkiDroid and Ian's low-limit key (`scripts/android-emulator.sh
 --status`); its collection holds the M16 test note `জল` (the app cannot delete notes).
@@ -25,13 +24,37 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. **R3** (coordinator, free): the Reader in the WebView on the emulator (library, pages, marks,
    recordings), then mark area 1 done.
-2. Ask Ian about pushing `android/phase-d` / merging to `main` (nothing is pushed yet).
+2. Push after every merge (`git push`); ask Ian before pushing `main`.
 3. **Phase 2 area 2 and the other free areas** (outline below); 17 routes still `pending` in
    `android/route-status.json`. A quality pass after each area (Ian's rule).
-4. M15 on Ian's Pixel 7a when he has it at hand.
+4. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
 5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.
+
+**Before anything goes on Ian's phone (M15 and every later install): be extremely careful.**
+The Pixel holds Ian's real AnkiDroid collection and his real key. The emulator is the place to find
+problems; the phone only confirms. Do every step, and stop and ask Ian at any doubt:
+
+1. Tree clean, the commit pushed, and every check green with exit codes read: `npm run check`,
+   `npm run check:py`, `npm run check:android`, `cd android && ./gradlew :app:lintDebug`, add-on
+   ruff + pytest.
+2. The exact same commit installed on the emulator first: cold start, `adb logcat -s AnkiDefs`
+   with no crash or stack trace, every route the change touches curled (token from `run-as`), and
+   the screens it touches looked at in the WebView (screenshots).
+3. Cost: `/api/session/usage` read before and after the emulator run; it rose by exactly the paid
+   calls you chose to make. Leave the app idle 2 minutes, read it again: no change (no loop, no
+   retry). The breaker status is closed.
+4. Collection safety: diff every write path the change touches (transport, engine, note-type
+   sync); the no-delete guards pass; nothing writes to a note type that is not `anki-defs-…`.
+   Ask Ian to make an AnkiDroid backup (Settings, Backup) before the first install of a build
+   that writes to the collection, and say which writes it makes.
+5. Install with `scripts/android-install.sh -s <pixel serial>` only after Ian says the phone is
+   connected and ready. Never clear app data, uninstall or touch AnkiDroid on the phone. Ian
+   enters the key himself; never type, read or log it.
+6. On the phone: start the app and read logcat, check `/api/anki/status` and the decks, and do
+   free actions only. Any paid action is Ian's tap, one at a time. Afterwards, check usage again.
+7. Write down what was checked, with the commit, in "MVP results" (or the area's notes).
 
 Rules learned this session: never add commit attribution trailers (tell workers too); install on
 the emulator before merging anything that touches startup or error handling; check exit codes,
