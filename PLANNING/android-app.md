@@ -1975,8 +1975,8 @@ launch only `com.ianhuntisaak.defs` on the running one. Leave Gradle daemons run
 
 **Commit** once at the end: `git add` specific files (never `-A`/`.`), never `--no-verify`.
 Message `feat(android): <what> (<task>)` with a body listing the fixture functions now
-registered and the main types you introduced. End it with your `Co-Authored-By` line. Do not
-push.
+registered and the main types you introduced. No `Co-Authored-By` or other attribution trailer
+(Ian). Do not push.
 
 **Report** (your final message): commit hash and branch; the functions that left pending (and
 their case counts); the main types and files, one line each, and why that shape; any Python
