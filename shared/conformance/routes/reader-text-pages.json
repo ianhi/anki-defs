@@ -1,0 +1,796 @@
+{
+  "name": "reader-text-pages",
+  "description": "Pages of a notes Text: add (last, after a page), edit, move, translation, delete.",
+  "steps": [
+    {
+      "name": "create",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "add two pasted pages at the end",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["Dos.", "Tres."]
+        }
+      },
+      "capture": {
+        "p2": "pages.0.id",
+        "p3": "pages.1.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{p2}}",
+              "content": "Dos.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            },
+            {
+              "id": "{{p3}}",
+              "content": "Tres.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "add a page after the first",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["Medio."],
+          "after": "{{p1}}"
+        }
+      },
+      "capture": {
+        "pm": "pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{pm}}",
+              "content": "Medio.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "add a page first",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["Primero."],
+          "after": null
+        }
+      },
+      "capture": {
+        "pf": "pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{pf}}",
+              "content": "Primero.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the pages are in order",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Primero.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{pf}}",
+                "content": "Primero.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{pm}}",
+                "content": "Medio.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": "Dos.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p3}}",
+                "content": "Tres.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "no pages is refused",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "contents must be a non-empty list of page texts"
+        }
+      }
+    },
+    {
+      "name": "too many pages in one request",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": [
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x"
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "pages is too large (31 pages; the limit is 30)"
+        }
+      }
+    },
+    {
+      "name": "a blank page is refused",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": [" "]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "content must be non-empty text"
+        }
+      }
+    },
+    {
+      "name": "an unknown after page is refused",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["x"],
+          "after": "nope"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not a page of this text: nope"
+        }
+      }
+    },
+    {
+      "name": "add to an unknown Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/nope/pages",
+        "json": {
+          "contents": ["x"]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "edit a page",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "content": "Dos editado."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos editado.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "editing to the same content keeps the revision",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "content": "Dos editado."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos editado.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty patch changes nothing",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos editado.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "move a page after another",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p3}}",
+        "json": {
+          "after": "{{pf}}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p3}}",
+            "content": "Tres.",
+            "origin": "paste",
+            "revision": 1,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "move a page to the first place",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "after": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos editado.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "move after itself is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "after": "{{p2}}"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not a page of this text: {{p2}}"
+        }
+      }
+    },
+    {
+      "name": "blank content is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "content": ""
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "content must be non-empty text"
+        }
+      }
+    },
+    {
+      "name": "an unknown page",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/nope",
+        "json": {
+          "content": "x"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Page not found"
+        }
+      }
+    },
+    {
+      "name": "the order after the moves",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Dos editado.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p2}}",
+                "content": "Dos editado.",
+                "origin": "paste",
+                "revision": 2,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{pf}}",
+                "content": "Primero.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p3}}",
+                "content": "Tres.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{pm}}",
+                "content": "Medio.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "keep the page's English",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/translation",
+        "json": {
+          "revision": 2,
+          "sentences": ["Dos editado."],
+          "translations": ["Two, edited."]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos editado.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": {
+              "sentences": ["Dos editado."],
+              "translations": ["Two, edited."]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a stale revision is a conflict",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/translation",
+        "json": {
+          "revision": 1,
+          "sentences": ["Dos."],
+          "translations": ["Two."]
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": "The page changed while it was translated"
+        }
+      }
+    },
+    {
+      "name": "the revision is required",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/translation",
+        "json": {
+          "sentences": ["Dos."],
+          "translations": ["Two."]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "revision must be the page's revision"
+        }
+      }
+    },
+    {
+      "name": "sentences must be a list of text",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/translation",
+        "json": {
+          "revision": 2,
+          "sentences": [1],
+          "translations": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "sentences must be a list of text"
+        }
+      }
+    },
+    {
+      "name": "an unknown page has no translation",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/nope/translation",
+        "json": {
+          "revision": 1,
+          "sentences": [],
+          "translations": []
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Page not found"
+        }
+      }
+    },
+    {
+      "name": "editing the page drops its stale English",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}",
+        "json": {
+          "content": "Dos otra vez."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": "Dos otra vez.",
+            "origin": "paste",
+            "revision": 3,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "delete a page",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{pm}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "delete an unknown page",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Page not found"
+        }
+      }
+    },
+    {
+      "name": "delete another page",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "delete a third page",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "delete a fourth page",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{p3}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "the last page stays",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{pf}}"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "A text keeps at least one page; delete the text instead"
+        }
+      }
+    },
+    {
+      "name": "one page is left",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Primero.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{pf}}",
+                "content": "Primero.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    }
+  ]
+}

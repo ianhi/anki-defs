@@ -145,6 +145,26 @@ class HarnessTest {
         }
     }
 
+    @Test
+    fun capturedValuesFillLaterStepsAndExpectations() {
+        val variables = Variables()
+        assertEquals("p1", json("""{"text": {"pages": [{"id": "p1"}]}}""").captureAt("text.pages.0.id"))
+        assertEquals("7", json("""{"a": 7}""").captureAt("a"))
+        assertEquals(null, json("""{"a": [1]}""").captureAt("a.3"))
+        assertEquals(null, json("""{"a": true}""").captureAt("a"))
+        variables["id"] = "abc"
+        assertEquals(json("""{"p": "/x/abc", "n": [1, "abc"]}"""), variables.fill(json("""{"p": "/x/{{id}}", "n": [1, "{{id}}"]}""")))
+        assertTrue(mismatches(variables.fill(expected("""{"id": "{{id}}"}""")), json("""{"id": "abc"}"""), "x").isEmpty())
+        assertFailsWith<UnknownVariable> { variables.fill("{{missing}}") }
+    }
+
+    @Test
+    fun aFileExpectationNeedsItsContentTypeAndBytes() {
+        val text = """{"name": "n", "description": "x", "steps": [{"name": "s",
+            "request": {"method": "PATCH", "path": "/api/x"}, "expect": {"status": 200, "bodyBase64": "AA=="}}]}"""
+        assertFailsWith<ScenarioFormatError> { ScenarioFiles.parse(text, "n") }
+    }
+
     private fun scenarioOf(request: ScenarioRequest) = Scenario(
         name = "n",
         description = "d",

@@ -288,3 +288,33 @@ class TextsStoreMarksAndRecordingsTest {
         }
     }
 }
+
+class TextsStoreRouteRulesTest {
+    @Test
+    fun theCapOnPagesIsCheckedInTheWriteThatAddsThem() = runTest {
+        withStore {
+            val text = store.createText(notes(), listOf(paste("a")))
+            store.addPages(text.head.id, listOf(paste("b"), paste("c")), maxPages = 3)
+            val refused = assertFailsWith<ClientError> {
+                store.addPages(text.head.id, listOf(photo(jpeg(7))), maxPages = 3)
+            }
+            assertEquals(400, refused.status)
+            assertEquals(3, store.text(text.head.id)!!.pages.size)
+            assertTrue(storedFiles().isEmpty(), "a refused add leaves no photo behind")
+        }
+    }
+
+    @Test
+    fun aReadPageTakesNoPhotoWhenTheKindOnlyAllowsUnreadOnes() = runTest {
+        withStore {
+            val text = store.createText(notes(), listOf(paste("read"), photo(jpeg(1))))
+            val (read, unread) = text.pages
+            val refused = assertFailsWith<ClientError> {
+                store.setPageImage(text.head.id, read.id, jpeg(2), clearContent = false, requireUnread = true)
+            }
+            assertEquals(400, refused.status)
+            assertNotNull(store.setPageImage(text.head.id, unread.id, jpeg(3), clearContent = false, requireUnread = true))
+            assertEquals(setOf(file(jpeg(3))), storedFiles())
+        }
+    }
+}

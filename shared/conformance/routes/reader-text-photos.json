@@ -1,0 +1,686 @@
+{
+  "name": "reader-text-photos",
+  "description": "Photo pages: create from images, serve and replace a page photo, add photo pages, notes retake.",
+  "steps": [
+    {
+      "name": "create from two photos",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX",
+            "title": "Fotos"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id",
+        "p2": "text.pages.1.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Fotos",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the first photo",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "image/jpeg",
+        "bodyBase64": "/9j/4GZha2UtanBlZw=="
+      }
+    },
+    {
+      "name": "the second photo",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/image"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "image/jpeg",
+        "bodyBase64": "/9j/4G90aGVyLWpwZWc="
+      }
+    },
+    {
+      "name": "add a pasted page",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["Pegado."]
+        }
+      },
+      "capture": {
+        "p3": "pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{p3}}",
+              "content": "Pegado.",
+              "origin": "paste",
+              "revision": 1,
+              "hasImage": false,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a pasted page has no image",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/pages/{{p3}}/image"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "No image"
+        }
+      }
+    },
+    {
+      "name": "add a photo page first",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "multipart": {
+          "fields": {
+            "after": ""
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4HRoaXJkLWpwZWc="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "p0": "pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": "{{p0}}",
+              "content": null,
+              "origin": "photo",
+              "revision": 1,
+              "hasImage": true,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "add a photo page after the second",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "multipart": {
+          "fields": {
+            "after": "{{p2}}"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4HRoaXJkLWpwZWc="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pages": [
+            {
+              "id": {
+                "$any": "id"
+              },
+              "content": null,
+              "origin": "photo",
+              "revision": 1,
+              "hasImage": true,
+              "translation": null
+            },
+            {
+              "id": {
+                "$any": "id"
+              },
+              "content": null,
+              "origin": "photo",
+              "revision": 1,
+              "hasImage": true,
+              "translation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the pages in order",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Fotos",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p0}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p1}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p3}}",
+                "content": "Pegado.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "replace a photo",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4HRoaXJkLWpwZWc="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p1}}",
+            "content": null,
+            "origin": "photo",
+            "revision": 1,
+            "hasImage": true,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "the new photo",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "image/jpeg",
+        "bodyBase64": "/9j/4HRoaXJkLWpwZWc="
+      }
+    },
+    {
+      "name": "a photo on a pasted page makes it a photo page",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p3}}/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p3}}",
+            "content": null,
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": true,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "the pasted page was unread by the retake",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Fotos",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p0}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p1}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "photo",
+                "revision": 1,
+                "hasImage": true,
+                "translation": null
+              },
+              {
+                "id": "{{p3}}",
+                "content": null,
+                "origin": "paste",
+                "revision": 2,
+                "hasImage": true,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown page",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/nope/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Page not found"
+        }
+      }
+    },
+    {
+      "name": "no photo",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image",
+        "multipart": {
+          "fields": {
+            "x": "y"
+          },
+          "files": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "image file is required"
+        }
+      }
+    },
+    {
+      "name": "an unknown Text has no image",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/nope/pages/nope/image"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "No image"
+        }
+      }
+    },
+    {
+      "name": "too many photos in one request",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p2.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p3.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p4.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p5.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p6.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p7.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p8.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p9.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p10.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p11.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p12.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p13.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p14.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p15.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p16.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p17.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p18.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p19.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p20.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p21.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p22.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p23.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p24.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p25.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p26.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p27.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p28.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p29.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p30.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "photos is too large (31 photos; the limit is 30)"
+        }
+      }
+    }
+  ]
+}

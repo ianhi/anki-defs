@@ -11,6 +11,7 @@ import com.ianhuntisaak.defs.core.cost.AiConfig
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.parseAiBreakerLimits
 import com.ianhuntisaak.defs.core.db.Database
+import com.ianhuntisaak.defs.core.db.LanguageLexicon
 import com.ianhuntisaak.defs.core.db.SessionCards
 import com.ianhuntisaak.defs.core.db.TextFiles
 import com.ianhuntisaak.defs.core.db.TextsStore
@@ -73,6 +74,7 @@ class Backend private constructor(
     val usageLog: UsageLog,
     val sessionCards: SessionCards,
     val texts: TextsStore,
+    val lexicon: LanguageLexicon,
     val circuit: AiCircuit,
     val prices: ModelPrices,
     val gateway: Gateway,
@@ -86,7 +88,7 @@ class Backend private constructor(
     companion object {
         const val SETTINGS_FILE = "settings.json"
         private const val DATABASE_FILE = "session.db"
-        private const val FILES_DIR = "files"
+        const val FILES_DIR = "files"
         private const val DEFAULT_SETTINGS = "shared/defaults/settings.json"
 
         /** Loads the bundled files, opens the database and wires every service. */
@@ -118,13 +120,17 @@ class Backend private constructor(
                 GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits, clock, platform.onStorageError),
             )
             val languages = LanguageResolver(shared.languages)
+            val texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock)
+            // A process killed between saving a file and writing its row leaves the file; sweep it now.
+            texts.removeUnreferencedFiles()
             return Backend(
                 shared = shared,
                 settings = settings,
                 database = database,
                 usageLog = usageLog,
                 sessionCards = SessionCards(database),
-                texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock),
+                texts = texts,
+                lexicon = LanguageLexicon(database),
                 circuit = circuit,
                 prices = prices,
                 gateway = gateway,

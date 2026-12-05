@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -121,9 +122,12 @@ def load_scenario(path: Path) -> dict[str, Json]:
 
 
 def _check_step(step: Json, where: str) -> None:
-    _keys(step, {"name", "request", "expect"}, set(), where)
+    _keys(step, {"name", "request", "expect"}, {"capture"}, where)
+    for var, path in step.get("capture", {}).items():
+        if not isinstance(path, str) or not path:
+            raise ScenarioFormatError(f"{where}.capture.{var}: a dotted path into the JSON body")
     request = _keys(step["request"], {"method", "path"}, {"json", "multipart"}, f"{where}.request")
-    if request["method"] not in ("GET", "POST", "PUT", "DELETE"):
+    if request["method"] not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
         raise ScenarioFormatError(f"{where}.request.method: {request['method']!r}")
     if "json" in request and "multipart" in request:
         raise ScenarioFormatError(f"{where}.request: json and multipart are exclusive")
@@ -134,13 +138,17 @@ def _check_step(step: Json, where: str) -> None:
     expect = _keys(
         step["expect"],
         {"status"},
-        {"body", "bodySubset", "bodyAbsent", "events"},
+        {"body", "bodySubset", "bodyAbsent", "events", "contentType", "bodyBase64"},
         f"{where}.expect",
     )
-    shapes = [k for k in ("body", "bodySubset", "events") if k in expect]
+    shapes = [k for k in ("body", "bodySubset", "events", "bodyBase64") if k in expect]
     if len(shapes) != 1:
-        raise ScenarioFormatError(f"{where}.expect: exactly one of body/bodySubset/events")
-    if "bodyAbsent" in expect and "events" in expect:
+        raise ScenarioFormatError(
+            f"{where}.expect: exactly one of body/bodySubset/events/bodyBase64"
+        )
+    if ("contentType" in expect) != ("bodyBase64" in expect):
+        raise ScenarioFormatError(f"{where}.expect: contentType and bodyBase64 go together")
+    if "bodyAbsent" in expect and not ({"body", "bodySubset"} & set(expect)):
         raise ScenarioFormatError(f"{where}.expect: bodyAbsent needs a JSON body")
     for event in expect.get("events", []):
         _keys(event, {"type", "data"}, set(), f"{where}.expect.events")
@@ -270,6 +278,45 @@ def usage_rows() -> list[dict[str, Json]]:
     return rows
 
 
+_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+
+
+class UnknownVariable(KeyError):
+    """A ``{{name}}`` that no earlier step captured."""
+
+
+def substitute(value: Json, variables: dict[str, str]) -> Json:
+    """``value`` with every ``{{name}}`` inside a string replaced by the captured text."""
+    if isinstance(value, str):
+
+        def one(m: re.Match[str]) -> str:
+            if m.group(1) not in variables:
+                raise UnknownVariable(m.group(1))
+            return variables[m.group(1)]
+
+        return _PLACEHOLDER.sub(one, value)
+    if isinstance(value, list):
+        return [substitute(v, variables) for v in value]
+    if isinstance(value, dict):
+        return {k: substitute(v, variables) for k, v in value.items()}
+    return value
+
+
+def capture_value(body: Json, path: str) -> str | None:
+    """The string or number at a dotted path of a JSON body (list items by index), else None."""
+    node = body
+    for part in path.split("."):
+        if isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        elif isinstance(node, dict) and part in node:
+            node = node[part]
+        else:
+            return None
+    if isinstance(node, bool) or not isinstance(node, (str, int, float)):
+        return None
+    return str(node)
+
+
 def _send(client: TestApp, request: dict[str, Json]) -> Any:
     method, path = request["method"], request["path"]
     if "multipart" in request:
@@ -278,24 +325,63 @@ def _send(client: TestApp, request: dict[str, Json]) -> Any:
             (f["field"], f["filename"], base64.b64decode(f["contentBase64"]))
             for f in mp.get("files", [])
         ]
-        return client.post(path, mp.get("fields", {}), upload_files=files, expect_errors=True)
+        # A multipart content type forces a multipart body even with no files.
+        send_form = {"POST": client.post, "PUT": client.put, "PATCH": client.patch}
+        return send_form[method](
+            path,
+            mp.get("fields", {}),
+            upload_files=files,
+            content_type="multipart/form-data",
+            expect_errors=True,
+        )
     if "json" in request:
-        send = {"POST": client.post_json, "PUT": client.put_json, "DELETE": client.delete_json}
+        send = {
+            "POST": client.post_json,
+            "PUT": client.put_json,
+            "PATCH": client.patch_json,
+            "DELETE": client.delete_json,
+        }
         return send[method](path, request["json"], expect_errors=True)
-    return {"GET": client.get, "DELETE": client.delete, "POST": client.post, "PUT": client.put}[
-        method
-    ](path, expect_errors=True)
+    return {
+        "GET": client.get,
+        "DELETE": client.delete,
+        "POST": client.post,
+        "PUT": client.put,
+        "PATCH": client.patch,
+    }[method](path, expect_errors=True)
 
 
-def run_step(client: TestApp, step: dict[str, Json]) -> list[str]:
+def run_step(client: TestApp, step: dict[str, Json], variables: dict[str, str]) -> list[str]:
+    """Runs one step; its ``capture`` entries are added to ``variables`` for later steps and
+    for this step's own ``expect`` (so a response may name the id it just created)."""
     at = step["name"]
-    resp = _send(client, step["request"])
-    expect = step["expect"]
-    diffs = match(expect["status"], resp.status_int, f"{at}: status")
+    try:
+        resp = _send(client, substitute(step["request"], variables))
+    except UnknownVariable as e:
+        return [f"{at}: no earlier step captured {e.args[0]!r}"]
+    diffs: list[str] = []
+    if resp.content_type == "application/json":
+        for var, path in step.get("capture", {}).items():
+            found = capture_value(resp.json, path)
+            if found is None:
+                diffs.append(f"{at}: capture {var!r}: nothing at {path!r} in {resp.json!r}")
+            else:
+                variables[var] = found
+    try:
+        expect = substitute(step["expect"], variables)
+    except UnknownVariable as e:
+        return [*diffs, f"{at}: no earlier step captured {e.args[0]!r}"]
+    diffs += match(expect["status"], resp.status_int, f"{at}: status")
     if "events" in expect:
         if not resp.content_type.startswith("text/event-stream"):
             return [*diffs, f"{at}: expected an SSE response, got {resp.content_type}"]
         return diffs + match(expect["events"], parse_sse(resp.text), f"{at}: events")
+    if "bodyBase64" in expect:
+        if resp.content_type != expect["contentType"]:
+            diffs.append(f"{at}: expected {expect['contentType']}, got {resp.content_type}")
+        if resp.body != base64.b64decode(expect["bodyBase64"]):
+            diffs.append(f"{at}: the response bytes differ ({len(resp.body)} bytes)")
+        return diffs
     if not resp.content_type.startswith("application/json"):
         return [*diffs, f"{at}: expected JSON, got {resp.content_type}: {resp.text[:200]!r}"]
     body = resp.json
@@ -322,8 +408,9 @@ def run_scenario(s: dict[str, Json], monkeypatch: pytest.MonkeyPatch) -> list[st
 
     client = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
     diffs: list[str] = []
+    variables: dict[str, str] = {}
     for step in s["steps"]:
-        diffs += run_step(client, step)
+        diffs += run_step(client, step, variables)
 
     wanted = [
         {
@@ -392,6 +479,21 @@ def test_matchers() -> None:
     assert match({"a": 1}, {"a": 1, "b": 2}, "x") != []  # exact: an extra key fails
     assert match({"a": 1}, {"a": 1, "b": 2}, "x", subset=True) == []
     assert match([1, 2], [2, 1], "x") != []  # lists compare by position
+
+
+def test_captured_values_fill_later_steps() -> None:
+    variables: dict[str, str] = {}
+    assert capture_value({"text": {"pages": [{"id": "p1"}]}}, "text.pages.0.id") == "p1"
+    assert capture_value({"a": 7}, "a") == "7"
+    assert capture_value({"a": [1]}, "a.3") is None
+    assert capture_value({"a": True}, "a") is None
+    variables["id"] = "abc"
+    assert substitute({"path": "/x/{{id}}/y", "n": [1, "{{id}}"]}, variables) == {
+        "path": "/x/abc/y",
+        "n": [1, "abc"],
+    }
+    with pytest.raises(UnknownVariable):
+        substitute("{{missing}}", variables)
 
 
 def test_sse_comparison_ignores_heartbeats_and_keeps_order() -> None:

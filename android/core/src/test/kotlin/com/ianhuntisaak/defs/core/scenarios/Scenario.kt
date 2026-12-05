@@ -112,9 +112,15 @@ enum class TripWindow {
 }
 
 @Serializable
-data class Step(val name: String, val request: ScenarioRequest, val expect: StepExpectation)
+data class Step(
+    val name: String,
+    val request: ScenarioRequest,
+    val expect: StepExpectation,
+    /** Variable name to dotted path into the JSON response (list items by index), filled into later requests and this step's `expect` as `{{name}}`. */
+    val capture: Map<String, String> = emptyMap(),
+)
 
-enum class Method { GET, POST, PUT, DELETE }
+enum class Method { GET, POST, PUT, PATCH, DELETE }
 
 @Serializable
 data class ScenarioRequest(
@@ -135,7 +141,10 @@ data class Multipart(val fields: Map<String, String> = emptyMap(), val files: Li
 @Serializable
 data class UploadedFile(val field: String, val filename: String, val contentBase64: String)
 
-/** The response a step demands: a status and exactly one of [body], [bodySubset] or [events]. */
+/**
+ * The response a step demands: a status and exactly one of [body], [bodySubset], [events], or
+ * [contentType] with the exact bytes [bodyBase64] (a file).
+ */
 @Serializable
 data class StepExpectation(
     val status: Expected,
@@ -144,23 +153,25 @@ data class StepExpectation(
     /** Top-level keys the JSON body must not have. */
     val bodyAbsent: List<String> = emptyList(),
     val events: List<ExpectedEvent>? = null,
+    val contentType: String? = null,
+    val bodyBase64: String? = null,
 ) {
     init {
-        require(listOfNotNull(body, bodySubset, events).size == 1) { "needs exactly one of body/bodySubset/events" }
-        require(events == null || bodyAbsent.isEmpty()) { "bodyAbsent needs a JSON body" }
-    }
-
-    val response: ExpectedResponse
-        get() = when {
-            body != null -> ExpectedResponse.Json(body, subset = false)
-            bodySubset != null -> ExpectedResponse.Json(bodySubset, subset = true)
-            else -> ExpectedResponse.EventStream(events.orEmpty())
+        require(listOfNotNull(body, bodySubset, events, bodyBase64).size == 1) {
+            "needs exactly one of body/bodySubset/events/bodyBase64"
         }
+        require((contentType == null) == (bodyBase64 == null)) { "contentType and bodyBase64 go together" }
+        require(bodyAbsent.isEmpty() || body != null || bodySubset != null) { "bodyAbsent needs a JSON body" }
+    }
 }
 
+/** What [StepExpectation] demands, once its `{{name}}` variables are filled in. */
 sealed interface ExpectedResponse {
-    data class Json(val body: Expected, val subset: Boolean) : ExpectedResponse
+    data class Json(val body: Expected, val subset: Boolean, val absent: List<String>) : ExpectedResponse
     data class EventStream(val events: List<ExpectedEvent>) : ExpectedResponse
+
+    /** A non-JSON answer: its media type (without parameters) and exact bytes. */
+    data class File(val contentType: String, val bytes: ByteArray) : ExpectedResponse
 }
 
 /** One SSE event, `{"type", "data"}`. */

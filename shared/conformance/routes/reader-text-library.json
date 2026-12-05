@@ -1,0 +1,507 @@
+{
+  "name": "reader-text-library",
+  "description": "The Text library: create a pasted Text, list, get, rename, remember the page shown, delete.",
+  "steps": [
+    {
+      "name": "empty library",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": []
+        }
+      }
+    },
+    {
+      "name": "create a pasted notes Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the library lists it",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": [
+            {
+              "id": "{{t}}",
+              "language": "es-MX",
+              "title": "Hola mundo.",
+              "kind": "notes",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 1,
+              "recordingCount": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "get the whole Text",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "rename it",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "title": "  Mi texto  "
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Mi texto",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty title is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "title": "   "
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "title must not be empty"
+        }
+      }
+    },
+    {
+      "name": "remember the page shown",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "lastPageId": "{{p1}}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Mi texto",
+            "kind": "notes",
+            "lastPageId": "{{p1}}",
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "forget the page shown",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "lastPageId": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Mi texto",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a page of no such Text is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "lastPageId": "nope"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "not a page of this text: nope"
+        }
+      }
+    },
+    {
+      "name": "rename an unknown Text",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/nope",
+        "json": {
+          "title": "x"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "get an unknown Text",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "create with a title keeps it",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea.",
+          "title": "Dado"
+        }
+      },
+      "capture": {
+        "t2": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t2}}",
+            "language": "es-MX",
+            "title": "Dado",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the library lists the most recently updated first",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": [
+            {
+              "id": "{{t2}}",
+              "language": "es-MX",
+              "title": "Dado",
+              "kind": "notes",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 1,
+              "recordingCount": 0
+            },
+            {
+              "id": "{{t}}",
+              "language": "es-MX",
+              "title": "Mi texto",
+              "kind": "notes",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 1,
+              "recordingCount": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "kind must be notes",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "story",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "kind must be notes (JSON) or notes/pdf (multipart)"
+        }
+      }
+    },
+    {
+      "name": "language is required",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "content": "x"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "language is required"
+        }
+      }
+    },
+    {
+      "name": "an unknown language is refused",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "xx-ZZ",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "unknown language: xx-ZZ"
+        }
+      }
+    },
+    {
+      "name": "content must not be blank",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "  \n"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "content must be non-empty text"
+        }
+      }
+    },
+    {
+      "name": "delete the Text",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "it is gone",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "delete it again",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "the library lists the other one",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": [
+            {
+              "id": "{{t2}}",
+              "language": "es-MX",
+              "title": "Dado",
+              "kind": "notes",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 1,
+              "recordingCount": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

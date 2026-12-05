@@ -1,0 +1,580 @@
+{
+  "name": "reader-text-pdf",
+  "description": "A PDF Text: the file is kept and served, the same file opened again is the same Text, a PDF's pages are fixed.",
+  "steps": [
+    {
+      "name": "create from a PDF",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "libro.PDF",
+            "textLayer": "true",
+            "pages": "[\"Primera.\", \"  \", null]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id",
+        "p2": "text.pages.1.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "libro",
+            "kind": "pdf",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pdf": {
+              "fileName": "libro.PDF",
+              "fileHash": "932d2676c1e461ba50d559bba416fbc6af8da1f74309ae81370c615223d0e349",
+              "textLayer": true,
+              "hasFile": true
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Primera.",
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": null,
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the file",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/file"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/pdf",
+        "bodyBase64": "JVBERi0xLjQgZmFrZQ=="
+      }
+    },
+    {
+      "name": "the same file again is the same Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "libro.pdf",
+            "textLayer": "true",
+            "pages": "[\"Primera.\", \"x\", \"y\"]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "libro",
+            "kind": "pdf",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pdf": {
+              "fileName": "libro.PDF",
+              "fileHash": "932d2676c1e461ba50d559bba416fbc6af8da1f74309ae81370c615223d0e349",
+              "textLayer": true,
+              "hasFile": true
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Primera.",
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": "{{p2}}",
+                "content": null,
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              },
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "in another language it is a new Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "bn-IN",
+            "fileName": "",
+            "textLayer": "false",
+            "pages": "[null]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "t2": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t2}}",
+            "language": "bn-IN",
+            "title": "PDF",
+            "kind": "pdf",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pdf": {
+              "fileName": "",
+              "fileHash": "932d2676c1e461ba50d559bba416fbc6af8da1f74309ae81370c615223d0e349",
+              "textLayer": false,
+              "hasFile": true
+            },
+            "pages": [
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": null,
+                "origin": "pdf",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the library lists both",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "texts": [
+            {
+              "id": "{{t2}}",
+              "language": "bn-IN",
+              "title": "PDF",
+              "kind": "pdf",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 1,
+              "readPages": 0,
+              "recordingCount": 0
+            },
+            {
+              "id": "{{t}}",
+              "language": "es-MX",
+              "title": "libro",
+              "kind": "pdf",
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "pageCount": 3,
+              "readPages": 1,
+              "recordingCount": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a PDF page cannot be edited",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}",
+        "json": {
+          "content": "x"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Editing pages is not possible for a pdf text"
+        }
+      }
+    },
+    {
+      "name": "a PDF page cannot be moved",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}",
+        "json": {
+          "after": null
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Moving pages is not possible for a pdf text"
+        }
+      }
+    },
+    {
+      "name": "a PDF page cannot be deleted",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Deleting pages is not possible for a pdf text"
+        }
+      }
+    },
+    {
+      "name": "a PDF takes no added pages",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/pages",
+        "json": {
+          "contents": ["x"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Adding pages is not possible for a pdf text"
+        }
+      }
+    },
+    {
+      "name": "a read scan page takes no photo",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "This page is already read"
+        }
+      }
+    },
+    {
+      "name": "an unread scan page takes a photo",
+      "request": {
+        "method": "PUT",
+        "path": "/api/reader/texts/{{t}}/pages/{{p2}}/image",
+        "multipart": {
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p2}}",
+            "content": null,
+            "origin": "pdf",
+            "revision": 1,
+            "hasImage": true,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "pages must be a list",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "x.pdf",
+            "pages": "{}"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "pages must be a non-empty JSON list"
+        }
+      }
+    },
+    {
+      "name": "pages must not be empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "x.pdf",
+            "pages": "[]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "pages must be a non-empty JSON list"
+        }
+      }
+    },
+    {
+      "name": "each page is text or null",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "pdf",
+            "language": "es-MX",
+            "fileName": "x.pdf",
+            "pages": "[1]"
+          },
+          "files": [
+            {
+              "field": "file",
+              "filename": "p0.jpg",
+              "contentBase64": "JVBERi0xLjQgZmFrZQ=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each page must be text or null"
+        }
+      }
+    },
+    {
+      "name": "a notes Text has no file",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "n": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{n}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": {
+                  "$any": "id"
+                },
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "no file",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{n}}/file"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "No file"
+        }
+      }
+    },
+    {
+      "name": "an unknown Text",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/nope/file"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "delete the PDF Text",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "success": true
+        }
+      }
+    },
+    {
+      "name": "the Text is gone",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}/file"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    }
+  ]
+}

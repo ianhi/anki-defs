@@ -1,0 +1,200 @@
+{
+  "name": "reader-text-title-follows-page",
+  "description": "A Text made without a title takes its title from its first page until it is renamed.",
+  "steps": [
+    {
+      "name": "create without a title",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "es-MX",
+          "content": "Hola mundo.\nSegunda línea."
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p1": "text.pages.0.id"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Hola mundo.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Hola mundo.\nSegunda línea.",
+                "origin": "paste",
+                "revision": 1,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "edit the first page",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}",
+        "json": {
+          "content": "Adiós amigos."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p1}}",
+            "content": "Adiós amigos.",
+            "origin": "paste",
+            "revision": 2,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "the title followed",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Adiós amigos.",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Adiós amigos.",
+                "origin": "paste",
+                "revision": 2,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "rename it",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}",
+        "json": {
+          "title": "Fijo"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Fijo",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "edit the first page again",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/reader/texts/{{t}}/pages/{{p1}}",
+        "json": {
+          "content": "Otra cosa."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "page": {
+            "id": "{{p1}}",
+            "content": "Otra cosa.",
+            "origin": "paste",
+            "revision": 3,
+            "hasImage": false,
+            "translation": null
+          }
+        }
+      }
+    },
+    {
+      "name": "the title stayed",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "text": {
+            "id": "{{t}}",
+            "language": "es-MX",
+            "title": "Fijo",
+            "kind": "notes",
+            "lastPageId": null,
+            "createdAt": {
+              "$any": "number"
+            },
+            "updatedAt": {
+              "$any": "number"
+            },
+            "pages": [
+              {
+                "id": "{{p1}}",
+                "content": "Otra cosa.",
+                "origin": "paste",
+                "revision": 3,
+                "hasImage": false,
+                "translation": null
+              }
+            ],
+            "marks": [],
+            "recordings": []
+          }
+        }
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import com.ianhuntisaak.defs.core.reader.TextPage
 import com.ianhuntisaak.defs.core.reader.TextSummary
 import com.ianhuntisaak.defs.core.reader.WordMark
 import com.ianhuntisaak.defs.core.ClientError
+import com.ianhuntisaak.defs.core.server.tooLarge
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -208,9 +209,20 @@ class TextsStore(
     /** The page's photo, if it has one. */
     suspend fun pageImage(textId: String, pageId: String): FileRef? = db.read { it.pageImage(textId, pageId) }
 
-    /** Inserts pages (saving their images); returns them. [UnknownPage] for an unknown Text or `After` page. */
-    suspend fun addPages(textId: String, pages: List<NewPage>, placement: Placement = Placement.Last): List<TextPage> = mutate {
+    /**
+     * Inserts pages (saving their images); returns them. [UnknownPage] for an unknown Text or `After`
+     * page; a 400 [ClientError] when the Text would then have more than [maxPages] pages. The count and
+     * the insert are one write, so two adds cannot both pass the cap.
+     */
+    suspend fun addPages(
+        textId: String,
+        pages: List<NewPage>,
+        placement: Placement = Placement.Last,
+        maxPages: Int = Int.MAX_VALUE,
+    ): List<TextPage> = mutate {
         if (!conn.textExists(textId)) throw UnknownPage(textId)
+        val total = conn.pageCount(textId) + pages.size
+        if (total > maxPages) throw tooLarge("text", total, maxPages, "pages")
         val ids = insertPages(textId, pages, slots(textId, placement, pages.size))
         refreshAutoTitle(textId)
         touch(textId)
@@ -255,9 +267,20 @@ class TextsStore(
         }
     }
 
-    /** Attaches a photo to a page; [clearContent] makes the page unread again (a retake). Null when the page is missing. */
-    suspend fun setPageImage(textId: String, pageId: String, image: Upload, clearContent: Boolean): TextPage? = mutate {
+    /**
+     * Attaches a photo to a page; [clearContent] makes the page unread again (a retake). With
+     * [requireUnread] a page that already has content is a 400 [ClientError], checked in the same
+     * write (a read job may fill the page meanwhile). Null when the page is missing.
+     */
+    suspend fun setPageImage(
+        textId: String,
+        pageId: String,
+        image: Upload,
+        clearContent: Boolean,
+        requireUnread: Boolean = false,
+    ): TextPage? = mutate {
         val row = conn.pageRecord(textId, pageId) ?: return@mutate null
+        if (requireUnread && row.content != null) throw ClientError(400, "This page is already read")
         val saved = save(image)
         conn.execute("UPDATE text_pages SET imageHash = ?, imageMime = ? WHERE id = ?", saved.hash, saved.type.mime, pageId)
         if (clearContent && row.content != null) {

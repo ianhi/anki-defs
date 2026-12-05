@@ -8,8 +8,10 @@ import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
 import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
+import com.ianhuntisaak.defs.core.server.routes.nameRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
+import com.ianhuntisaak.defs.core.server.routes.textRoutes
 import com.ianhuntisaak.defs.core.server.routes.usageRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import io.ktor.http.ContentType
@@ -51,6 +53,8 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog)
         usageRoutes(deps.backend)
         chatRoutes(deps.backend)
+        textRoutes(deps.backend)
+        nameRoutes(deps.backend)
         spa(deps.assets)
     }
 }
