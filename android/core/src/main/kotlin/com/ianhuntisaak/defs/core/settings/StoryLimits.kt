@@ -8,6 +8,16 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 class StoryLimits(
+    /** Story lengths (about this many words) a request may name. */
+    val lengths: List<Int>,
+    /** Studied words a deck needs before a story can be graded against it. */
+    val minKnownWords: Int,
+    /** Studied words one prompt carries at most. */
+    val maxPromptWords: Int,
+    val maxParagraphs: Int,
+    /** A bound on the new-word list, not a target. */
+    val maxNewWords: Int,
+    val maxOutputTokens: Int,
     val knownPctMin: Int,
     val knownPctMax: Int,
     val knownPctDefault: Int,

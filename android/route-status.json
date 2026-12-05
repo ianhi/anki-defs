@@ -20,7 +20,6 @@
     "POST /api/photo/cloze-transcribe",
     "POST /api/photo/extract",
     "POST /api/photo/generate",
-    "POST /api/reader/story",
     "POST /api/reader/texts/:text_id/read",
     "POST /api/tts/speak"
   ]

@@ -15,6 +15,7 @@ import com.ianhuntisaak.defs.core.server.routes.promptRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
 import com.ianhuntisaak.defs.core.server.routes.textRoutes
+import com.ianhuntisaak.defs.core.server.routes.storyRoutes
 import com.ianhuntisaak.defs.core.server.routes.translateRoutes
 import com.ianhuntisaak.defs.core.server.routes.usageRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
@@ -62,6 +63,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         nameRoutes(deps.backend)
         promptRoutes(deps.backend)
         translateRoutes(deps.backend)
+        storyRoutes(deps.backend)
         pdfRoutes(deps.backend)
         spa(deps.assets)
     }

@@ -5,6 +5,7 @@ import com.ianhuntisaak.defs.core.cards.NotFoundNotice
 import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.cost.Usage
 import com.ianhuntisaak.defs.core.reader.StoryNewWord
+import com.ianhuntisaak.defs.core.reader.Text as SavedText
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -108,6 +109,11 @@ sealed interface ServerEvent {
     @Serializable
     @SerialName("cache_check")
     data class CacheChecked(val data: CacheCheck) : ServerEvent
+
+    /** The story the graded reader generated, saved as a Text. */
+    @Serializable
+    @SerialName("story")
+    data class Story(val data: SavedText) : ServerEvent
 
     /** The job finished: `data` is null, except for the comprehensibility check, which ends with its answer. */
     @Serializable

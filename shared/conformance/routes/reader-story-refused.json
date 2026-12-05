@@ -1,0 +1,426 @@
+{
+  "name": "reader-story-refused",
+  "description": "A story request that is invalid, or whose deck has too few studied words, is a 400 with one error event before any paid call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "আমি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 501,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "তুমি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 502,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "সে",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 503,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 504,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ঘর",
+          "Back": "x"
+        },
+        "studied": true
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "body is not an object",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": []
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "request body must be a JSON object"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no deck",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "lengthWords": 80
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "deck is required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank deck",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "  ",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "deck is required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "length not offered",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 100,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "lengthWords must be one of 80, 150, 300"
+          }
+        ]
+      }
+    },
+    {
+      "name": "length missing",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "lengthWords must be one of 80, 150, 300"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known share too low",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 69,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "targetKnownPct must be an integer from 70 to 98"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known share too high",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 99,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "targetKnownPct must be an integer from 70 to 98"
+          }
+        ]
+      }
+    },
+    {
+      "name": "known share not an integer",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": "90",
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "targetKnownPct must be an integer from 70 to 98"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown level",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "Z9",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "level must be one of A1, A2, B1, B2, C1, C2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "topic not a string",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": 5,
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "topic must be a string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "topic too long",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "topic is too large (201 characters; the limit is 200)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "target words not a list",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": "বাজার"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "targetWords must be a list of strings"
+          }
+        ]
+      }
+    },
+    {
+      "name": "too many target words",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["w", "w", "w", "w", "w", "w", "w", "w", "w", "w", "w"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "too many target words (got 11, max 10)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a target word too long",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "a target word is too large (61 characters; the limit is 60)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "too few studied words",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "Bangla (India) has 5 studied words; a story needs at least 30. Study more cards first."
+          }
+        ]
+      }
+    }
+  ]
+}

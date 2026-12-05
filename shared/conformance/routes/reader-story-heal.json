@@ -1,0 +1,647 @@
+{
+  "name": "reader-story-heal",
+  "description": "A malformed reply costs one repair call and no more: healed, the story is saved and the usage event sums both calls; still malformed, the user sees an error after exactly two paid calls (both usage rows recorded); a JSON reply with no paragraphs is one paid call and an error. Nothing retries",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "আমি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 501,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "তুমি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 502,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "সে",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 503,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 504,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ঘর",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 505,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "জল",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 506,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ভাত",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 507,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "মাছ",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 508,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "গাছ",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 509,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "নদী",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 510,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "রাস্তা",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 511,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "স্কুল",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 512,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বন্ধু",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 513,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "মা",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 514,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বাবা",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 515,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ভাই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 516,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বোন",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 517,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "দিন",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 518,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "রাত",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 519,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "সকাল",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 520,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বিকেল",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 521,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "খাই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 522,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "যাই",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 523,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "পড়ি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 524,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "দেখি",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 525,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ভালো",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 526,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "বড়",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 527,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "ছোট",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 528,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "নতুন",
+          "Back": "x"
+        },
+        "studied": true
+      },
+      {
+        "noteId": 529,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "fields": {
+          "Front": "পুরোনো",
+          "Back": "x"
+        },
+        "studied": true
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "{\"title\": \"x\", \"paragraphs\": [",
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 20,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    },
+    {
+      "text": "{\"title\": \"বাজারে যাই\", \"titleTranslation\": \"Going to the market\", \"paragraphs\": [\"আমি বাজারে যাই। বন্ধু যাই।\", \"মা মাছ খাই।\"], \"newWords\": [{\"word\": \"বাজার\", \"gloss\": \"market\"}]}",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 150,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0004
+      }
+    },
+    {
+      "text": "{\"title\": \"x\", \"paragraphs\": [",
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 20,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    },
+    {
+      "text": "not json at all",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 5,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0001
+      }
+    },
+    {
+      "text": "{\"title\": \"x\"}",
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 10,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "healed by the one repair",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "story",
+            "data": {
+              "id": {
+                "$any": "string"
+              },
+              "language": "bn-IN",
+              "title": "বাজারে যাই",
+              "titleTranslation": "Going to the market",
+              "kind": "story",
+              "lastPageId": null,
+              "createdAt": {
+                "$any": "number"
+              },
+              "updatedAt": {
+                "$any": "number"
+              },
+              "story": {
+                "lengthWords": 80,
+                "targetKnownPct": 90,
+                "level": "A2",
+                "topic": "the market",
+                "targetWords": ["বাজার"],
+                "newWords": [
+                  {
+                    "word": "বাজারে",
+                    "gloss": "market"
+                  }
+                ]
+              },
+              "pages": [
+                {
+                  "id": {
+                    "$any": "string"
+                  },
+                  "content": "আমি বাজারে যাই। বন্ধু যাই।\n\nমা মাছ খাই।",
+                  "origin": "story",
+                  "revision": 1,
+                  "hasImage": false,
+                  "translation": null
+                }
+              ],
+              "marks": [],
+              "recordings": []
+            }
+          },
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1300,
+              "outputTokens": 170,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0006,
+              "cachedInputTokens": {
+                "$ignore": true
+              },
+              "priced": true
+            }
+          },
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "still malformed after the repair",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1300,
+              "outputTokens": 25,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0003,
+              "cachedInputTokens": {
+                "$ignore": true
+              },
+              "priced": true
+            }
+          },
+          {
+            "type": "error",
+            "data": "The model's reply was not a story. Try again."
+          }
+        ]
+      }
+    },
+    {
+      "name": "JSON without paragraphs",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/story",
+        "json": {
+          "deck": "Bangla::Chat",
+          "lengthWords": 80,
+          "targetKnownPct": 90,
+          "level": "A2",
+          "topic": "the market",
+          "targetWords": ["বাজার"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1200,
+              "outputTokens": 10,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0002,
+              "cachedInputTokens": {
+                "$ignore": true
+              },
+              "priced": true
+            }
+          },
+          {
+            "type": "error",
+            "data": "The model's reply had no paragraphs. Try again."
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "graded-story",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "json-heal",
+      "capability": "json",
+      "system": "Fix the following malformed JSON. Return ONLY valid JSON, nothing else.",
+      "user": "{\"title\": \"x\", \"paragraphs\": ["
+    },
+    {
+      "purpose": "graded-story",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "json-heal",
+      "capability": "json",
+      "system": "Fix the following malformed JSON. Return ONLY valid JSON, nothing else.",
+      "user": "{\"title\": \"x\", \"paragraphs\": ["
+    },
+    {
+      "purpose": "graded-story",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_graded_story_prompt.json#route scenario: thirty studied words",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "inputTokens": 1200,
+      "outputTokens": 20,
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "cost": 0.0002,
+      "cachedInputTokens": 0,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "inputTokens": 100,
+      "outputTokens": 150,
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "cost": 0.0004,
+      "cachedInputTokens": 0,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "inputTokens": 1200,
+      "outputTokens": 20,
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "cost": 0.0002,
+      "cachedInputTokens": 0,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "inputTokens": 100,
+      "outputTokens": 5,
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "cost": 0.0001,
+      "cachedInputTokens": 0,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "inputTokens": 1200,
+      "outputTokens": 10,
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "cost": 0.0002,
+      "cachedInputTokens": 0,
+      "priced": true
+    }
+  ]
+}

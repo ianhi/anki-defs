@@ -118,6 +118,7 @@
     "maxPromptWords": 4000,
     "maxParagraphs": 40,
     "maxNewWords": 200,
+    "maxOutputTokens": 8192,
     "knownPctMin": 70,
     "knownPctMax": 98,
     "knownPctDefault": 90,
@@ -128,5 +129,8 @@
     "batchLines": 12,
     "scoutMinOutputTokens": 4096,
     "scoutOutputTokensPerSection": 120
+  },
+  "tts": {
+    "maxSpeakChars": 500
   }
 }

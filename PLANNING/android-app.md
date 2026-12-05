@@ -1575,6 +1575,16 @@ The acceptance bar for every area:
    - Budget: ≤ 2 paid calls.
 6. **Graded story** (reference `graded_story.py`; `/api/reader/story`).
    - Budget: ≤ 2 paid calls (1 + at most 1 heal).
+   - **K6 done 2026-12-05** (0 paid calls so far). Spec: scenarios `reader-story-generate`
+     (saved Text, code-decided and glossed new words), `reader-story-heal` (one repair; still
+     malformed is 2 paid calls and an error; JSON without paragraphs is 1 call and an error) and
+     `reader-story-refused` (every 400, before any call), plus a prompt case for the scenarios.
+     `limits.json` gained `story.maxOutputTokens` and `tts.maxSpeakChars` (Python's literals
+     `STORY_MAX_OUTPUT_TOKENS` and `MAX_SPEAK_CHARS` read them). Kotlin: `reader/GradedStory.kt`,
+     `ai/GradedStory.kt`, `server/routes/Story.kt`; `StoryRouteTest` proves at most 2 calls when
+     every reply is malformed. Left for Ian: the emulator check with at most 2 real calls.
+     Known difference: a body that is not valid JSON is a 400 `error` event in Kotlin; bottle
+     answers its own JSON 400 in Python.
 7. **The rest of the routes**: translate passage, title suggestion, prompts preview.
    - Budget: 0 paid calls (scenarios).
    - Tasks:
