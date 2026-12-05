@@ -65,8 +65,9 @@ class FakeTransport:
     def sync(self) -> None:
         return None
 
-    def store_media(self, filename: str, data: bytes) -> None:
+    def store_media(self, filename: str, data: bytes) -> str:
         self.media.append(filename)
+        return filename
 
     def find_notes(self, query: str) -> list[int]:
         terms = [_unescape(t) for t in _QUOTED.findall(query)]

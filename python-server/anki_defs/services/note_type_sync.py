@@ -307,7 +307,7 @@ class PreparedCard:
 def prepare_card(
     settings: dict[str, Any],
     ensure_models: Callable[[dict[str, Any], str, str, list[CardType]], dict[str, str]],
-    store_media: Callable[[str, bytes], None],
+    store_media: Callable[[str, bytes], str],
     deck: str,
     card_type: CardType,
     word: str,

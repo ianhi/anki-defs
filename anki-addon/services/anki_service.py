@@ -115,7 +115,7 @@ class _Transport:
 
     @main_thread
     def store_media(self, filename, data):
-        _col().media.write_data(filename, data)
+        return _col().media.write_data(filename, data)
 
     @main_thread
     def sync(self):

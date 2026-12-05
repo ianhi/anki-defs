@@ -209,12 +209,11 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
     }
 
     /**
-     * AnkiDroid reads the bytes itself, so they go through a [FileProvider] URI it may read. A
-     * name other than [filename] back means the `[sound:...]` reference the engine already built
-     * would point at nothing, so that is a failure. (AnkiDroid 2.25.3 appends `_<random>` to
-     * every name it stores, so today this always fails; see `android/DOCS/emulator.md`.)
+     * AnkiDroid reads the bytes itself, so they go through a [FileProvider] URI it may read. It
+     * stores the file as `<name>_<random>.<ext>` (2.25.3; see `android/DOCS/emulator.md`), and
+     * that stored name is returned for the `[sound:...]` reference.
      */
-    override fun storeMedia(filename: String, data: ByteArray) {
+    override fun storeMedia(filename: String, data: ByteArray): String {
         val dir = File(context.cacheDir, MEDIA_OUT).resolve(UUID.randomUUID().toString())
         try {
             val file = dir.resolve(filename)
@@ -229,8 +228,9 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
                 }
                 val stored = provider("store $filename") { resolver.insert(AnkiDroidContract.Media.CONTENT_URI, values) }
                     ?: throw AnkiUnavailable("AnkiDroid did not store $filename")
-                val storedName = Uri.decode(stored.lastPathSegment.orEmpty())
-                if (storedName != filename) throw AnkiUnavailable("AnkiDroid stored $filename as $storedName")
+                return Uri.decode(stored.lastPathSegment.orEmpty()).ifEmpty {
+                    throw AnkiUnavailable("AnkiDroid stored $filename under no name")
+                }
             } finally {
                 context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

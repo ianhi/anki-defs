@@ -334,14 +334,15 @@ def make_audio_generator(
     locale: str,
     language_code: str,
     settings: dict[str, Any],
-    store_fn: Callable[[str, bytes], None],
+    store_fn: Callable[[str, bytes], str],
 ) -> Callable[[str], str | None]:
     """Return a closure that synthesizes + stores audio for a single text fragment.
 
     Resolves the provider once at construction time; the inner closure runs
     per word + sentence so we don't want it re-resolving the language entry.
     Each backend supplies its own ``store_fn`` (AnkiConnect HTTP vs direct
-    ``mw.col.media.write_data``); the rest of the pipeline is identical.
+    ``mw.col.media.write_data``) and returns the name the file was stored under, which the
+    ``[sound:...]`` reference uses (the collection may rename it); the rest is identical.
     Returns the Anki ``[sound:filename]`` reference on success or ``None`` if
     synth/storage failed (TTS is best-effort and never blocks card creation).
     Returns a no-op generator when no provider is configured for the language.
@@ -368,8 +369,8 @@ def make_audio_generator(
             filename, audio_bytes = synthesize_cached(
                 provider, provider_id, spoken, locale, settings, voice_pick[0]
             )
-            store_fn(filename, audio_bytes)
-            return f"[sound:{filename}]"
+            stored_name = store_fn(filename, audio_bytes)
+            return f"[sound:{stored_name}]"
         except AICircuitTripped:
             raise  # a tripped TTS breaker must surface, not become "no audio"
         except TtsTextTooLong as exc:

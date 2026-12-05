@@ -37,7 +37,8 @@ interface AnkiTransport : NoteTypeStore {
 
     fun deleteNotes(noteIds: List<Long>)
 
-    fun storeMedia(filename: String, data: ByteArray)
+    /** Save a media file and return the name it was stored under (AnkiDroid renames every file). */
+    fun storeMedia(filename: String, data: ByteArray): String
 
     fun sync()
 

@@ -30,7 +30,8 @@ sealed interface NoteDeletion {
 
 /**
  * Makes the audio of a card: the `[sound:file.mp3]` reference for [text] spoken in [language] with
- * [ttsLocale], after saving the clip with [saveMedia], or null when it could not be made (that
+ * [ttsLocale], after saving the clip with [saveMedia] (which returns the stored name the reference
+ * must use), or null when it could not be made (that
  * field stays empty). This is where a paid TTS call goes, through the gateway; an implementation
  * does not retry, and lets a tripped breaker propagate.
  */
@@ -39,7 +40,7 @@ fun interface AudioClips {
         text: String,
         language: LanguageDefinition,
         ttsLocale: String,
-        saveMedia: (filename: String, data: ByteArray) -> Unit,
+        saveMedia: (filename: String, data: ByteArray) -> String,
     ): String?
 }
 

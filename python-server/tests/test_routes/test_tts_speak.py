@@ -63,6 +63,16 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeProvider:
     return provider
 
 
+def store_into(stored: dict[str, bytes]):
+    """A ``store_fn`` that keeps the requested name, as desktop Anki does for a new file."""
+
+    def store(filename: str, data: bytes) -> str:
+        stored[filename] = data
+        return filename
+
+    return store
+
+
 @pytest.fixture
 def client() -> TestApp:
     app = Bottle()
@@ -83,7 +93,7 @@ def test_preview_is_paid_once_and_card_creation_reuses_it(
 
     # Adding the note: same word seed, so same voice and same filename -> cache hit.
     stored: dict[str, bytes] = {}
-    generate = tts.make_audio_generator("tr-TR", "kmr", SETTINGS, stored.__setitem__)
+    generate = tts.make_audio_generator("tr-TR", "kmr", SETTINGS, store_into(stored))
     ref = generate("silav")
     assert ref and ref.startswith("[sound:anki-defs-")
     assert len(fake.calls) == 1
@@ -118,7 +128,15 @@ def test_over_cap_card_text_makes_no_tts_call_but_other_clips_still_work(
     fake: FakeProvider,
 ) -> None:
     stored: dict[str, bytes] = {}
-    generate = tts.make_audio_generator("tr-TR", "kmr", SETTINGS, stored.__setitem__)
+    generate = tts.make_audio_generator("tr-TR", "kmr", SETTINGS, store_into(stored))
     assert generate("silav") is not None
     assert generate("x" * (tts.MAX_SPEAK_CHARS + 1)) is None  # skipped, card still creatable
     assert [c[0] for c in fake.calls] == ["silav"]
+
+
+def test_sound_reference_names_the_file_as_stored(fake: FakeProvider) -> None:
+    # AnkiDroid (and Anki on a name clash) store a file under another name than requested.
+    generate = tts.make_audio_generator(
+        "tr-TR", "kmr", SETTINGS, lambda filename, _data: "renamed_x1.mp3"
+    )
+    assert generate("silav") == "[sound:renamed_x1.mp3]"

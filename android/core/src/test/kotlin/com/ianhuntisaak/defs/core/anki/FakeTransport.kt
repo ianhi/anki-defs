@@ -63,7 +63,7 @@ class FakeTransport(
     override fun deckNames(): List<String> = decks.toList().also { reachable() }
     override fun isConnected(): Boolean = true.also { reachable() }
     override fun sync() = reachable().also { syncs++ }
-    override fun storeMedia(filename: String, data: ByteArray) = reachable().also { media += filename }
+    override fun storeMedia(filename: String, data: ByteArray): String = filename.also { reachable(); media += it }
 
     override fun findNotes(query: String): List<Long> {
         reachable()

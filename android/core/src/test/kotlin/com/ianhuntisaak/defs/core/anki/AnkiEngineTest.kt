@@ -92,8 +92,7 @@ class AnkiEngineTest {
         val spoken = mutableListOf<Pair<String, String>>()
         val card = engine.createCard("Bangla::Chat", CardType.Vocab, content) { text, _, locale, saveMedia ->
             spoken += text to locale
-            saveMedia("clip${spoken.size}.mp3", byteArrayOf())
-            "[sound:clip${spoken.size}.mp3]"
+            "[sound:${saveMedia("clip${spoken.size}.mp3", byteArrayOf())}]"
         }
         assertEquals(listOf("পানি" to "bn-IN", content.example to "bn-IN"), spoken)
         assertEquals(listOf("clip1.mp3", "clip2.mp3"), transport.media)

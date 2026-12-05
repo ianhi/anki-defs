@@ -96,8 +96,8 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
   `GET /api/anki/models/<name>/fields`.
 - `media` insert: AnkiDroid stores every file as `<preferred_name>_<random>.<ext>` (checked with
   and without an extension in `preferred_name`, with a name that did not exist), so a caller cannot
-  choose the stored name. `storeMedia` fails on that rename, as specified, and therefore always
-  fails on 2.25.3. `notes` insert puts a note in the current deck; the transport moves the new
+  choose the stored name. `storeMedia` returns the stored name (the insert's URI's last segment),
+  and the engine writes that name into the `[sound:…]` field. `notes` insert puts a note in the current deck; the transport moves the new
   cards with `cards/<ord>` and `deck_id`. A model insert takes `field_names` joined by `\x1f`,
   `num_cards`, `css` and `type`, and a cloze `type=1` insert works before its templates are written.
 - Note-type writes: an update of `models/<id>/templates/<ord>` with the three template columns
