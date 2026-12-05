@@ -2,6 +2,9 @@ package com.ianhuntisaak.defs.core.conformance
 
 import com.ianhuntisaak.defs.core.reader.KnownMatch
 import com.ianhuntisaak.defs.core.reader.Matcher
+import com.ianhuntisaak.defs.core.reader.StoryNewWord
+import com.ianhuntisaak.defs.core.reader.classify
+import com.ianhuntisaak.defs.core.reader.newWords
 import com.ianhuntisaak.defs.core.reader.graphemeCount
 import com.ianhuntisaak.defs.core.reader.usableSuffixes
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
@@ -14,7 +17,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Fixture adapters for `known_check.*` (the part ported so far). */
+/** Fixture adapters for `known_check.*` and `lemma_index.language_code`. */
 object KnownCheckFixtures {
     fun functions(files: () -> Map<String, LanguageDefinition>): Map<String, (JsonElement) -> JsonElement> = mapOf(
         "known_check.grapheme_count" to { i -> JsonPrimitive(graphemeCount(i.text("text"))) },
@@ -38,7 +41,42 @@ object KnownCheckFixtures {
                 ),
             )
         },
+        "known_check.classify" to { i ->
+            val o = i.jsonObject
+            val lemmas = o.strings("lemmas")
+            val names = o.texts("names").toSet()
+            val result = classify(
+                o.texts("surfaces"),
+                Matcher(o.texts("studied"), o.texts("suffixes"), o.texts("derivedSuffixes")),
+                lemmaFor = lemmas::get,
+                isName = names::contains,
+            )
+            JsonObject(
+                mapOf(
+                    "known" to result.known.toJson(),
+                    "unknown" to result.unknown.toJson(),
+                    "pending" to JsonArray(result.pending.map(::JsonPrimitive)),
+                    "names" to JsonArray(result.names.map(::JsonPrimitive)),
+                ),
+            )
+        },
+        "known_check.new_words" to { i ->
+            val o = i.jsonObject
+            val glosses = o.getValue("glosses").jsonArray.map { StoryNewWord(it.text("word"), it.text("gloss")) }
+            JsonArray(
+                newWords(o.texts("surfaces"), o.strings("lemmas"), glosses).map {
+                    JsonObject(mapOf("word" to JsonPrimitive(it.word), "gloss" to JsonPrimitive(it.gloss)))
+                },
+            )
+        },
+        // Kotlin's lemma cache is keyed by `LanguageDefinition.code`; there is no separate function.
+        "lemma_index.language_code" to { i -> JsonPrimitive(i.jsonObject.getValue("language").text("code")) },
     )
+
+    private fun Map<String, String>.toJson() = JsonObject(mapValues { JsonPrimitive(it.value) })
+
+    private fun JsonObject.strings(key: String): Map<String, String> =
+        getValue(key).jsonObject.mapValues { it.value.jsonPrimitive.content }
 
     private fun matchJson(match: KnownMatch): JsonElement {
         val kind = when (match) {
