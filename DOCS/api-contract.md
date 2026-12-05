@@ -322,8 +322,11 @@ starting. The breaker admits the whole plan against a separate allowance (defaul
 30 min; `ANKI_DEFS_AI_PLAN_LIMIT` / `ANKI_DEFS_AI_PLAN_SECONDS`) or refuses it before any paid call
 (`PlanRefused`, delivered as the usual `circuit_open` event / HTTP 429 notice; the breaker is not
 opened). Calls carry their plan explicitly (`gateway.call(..., plan=plan)`) and then skip the
-short/medium windows; a call without the handle, or beyond the declared count, is metered
-normally, so a runaway loop still trips while a plan is active. Plans expire with the allowance
+short/medium windows; a call without the handle is metered
+normally, so a runaway loop still trips while a plan is active. The plan is a ceiling: a call
+carrying a plan whose declared calls are all used is refused before any paid call
+(`PlanExhausted`, same `circuit_open` / 429 delivery; the breaker is not opened and the call is
+not counted). Plans expire with the allowance
 window and release unused reservation when the job ends. The long (hourly) window counts plan
 calls too and stays the absolute ceiling. Bulk fan-outs (photo generate, deck index build) run at
 most 3 calls concurrently. `GET /api/ai/circuit` also returns `plan` (`{seconds, limit, used,

@@ -2,8 +2,8 @@
 
 A case's ``input`` is ``{"steps": [...]}``; the expected value is one outcome per step. Ops:
 
-- ``{"at", "op": "call", "meter"?: "ai"|"tts", "units"?: int, "plan"?: name}`` -> ``"ok"`` or
-  ``{"tripped": ...}``
+- ``{"at", "op": "call", "meter"?: "ai"|"tts", "units"?: int, "plan"?: name}`` -> ``"ok"``,
+  ``{"exhausted": {label, declared}}`` (the plan has no calls left) or ``{"tripped": ...}``
 - ``{"at", "op": "repeat", "count", "every", "call": {...call fields}}`` -> the call outcomes,
   run-length encoded: ``[{"outcome": ..., "times": n}, ...]``
 - ``{"at", "op": "declare", "name", "calls", "label"}`` -> ``"ok"``, ``{"refused": ...}`` or
@@ -53,6 +53,10 @@ def _refused(e: ai_circuit.PlanRefused) -> Json:
     }
 
 
+def _exhausted(e: ai_circuit.PlanExhausted) -> Json:
+    return {"exhausted": {"label": e.label, "declared": e.declared}}
+
+
 def _fresh() -> None:
     ai_circuit.reset()
     for breaker in ai_circuit._breakers.values():  # pyright: ignore[reportPrivateUsage]
@@ -66,6 +70,8 @@ def _call(step: Json, at: float, plans: dict[str, ai_circuit.Plan]) -> Json:
             now=at, meter=step.get("meter", "ai"), plan=plan, units=step.get("units", 0)
         )
         return "ok"
+    except ai_circuit.PlanExhausted as e:
+        return _exhausted(e)
     except ai_circuit.AICircuitTripped as e:
         return _trip(e)
 
