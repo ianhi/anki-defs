@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Generate (or check) the Python string-semantics table the Kotlin backend uses.
+"""Generate (or check) the Unicode text table the Kotlin backend reads.
 
-The JVM has no ``str.casefold()``, and its whitespace and Unicode data differ from Python's (and
-from one Android device to another). ``android/core`` therefore reads this table, generated from
-the Python that runs python-server: every code point whose ``casefold()`` differs from itself,
-and every code point for which ``isspace()`` is true. ``PyStr.kt`` uses it. The same table holds
-the HTML5 named character references of ``html.entities.html5`` (``html.unescape`` reads them);
-``PyHtml.kt`` uses them. It also holds the code points whose general category is a mark (``M*``)
-and those with canonical combining class 9 (virama), which ``known_check`` reads.
+The text rules (case folding, whitespace, marks, HTML named references; see "Text rules" in
+``shared/DOCS/conformance.md``) must give one answer on every device, but the JVM and Android carry
+their own Unicode data. ``android/core`` therefore reads this table: every code point whose full
+case folding differs from itself, every whitespace code point, the code points whose general
+category is a mark (``M*``), those with canonical combining class 9 (virama), and the HTML5 named
+character references. ``TextRules.kt`` and ``HtmlEntities.kt`` use it. The data source is the
+``unicodedata`` and ``html.entities`` modules of the Python that runs python-server; the table, not
+that Python, is the spec.
 
-    uv run --project python-server python scripts/python-unicode-table.py --check  # check:py
-    uv run --project python-server python scripts/python-unicode-table.py --write
+    uv run --project python-server python scripts/unicode-text-table.py --check  # check:py
+    uv run --project python-server python scripts/unicode-text-table.py --write
 
-``--check`` fails when the committed table differs from this Python's (e.g. after a Python upgrade
-with new Unicode data): regenerate, and the Kotlin side follows. The add-on runs on Anki's Python,
-whose Unicode data may differ slightly; the table follows python-server's.
+``--check`` fails when the committed table differs from this Python's data (e.g. after a Python
+upgrade with new Unicode data): regenerate, and the Kotlin side follows. The add-on runs on Anki's
+Python, whose Unicode data may differ slightly; the table follows python-server's.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from html.entities import html5
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TABLE = ROOT / "android/core/src/main/resources/defs/python-unicode.json"
+TABLE = ROOT / "android/core/src/main/resources/defs/unicode-text.json"
 
 
 def _ranges(code_points: list[int]) -> list[str]:
@@ -47,7 +48,7 @@ def _ranges(code_points: list[int]) -> list[str]:
 def build() -> dict[str, object]:
     chars = [chr(cp) for cp in range(0x110000) if not 0xD800 <= cp <= 0xDFFF]
     return {
-        "generatedBy": "scripts/python-unicode-table.py",
+        "generatedBy": "scripts/unicode-text-table.py",
         "unicodeVersion": unicodedata.unidata_version,
         "casefold": {f"{ord(c):X}": c.casefold() for c in chars if c.casefold() != c},
         "space": [f"{ord(c):X}" for c in chars if c.isspace()],
@@ -77,7 +78,7 @@ def main() -> int:
     if not TABLE.is_file() or TABLE.read_text(encoding="ascii") != expected:
         print(f"{TABLE.relative_to(ROOT)} is stale for this Python: run with --write")
         return 1
-    print("python-unicode table: current")
+    print("unicode-text table: current")
     return 0
 
 

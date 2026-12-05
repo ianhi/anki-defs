@@ -5,9 +5,9 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private val CHARREF = Regex("""&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\u000c <&#;]{1,32};?)""")
 
-/** HTML5 named references as Python spells them: with the `;`, or without it for the legacy names. */
+/** HTML5 named references as the spec spells them: with the `;`, or without it for the legacy names. */
 private val namedReferences: Map<String, String> by lazy {
-    pythonTable.getValue("htmlEntities").jsonObject.mapValues { it.value.jsonPrimitive.content }
+    unicodeTable.getValue("htmlEntities").jsonObject.mapValues { it.value.jsonPrimitive.content }
 }
 
 /** Numeric references the HTML standard remaps (Windows-1252 look-alikes, NUL and CR). */
@@ -26,8 +26,9 @@ private fun Int.isDroppedByUnescape(): Boolean =
         this in 0xFDD0..0xFDEF || (this and 0xFFFF) >= 0xFFFE
 
 /**
- * Python's `html.unescape`: every HTML5 named and numeric character reference, including the
- * legacy names without a `;` and the standard's repairs of invalid numeric references.
+ * Unescapes every HTML5 named and numeric character reference, including the
+ * legacy names without a `;` and the standard's repairs of invalid numeric references. Matches
+ * `html.unescape`.
  */
 fun String.unescapeHtml(): String {
     if ('&' !in this) return this

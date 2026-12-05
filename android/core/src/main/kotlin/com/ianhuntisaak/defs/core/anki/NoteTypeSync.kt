@@ -3,7 +3,7 @@ package com.ianhuntisaak.defs.core.anki
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.settings.LanguageSettings
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import kotlinx.serialization.Serializable
 
 /** A note type that exists but lacks fields the app's version has (`MigrationInfo` of the 409 reply). */
@@ -125,7 +125,7 @@ class NoteTypeSync(
             StaleTemplate(name, currentVersion, current, proposed)
                 .takeIf { currentVersion == null || currentVersion < rendered.version }
         }
-        val cssOutdated = PyStr.strip(live.css) != PyStr.strip(rendered.css)
+        val cssOutdated = live.css.trimSpace() != rendered.css.trimSpace()
         if (missingFields.isEmpty() && stale.isEmpty() && !cssOutdated) return null
         return NoteTypeIssue(
             modelName = modelName,

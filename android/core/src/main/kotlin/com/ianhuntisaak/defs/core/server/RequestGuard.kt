@@ -1,7 +1,7 @@
 package com.ianhuntisaak.defs.core.server
 
 import com.ianhuntisaak.defs.core.ClientError
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -37,7 +37,7 @@ class RequestGuard(token: ApiToken) {
     /** `null` to allow the request, else the refusal ([ClientError] has the status and message the client sees). */
     fun check(request: GuardedRequest): ClientError? {
         checkPreflight(request.host, request.origin)?.let { return it }
-        if (PyStr.strip(request.secFetchSite).lowercase() == "cross-site") {
+        if (request.secFetchSite.trimSpace().lowercase() == "cross-site") {
             return ClientError(403, "Forbidden: cross-site request")
         }
         val presented = bearerToken(request.authorization) ?: request.cookieToken
@@ -75,7 +75,7 @@ internal fun isOriginAllowed(origin: String): Boolean = isHostAllowed(originHost
  * trailing dots removed. Matches `request_guard.host_from_header`.
  */
 internal fun hostFromHeader(header: String): String {
-    val value = PyStr.strip(header).lowercase()
+    val value = header.trimSpace().lowercase()
     if (value.startsWith("[")) {
         val end = value.indexOf(']')
         return if (end == -1) "" else value.substring(1, end)
@@ -89,7 +89,7 @@ internal fun hostFromHeader(header: String): String {
  * authority. Matches `request_guard.origin_hostname`.
  */
 internal fun originHostname(origin: String): String {
-    val trimmed = PyStr.strip(origin)
+    val trimmed = origin.trimSpace()
     if (trimmed.lowercase() == "null") return ""
     val authority = authorityOf(trimmed) ?: return ""
     // An unbalanced bracket is an invalid URL.

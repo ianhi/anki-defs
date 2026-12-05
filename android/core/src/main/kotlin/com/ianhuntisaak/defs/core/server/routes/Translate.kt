@@ -7,7 +7,7 @@ import com.ianhuntisaak.defs.core.ai.translatePassage
 import com.ianhuntisaak.defs.core.server.TokenUsage
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondJson
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.tooLarge
 import io.ktor.server.routing.Route
@@ -39,7 +39,7 @@ fun Route.translateRoutes(backend: Backend) {
             throw ClientError(400, "too many sentences (got ${sentences.size}, max ${limits.translateSentences})")
         }
         val passage = body["passage"].stringOrNull().orEmpty()
-        val size = passage.pyLength() + sentences.sumOf { it.pyLength() }
+        val size = passage.codePointLength() + sentences.sumOf { it.codePointLength() }
         if (size > limits.translateChars) throw tooLarge("passage and sentences", size, limits.translateChars)
 
         val language = backend.languages.knownOrPrimary(body["language"].stringOrNull(), backend.settings.settings().languageSettings)

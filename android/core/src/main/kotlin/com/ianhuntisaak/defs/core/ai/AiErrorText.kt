@@ -1,6 +1,6 @@
 package com.ianhuntisaak.defs.core.ai
 
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 private const val MAX_DETAIL_CODE_POINTS = 500
 
@@ -21,4 +21,4 @@ private fun hint(status: Int): String = when (status) {
 }
 
 private fun String.truncated(): String =
-    if (pyLength() <= MAX_DETAIL_CODE_POINTS) this else substring(0, offsetByCodePoints(0, MAX_DETAIL_CODE_POINTS)) + "…"
+    if (codePointLength() <= MAX_DETAIL_CODE_POINTS) this else substring(0, offsetByCodePoints(0, MAX_DETAIL_CODE_POINTS)) + "…"

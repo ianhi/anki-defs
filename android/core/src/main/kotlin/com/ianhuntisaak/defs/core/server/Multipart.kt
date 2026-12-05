@@ -2,7 +2,7 @@ package com.ianhuntisaak.defs.core.server
 
 import com.ianhuntisaak.defs.core.ClientError
 
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import io.ktor.http.ContentType
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -25,7 +25,7 @@ class MultipartForm internal constructor(
     fun has(name: String): Boolean = name in fields
 
     /** The text field [name] with surrounding whitespace removed, `""` when absent (the last one wins). */
-    fun field(name: String): String = fields[name]?.let(PyStr::strip).orEmpty()
+    fun field(name: String): String = fields[name]?.let(String::trimSpace).orEmpty()
 
     /** Every file uploaded under [name], in order; each holds at most the limit given to [receiveForm] plus one byte. */
     fun files(name: String): List<ByteArray> = files[name].orEmpty()

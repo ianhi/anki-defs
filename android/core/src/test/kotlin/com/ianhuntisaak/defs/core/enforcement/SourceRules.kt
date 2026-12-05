@@ -66,11 +66,11 @@ object SourceRules {
 
     /**
      * No regex shorthand class in a string: Android's ICU engine reads `\s`, `\d`, `\w` and `\b`
-     * differently from the JVM the tests run on, so a pattern spells its class out (`text/PySpace.kt`).
+     * differently from the JVM the tests run on, so a pattern spells its class out (`text/RegexClasses.kt`).
      */
     fun regexShorthand(source: KotlinSource): List<Violation> =
         source.strings.filter { (if (it.raw) RAW_SHORTHAND else ESCAPED_SHORTHAND).containsMatchIn(it.text) }
-            .map { Violation(source.path, it.line, "no \\s \\d \\w \\b in a regex: spell the class out (PySpace.kt)") }
+            .map { Violation(source.path, it.line, "no \\s \\d \\w \\b in a regex: spell the class out (RegexClasses.kt)") }
 
     /**
      * `androidx.sqlite.SQLiteException` is a class on the JVM but an alias of

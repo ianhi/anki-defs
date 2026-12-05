@@ -154,5 +154,5 @@ private fun Cooldown.describe() = when (this) {
 
 internal fun Duration.toSeconds(): Double = toDouble(DurationUnit.SECONDS)
 
-/** Minutes rounded half to even like Python's `round`, never below 1. */
+/** Minutes rounded half to even (as kotlin.math.round does), never below 1. */
 private fun Duration.roundedMinutes(): Int = maxOf(1, round(toSeconds() / 60).toInt())

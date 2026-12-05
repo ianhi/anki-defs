@@ -1,8 +1,9 @@
 package com.ianhuntisaak.defs.core.prompts
 
 import com.ianhuntisaak.defs.core.shared.PromptKey
-import com.ianhuntisaak.defs.core.text.PyStr
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.trimSpace
+import com.ianhuntisaak.defs.core.text.wordCount
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 /** A sentence longer than this many words gets a shortened version on each card. */
 const val SHORTEN_MIN_WORDS = 12
@@ -28,7 +29,7 @@ fun PromptBuilder.selectPrompt(
     userContext: String? = null,
     englishToTarget: Boolean = false,
 ): PromptSelection {
-    val trimmed = PyStr.strip(message)
+    val trimmed = message.trimSpace()
     val highlights = highlightedWords.joinToString(", ")
     val note = userContext.orEmpty()
     val focusedFallback = "Sentence: $message\n\nFocus words: $highlights"
@@ -54,7 +55,7 @@ fun PromptBuilder.selectPrompt(
                 UserFields(sentence = message, highlightedWords = highlights, shortenRequest = shortenRequest(message)),
             ) ?: focusedFallback,
         )
-        ' ' !in trimmed && trimmed.pyLength() < chat.singleWordChars -> PromptSelection(
+        ' ' !in trimmed && trimmed.codePointLength() < chat.singleWordChars -> PromptSelection(
             ChatMode.SingleWord,
             prompts.word,
             userMessage(PromptKey.Word, focused = false, UserFields(word = message, userContext = note)) ?: message,
@@ -87,7 +88,7 @@ private fun PromptBuilder.userMessage(key: PromptKey, focused: Boolean, fields: 
 
 /** The line asking for shortened sentences; empty for a sentence of [SHORTEN_MIN_WORDS] words or fewer. */
 private fun PromptBuilder.shortenRequest(sentence: String): String {
-    val count = PyStr.wordCount(sentence)
+    val count = sentence.wordCount()
     if (count <= SHORTEN_MIN_WORDS) return ""
     return template(PromptKey.FocusedWords).shortenRequest.orEmpty().fill("wordCount" to count.toString())
 }

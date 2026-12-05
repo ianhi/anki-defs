@@ -1,14 +1,14 @@
 package com.ianhuntisaak.defs.core.server
 
-import com.ianhuntisaak.defs.core.text.PY_SPACE
-import com.ianhuntisaak.defs.core.text.PY_SPACE_CHARS
-import com.ianhuntisaak.defs.core.text.pyRegex
+import com.ianhuntisaak.defs.core.text.SPACE_CLASS
+import com.ianhuntisaak.defs.core.text.SPACE_CHARS
+import com.ianhuntisaak.defs.core.text.textRegex
 
 private val SECRETS = listOf(
     // A query parameter that carries a key or token; the value ends at `&`, a quote or whitespace.
-    pyRegex("""(?i)([?&](?:key|api_key|token|access_token)=)[^&"'$PY_SPACE_CHARS]+"""),
+    textRegex("""(?i)([?&](?:key|api_key|token|access_token)=)[^&"'$SPACE_CHARS]+"""),
     // An `Authorization: Bearer` header's token.
-    pyRegex("""(?i)(authorization:$PY_SPACE*bearer$PY_SPACE+)[^$PY_SPACE_CHARS]+"""),
+    textRegex("""(?i)(authorization:$SPACE_CLASS*bearer$SPACE_CLASS+)[^$SPACE_CHARS]+"""),
 )
 
 /**

@@ -1,7 +1,7 @@
 package com.ianhuntisaak.defs.core.cards
 
-import com.ianhuntisaak.defs.core.text.PY_SPACE
-import com.ianhuntisaak.defs.core.text.pyRegex
+import com.ianhuntisaak.defs.core.text.SPACE_CLASS
+import com.ianhuntisaak.defs.core.text.textRegex
 import kotlinx.serialization.Serializable
 
 /** A "did you mean" offer for an ambiguous misspelling. Wire shape of `types.ts` `SpellingSuggestion`. */
@@ -73,7 +73,7 @@ private fun fuzzyDefinition(word: String, pairs: List<TextbookPair>): String? {
     }?.definition
 }
 
-private val CORRECTION = pyRegex("""^(.+?)$PY_SPACE*→$PY_SPACE*(.+)$""")
+private val CORRECTION = textRegex("""^(.+?)$SPACE_CLASS*→$SPACE_CLASS*(.+)$""")
 
 /**
  * Applies a `"typed → standard"` correction to [sentence], keeping `**bold**` markers. A

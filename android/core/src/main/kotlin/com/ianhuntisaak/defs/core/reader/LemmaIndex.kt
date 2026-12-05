@@ -207,7 +207,7 @@ class LemmaIndex(
     }
 }
 
-/** [n] with comma thousands separators, as Python's `f"{n:,}"`, whatever the device's locale. */
+/** [n] with comma thousands separators, with `,` between thousands, whatever the device's locale. */
 private fun grouped(n: Int): String = String.format(Locale.ROOT, "%,d", n)
 
 /** The dictionary form of each passage surface that has one, and what the calls for them cost (null when none was made). */

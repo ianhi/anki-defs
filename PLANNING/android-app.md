@@ -545,7 +545,7 @@ emulator):**
   - `sorted()` on strings orders by code point; Kotlin orders by UTF-16 unit.
 - **Regex**: `\w`, `\s`, `\d` and `\b` differ between Python, the JVM and Android's ICU engine,
   which rejects `Pattern.UNICODE_CHARACTER_CLASS` at runtime (the JVM tests pass, the app crashes).
-  Spell classes out with `text/PySpace.kt` (`PY_SPACE`, `PY_DIGIT`, `PY_WORD_END`); the
+  Spell classes out with `text/RegexClasses.kt` (`SPACE_CLASS`, `DIGIT_CLASS`, `WORD_END`); the
   `regexShorthand` enforcement rule refuses shorthand in main sources. Check the lookbehind in
   the graded-story sentence-end pattern.
 - **Rounding and floats**: `round()` (banker's) vs `roundToInt` (half-up); float formatting in
@@ -1105,7 +1105,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   (`npx prettier --check`). The coordinator merges.
 - **Status: done.** CI job `android-core` (Temurin 21, `setup-gradle`, `:core:test`; verified
   locally that `:core:test` needs no Android SDK). The `python-server` CI job also runs
-  `conformance.py --check` and `python-unicode-table.py --check`. `python-server/.python-version`
+  `conformance.py --check` and `unicode-text-table.py --check`. `python-server/.python-version`
   pins **3.12**: the Unicode table depends on Python's Unicode data, so CI and local must run the
   same minor version (bump the pin and regenerate the table together).
 

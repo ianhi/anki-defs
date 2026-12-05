@@ -1,10 +1,10 @@
 package com.ianhuntisaak.defs.core.anki
 
 import com.ianhuntisaak.defs.core.serialName
-import com.ianhuntisaak.defs.core.text.PY_WORD_END
-import com.ianhuntisaak.defs.core.text.PY_DIGIT
-import com.ianhuntisaak.defs.core.text.PY_SPACE
-import com.ianhuntisaak.defs.core.text.pyRegex
+import com.ianhuntisaak.defs.core.text.WORD_END
+import com.ianhuntisaak.defs.core.text.DIGIT_CLASS
+import com.ianhuntisaak.defs.core.text.SPACE_CLASS
+import com.ianhuntisaak.defs.core.text.textRegex
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import kotlinx.serialization.SerialName
@@ -114,7 +114,7 @@ class NoteTypeCatalog private constructor(private val definitions: Map<CardType,
  */
 fun String.toAnkiLocale(): String = replace('-', '_')
 
-private val TEMPLATE_VERSION = pyRegex("""<!--$PY_SPACE*card-template:v($PY_DIGIT+)$PY_WORD_END""")
+private val TEMPLATE_VERSION = textRegex("""<!--$SPACE_CLASS*card-template:v($DIGIT_CLASS+)$WORD_END""")
 
 /**
  * The version in a card template's `<!-- card-template:vN -->` comment; null for a template that
@@ -123,7 +123,7 @@ private val TEMPLATE_VERSION = pyRegex("""<!--$PY_SPACE*card-template:v($PY_DIGI
 fun templateVersion(templateText: String): Int? =
     TEMPLATE_VERSION.find(templateText)?.groupValues?.get(1)?.asciiDigits()?.toIntOrNull()
 
-/** Any Unicode decimal digits (which Python's `int()` reads) as their ASCII equivalents. */
+/** Any Unicode decimal digits (which the spec reads as numbers) as their ASCII equivalents. */
 private fun String.asciiDigits(): String = buildString {
     this@asciiDigits.codePoints().forEach { append(Character.digit(it, 10)) }
 }

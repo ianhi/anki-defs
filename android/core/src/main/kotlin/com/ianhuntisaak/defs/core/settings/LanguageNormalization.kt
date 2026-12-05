@@ -1,6 +1,6 @@
 package com.ianhuntisaak.defs.core.settings
 
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 
 /**
  * Matches `settings_base.map_language_decks`: [deckLanguages] plus each language's Chat and
@@ -39,17 +39,17 @@ fun normalizeLanguages(
 }
 
 private fun LanguageConfig.canonical(allowedVoices: Map<String, List<String>>): LanguageConfig? {
-    val code = PyStr.strip(code).ifEmpty { return null }
+    val code = code.trimSpace().ifEmpty { return null }
     val provider = tts?.provider?.ifEmpty { null }
     val allowed = provider?.let(allowedVoices::get)
     val voices = tts?.voices.orEmpty()
-        .filter { PyStr.strip(it).isNotEmpty() }
+        .filter { it.trimSpace().isNotEmpty() }
         .filter { allowed == null || it in allowed }
     return copy(
         code = code,
-        ttsLocale = ttsLocale?.let { PyStr.strip(it).replace('_', '-') }?.ifEmpty { null },
-        chatDeck = chatDeck?.let(PyStr::strip)?.ifEmpty { null },
-        readerDeck = readerDeck?.let(PyStr::strip)?.ifEmpty { null },
+        ttsLocale = ttsLocale?.let { it.trimSpace().replace('_', '-') }?.ifEmpty { null },
+        chatDeck = chatDeck?.let(String::trimSpace)?.ifEmpty { null },
+        readerDeck = readerDeck?.let(String::trimSpace)?.ifEmpty { null },
         tts = TtsSelection(provider, voices),
     )
 }

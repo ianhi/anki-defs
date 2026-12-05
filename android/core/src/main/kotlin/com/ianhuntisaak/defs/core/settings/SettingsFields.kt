@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.min
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 /** A settings field kept in the [SecretStore], never in the settings file. [key] is its name in JSON. */
 @Serializable
@@ -53,7 +53,7 @@ class SettingsFields(
     /** An API key for display: [maskPrefixLength] mask characters and its last four code points. */
     fun mask(key: String): String {
         if (key.isEmpty()) return ""
-        val tail = min(TAIL_LENGTH, key.pyLength())
+        val tail = min(TAIL_LENGTH, key.codePointLength())
         return maskChar.repeat(maskPrefixLength) + key.substring(key.offsetByCodePoints(key.length, -tail))
     }
 

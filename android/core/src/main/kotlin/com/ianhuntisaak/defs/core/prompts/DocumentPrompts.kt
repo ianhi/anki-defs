@@ -47,7 +47,7 @@ fun PromptBuilder.clozeExtract(transcription: String, language: LanguageDefiniti
 fun PromptBuilder.pdfScout(sections: List<JsonElement>, language: LanguageDefinition): PromptPair =
     PromptPair(
         system = system(PromptKey.PdfScout, language),
-        user = template(PromptKey.PdfScout).user.fill("outline" to JsonArray(sections).toPythonJson()),
+        user = template(PromptKey.PdfScout).user.fill("outline" to JsonArray(sections).toIndentedJson()),
     )
 
 /** Vocabulary pairs from a text block. Matches `build_pdf_vocab_extract_prompt`. */
