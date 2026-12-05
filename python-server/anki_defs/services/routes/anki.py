@@ -226,37 +226,20 @@ def register(app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = 
         if not current or not proposed:
             response.status = 400
             return {"error": "current and proposed are required"}
+        if not isinstance(current, str) or not isinstance(proposed, str):
+            response.status = 400
+            return {"error": "current and proposed must be strings"}
         for name, value in (("current", current), ("proposed", proposed)):
-            if not isinstance(value, str) or len(value) > MAX_TEMPLATE_CHARS:
+            if len(value) > MAX_TEMPLATE_CHARS:
                 response.status = 400
-                size = len(value) if isinstance(value, str) else 0
-                return too_large(name, size, MAX_TEMPLATE_CHARS)
+                return too_large(name, len(value), MAX_TEMPLATE_CHARS)
 
         try:
-            prompt = (
-                "Merge these two Anki card templates. Template A is the "
-                "user's current version with their customizations (e.g. "
-                "specific TTS voices, extra fields). Template B is the "
-                "latest official version with new features.\n\n"
-                "Produce a single merged template that:\n"
-                "1. Preserves ALL user customizations from Template A\n"
-                "2. Incorporates ALL new features from Template B\n"
-                "3. Keeps the version comment from Template B\n\n"
-                "Return ONLY the merged template text, nothing else."
-            )
-            user_msg = (
-                f"Template A (user's current):\n```\n{current}\n```\n\n"
-                f"Template B (latest official):\n```\n{proposed}\n```"
-            )
-            result = ai.get_text_completion(prompt, user_msg, purpose="template-merge")
-            merged = result.get("text", "").strip()
-            # Strip markdown code fences if the model wraps the output
-            if merged.startswith("```") and merged.endswith("```"):
-                merged = merged[3:]
-                if merged.startswith("html\n"):
-                    merged = merged[5:]
-                merged = merged[:-3].strip()
-            return {"merged": merged}
+            return {"merged": ai.merge_templates(current, proposed)["merged"]}
+        except httpx.HTTPError as e:
+            log.error("Error merging templates: %s", e)
+            response.status = 500
+            return {"error": format_http_error(e)}
         except (RuntimeError, ValueError, OSError) as e:
             log.error("Error merging templates: %s", e)
             response.status = 500

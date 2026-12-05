@@ -25,6 +25,7 @@
         "$core/ai/Distractors.kt",
         "$core/ai/Lemmatize.kt",
         "$core/ai/TextTitle.kt",
+        "$core/ai/TemplateMerge.kt",
         "$core/ai/TranslatePassage.kt",
         "$core/ai/PhotoCalls.kt"
       ],
@@ -226,6 +227,7 @@
         "prompt_builder/build_photo_extract_prompt.json",
         "prompt_builder/build_photo_generate_prompt.json",
         "prompt_builder/build_reader_transcribe_prompt.json",
+        "prompt_builder/build_template_merge_prompt.json",
         "prompt_builder/build_text_title_prompt.json",
         "prompt_builder/get_distractor_prompt.json",
         "prompt_builder/get_graded_story_prompt.json",
@@ -290,8 +292,7 @@
     },
     "routes/anki.py": {
       "kotlin": ["$core/server/routes/Anki.kt", "$core/server/routes/Comprehensibility.kt"],
-      "status": "partial",
-      "note": "every route except merge-templates (paid)"
+      "status": "ported"
     },
     "routes/auth.py": {
       "kotlin": [],

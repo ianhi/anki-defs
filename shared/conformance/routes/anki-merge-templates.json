@@ -1,0 +1,197 @@
+{
+  "name": "anki-merge-templates",
+  "description": "Merging a customized card template is one paid call per request: a fenced reply is unwrapped, a plain one trimmed, a provider failure is its message and not retried; missing or non-string input is a 400 before any call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000"
+  },
+  "ai": [
+    {
+      "text": "```html\n<div>Front</div>\n<div>Example</div>\n<!-- v4 -->\n```",
+      "usage": {
+        "inputTokens": 900,
+        "cachedInputTokens": 0,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "text": "  <div>one</div>\n",
+      "usage": {
+        "inputTokens": 900,
+        "cachedInputTokens": 0,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    },
+    {
+      "error": "http_500"
+    }
+  ],
+  "steps": [
+    {
+      "name": "a missing template",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": "<div>Front</div>"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "current and proposed are required"
+        }
+      }
+    },
+    {
+      "name": "an empty template",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": "",
+          "proposed": "<div>Front</div>"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "current and proposed are required"
+        }
+      }
+    },
+    {
+      "name": "a template that is not text",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": ["<div>"],
+          "proposed": "<div>Front</div>"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "current and proposed must be strings"
+        }
+      }
+    },
+    {
+      "name": "a fenced reply is unwrapped",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": "<div>Front</div>\n<!-- tts voice Google -->\n<!-- v3 -->",
+          "proposed": "<div>Front</div>\n<div>Example</div>\n<!-- v4 -->"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "merged": "<div>Front</div>\n<div>Example</div>\n<!-- v4 -->"
+        }
+      }
+    },
+    {
+      "name": "a plain reply is trimmed",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": "<b>one</b>",
+          "proposed": "<i>two</i>"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "merged": "<div>one</div>"
+        }
+      }
+    },
+    {
+      "name": "the provider fails",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": "<b>one</b>",
+          "proposed": "<i>two</i>"
+        }
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "error": "AI provider returned HTTP 500\n\nupstream failure"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "template-merge",
+      "capability": "text",
+      "system": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#plain",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#plain",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "template-merge",
+      "capability": "text",
+      "system": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#short",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#short",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "template-merge",
+      "capability": "text",
+      "system": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#short",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_template_merge_prompt.json#short",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0002,
+      "priced": true
+    }
+  ]
+}

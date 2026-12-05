@@ -49,7 +49,7 @@
 | `core/.../core/language/Particles.kt` | `LanguageDefinition.withoutLeadingParticle` (reference `strip_article`, fixture `_helpers/strip_article.json`) |
 | `core/.../core/server/routes/{Prompts,Translate}.kt` | `/api/prompts/preview` (free) and `/api/translate/passage`; `/api/reader/texts/{text_id}/title-suggestion` is in `Texts.kt` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
-| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` (`Comprehensibility.kt`) and `merge-templates` (paid, pending); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds audio when TTS is on |
+| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` (`Comprehensibility.kt`); `merge-templates` makes one paid text call (`Ai.mergeTemplates` in `ai/TemplateMerge.kt`, fence stripping included; 500 on failure); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds audio when TTS is on |
 | `core/.../core/server/RequestBody.kt` | `receiveJson<T>()`: a request body decoded once into a typed model (empty body is `{}`, malformed is a 400) |
 | `core/.../core/server/routes/Settings.kt` | `GET`/`PUT /api/settings`: masked keys, no `apiToken`, `_keyringAvailable`/`_insecureStorageConsent`, `_ttsEffective` (from `Speech.effective`) |
 | `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |

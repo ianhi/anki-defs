@@ -104,6 +104,8 @@ class InputLimits(
     /** Characters of each text block (primary, supporting) one PDF extract takes. */
     val pdfExtractChars: Int,
     val translateChars: Int,
+    /** Characters of each template (current, proposed) one merge-templates request takes. */
+    val templateChars: Int,
     /** Sentences one translate-passage request takes. */
     val translateSentences: Int,
     val photoBytes: Long,

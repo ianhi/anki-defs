@@ -24,6 +24,7 @@ enum class PromptKey(val file: String) {
     ReaderTranscribe("reader-transcribe.json"),
     TextTitle("text-title.json"),
     ShortenSentence("shorten-sentence.json"),
+    TemplateMerge("template-merge.json"),
 }
 
 /** The file holding the substitutions shared by all templates. */

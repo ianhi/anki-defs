@@ -44,6 +44,7 @@ _PROMPT_FILES = {
     "readerTranscribe": "reader-transcribe.json",
     "textTitle": "text-title.json",
     "shortenSentence": "shorten-sentence.json",
+    "templateMerge": "template-merge.json",
 }
 
 Stamp = tuple[tuple[str, int], ...]

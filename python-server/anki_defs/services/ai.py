@@ -215,6 +215,26 @@ def suggest_text_title(text: str, language: dict[str, Any] | None = None) -> dic
     return {"title": _clean_title(result.get("text", "")), "usage": result.get("usage")}
 
 
+def strip_code_fence(text: str) -> str:
+    """``text`` trimmed, without one markdown code fence wrapped around all of it (with or
+    without an ``html`` tag on the opening line)."""
+    text = text.strip()
+    if text.startswith("```") and text.endswith("```"):
+        text = text[3:]
+        if text.startswith("html\n"):
+            text = text[5:]
+        text = text[:-3].strip()
+    return text
+
+
+def merge_templates(current: str, proposed: str) -> dict[str, Any]:
+    """One metered call merging a user's customized template with the latest official one ->
+    ``{"merged", "usage"}``."""
+    system_prompt, user_message = prompt_builder.build_template_merge_prompt(current, proposed)
+    result = get_text_completion(system_prompt, user_message, purpose="template-merge")
+    return {"merged": strip_code_fence(result.get("text", "")), "usage": result.get("usage")}
+
+
 DISTRACTOR_COUNT = 3
 
 

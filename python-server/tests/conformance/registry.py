@@ -138,6 +138,9 @@ _PROMPTS: dict[str, Function] = {
     "prompt_builder.build_text_title_prompt": lambda i: _pair(
         pb.build_text_title_prompt(i["text"], _lang(i))
     ),
+    "prompt_builder.build_template_merge_prompt": lambda i: _pair(
+        pb.build_template_merge_prompt(i["current"], i["proposed"])
+    ),
     "prompt_builder.get_translate_passage_prompt": lambda i: _pair(
         pb.get_translate_passage_prompt(i["sentences"], i["passage"], _lang(i))
     ),

@@ -103,6 +103,7 @@ internal fun promptFunctions(shared: () -> SharedFiles): Map<String, (JsonElemen
             pair(builder.gradedStory(request, i.language()))
         },
         "prompt_builder.build_reader_transcribe_prompt" to { i -> pair(builder.readerTranscribe(i.language())) },
+        "prompt_builder.build_template_merge_prompt" to { i -> pair(builder.templateMerge(i.text("current"), i.text("proposed"))) },
         "prompt_builder.build_text_title_prompt" to { i -> pair(builder.textTitle(i.text("text"), i.language())) },
         "prompt_builder.get_translate_passage_prompt" to { i ->
             pair(builder.translatePassage(i.strings("sentences"), i.text("passage"), i.language()))

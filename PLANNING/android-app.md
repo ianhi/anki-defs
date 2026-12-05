@@ -24,8 +24,9 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. **Phase 2 area 2 and the other free areas** (outline below); 11 routes still `pending` in
-   `android/route-status.json`. A quality pass after each area (Ian's rule).
+3. **Phase 2 area 2 and the other free areas** (outline below); `pending` in
+   `android/route-status.json` is empty since `POST /api/anki/merge-templates` was ported
+   (2026-12-05; prompt `template-merge.json`, scenario `anki-merge-templates`). A quality pass after each area (Ian's rule).
 4. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
 5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
