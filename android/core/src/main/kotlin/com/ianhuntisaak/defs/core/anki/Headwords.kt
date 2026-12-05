@@ -98,9 +98,13 @@ fun NoteInfo.headword(rootDecks: List<String>): String? =
  * present when adding from `Bangla::Chat`) and the same fields [headword] reads. The one
  * duplicate-check query. Matches `headwords.word_search_query`.
  */
-fun wordSearchQuery(word: String, rootDecks: List<String>): String {
-    val term = escapeSearchTerm(word)
-    val fields = headwordFields(rootDecks).joinToString(" OR ") { "\"${escapeSearchTerm(it)}:$term\"" }
+fun wordSearchQuery(word: String, rootDecks: List<String>): String = wordsSearchQuery(listOf(word), rootDecks)
+
+/** Like [wordSearchQuery], matching a headword equal to any of [words]. Matches `headwords.words_search_query`. */
+fun wordsSearchQuery(words: List<String>, rootDecks: List<String>): String {
+    val fields = words.joinToString(" OR ") { word ->
+        headwordFields(rootDecks).joinToString(" OR ") { "\"${escapeSearchTerm(it)}:${escapeSearchTerm(word)}\"" }
+    }
     return "${decksScope(rootDecks)} ($fields)"
 }
 

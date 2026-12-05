@@ -123,6 +123,7 @@ class Backend private constructor(
                 GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits.aiBreaker, limits.ai, clock, platform.onStorageError),
             )
             val languages = LanguageResolver(shared.languages)
+            val lexicon = LanguageLexicon(database)
             val texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock)
             // A process killed between saving a file and writing its row leaves the file; sweep it now.
             texts.removeUnreferencedFiles()
@@ -133,7 +134,7 @@ class Backend private constructor(
                 usageLog = usageLog,
                 sessionCards = SessionCards(database),
                 texts = texts,
-                lexicon = LanguageLexicon(database),
+                lexicon = lexicon,
                 circuit = circuit,
                 prices = prices,
                 gateway = gateway,
@@ -146,6 +147,7 @@ class Backend private constructor(
                     languages,
                     WordCacheStore(database),
                     limits.wordCache,
+                    lexicon,
                     settings::settings,
                     clock,
                 ),

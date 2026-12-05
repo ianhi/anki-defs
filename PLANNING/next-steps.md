@@ -243,6 +243,13 @@ fixture and Kotlin together):
   `{lemma: word}`. Stripping fences (`parse_json_response`) would be better, in both backends.
 - `_ttsEffective` is `{}` on Android until TTS is ported (the client falls back to browser speech).
 
+### Duplicate check finds inflected forms (done 2026-12-05)
+
+`AnkiEngine.search_word` (both backends) also matches a cached lemma or an inflectional-suffix
+stem of the word (`বইগুলো` is a duplicate of `বই`); derived words stay separate. It reads the
+whole-deck word cache, so it works once the status poll has filled it. Kotlin ported `Matcher`
+and the cached-lemma read for it; `classify`, `new_words` and the lemmatize paths remain.
+
 ### Headword field per note type (custom note types)
 
 - The existing-word search (duplicate check, known words) only reads the fields `Word`, `Front`

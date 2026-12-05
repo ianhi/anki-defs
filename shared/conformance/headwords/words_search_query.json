@@ -1,0 +1,22 @@
+{
+  "function": "headwords.words_search_query",
+  "description": "The duplicate-check query for several candidate headwords: every headword field equal to any of the words",
+  "cases": [
+    {
+      "name": "one word is word_search_query",
+      "input": {
+        "words": ["বাড়ি"],
+        "rootDecks": ["Bangla"]
+      },
+      "expected": "(\"deck:Bangla\" OR \"deck:Bangla::*\") (\"Word:বাড়ি\" OR \"Front:বাড়ি\" OR \"Bangla:বাড়ি\")"
+    },
+    {
+      "name": "a lemma and a stem, in order, quote escaped",
+      "input": {
+        "words": ["যাওয়া", "a\"b"],
+        "rootDecks": ["D"]
+      },
+      "expected": "(\"deck:D\" OR \"deck:D::*\") (\"Word:যাওয়া\" OR \"Front:যাওয়া\" OR \"D:যাওয়া\" OR \"Word:a\\\"b\" OR \"Front:a\\\"b\" OR \"D:a\\\"b\")"
+    }
+  ]
+}

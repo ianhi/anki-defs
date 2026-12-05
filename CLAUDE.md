@@ -265,7 +265,8 @@ WordCacheBackend` (`engine.word_cache`). `AnkiBackend.known_words(deck)` lists s
   never fed to the paid deck lemma index (headwords only).
 - `services/known_check.py` — the one definition of "known": studied set + language
   `knownSuffixes`/`derivedSuffixes` + the lemma cache (`Matcher`, `classify`, `new_words`). The story route and the
-  comprehensibility route both use it; never re-implement known/new elsewhere.
+  comprehensibility route both use it, and the duplicate check (`AnkiEngine.search_word`) uses its `Matcher`
+  with inflectional suffixes only; never re-implement known/new elsewhere.
 - `services/lemma_index.py` — the persisted surface→lemma cache **per language**
   (`language_lemmas`). Every paid lemmatize goes through `lemma_index.lemmatize` (cache first);
   never call `ai.lemmatize_batch` directly from a route.

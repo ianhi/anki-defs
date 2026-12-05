@@ -80,6 +80,14 @@ The server parses the JSON response:
 against Anki to set `alreadyExists`, and applies spelling corrections to the
 example sentence if present.
 
+The duplicate check (`AnkiEngine.search_word`, free) first looks for a headword equal to the
+word anywhere in the language's decks. If there is none, an inflected form still counts: the note
+whose headword is the word's cached lemma (`lemma_index`), or the studied stem it is an
+inflectional suffix (`knownSuffixes`) away from (`বইগুলো` finds `বই`). Derived suffixes are
+not used: `সতর্কতা` is a different word from `সতর্ক` and gets its own card. The preview shows the
+matched note, so the user sees which headword was found. With Anki unreachable, the same
+candidates are looked up in the word cache.
+
 ### 5. SSE Events
 
 The server sends events in order: `usage`, `card_preview` (per card), `done`. A word the model

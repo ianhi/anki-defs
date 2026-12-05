@@ -1,0 +1,124 @@
+package com.ianhuntisaak.defs.core.reader
+
+import com.ianhuntisaak.defs.core.anki.normalizeWord
+import com.ianhuntisaak.defs.core.shared.LanguageDefinition
+import com.ianhuntisaak.defs.core.text.CodePointOrder
+import com.ianhuntisaak.defs.core.text.PyStr
+
+// Matches `services/known_check.py`: is a word one the learner has studied, by exact match or by a
+// language's inflectional and derivational suffixes. Free and deterministic (no AI). Ported so far:
+// `Matcher`, `graphemeCount` and the suffix lists. `classify` and `new_words` are still Python-only.
+
+/** A stem left after cutting a suffix must have at least this many grapheme clusters. */
+const val MIN_STEM_GRAPHEMES = 2
+
+private const val ZERO_WIDTH_NON_JOINER = 0x200C
+private const val ZERO_WIDTH_JOINER = 0x200D
+
+/**
+ * Approximate count of user-perceived characters (grapheme clusters): a combining mark, ZWJ/ZWNJ
+ * or any letter following a virama joins the previous cluster, so Bangla `ক্ষ` (one conjunct) or
+ * `কি` (consonant and vowel sign) count once. Matches `known_check.grapheme_count`.
+ */
+fun graphemeCount(text: String): Int {
+    var count = 0
+    var afterVirama = false
+    text.codePoints().forEach { cp ->
+        if (afterVirama || PyStr.isMark(cp) || cp == ZERO_WIDTH_NON_JOINER || cp == ZERO_WIDTH_JOINER) {
+            afterVirama = PyStr.isVirama(cp)
+            count = maxOf(count, 1)
+        } else {
+            count++
+            afterVirama = false
+        }
+    }
+    return count
+}
+
+/** [listed] without its empty entries (a language that defines no list has none). Matches `known_check.language_suffixes`. */
+fun usableSuffixes(listed: List<String>?): List<String> = listed.orEmpty().filter { it.isNotEmpty() }
+
+/** How a token is known: see [Matcher.match]. */
+sealed interface KnownMatch {
+    /** The studied word the token is known through. */
+    val word: String
+
+    /** The token is a studied word. */
+    data class Studied(override val word: String) : KnownMatch
+
+    /** The token is the studied word [word] plus an inflectional or derivational suffix. */
+    data class Suffixed(override val word: String) : KnownMatch
+
+    /** The studied word [word] is the token plus a derivational suffix. */
+    data class StemOf(override val word: String) : KnownMatch
+}
+
+/**
+ * Answers "is this token known?" against a studied set and two suffix lists, everything compared
+ * in the form of [normalizeWord].
+ *
+ * [suffixes] (inflection: case, classifier, plural) apply in one direction only: token = studied +
+ * suffix. [derivedSuffixes] (derivation, e.g. `সতর্ক` / `সতর্কতা`) apply in both. The reverse
+ * direction is limited to derived suffixes because a word-final letter (`র`, `ে`) would otherwise
+ * "find" stems like `অজগ` in `অজগর`. Matches `known_check.Matcher`.
+ */
+class Matcher(
+    studied: Iterable<String>,
+    suffixes: Iterable<String> = emptyList(),
+    derivedSuffixes: Iterable<String> = emptyList(),
+) {
+    /** The studied words, normalized. */
+    val studied: Set<String> = studied.mapTo(HashSet(), ::normalizeWord)
+
+    private val derived: Set<String> = derivedSuffixes.filter { it.isNotEmpty() }.mapTo(HashSet(), ::normalizeWord)
+
+    /** Every suffix tried by [match], longest first, then by code point. */
+    val suffixOrder: List<String> =
+        (suffixes.filter { it.isNotEmpty() }.map(::normalizeWord) + derived).toSet()
+            .sortedWith(compareByDescending<String> { it.codePointCount(0, it.length) }.then(CodePointOrder))
+
+    /** Stem to a studied word equal to stem + derived suffix (the token is the shorter form). */
+    private val longerByStem: Map<String, String> = buildMap {
+        for (word in this@Matcher.studied.sortedWith(CodePointOrder)) {
+            for (suffix in derived) {
+                if (word.endsWith(suffix) && word.length > suffix.length) {
+                    val stem = word.dropLast(suffix.length)
+                    if (isCleanCut(stem, suffix, derived = true)) putIfAbsent(stem, word)
+                }
+            }
+        }
+    }
+
+    /** A matcher over [studied] with [language]'s two suffix lists. Matches `known_check.matcher_for`. */
+    constructor(studied: Iterable<String>, language: LanguageDefinition?) :
+        this(studied, usableSuffixes(language?.knownSuffixes), usableSuffixes(language?.derivedSuffixes))
+
+    /** How [token] is known, or null. */
+    fun match(token: String): KnownMatch? {
+        val t = normalizeWord(token)
+        if (t in studied) return KnownMatch.Studied(t)
+        for (suffix in suffixOrder) {
+            if (t.endsWith(suffix) && t.length > suffix.length) {
+                val stem = t.dropLast(suffix.length)
+                if (stem in studied && isCleanCut(stem, suffix, suffix in derived)) return KnownMatch.Suffixed(stem)
+            }
+        }
+        return longerByStem[t]?.let(KnownMatch::StemOf)
+    }
+
+    fun isKnown(token: String): Boolean = match(token) != null
+}
+
+/**
+ * Whether [stem] is a sound stem to take [suffix] off: never in a multi-word entry (no space),
+ * never leaving a stem that ends in a virama (that would cut through a conjunct: `মিষ্টি` is not
+ * `মিষ্` + `টি`), and at least [MIN_STEM_GRAPHEMES] clusters. A [derived] suffix must also start
+ * with a letter, not a combining mark, and leave a stem that ends in a letter (a stem ending in a
+ * vowel sign, like `কলকা` from `কলকাতা`, is a word-internal cut). Inflectional vowel-sign
+ * suffixes such as `ে` do start with a mark and are allowed. Matches `known_check._clean_cut`.
+ */
+private fun isCleanCut(stem: String, suffix: String, derived: Boolean): Boolean {
+    if (' ' in stem || PyStr.isVirama(stem.codePointBefore(stem.length))) return false
+    if (derived && (PyStr.isMark(suffix.codePointAt(0)) || PyStr.isMark(stem.codePointBefore(stem.length)))) return false
+    return graphemeCount(stem) >= MIN_STEM_GRAPHEMES
+}

@@ -1,6 +1,6 @@
 {
   "name": "chat-stream-duplicate-word",
-  "description": "A word already in any deck of the language (a sibling deck counts) is previewed as alreadyExists with its existing card; the same headword in another language's deck does not count",
+  "description": "A word already in any deck of the language (a sibling deck counts) is previewed as alreadyExists with its existing card; the same headword in another language's deck does not count; an inflected form of a headword is a duplicate of it",
   "comment": "Two taps, two scripted replies. The language's decks are the chat deck's top-level deck (Bangla): Bangla::Reading holds the first word, Spanish::Chat holds the second word's headword.",
   "settings": {
     "openRouterApiKey": "sk-or-v1-scenario0000",
@@ -17,7 +17,13 @@
       {
         "name": "Basic",
         "fields": ["Front", "Back"],
-        "templates": [{ "name": "Card 1", "front": "{{Front}}", "back": "{{Back}}" }]
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
       }
     ],
     "notes": [
@@ -26,14 +32,20 @@
         "deck": "Bangla::Reading",
         "model": "Basic",
         "tags": [],
-        "fields": { "Front": "বই", "Back": "book" }
+        "fields": {
+          "Front": "বই",
+          "Back": "book"
+        }
       },
       {
         "noteId": 501,
         "deck": "Spanish::Chat",
         "model": "Basic",
         "tags": [],
-        "fields": { "Front": "কলম", "Back": "pen" }
+        "fields": {
+          "Front": "কলম",
+          "Back": "pen"
+        }
       }
     ]
   },
@@ -59,15 +71,41 @@
         "model": "google/gemini-3.8-flash",
         "cost": 0.0004
       }
+    },
+    {
+      "text": "{\"word\": \"বইগুলো\", \"definition\": \"book\", \"nativeDefinition\": \"পুস্তক\", \"exampleSentence\": \"আমার **বই** নতুন\", \"sentenceTranslation\": \"My **book** is new\", \"meaningFound\": true}",
+      "usage": {
+        "inputTokens": 1200,
+        "cachedInputTokens": 200,
+        "outputTokens": 90,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0004
+      }
     }
   ],
   "steps": [
+    {
+      "name": "the status poll fills the language's word set",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/status"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "connected": true
+        }
+      }
+    },
     {
       "name": "a word held in a sibling deck of the language is a duplicate",
       "request": {
         "method": "POST",
         "path": "/api/chat/stream",
-        "json": { "newMessage": "বই" }
+        "json": {
+          "newMessage": "বই"
+        }
       },
       "expect": {
         "status": 200,
@@ -102,7 +140,10 @@
               }
             }
           },
-          { "type": "done", "data": null }
+          {
+            "type": "done",
+            "data": null
+          }
         ]
       }
     },
@@ -111,7 +152,9 @@
       "request": {
         "method": "POST",
         "path": "/api/chat/stream",
-        "json": { "newMessage": "কলম" }
+        "json": {
+          "newMessage": "কলম"
+        }
       },
       "expect": {
         "status": 200,
@@ -139,7 +182,59 @@
               "alreadyExists": false
             }
           },
-          { "type": "done", "data": null }
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "an inflected form of a headword in the language is a duplicate of that headword's card",
+      "request": {
+        "method": "POST",
+        "path": "/api/chat/stream",
+        "json": {
+          "newMessage": "বইগুলো"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1200,
+              "cachedInputTokens": 200,
+              "outputTokens": 90,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0004,
+              "priced": true
+            }
+          },
+          {
+            "type": "card_preview",
+            "data": {
+              "word": "বইগুলো",
+              "definition": "book",
+              "nativeDefinition": "পুস্তক",
+              "exampleSentence": "আমার **বই** নতুন",
+              "sentenceTranslation": "My **book** is new",
+              "alreadyExists": true,
+              "existingCard": {
+                "word": "বই",
+                "definition": "",
+                "nativeDefinition": "",
+                "exampleSentence": "",
+                "sentenceTranslation": ""
+              }
+            }
+          },
+          {
+            "type": "done",
+            "data": null
+          }
         ]
       }
     }
@@ -162,9 +257,28 @@
         "$path": "word"
       },
       "user": "কলম"
+    },
+    {
+      "purpose": "chat-cards",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_system_prompts.json#bn-IN, transliteration off",
+        "$path": "word"
+      },
+      "user": "বইগুলো"
     }
   ],
   "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1200,
+      "cachedInputTokens": 200,
+      "outputTokens": 90,
+      "cost": 0.0004,
+      "priced": true
+    },
     {
       "meter": "ai",
       "provider": "openrouter",

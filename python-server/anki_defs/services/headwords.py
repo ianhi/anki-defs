@@ -121,8 +121,16 @@ def word_search_query(word: str, root_decks: Sequence[str]) -> str:
     language (a word studied in ``Bangla::Vocab`` or in ``Immersion`` is already present when
     adding from ``Bangla::Chat``) and the same fields :func:`headword` reads.
     """
-    term = escape_search_term(word)
-    fields = " OR ".join(f'"{escape_search_term(f)}:{term}"' for f in headword_fields(root_decks))
+    return words_search_query([word], root_decks)
+
+
+def words_search_query(words: Sequence[str], root_decks: Sequence[str]) -> str:
+    """Like :func:`word_search_query`, matching a headword equal to any of ``words``."""
+    fields = " OR ".join(
+        f'"{escape_search_term(f)}:{escape_search_term(w)}"'
+        for w in words
+        for f in headword_fields(root_decks)
+    )
     return f"{decks_scope(root_decks)} ({fields})"
 
 

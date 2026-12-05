@@ -51,10 +51,12 @@
 | `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `CardTemplate` |
-| `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), note-type checks. Blocking: call on `Dispatchers.IO` |
+| `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check: exact, then cached lemma or inflectional stem; offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), note-type checks. Blocking: call on `Dispatchers.IO` |
 | `core/.../core/anki/NoteTypeSync.kt` | `NoteTypeSync` (reference `note_type_sync.py`): `ensure`, `pendingMigrations`, `templateIssues`, `updateTemplates` (sealed `TemplateUpdate`) and their typed results |
 | `core/.../core/anki/SpeechLocale.kt` | `LanguageSettings.ttsLocale` (reference `tts.resolve_locale`) |
 | `core/.../core/anki/WordCache.kt` | `WordCache`: the duplicate set per top-level deck, 5-minute refresh, persisted in `WordCacheStore` (studied set and lemma index are Phase 2) |
+| `core/.../core/reader/KnownCheck.kt` | `Matcher` (known by exact match or a language's suffixes), `graphemeCount`, `usableSuffixes` (reference `known_check.py`; `classify`, `new_words` pending). The duplicate check uses it with inflectional suffixes only |
+| `core/.../core/reader/LemmaIndex.kt` | `CachedLemmas`, the free read of the persisted surface-to-lemma cache (implemented by `LanguageLexicon`); the lemmatize paths are pending |
 | `core/.../core/anki/Headwords.kt` | Matches `headwords.py`: headword fields, deck scopes and search builders (the only place Anki search syntax may be built), `tokenize`, `sentenceForms`, `knownVocabulary` |
 | `core/.../core/cost/Meter.kt` | `Meter` (`Ai`/`Tts`, `wire` form): the one meter enum for the breaker, usage rows and the gateway |
 | `core/.../core/db/` | `Database` (one connection behind a Mutex, `read`/`write`), repositories `SessionCards`, `UsageLog`, `WordCacheStore`, `LanguageLexicon` over `shared/schema/*.sql` (reference `session.py`); `Sql.kt` statement helpers, `AppMeta.kt` the `app_meta` facts |
@@ -83,7 +85,7 @@
 | `core/.../core/text/PySpace.kt` | `pyRegex` and Python's regex classes spelled out (`PY_SPACE`, `PY_DIGIT`, `PY_WORD_END`): the same meaning on the JVM and Android's ICU engine |
 | `core/.../core/anki/NoteTypes.kt` | `CardType`, `NoteTypeCatalog` (`note-types.json`), `render` to `RenderedNoteType`, `templateVersion`, `toAnkiLocale` (reference `note_types.py`) |
 | `core/.../core/anki/CardFields.kt` | `NoteContent.cardFields`, `clozeText`, `embedAudioFields` (`speak` lambda is where TTS plugs in) |
-| `core/.../core/text/PyStr.kt` | Python `casefold`/`isspace`/`strip`/`split` word count from `resources/defs/python-unicode.json` (the table also holds `html.entities.html5`) |
+| `core/.../core/text/PyStr.kt` | Python `casefold`/`isspace`/`strip`/`split` word count from `resources/defs/python-unicode.json` (the table also holds `html.entities.html5`, the mark categories and viramas) |
 | `core/.../core/text/PyHtml.kt` | `String.unescapeHtml`: Python `html.unescape` |
 | `core/.../core/text/CodePointOrder.kt` | `CodePointOrder`: Python's code-point sort order |
 | `core/.../core/text/DeckNames.kt` | `DECK_SEPARATOR` and `rootDeck` (the top-level deck of a name) |

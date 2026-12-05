@@ -65,7 +65,7 @@ object Registry {
         },
     ) + promptFunctions { shared } + SettingsFixtures.functions + gatewayFunctions + cardFunctions +
         LanguageFixtures.functions { shared.languages } + HeadwordsFixtures.functions +
-        RequestGuardFixtures.functions
+        RequestGuardFixtures.functions + KnownCheckFixtures.functions { shared.languages }
 
     /** The repo's bundled files, loaded the way the app loads them. */
     private val shared: SharedFiles by lazy {

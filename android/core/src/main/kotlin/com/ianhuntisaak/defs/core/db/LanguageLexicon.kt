@@ -1,12 +1,23 @@
 package com.ianhuntisaak.defs.core.db
 
+import com.ianhuntisaak.defs.core.anki.normalizeWord
+import com.ianhuntisaak.defs.core.reader.CachedLemmas
+
 /**
  * What the app has learned per language code, independent of any deck: the surface to lemma map
  * (`language_lemmas`) and the surfaces that are names, not words to learn (`language_names`).
  * Matches `session.load_lemma_cache`, `add_lemmas_to_db_cache`, `load_names`, `add_names` and
  * `remove_name`. Safe to share: calls go through [Database]'s lock.
  */
-class LanguageLexicon(private val db: Database) {
+class LanguageLexicon(private val db: Database) : CachedLemmas {
+    /** The cached lemma of one surface (keyed by [normalizeWord]); a free read. Matches `lemma_index.cached_lemma`. */
+    override suspend fun lemma(languageCode: String, surface: String): String? = db.read { conn ->
+        conn.queryOne(
+            "SELECT lemma FROM language_lemmas WHERE language = ? AND surface = ?",
+            languageCode, normalizeWord(surface),
+        ) { it.getText(0) }
+    }
+
     /** Every persisted surface to lemma pair, grouped by language code. */
     suspend fun lemmas(): Map<String, Map<String, String>> = db.read { conn ->
         conn.query("SELECT language, surface, lemma FROM language_lemmas") {
