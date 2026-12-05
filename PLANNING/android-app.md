@@ -1572,6 +1572,11 @@ The acceptance bar for every area:
 10. **Client platform branches** (client scope).
     - Goal: hide the API-token and Tailscale preferences on Android. This makes the client the
       first caller of `/api/platform`.
+    - Code done 2026-12-05: `usePlatform()` (`GET /api/platform`, cached for the session) hides
+      the token section (its Tailscale note with it) on Android, and `ankiConnectionHint` names
+      AnkiDroid instead of AnkiConnect in the header tooltip and Help. The 401 banner keeps its
+      wording: on a phone without a token `/api/platform` is refused too, so the platform is
+      unknown there (and a 401 on Android is a host bug, not a user setup step).
 11. **Release and CI.**
     - Goal: a signed release build (keystore outside the repo, R8 keep rules for Ktor and
       serialization, versionCode from git) and `assembleDebug` in CI.

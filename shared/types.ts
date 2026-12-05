@@ -450,6 +450,16 @@ export interface SetNameResponse {
   isName: boolean;
 }
 
+// --- Platform ---
+
+/** Which backend serves the client: the desktop server, the Anki add-on, or the Android app. */
+export type Platform = 'web' | 'anki-addon' | 'android';
+
+/** GET /api/platform */
+export interface PlatformResponse {
+  platform: Platform;
+}
+
 // --- Cost circuit breaker ---
 
 /** Plain-language, actionable payload shown to the user when the AI cost

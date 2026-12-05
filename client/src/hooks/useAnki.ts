@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ankiApi, languageApi } from '@/lib/api/anki';
 import { isUnauthorizedError } from '@/lib/api/core';
-import type { CreateNoteRequest } from 'shared';
+import type { CreateNoteRequest, Platform } from 'shared';
 
 export function useAnkiStatus() {
   return useQuery({
@@ -10,6 +10,23 @@ export function useAnkiStatus() {
     refetchInterval: (query) => (isUnauthorizedError(query.state.error) ? false : 10000),
     retry: (count, err) => !isUnauthorizedError(err) && count < 1, // a 401 never fixes itself
   });
+}
+
+/** The backend serving this client, fixed for the session; undefined until it answers. */
+export function usePlatform(): Platform | undefined {
+  return useQuery({
+    queryKey: ['platform'],
+    queryFn: ankiApi.getPlatform,
+    staleTime: Infinity,
+    retry: false,
+  }).data;
+}
+
+/** How to get Anki connected on [platform]: AnkiDroid on the phone, AnkiConnect on a computer. */
+export function ankiConnectionHint(platform: Platform | undefined): string {
+  return platform === 'android'
+    ? 'AnkiDroid must be installed and Defs allowed to use it (Android asks when Defs starts).'
+    : 'Anki Desktop must be running with AnkiConnect installed.';
 }
 
 /** True when the server answered 401: the device is unauthorized, not Anki disconnected. */

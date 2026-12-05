@@ -1,11 +1,13 @@
 import { Button } from './ui/Button';
 import { X } from 'lucide-react';
+import { ankiConnectionHint, usePlatform } from '@/hooks/useAnki';
 
 interface HelpPageProps {
   onClose: () => void;
 }
 
 export function HelpPage({ onClose }: HelpPageProps) {
+  const platform = usePlatform();
   return (
     <div className="fixed inset-0 z-50 bg-card overflow-y-auto">
       <div className="max-w-4xl mx-auto px-4 py-6 sm:px-8 sm:py-10">
@@ -181,9 +183,9 @@ export function HelpPage({ onClose }: HelpPageProps) {
                 &gt; AI and enter your OpenRouter key.
               </p>
               <p>
-                <strong className="text-foreground">Anki not connected</strong> — Make sure Anki
-                Desktop is running with the AnkiConnect addon installed. Cards will queue and sync
-                when Anki becomes available.
+                <strong className="text-foreground">Anki not connected</strong> —{' '}
+                {ankiConnectionHint(platform)} Cards will queue and sync when Anki becomes
+                available.
               </p>
               <p>
                 <strong className="text-foreground">Wrong note type</strong> — Check Settings &gt;

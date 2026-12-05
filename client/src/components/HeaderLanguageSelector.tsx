@@ -1,5 +1,11 @@
 import type { ChangeEvent } from 'react';
-import { useAnkiStatus, useAuthDenied, useLanguages } from '@/hooks/useAnki';
+import {
+  ankiConnectionHint,
+  useAnkiStatus,
+  useAuthDenied,
+  useLanguages,
+  usePlatform,
+} from '@/hooks/useAnki';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { primaryLanguage } from '@/lib/languages';
 import { AlertCircle, Languages } from 'lucide-react';
@@ -17,6 +23,7 @@ export function HeaderLanguageSelector() {
   const { data: files } = useLanguages();
   const { data: connected } = useAnkiStatus();
   const authDenied = useAuthDenied();
+  const platform = usePlatform();
 
   if (authDenied) {
     return (
@@ -34,7 +41,7 @@ export function HeaderLanguageSelector() {
     return (
       <div
         className="flex items-center gap-2 text-sm text-red-500 font-medium"
-        title="Anki Desktop must be running with AnkiConnect installed. Cards will be queued and synced when Anki is available."
+        title={`${ankiConnectionHint(platform)} Cards will be queued and synced when Anki is available.`}
       >
         <AlertCircle className="h-4 w-4" />
         <span className="hidden sm:inline">Anki not connected</span>

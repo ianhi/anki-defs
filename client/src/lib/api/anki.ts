@@ -4,6 +4,7 @@ import type {
   ComprehensibilityRequest,
   ComprehensibilityEvent,
   NoteTypeIssue,
+  PlatformResponse,
 } from 'shared';
 import { verifyNoteAt } from '../noteVerification';
 import { API_BASE, fetchJson, notifyUsageChanged, streamSSE, throwHttpError } from './core';
@@ -48,6 +49,7 @@ export const ankiApi = {
   verifyNote: (id: number, signal?: AbortSignal) =>
     verifyNoteAt(`${API_BASE}/anki/notes/${id}`, signal),
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),
+  getPlatform: () => fetchJson<PlatformResponse>('/platform').then((r) => r.platform),
   sync: () => fetchJson<{ success: boolean }>('/anki/sync', { method: 'POST' }),
   comprehensibility: (req: ComprehensibilityRequest, signal?: AbortSignal) =>
     streamSSE<ComprehensibilityEvent>('/anki/comprehensibility', req, signal),

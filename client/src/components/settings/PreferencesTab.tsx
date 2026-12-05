@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { STORY_KNOWN_PCT_MAX, STORY_KNOWN_PCT_MIN, STORY_LEVELS } from 'shared';
 import type { Settings as SettingsType, StoryLevel } from 'shared';
+import { usePlatform } from '@/hooks/useAnki';
 import { hasTTS } from '@/lib/tts';
 import { Input } from '../ui/Input';
 import { Label } from '../ui/Label';
@@ -14,6 +15,7 @@ import type { SettingsTabProps } from './types';
 export function PreferencesTab({ draft: localSettings, update }: SettingsTabProps) {
   const handleChange = <K extends keyof SettingsType>(key: K, value: SettingsType[K]) =>
     update({ [key]: value } as Partial<SettingsType>);
+  const platform = usePlatform();
   // Typed text, so a half-typed "9" on the way to "95" is not clamped mid-edit.
   const [storyPctText, setStoryPctText] = useState(String(localSettings.storyTargetKnownPct));
 
@@ -146,7 +148,8 @@ export function PreferencesTab({ draft: localSettings, update }: SettingsTabProp
       {/* TTS Voice */}
       {hasTTS() && <BrowserVoicePicker />}
 
-      <ApiTokenSection />
+      {/* The Android app owns its token; a phone has no other clients to hand it to. */}
+      {platform !== undefined && platform !== 'android' && <ApiTokenSection />}
     </>
   );
 }

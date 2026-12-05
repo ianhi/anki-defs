@@ -37,6 +37,7 @@ exhaustive `switch`es.
 
 ## Cost guard
 
+- `Platform` (`'web' | 'anki-addon' | 'android'`), `PlatformResponse` -- `GET /api/platform`
 - `CircuitNotice`, `CircuitStatus` (`windows`, `plan: CircuitPlanAllowance`, `refusal`, `ttsWindows`, `ttsChars: {seconds, limit, used}`) -- `GET /api/ai/circuit`
 - `CONFIRM_ABOVE_CALLS` (5, from `shared/data/limits.json` `aiBreaker.confirmAboveCalls`), `PlannedCallsResponse`, `NeedsConfirmationResponse` (HTTP 409 body) -- estimate-and-confirm for bulk routes (`estimateOnly` / `confirmedCalls` on `PdfExtractRequest` / photo generate; `confirmIndexBuild` / `retryIndexBuild` on `ComprehensibilityRequest`)
 
