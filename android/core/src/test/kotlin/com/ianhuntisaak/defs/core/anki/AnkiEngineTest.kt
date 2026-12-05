@@ -58,12 +58,16 @@ class AnkiEngineTest {
     }
 
     @Test
-    fun `only notes the app created can be deleted`() {
+    fun `only notes the app created can be deleted`() = runTest {
+        val appModel = "${settings.noteTypePrefix}-bn-IN"
+        transport.models[appModel] = wordModel
+        transport.notes[4] = FakeNote(4, "Bangla::Vocab", appModel, mapOf("Word" to "জল"), listOf(AUTO_GENERATED_TAG))
         assertEquals(NoteDeletion.NotFound, engine.deleteNote(99))
-        assertEquals(NoteDeletion.NotDeletable, engine.deleteNote(2))
+        assertEquals(NoteDeletion.NotDeletable, engine.deleteNote(2)) // hand-made: no tag
+        assertEquals(NoteDeletion.NotDeletable, engine.deleteNote(1)) // tagged, but another tool's note type
+        assertEquals(setOf(1L, 2L, 3L, 4L), transport.notes.keys)
+        assertEquals(NoteDeletion.Deleted, engine.deleteNote(4))
         assertEquals(setOf(1L, 2L, 3L), transport.notes.keys)
-        assertEquals(NoteDeletion.Deleted, engine.deleteNote(1))
-        assertEquals(setOf(2L, 3L), transport.notes.keys)
     }
 
     @Test

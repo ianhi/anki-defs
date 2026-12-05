@@ -171,10 +171,16 @@ class AnkiEngine(
         return CreatedCard(noteId, modelName)
     }
 
-    /** Deletes the note [noteId] if this app created it. */
-    fun deleteNote(noteId: Long): NoteDeletion {
+    /**
+     * Deletes the note [noteId] if this app created it: it has the [AUTO_GENERATED_TAG] and uses
+     * one of the app's own note types (`<noteTypePrefix>-…`). The tag alone is not enough, since
+     * other tools use the same tag on notes of their own. Matches `AnkiEngine.delete_note`.
+     */
+    suspend fun deleteNote(noteId: Long): NoteDeletion {
         val note = note(noteId) ?: return NoteDeletion.NotFound
-        if (AUTO_GENERATED_TAG !in note.tags) return NoteDeletion.NotDeletable
+        val prefix = settings().noteTypePrefix
+        val ownModel = prefix.isNotEmpty() && note.modelName.startsWith("$prefix-")
+        if (AUTO_GENERATED_TAG !in note.tags || !ownModel) return NoteDeletion.NotDeletable
         transport.deleteNotes(listOf(noteId))
         return NoteDeletion.Deleted
     }

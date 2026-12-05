@@ -41,7 +41,8 @@ class NoteNotFound(ValueError):
 
 
 class NoteNotDeletable(ValueError):
-    """The note lacks the ``auto-generated`` tag, so the API must not delete it."""
+    """The note is not one this app made (``auto-generated`` tag on an app note type), so the
+    API must not delete it."""
 
 
 class AnkiTransport(NoteTypeStore, Protocol):
@@ -210,11 +211,17 @@ class AnkiEngine:
         return note_id, prepared.model_name
 
     def delete_note(self, note_id: int) -> None:
-        """Delete a note this tool created (the ``auto-generated`` tag)."""
+        """Delete a note this tool created: it has the ``auto-generated`` tag AND uses one of the
+        app's own note types (``<noteTypePrefix>-…``). The tag alone is not enough, since other
+        tools use the same tag on notes of their own."""
         note = self.get_note(note_id)
         if note is None:
             raise NoteNotFound(f"Note not found: {note_id}")
-        if AUTO_GENERATED_TAG not in note.get("tags", []):
+        own_model = f"{self._get_settings().get('noteTypePrefix') or ''}-"
+        tagged = AUTO_GENERATED_TAG in note.get("tags", [])
+        if not (
+            tagged and own_model != "-" and str(note.get("modelName", "")).startswith(own_model)
+        ):
             raise NoteNotDeletable("Cannot delete notes not created by this app")
         self._t.delete_notes([note_id])
 

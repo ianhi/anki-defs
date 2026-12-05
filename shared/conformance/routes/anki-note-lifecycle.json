@@ -1,6 +1,6 @@
 {
   "name": "anki-note-lifecycle",
-  "description": "A card added through the API is tagged auto-generated, can be read and deleted; a hand-made note (no auto-generated tag) is refused with 403 and stays",
+  "description": "A card added through the API is tagged auto-generated, can be read and deleted; a hand-made note (no auto-generated tag), and another tool's note tagged auto-generated but not on an app note type, are refused with 403 and stay",
   "settings": {
     "languages": [{ "code": "bn-IN", "chatDeck": "Bangla::Chat" }]
   },
@@ -20,6 +20,13 @@
         "model": "Basic",
         "tags": [],
         "fields": { "Front": "হাতে লেখা", "Back": "handwritten" }
+      },
+      {
+        "noteId": 501,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": ["auto-generated"],
+        "fields": { "Front": "অন্য টুল", "Back": "another tool's note" }
       }
     ]
   },
@@ -79,6 +86,22 @@
       "expect": {
         "status": 200,
         "bodySubset": { "note": { "noteId": 500, "tags": [] } }
+      }
+    },
+    {
+      "name": "another tool's auto-generated note on a non-app note type cannot be deleted",
+      "request": { "method": "DELETE", "path": "/api/anki/notes/501" },
+      "expect": {
+        "status": 403,
+        "body": { "error": "Cannot delete notes not created by this app" }
+      }
+    },
+    {
+      "name": "that note is still there",
+      "request": { "method": "GET", "path": "/api/anki/notes/501" },
+      "expect": {
+        "status": 200,
+        "bodySubset": { "note": { "noteId": 501, "tags": ["auto-generated"] } }
       }
     }
   ],
