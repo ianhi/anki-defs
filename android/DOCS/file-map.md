@@ -51,6 +51,8 @@
 | `core/.../core/anki/Headwords.kt` | Matches `headwords.py`: headword fields, deck scopes and search builders (the only place Anki search syntax may be built), `tokenize`, `sentenceForms`, `knownVocabulary` |
 | `core/.../core/cost/Meter.kt` | `Meter` (`Ai`/`Tts`, `wire` form): the one meter enum for the breaker, usage rows and the gateway |
 | `core/.../core/db/` | `Database` (one connection behind a Mutex, `read`/`write`), repositories `SessionCards`, `UsageLog`, `WordCacheStore`, `LanguageLexicon` over `shared/schema/*.sql` (reference `session.py`); `Sql.kt` statement helpers, `AppMeta.kt` the `app_meta` facts |
+| `core/.../core/db/TextsStore.kt`, `TextRows.kt`, `TextFiles.kt` | The Reader's Texts (reference `texts_store.py`, `text_files.py`; legacy migrations excluded): `TextsStore` writes rows and the uploads they name in one locked write and removes files no row names afterwards; `TextRows.kt` row mappers and fractional page order; `TextFiles` content-addressed files under `<dataDir>/files/`, sniffers, `FileRef` |
+| `core/.../core/reader/` | Typed Reader models (`Text`, `TextHead`, `TextPage`, `Recording`, `WordMark`, `TextSummary`, kinds), `autoTitle`, `text-kinds.json` rules |
 | `core/.../core/cost/AiCircuit.kt` | `AiCircuit`: the breaker (storm windows, hourly latch, work plans, TTS windows and character budget, seeding, status, reset); injected `Clock`, one lock |
 | `core/.../core/cost/AiCircuitTripped.kt` | sealed `AiCircuitTripped` (`WindowExceeded`, `PlanRefused`, outside `RuntimeException`) and its `CircuitNotice` payload |
 | `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown`, `parseAiBreakerLimits` |

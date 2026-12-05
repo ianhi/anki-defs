@@ -1432,7 +1432,7 @@ The acceptance bar for every area:
    - Acceptance: the Reader library, pages, marks and recordings work in the WebView.
    - Budget: 0 paid calls.
    - Tasks (2026-12-04):
-     - **R1 Texts store and files** (sonnet, `:core` `db/` + `reader/`): see "Phase 2 task texts".
+     - **R1 Texts store and files**: done (2026-12-04, 1ae3d5b, merged 9dda5f6).
      - **R2 Texts and names routes** (sonnet, after R1): see "Phase 2 task texts".
      - **R3** (coordinator): install on the emulator, try the Reader library, pages, marks and a
        recording upload in the WebView; then the area's code-quality pass (below).
