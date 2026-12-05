@@ -23,7 +23,7 @@ object SourceRules {
             """|\brunCatching\b|exception\s*<\s*(?:Exception|Throwable|RuntimeException)\s*>""",
     )
     // The sealed base and its subclasses (`AiCircuitTripped.PlanRefused`, or imported bare).
-    private const val CIRCUIT_TYPE = """(?:[\w.]+\.)?(?:AiCircuitTripped(?:\.\w+)?|WindowExceeded|PlanRefused)"""
+    private const val CIRCUIT_TYPE = """(?:[\w.]+\.)?(?:AiCircuitTripped(?:\.\w+)?|WindowExceeded|PlanRefused|PlanExhausted)"""
     private val CIRCUIT_CATCH = Regex("""catch\s*\(\s*\w+\s*:\s*$CIRCUIT_TYPE\s*\)|exception\s*<\s*$CIRCUIT_TYPE\s*>""")
     // A search term is glued to its value (`note:Basic`, `deck:"X"`); prose such as "User note: …" is not.
     private val SEARCH_SYNTAX = Regex("""(?<!\w)(?:deck|note|tag|rated|added|nid|cid|mid):(?=\S)|(?<!\w)is:(?:new|due|review|learn|suspended|buried)""")

@@ -566,7 +566,7 @@
       ]
     },
     {
-      "name": "plan calls skip the storm windows; a call beyond the plan is storm-metered",
+      "name": "plan calls skip the storm windows; a call beyond the plan is refused, not counted",
       "input": {
         "steps": [
           {
@@ -611,46 +611,25 @@
             "times": 30
           }
         ],
-        "ok",
+        {
+          "exhausted": {
+            "label": "job p",
+            "declared": 30
+          }
+        },
         [
           {
             "outcome": "ok",
-            "times": 24
-          },
-          {
-            "outcome": {
-              "tripped": {
-                "window": "short",
-                "unit": "calls",
-                "count": 26,
-                "limit": 25,
-                "seconds": 10.0,
-                "retryAfter": 60.0,
-                "latched": false
-              }
-            },
-            "times": 1
+            "times": 25
           }
         ],
         {
-          "open": true,
+          "open": false,
           "latched": false,
-          "retryAfter": 60.0,
-          "reason": "AI request blocked by circuit breaker: 26 calls in 10s exceeded the short limit of 25. A runaway loop is the likely cause (retry in ~60s).",
-          "notice": {
-            "title": "AI requests paused to prevent runaway cost",
-            "message": "The app tried to make 26 AI requests in 10 seconds — far more than normal use. That almost always means something is stuck in a loop, so further AI calls have been blocked to protect against unexpected charges.",
-            "advice": [
-              "Reload this page (or close the Reader tab) to clear any request that is stuck retrying.",
-              "If you just turned on a feature like the comprehensibility check, leave it off until you know what triggered this.",
-              "Requests will resume automatically in about 60 seconds if nothing is looping."
-            ],
-            "severity": "warning",
-            "retryAfter": 60.0,
-            "latched": false,
-            "window": "short"
-          },
-          "tripCount": 1,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
           "windows": [
             {
               "name": "short",
@@ -2921,6 +2900,327 @@
             "seconds": 3600.0,
             "retryAfter": null,
             "latched": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a used-up plan refuses the next call before any paid call; nothing is recorded and the breaker stays closed",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 3,
+            "label": "job p"
+          },
+          {
+            "at": 1000.0,
+            "op": "repeat",
+            "count": 3,
+            "every": 0,
+            "call": {
+              "plan": "p"
+            }
+          },
+          {
+            "at": 1001.0,
+            "op": "status"
+          },
+          {
+            "at": 1001.0,
+            "op": "call",
+            "plan": "p"
+          },
+          {
+            "at": 1002.0,
+            "op": "status"
+          },
+          {
+            "at": 1002.0,
+            "op": "call"
+          },
+          {
+            "at": 1003.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        [
+          {
+            "outcome": "ok",
+            "times": 3
+          }
+        ],
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 3
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 3,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        {
+          "exhausted": {
+            "label": "job p",
+            "declared": 3
+          }
+        },
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 0
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 0
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 3
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 3,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        },
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 1
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 4
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 3,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "an expired plan with calls left is storm-metered like a plain call",
+      "input": {
+        "steps": [
+          {
+            "at": 1000.0,
+            "op": "declare",
+            "name": "p",
+            "calls": 3,
+            "label": "job p"
+          },
+          {
+            "at": 1000.0,
+            "op": "call",
+            "plan": "p"
+          },
+          {
+            "at": 2900.0,
+            "op": "call",
+            "plan": "p"
+          },
+          {
+            "at": 2900.0,
+            "op": "status"
+          }
+        ]
+      },
+      "expected": [
+        "ok",
+        "ok",
+        "ok",
+        {
+          "open": false,
+          "latched": false,
+          "retryAfter": null,
+          "reason": null,
+          "notice": null,
+          "tripCount": 0,
+          "windows": [
+            {
+              "name": "short",
+              "seconds": 10.0,
+              "limit": 25,
+              "count": 1
+            },
+            {
+              "name": "medium",
+              "seconds": 300.0,
+              "limit": 120,
+              "count": 1
+            },
+            {
+              "name": "long",
+              "seconds": 3600.0,
+              "limit": 400,
+              "count": 2
+            }
+          ],
+          "plan": {
+            "seconds": 1800.0,
+            "limit": 300,
+            "used": 0,
+            "reserved": 0
+          },
+          "refusal": null,
+          "ttsWindows": [
+            {
+              "name": "tts_short",
+              "seconds": 10.0,
+              "limit": 60
+            },
+            {
+              "name": "tts_medium",
+              "seconds": 300.0,
+              "limit": 600
+            },
+            {
+              "name": "tts_long",
+              "seconds": 3600.0,
+              "limit": 2000
+            }
+          ],
+          "ttsChars": {
+            "seconds": 3600.0,
+            "limit": 99999,
+            "used": 0
           }
         }
       ]

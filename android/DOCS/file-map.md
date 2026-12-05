@@ -72,7 +72,7 @@
 | `core/.../core/db/TextsStore.kt`, `TextRows.kt`, `TextFiles.kt` | The Reader's Texts (reference `texts_store.py`, `text_files.py`; legacy migrations excluded): `TextsStore` writes rows and the uploads they name in one locked write and removes files no row names afterwards; `TextRows.kt` row mappers and fractional page order; `TextFiles` content-addressed files under `<dataDir>/files/`, sniffers, `FileRef` |
 | `core/.../core/reader/` | Typed Reader models (`Text`, `TextHead`, `TextPage`, `Recording`, `WordMark`, `TextSummary`, kinds), `autoTitle`, `text-kinds.json` rules |
 | `core/.../core/cost/AiCircuit.kt` | `AiCircuit`: the breaker (storm windows, hourly latch, work plans, TTS windows and character budget, seeding, status, reset); injected `Clock`, one lock |
-| `core/.../core/cost/AiCircuitTripped.kt` | sealed `AiCircuitTripped` (`WindowExceeded`, `PlanRefused`, outside `RuntimeException`) and its `CircuitNotice` payload |
+| `core/.../core/cost/AiCircuitTripped.kt` | sealed `AiCircuitTripped` (`WindowExceeded`, `PlanRefused`, `PlanExhausted`, outside `RuntimeException`) and its `CircuitNotice` payload |
 | `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown` (a section of `Limits`) |
 | `core/.../core/cost/{Plan,BreakerStatus,SlidingLog}.kt` | `Plan` + `padded`; `BreakerStatus` + `SeedRow`; the timestamp log the windows count over |
 | `core/.../core/settings/Settings.kt` | `Settings` (merged, typed), `SettingsPatch` (a client update and the stored file's shape), `mergeSettings` (defaults < stored < secrets) |

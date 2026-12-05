@@ -33,7 +33,7 @@ data class CircuitNotice(
 
 /**
  * A paid call was blocked by the breaker, or a work plan was refused before any call. Matches
- * `ai_circuit.AICircuitTripped` and `PlanRefused`.
+ * `ai_circuit.AICircuitTripped`, `PlanRefused` and `PlanExhausted`.
  *
  * Deliberately not a `RuntimeException`: route code catches those around AI calls and would turn
  * a trip into a generic error. It is reported in exactly two places (`Sse.kt`, `WebApp.kt`).
@@ -127,6 +127,23 @@ sealed class AiCircuitTripped(message: String) : Exception(message) {
                     window = window,
                 )
             }
+    }
+
+    /** A call carried a work plan whose declared calls are all used; nothing was called and the breaker stays closed. */
+    class PlanExhausted(val label: String, val declared: Int) : AiCircuitTripped(
+        "$label used all $declared AI calls it was approved for; the next call was refused.",
+    ) {
+        override val notice: CircuitNotice
+            get() = CircuitNotice(
+                title = "That job used up its AI calls",
+                message = "$label stopped: it used all $declared AI calls it was approved for " +
+                    "(some replies needed repairs). Nothing more was charged.",
+                advice = listOf("What was finished before it stopped is kept. Start the job again for the rest."),
+                severity = CircuitNotice.Severity.Warning,
+                retryAfter = null,
+                latched = false,
+                window = "plan",
+            )
     }
 }
 

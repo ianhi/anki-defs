@@ -15,7 +15,8 @@ import kotlin.time.Instant
  * Each [Meter] has its own sliding windows (short, medium, and a long one that latches until
  * [reset]). Deliberate bulk work declares a [Plan] first: [declarePlan] admits the whole plan
  * against its own allowance or refuses it before any call. Calls carrying the plan handle skip the
- * storm windows; calls without it, or beyond its count, are storm-metered as usual, and the long
+ * storm windows; calls without it are storm-metered as usual, a call carrying a plan whose calls are all used is
+ * refused ([AiCircuitTripped.PlanExhausted]: the plan is a ceiling for its job), and the long
  * window counts plan calls too, so it stays the ceiling over everything.
  *
  * Thread-safe: one lock guards all state, so a check and its recording are atomic.
@@ -121,8 +122,8 @@ class AiCircuit(
     /**
      * Accounts for one outbound paid call and throws [AiCircuitTripped.WindowExceeded] when the
      * breaker is open or this call crosses a limit. A blocked call is not recorded. [plan] attributes
-     * an AI call to a declared plan while it has calls left: it is then checked against the long
-     * window only. [units] is the call's size in characters (TTS), checked against the character budget.
+     * an AI call to a declared plan while it is live: it is then checked against the long
+     * window only; a plan with no calls left throws [AiCircuitTripped.PlanExhausted] before anything is recorded. [units] is the call's size in characters (TTS), checked against the character budget.
      * Matches `ai_circuit.record_and_check`.
      */
     fun recordAndCheck(meter: Meter, plan: Plan? = null, units: Int = 0) {
@@ -130,6 +131,9 @@ class AiCircuit(
         lock.withLock {
             val state = state(meter)
             val now = clock.now()
+            if (plan != null && meter == Meter.Ai && plan.used >= plan.declared) {
+                throw AiCircuitTripped.PlanExhausted(plan.label, plan.declared)
+            }
             state.open?.let { open ->
                 if (open.isActiveAt(now)) throw open.trip
                 // The cooldown ended: close the breaker but keep the history, so the hourly latch can accumulate.

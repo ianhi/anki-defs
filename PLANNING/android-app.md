@@ -578,7 +578,7 @@ emulator):**
   - the TTS char budget of $4/h at the registry's maximum price per char;
   - refusals visible for 120 s;
   - `workPlan(calls, label)` admits the whole plan or refuses it before any paid call;
-  - calls beyond the plan or without the handle are storm-metered;
+  - calls without the handle are storm-metered; a call carrying a used-up plan is refused (`PlanExhausted`);
   - the hourly latch counts plan calls too.
 
   It passes the D3d timelines, with an injected `Clock`.
@@ -925,7 +925,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
     - each window tripping at limit+1;
     - cooldown expiry;
     - the long-window latch surviving time until `reset`;
-    - a `work_plan` admitted, then the call over the plan storm-metered;
+    - a `work_plan` admitted, then the call over the plan refused as exhausted;
     - a plan refused when the allowance is short;
     - plan calls counting toward the hourly latch;
     - the TTS char budget;
@@ -1557,10 +1557,8 @@ The acceptance bar for every area:
        (the 409 gate, ready for photo and `/read`), `respondSseRefusal`, `PyStr.splitlines`.
        **Area 4 done** (0 paid calls). `log_redaction` was ported alongside (f682983).
      - **Follow-ups found by the port** (both backends, spec first):
-       - Cost: the plan is `padded(planned)`, but every batch may cost a repair, so a job with
-         several malformed replies runs past its declared plan (the extra calls are storm-metered,
-         not refused). Decide: declare `2 × planned`, or stop the job at the first repair beyond
-         the padding.
+       - Cost: decided and done 2026-12-05: a declared plan is a ceiling (`PlanExhausted`);
+         `padded` is the job's whole repair allowance.
        - Done: a non-extractable type (`prose`) streams `skipped` and then `done` (scenario step);
          every passage batch, a short glossary included, gets its glossary as non-blank lines.
        - Kept: a card reply that fails validation reaches the PDF client as the validator's

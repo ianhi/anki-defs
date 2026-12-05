@@ -28,9 +28,12 @@ own allowance (``PLAN_WINDOW``) or refuses it immediately with an actionable
 plan handle explicitly (``gateway.call(..., plan=plan)``); they draw from the
 plan allowance instead of the short/medium storm windows. A call WITHOUT the
 handle is never covered, so a runaway loop elsewhere still trips the storm
-windows while a plan is active. Calls beyond the declared count are not
-covered either, plans expire, and the longest (latched hourly) window counts
-plan calls too: it is the absolute ceiling over everything.
+windows while a plan is active. A declared plan is a ceiling for its job: a call
+carrying a plan whose calls are all used is refused with :class:`PlanExhausted`
+before any paid call (the padding in :func:`padded` is the job's whole allowance
+for JSON repairs). Plans expire (a call carrying an expired plan with calls left
+is metered like any other), and the longest (latched hourly) window counts plan
+calls too: it is the absolute ceiling over everything.
 """
 
 from __future__ import annotations
@@ -186,6 +189,39 @@ class PlanRefused(AICircuitTripped):
             "retryAfter": self.retry_after if self.can_wait else None,
             "latched": False,
             "window": self.window,
+        }
+
+
+class PlanExhausted(AICircuitTripped):
+    """A call carried a work plan whose declared calls are all used; nothing was called.
+
+    A subclass for the same reason as :class:`PlanRefused`. It is not a window trip:
+    the breaker stays closed and the refused call is not counted.
+    """
+
+    def __init__(self, label: str, declared: int) -> None:
+        super().__init__("plan", declared, declared, 0.0, 0.0)
+        self.label = label
+        self.declared = declared
+        Exception.__init__(
+            self,
+            f"{label} used all {declared} AI calls it was approved for; the next call was refused.",
+        )
+
+    def to_notice(self) -> dict[str, object]:
+        return {
+            "title": "That job used up its AI calls",
+            "message": (
+                f"{self.label} stopped: it used all {self.declared} AI calls it was "
+                "approved for (some replies needed repairs). Nothing more was charged."
+            ),
+            "advice": [
+                "What was finished before it stopped is kept. Start the job again for the rest.",
+            ],
+            "severity": "warning",
+            "retryAfter": None,
+            "latched": False,
+            "window": "plan",
         }
 
 
@@ -359,7 +395,11 @@ def _clock(now: float | None) -> float:
 
 
 def padded(calls: int) -> int:
-    """Calls to declare for a job expected to make ``calls``: +20% for JSON-heal retries."""
+    """Calls to declare for a job expected to make ``calls``: +20% for JSON-heal retries.
+
+    The padding is the job's whole allowance for repairs: the plan is a ceiling, and a job
+    whose replies need more repairs than that stops with :class:`PlanExhausted`.
+    """
     return calls + max(1, calls // 5)
 
 
@@ -375,7 +415,8 @@ def record_and_check(
     Call this immediately before each paid provider request (the gateway
     does; nothing else should). Raises :class:`AICircuitTripped` if the
     breaker is open (either because this call crosses a threshold or because
-    a prior trip is still cooling down). ``meter`` selects the independent
+    a prior trip is still cooling down), or :class:`PlanExhausted` if ``plan`` has no
+    calls left (nothing is recorded and the breaker stays closed). ``meter`` selects the independent
     window set (``"ai"`` or ``"tts"``). ``plan`` attributes the call to a
     declared work plan: while the plan still has calls left it is checked
     against the longest (ceiling) window only; otherwise it is treated as an
@@ -387,6 +428,9 @@ def record_and_check(
 
     with b.lock:
         t = _clock(now)
+
+        if plan is not None and meter == "ai" and plan.used >= plan.declared:
+            raise PlanExhausted(plan.label, plan.declared)
 
         # Open (cooling down or latched)? Fail fast WITHOUT recording — a
         # blocked call makes no network request, so it must not count toward

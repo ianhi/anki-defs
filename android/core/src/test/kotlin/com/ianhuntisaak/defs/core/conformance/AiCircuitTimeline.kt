@@ -80,6 +80,8 @@ fun runTimeline(input: JsonElement): JsonElement {
         return try {
             circuit.recordAndCheck(fields.meter, fields.plan?.let(plans::getValue), fields.units)
             JsonPrimitive("ok")
+        } catch (e: AiCircuitTripped.PlanExhausted) {
+            exhausted(e)
         } catch (e: AiCircuitTripped.WindowExceeded) {
             tripped(e)
         }
@@ -143,6 +145,13 @@ private fun refused(e: AiCircuitTripped.PlanRefused) = obj(
         put("limit", e.limit)
         put("seconds", e.span.inWholeMilliseconds / 1000.0)
         put("retryAfter", e.wait?.inWholeMilliseconds?.div(1000.0))
+    },
+)
+
+private fun exhausted(e: AiCircuitTripped.PlanExhausted) = obj(
+    "exhausted" to buildJsonObject {
+        put("label", e.label)
+        put("declared", e.declared)
     },
 )
 

@@ -204,8 +204,10 @@ cost-sensitive and guard it on **three** levels:
   `confirmIndexBuild` for the lemma index; the server skips unconfirmed builds).
 - **Bulk work declares a plan.** A bulk operation calls `ai_circuit.work_plan(calls, label)` and
   passes the handle to every `gateway.call`; it is admitted whole or refused before any paid
-  call (allowance 300 calls / 30 min). Calls without the handle, or beyond the declared count,
-  are storm-metered as usual, and everything counts toward the hourly latch (400/h).
+  call (allowance 300 calls / 30 min). Calls without the handle are storm-metered as usual. The plan is a
+  ceiling: a call carrying a plan whose declared calls are all used is refused (`PlanExhausted`,
+  nothing charged, breaker not opened), so `padded` is a job's whole allowance for JSON repairs.
+  Everything counts toward the hourly latch (400/h).
 
 **Before committing code that can make AI calls, ask:** Can this loop? What stops it on error?
 Does it pass through the breaker? Would the Usage dashboard (`/api/usage/series`) show a spike
