@@ -6,8 +6,8 @@ import com.ianhuntisaak.defs.core.text.CodePointOrder
 import com.ianhuntisaak.defs.core.text.PyStr
 
 // Matches `services/known_check.py`: is a word one the learner has studied, by exact match or by a
-// language's inflectional and derivational suffixes. Free and deterministic (no AI). Ported so far:
-// `Matcher`, `graphemeCount` and the suffix lists. `classify` and `new_words` are still Python-only.
+// language's inflectional and derivational suffixes. Free and deterministic (no AI): `Matcher`, `graphemeCount` and the suffix lists,
+// `classify` (known / new / pending / name) and `newWords`. The studied set comes from the word cache.
 
 /** A stem left after cutting a suffix must have at least this many grapheme clusters. */
 const val MIN_STEM_GRAPHEMES = 2
@@ -121,4 +121,95 @@ private fun isCleanCut(stem: String, suffix: String, derived: Boolean): Boolean 
     if (' ' in stem || PyStr.isVirama(stem.codePointBefore(stem.length))) return false
     if (derived && (PyStr.isMark(suffix.codePointAt(0)) || PyStr.isMark(stem.codePointBefore(stem.length)))) return false
     return graphemeCount(stem) >= MIN_STEM_GRAPHEMES
+}
+
+/**
+ * The outcome of [classify] for a set of surfaces, each map and list in input order.
+ *
+ * @property known surface to its dictionary form, for words the learner has studied
+ * @property unknown surface to its dictionary form, for resolved words that are new
+ * @property pending surfaces with no cached dictionary form: a lemmatize would decide
+ * @property names surfaces that are names or ignored: neither known nor new
+ */
+data class Classified(
+    val known: Map<String, String>,
+    val unknown: Map<String, String>,
+    val pending: List<String>,
+    val names: List<String>,
+)
+
+/**
+ * Sorts [surfaces] into known, new, name and needs-lemmatize without any AI.
+ *
+ * A surface [matcher] knows is its own dictionary form, or the studied stem it was built from when
+ * it is an inflection. A name ([isName]) is set aside before any lemma lookup, so it is never
+ * pending. Otherwise [lemmaFor] (the lemma cache; null when never lemmatized) decides the same
+ * way, and a surface with no lemma is pending. Matches `known_check.classify`.
+ */
+fun classify(
+    surfaces: Iterable<String>,
+    matcher: Matcher,
+    lemmaFor: (String) -> String?,
+    isName: (String) -> Boolean = { false },
+): Classified {
+    val known = LinkedHashMap<String, String>()
+    val unknown = LinkedHashMap<String, String>()
+    val pending = mutableListOf<String>()
+    val names = mutableListOf<String>()
+    for (surface in surfaces) {
+        val hit = matcher.match(surface)
+        when {
+            hit != null -> known[surface] = if (hit is KnownMatch.Suffixed) hit.word else surface
+            isName(surface) -> names += surface
+            else -> when (val lemma = lemmaFor(surface)) {
+                null -> pending += surface
+                else -> (if (matcher.isKnown(lemma)) known else unknown)[surface] = lemma
+            }
+        }
+    }
+    return Classified(known, unknown, pending, names)
+}
+
+/** Two words may differ by at most this many code points for one to be a gloss stem of the other. */
+private const val GLOSS_STEM_SLACK = 4
+
+private fun codePoints(text: String): Int = text.codePointCount(0, text.length)
+
+/** Whether the shorter of [a] and [b] is a stem of the other (see [GLOSS_STEM_SLACK]). */
+private fun related(a: String, b: String): Boolean {
+    val (short, long) = if (codePoints(b) < codePoints(a)) b to a else a to b
+    return long.startsWith(short) &&
+        codePoints(long) - codePoints(short) <= GLOSS_STEM_SLACK &&
+        graphemeCount(short) >= MIN_STEM_GRAPHEMES
+}
+
+/**
+ * The new words among [surfaces], one entry per dictionary form, in order. A word is the surface's
+ * dictionary form from [lemmas] (the surface itself when it has none). [glosses] only supplies the
+ * gloss text (the model's, or an earlier result; the first non-empty gloss for a word wins),
+ * matched on the word or the surface exactly, else on a shared stem. A word with no gloss is still
+ * listed, with an empty gloss. Matches `known_check.new_words`.
+ */
+fun newWords(
+    surfaces: Iterable<String>,
+    lemmas: Map<String, String>,
+    glosses: Iterable<StoryNewWord>,
+): List<StoryNewWord> {
+    val glossByWord = LinkedHashMap<String, String>()
+    for ((word, gloss) in glosses) {
+        if (word.isNotEmpty() && gloss.isNotEmpty()) glossByWord.putIfAbsent(normalizeWord(word), gloss)
+    }
+    val seen = HashSet<String>()
+    return buildList {
+        for (surface in surfaces) {
+            val word = lemmas[surface]?.takeIf { it.isNotEmpty() } ?: surface
+            val key = normalizeWord(word)
+            if (!seen.add(key)) continue
+            val surfaceKey = normalizeWord(surface)
+            val gloss = glossByWord[key] ?: glossByWord[surfaceKey]
+                ?: glossByWord.entries.firstOrNull { (k, _) -> related(k, key) || related(k, surfaceKey) }?.value
+                ?: ""
+            add(StoryNewWord(word, gloss))
+        }
+    }
 }

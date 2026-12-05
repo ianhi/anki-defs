@@ -132,7 +132,7 @@
         "known_check/matcher.json",
         "known_check/new_words.json"
       ],
-      "note": "ported: Matcher, grapheme_count, language_suffixes (the duplicate check uses Matcher; marks and viramas come from the generated python-unicode table); pending: classify, new_words, studied_set"
+      "note": "ported: Matcher, grapheme_count, language_suffixes, classify, new_words (the duplicate check uses Matcher; marks and viramas come from the generated python-unicode table); pending: studied_set (comes with the WordCache task)"
     },
     "language_resolver.py": {
       "kotlin": [
@@ -159,7 +159,7 @@
     "lemma_index.py": {
       "kotlin": ["$core/reader/LemmaIndex.kt"],
       "status": "partial",
-      "note": "ported: cached_lemma (CachedLemmas, implemented by db/LanguageLexicon); pending: language_code and every lemmatize path",
+      "note": "ported: cached_lemma (CachedLemmas, implemented by db/LanguageLexicon); language_code is covered by LanguageDefinition.code (the cache key); pending: every lemmatize path",
       "fixtures": ["lemma_index/language_code.json"]
     },
     "limits.py": {
