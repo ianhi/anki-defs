@@ -50,7 +50,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         commonRoutes(deps.platform)
         ankiRoutes(deps.backend)
         settingsRoutes(deps.backend)
-        sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog)
+        sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog, deps.backend.shared.limits.session)
         usageRoutes(deps.backend)
         chatRoutes(deps.backend)
         textRoutes(deps.backend)

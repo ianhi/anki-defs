@@ -5,14 +5,12 @@ import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.language.languageRootDecks
 import com.ianhuntisaak.defs.core.settings.LanguageSettings
+import com.ianhuntisaak.defs.core.shared.WordCacheLimits
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-
-private val REFRESH_TTL = 5.minutes
 
 /**
  * The words already in the collection, per top-level deck: the set duplicate detection reads
@@ -31,6 +29,7 @@ private val REFRESH_TTL = 5.minutes
 class WordCache(
     private val store: WordCacheStore,
     private val languages: LanguageResolver,
+    private val limits: WordCacheLimits,
     private val clock: Clock,
     private val fetchNotes: (rootDeck: String) -> List<NoteInfo>,
 ) {
@@ -42,7 +41,7 @@ class WordCache(
 
     /**
      * Refreshes the cache of [deck]'s language, one top-level deck at a time. A deck refreshed
-     * within the last 5 minutes is skipped unless [force]. A failed read ([AnkiUnavailable])
+     * within the refresh TTL (`wordCache` limits) is skipped unless [force]. A failed read ([AnkiUnavailable])
      * leaves the deck unstamped, so the next call tries again; nothing here retries by itself.
      */
     suspend fun refresh(deck: String, settings: LanguageSettings, force: Boolean = false) {
@@ -59,7 +58,7 @@ class WordCache(
     }
 
     private fun isStale(root: String): Boolean =
-        refreshedAt[root]?.let { clock.now() - it >= REFRESH_TTL } ?: true
+        refreshedAt[root]?.let { clock.now() - it >= limits.refreshTtl } ?: true
 
     /** Headwords (lowercased), plus words studied only inside sentences ([sentenceForms]). */
     private suspend fun replaceWords(root: String, notes: List<NoteInfo>, skipAscii: Boolean) {

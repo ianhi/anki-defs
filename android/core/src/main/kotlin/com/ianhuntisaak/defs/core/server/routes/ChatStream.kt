@@ -67,7 +67,6 @@ private object LenientChatMode : KSerializer<ChatMode?> {
 private const val PARSE_FAILURE = "Failed to parse AI response as JSON"
 
 /** At most this many Anki lookups run at once (`check_words_parallel`'s pool size). */
-private const val MAX_PARALLEL_LOOKUPS = 4
 
 /**
  * The chat stream: one message in, usage, cards (or a translation) and `done` out. Matches
@@ -117,7 +116,7 @@ class ChatStream(
         val englishToTarget = selection.mode.isEnglishToTarget
         val inputs = request.highlightedWords.ifEmpty { listOf(selection.userMessage) }
         // Free, and before the paid call so a vanished client never reaches it.
-        val checked = if (englishToTarget) emptyMap() else anki.searchWords(inputs, deck)
+        val checked = if (englishToTarget) emptyMap() else anki.searchWords(inputs, deck, prompts.chat.maxParallelLookups)
 
         val reply = when (val first = attempt { ai.jsonCompletion(selection.systemPrompt, selection.userMessage, model = request.model) }) {
             is Attempt.Failed -> return@flow emitFailure(first.message)
@@ -137,7 +136,7 @@ class ChatStream(
         val (cards, notices) = found.splitNotFound(inputs, englishInput = englishToTarget)
         notices.forEach { emit(ServerEvent.NotFound(it)) }
         val lemmatized = cards.map { it.word }.filter { it.isNotEmpty() && it !in checked }
-        val existing = checked + anki.searchWords(lemmatized, deck)
+        val existing = checked + anki.searchWords(lemmatized, deck, prompts.chat.maxParallelLookups)
         buildCardPreviews(cards, existing).forEach { emit(ServerEvent.Card(it)) }
         emit(ServerEvent.Done())
     }
@@ -150,8 +149,8 @@ private suspend fun FlowCollector<ServerEvent>.emitFailure(message: String) {
 
 private fun usageEvent(usage: Usage) = ServerEvent.Usage(TokenUsage.of(usage))
 
-/** The notes already in [deck]'s language for each word, looked up [MAX_PARALLEL_LOOKUPS] at a time. Free. */
-private suspend fun AnkiEngine.searchWords(words: List<String>, deck: String): Map<String, NoteInfo?> = coroutineScope {
-    val lookups = Dispatchers.IO.limitedParallelism(MAX_PARALLEL_LOOKUPS)
+/** The notes already in [deck]'s language for each word, looked up [parallelism] at a time. Free. */
+private suspend fun AnkiEngine.searchWords(words: List<String>, deck: String, parallelism: Int): Map<String, NoteInfo?> = coroutineScope {
+    val lookups = Dispatchers.IO.limitedParallelism(parallelism)
     words.distinct().map { word -> async(lookups) { word to searchWord(word, deck) } }.awaitAll().toMap()
 }

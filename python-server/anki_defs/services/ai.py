@@ -15,6 +15,7 @@ from typing import Any
 
 from . import ai_circuit, gateway, models, prompt_builder, tts_providers
 from ._utils import UsageAccumulator, parse_json_response, parse_json_with_healing
+from .limits import AI
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ def get_json_completion(
     system_prompt: str,
     user_message: str,
     *,
-    max_output_tokens: int = 4096,
+    max_output_tokens: int = AI["defaultTextMaxTokens"],
     purpose: str = "json",
     cancel: threading.Event | None = None,
     plan: ai_circuit.Plan | None = None,

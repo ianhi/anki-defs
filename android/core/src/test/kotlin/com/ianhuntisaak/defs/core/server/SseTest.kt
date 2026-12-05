@@ -16,7 +16,7 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SseTest {
-    private val limits = StreamLimits(maxLifetime = 600.seconds, heartbeat = 10.seconds)
+    private val limits = StreamLimits(maxSeconds = 600, heartbeatSeconds = 10)
     private val done = ServerEvent.Done().frame()
 
     @Test

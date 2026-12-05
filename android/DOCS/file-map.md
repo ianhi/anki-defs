@@ -45,7 +45,8 @@
 | `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |
 | `core/.../core/server/routes/{Texts,TextInputs,Names}.kt` | `/api/reader/texts*` (library, pages, page photos, translation, marks, recordings, the PDF file) and `PUT /api/reader/names`; `POST .../read` and `.../title-suggestion` (paid) stay pending. `TextInputs` turns JSON values and form fields into typed values or the Python 400s; stored files are served with byte ranges |
 | `core/.../core/server/{Multipart,ByteRange}.kt` | `receiveForm` reads a multipart body (each file capped at its limit + 1 byte), `MultipartForm`; `ByteRange` parses a `Range` header |
-| `core/.../core/reader/ReaderLimits.kt` | The Reader's input caps from `limits.json` |
+| `core/.../core/reader/ReaderLimits.kt` | The Reader's input caps, a flat view built from `Limits` (`input` and `reader` sections) |
+| `core/.../core/shared/Limits.kt` | `Limits`: `shared/data/limits.json` parsed once into typed sections (`SharedFiles.limits`): `aiBreaker`, `ai`, `chat`, `wordCache`, `session`, `stream`, `input`, `reader`, `story`; the one parser, handed section by section to Gateway, OpenRouter, WordCache, PromptBuilder, the routes |
 | `core/.../core/server/routes/Usage.kt` | `/api/ai/circuit`, `/api/ai/circuit/reset`, `/api/usage/series`, `/api/models/prices` |
 | `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
@@ -61,7 +62,7 @@
 | `core/.../core/reader/` | Typed Reader models (`Text`, `TextHead`, `TextPage`, `Recording`, `WordMark`, `TextSummary`, kinds), `autoTitle`, `text-kinds.json` rules |
 | `core/.../core/cost/AiCircuit.kt` | `AiCircuit`: the breaker (storm windows, hourly latch, work plans, TTS windows and character budget, seeding, status, reset); injected `Clock`, one lock |
 | `core/.../core/cost/AiCircuitTripped.kt` | sealed `AiCircuitTripped` (`WindowExceeded`, `PlanRefused`, outside `RuntimeException`) and its `CircuitNotice` payload |
-| `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown`, `parseAiBreakerLimits` |
+| `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown` (a section of `Limits`) |
 | `core/.../core/cost/{Plan,BreakerStatus,SlidingLog}.kt` | `Plan` + `padded`; `BreakerStatus` + `SeedRow`; the timestamp log the windows count over |
 | `core/.../core/settings/Settings.kt` | `Settings` (merged, typed), `SettingsPatch` (a client update and the stored file's shape), `mergeSettings` (defaults < stored < secrets) |
 | `core/.../core/settings/SettingsService.kt` | `SettingsService`: suspending `settings()`/`save()` on `Dispatchers.IO` under one lock, decrypted secrets cached until a save; secrets only to `SecretStore` (reference `settings_core.py`) |

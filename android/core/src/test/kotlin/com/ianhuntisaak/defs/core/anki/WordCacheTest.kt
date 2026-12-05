@@ -36,6 +36,7 @@ class WordCacheTest {
     private suspend fun cache(store: WordCacheStore? = null) = WordCache(
         store ?: WordCacheStore(Database.open(":memory:", TestShared.assets)),
         LanguageResolver(TestShared.files.languages),
+        TestShared.files.limits.wordCache,
         clock,
     ) { root ->
         if (failing) throw AnkiUnavailable("down")

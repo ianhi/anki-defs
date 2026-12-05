@@ -4,6 +4,7 @@ import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.language.languageRootDecks
 import com.ianhuntisaak.defs.core.settings.Settings
+import com.ianhuntisaak.defs.core.shared.WordCacheLimits
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -58,13 +59,14 @@ class AnkiEngine(
     noteTypes: NoteTypeCatalog,
     private val languages: LanguageResolver,
     wordCacheStore: WordCacheStore,
+    wordCacheLimits: WordCacheLimits,
     private val settings: suspend () -> Settings,
     clock: Clock = Clock.System,
 ) {
     private val noteTypeSync = NoteTypeSync(transport, noteTypes, languages)
 
     /** The duplicate set; the engine adds each word it makes a card of. */
-    val wordCache = WordCache(wordCacheStore, languages, clock) { rootDeck -> searchNotes(deckScope(rootDeck)) }
+    val wordCache = WordCache(wordCacheStore, languages, wordCacheLimits, clock) { rootDeck -> searchNotes(deckScope(rootDeck)) }
 
     // --- reads ---
 

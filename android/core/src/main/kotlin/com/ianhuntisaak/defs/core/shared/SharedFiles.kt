@@ -4,7 +4,6 @@ import kotlinx.serialization.json.Json
 
 /** Files in `shared/data` that other domains parse themselves; [SharedFiles.data] hands out their text. */
 enum class DataFile(val file: String) {
-    Limits("limits.json"),
     NoteTypes("note-types.json"),
     SettingsFields("settings-fields.json"),
     TextKinds("text-kinds.json"),
@@ -25,6 +24,7 @@ class SharedFiles(
     val models: ModelRegistry,
     /** File-backed language definitions, keyed by code. */
     val languages: Map<String, LanguageDefinition>,
+    val limits: Limits,
     private val dataTexts: Map<DataFile, String>,
 ) {
     fun prompt(key: PromptKey): PromptTemplate = prompts.getValue(key)
@@ -51,6 +51,7 @@ class SharedFiles(
                 variables = assets.decode("$PROMPTS/$PROMPT_VARIABLES_FILE"),
                 models = models,
                 languages = loadLanguages(assets),
+                limits = assets.parse("$DATA/limits.json", Limits::parse),
                 dataTexts = DataFile.entries.associateWith { assets.text("$DATA/${it.file}") },
             )
         }

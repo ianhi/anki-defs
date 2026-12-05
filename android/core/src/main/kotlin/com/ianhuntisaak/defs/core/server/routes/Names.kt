@@ -9,7 +9,6 @@ import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.tooLarge
-import com.ianhuntisaak.defs.core.shared.DataFile
 import com.ianhuntisaak.defs.core.text.PyStr
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.put
@@ -24,7 +23,7 @@ private class NameBody(val surface: String, val isName: Boolean)
  * writes the language's name list. Matches `routes/names.py`.
  */
 fun Route.nameRoutes(backend: Backend) {
-    val limits = ReaderLimits.parse(backend.shared.data(DataFile.Limits))
+    val limits = ReaderLimits.of(backend.shared.limits)
 
     put("/api/reader/names") {
         val body = call.receiveJsonObject(emptyIsObject = true)

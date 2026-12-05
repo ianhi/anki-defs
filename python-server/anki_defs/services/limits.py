@@ -20,6 +20,10 @@ def _load(name: str) -> dict[str, Any]:
 
 LIMITS: dict[str, Any] = _load("limits.json")
 AI_BREAKER: dict[str, Any] = LIMITS["aiBreaker"]
+AI: dict[str, int] = LIMITS["ai"]
+CHAT: dict[str, int] = LIMITS["chat"]
+WORD_CACHE: dict[str, int] = LIMITS["wordCache"]
+SESSION: dict[str, int] = LIMITS["session"]
 STREAM: dict[str, Any] = LIMITS["stream"]
 INPUT: dict[str, int] = LIMITS["input"]
 READER: dict[str, int] = LIMITS["reader"]

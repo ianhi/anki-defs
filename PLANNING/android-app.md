@@ -1441,11 +1441,11 @@ The acceptance bar for every area:
        review findings (paid-call error mapping, storage errors, Keystore/start-up robustness,
        WebView origin check, settings off the request thread) and cleanups; the merge pass moved
        `tooLarge` out of `server/` (the store used it), gave the Reader enums one wire spelling and
-       one set of JSON-value helpers. Open: **Q2**, one typed `limits.json` (five Kotlin parsers
-       today, incl. `ReaderLimits`) and the constants still written in both languages
-       (`DEFAULT_*_MAX_TOKENS`, price refresh ages, `SINGLE_WORD_LIMIT`, `MAX_PARALLEL_LOOKUPS`,
-       provider timeouts, `DEFAULT_LANGUAGE_CODE`, word-cache TTL, session page bounds) moved
-       into `shared/data/`, both backends.
+       one set of JSON-value helpers. **Q2** done: `Limits` parses `limits.json` once (`SharedFiles.limits`) and the five section
+       parsers are gone; the constants written in both languages (token defaults, price refresh ages,
+       single-word limit, parallel lookups, provider timeouts, word-cache TTL, session page bounds)
+       are in new `limits.json` sections `ai`, `chat`, `wordCache`, `session`. `DEFAULT_LANGUAGE_CODE`
+       stays in both (not a limit; no shared home).
      - **R3** (coordinator): install on the emulator, try the Reader library, pages, marks and a
        recording upload in the WebView; then the area's code-quality pass (below).
 2. **Known words and comprehensibility.**

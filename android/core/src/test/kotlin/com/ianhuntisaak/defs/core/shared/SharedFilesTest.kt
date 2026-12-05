@@ -25,7 +25,7 @@ class SharedFilesTest {
 
     @Test
     fun everyDataFileIsParsedHereOrExposedRaw() {
-        val known = DataFile.entries.map { it.file }.toSet() + "models.json"
+        val known = DataFile.entries.map { it.file }.toSet() + setOf("models.json", "limits.json")
         assertEquals(assets.list("shared/data").toSet(), known)
     }
 

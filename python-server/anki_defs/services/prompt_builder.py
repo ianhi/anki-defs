@@ -14,6 +14,7 @@ from typing import Any
 
 from . import shared_files
 from .language_resolver import get_default_language
+from .limits import CHAT
 
 
 def _build_language_rules(lang: dict[str, Any]) -> str:
@@ -152,7 +153,7 @@ def select_prompt(
     """
     trimmed = new_message.strip()
     is_english_to_target = mode == "english-to-target"
-    is_single_word = " " not in trimmed and len(trimmed) < 30
+    is_single_word = " " not in trimmed and len(trimmed) < CHAT["singleWordChars"]
     has_highlights = bool(highlighted_words and len(highlighted_words) > 0)
 
     if is_english_to_target and has_highlights:

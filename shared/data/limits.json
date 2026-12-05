@@ -17,6 +17,26 @@
     "bulkWorkers": 3,
     "confirmAboveCalls": 5
   },
+  "ai": {
+    "defaultTextMaxTokens": 4096,
+    "defaultVisionMaxTokens": 16384,
+    "pricesMaxAgeSeconds": 3600,
+    "pricesRetryAfterSeconds": 300,
+    "textTimeoutSeconds": 60,
+    "visionTimeoutSeconds": 120,
+    "modelListTimeoutSeconds": 15
+  },
+  "chat": {
+    "singleWordChars": 30,
+    "maxParallelLookups": 4
+  },
+  "wordCache": {
+    "refreshTtlSeconds": 300
+  },
+  "session": {
+    "historyDefaultLimit": 50,
+    "historyMaxLimit": 200
+  },
   "stream": {
     "maxSeconds": 600,
     "heartbeatSeconds": 10

@@ -40,7 +40,7 @@ class GatewayTest {
         block: suspend (Gateway, UsageLog) -> T,
     ): T = Database.open(":memory:", DirectoryAssetSource(repoRoot)).use { db ->
         val log = UsageLog(db, clock)
-        block(Gateway(provider, config, shared.models, prices, circuit, log, realLimits(), clock), log)
+        block(Gateway(provider, config, shared.models, prices, circuit, log, realLimits(), sharedLimits().ai, clock), log)
     }
 
     private suspend fun UsageLog.rowCount() = totals().lifetime.requestCount

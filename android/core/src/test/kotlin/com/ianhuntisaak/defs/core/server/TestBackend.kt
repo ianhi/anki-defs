@@ -35,7 +35,7 @@ fun testBackend(
         anki = transport,
     )
     Backend.open(platform) { parts ->
-        with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, clock) }
+        with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock) }
     }
 }
 

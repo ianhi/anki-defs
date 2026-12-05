@@ -40,6 +40,7 @@ import httpx
 
 from . import ai_circuit, models, providers, session
 from ._utils import price_tokens
+from .limits import AI
 from .settings import get_settings
 
 if TYPE_CHECKING:
@@ -108,8 +109,8 @@ def _check_cancel(cancel: threading.Event | None) -> None:
         raise AICancelled("call canceled before it started")
 
 
-DEFAULT_TEXT_MAX_TOKENS = 4096
-DEFAULT_VISION_MAX_TOKENS = 16384
+DEFAULT_TEXT_MAX_TOKENS: int = AI["defaultTextMaxTokens"]
+DEFAULT_VISION_MAX_TOKENS: int = AI["defaultVisionMaxTokens"]
 
 _VISION_CAPS = ("vision_text", "vision_json")
 
@@ -303,8 +304,8 @@ def reset_clients() -> None:
     providers.openrouter.reset_client()
 
 
-_PRICES_MAX_AGE_S = 3600
-_PRICES_RETRY_S = 300
+_PRICES_MAX_AGE_S: int = AI["pricesMaxAgeSeconds"]
+_PRICES_RETRY_S: int = AI["pricesRetryAfterSeconds"]
 _prices_lock = threading.Lock()
 _prices_tried_at = 0.0
 

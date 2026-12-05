@@ -25,7 +25,7 @@ from .._utils import parse_json_with_healing as parse_json_with_healing
 from ..ai_circuit import AICircuitTripped
 from ..gateway import AICancelled
 from ..http_errors import ClientError
-from ..limits import STREAM
+from ..limits import CHAT, STREAM
 from ..models import ModelCapabilityError
 from ._limits import MAX_PHOTO_BYTES, too_large
 
@@ -144,7 +144,7 @@ def check_words_parallel(
             log.error("Anki search failed for %s: %s", word, e)
             results[word] = None
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=CHAT["maxParallelLookups"]) as pool:
         list(pool.map(shared_files.bind(_check), words))
     return results
 
