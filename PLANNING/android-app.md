@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 in progress (2026-12-01): M1–M15 (M15's phone run pending) and M17 done; M16 waits on Ian's test key.** See "Start here".
+Status: **Phase 1 done except M16 (waits on Ian's test key) and M15's Pixel run; Phase 2 area 1 in progress (2026-12-04).** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
@@ -12,13 +12,13 @@ running (`scripts/android-emulator.sh --status`).
 
 ### State in one screen
 
-| Area                  | State                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Phase 0′ (K0.1–K0.7)  | Done. The APK runs a Ktor server on `127.0.0.1:28737`, serves the client in a WebView, lists AnkiDroid decks. Routes live: `/api/health`, `/api/platform`, `/api/anki/decks`, `/api/anki/status` (verified on the emulator 2026-12-01).                                                                                                                                                                                                    |
-| Phase D (anti-drift)  | Done: D1–D10, fixture sets D3a–D3g. 742 fixture cases, the fresh-DB schema dump (`shared/schema/*.sql`), 6 route scenarios (`shared/conformance/routes/`), port map, route parity, enforcement rules, CI job.                                                                                                                                                                                                                              |
-| Kotlin ported         | Phase 1 core (2026-12-01): shared snapshot + model registry (M1), settings (M2a), language resolution (M2c), database + session/usage stores (M3), breaker (M4), gateway + OpenRouter (M5), prompts (M6), cards + note types (M7), Anki engine + word cache (M8), route-scenario harness (M10), Keystore secrets (M2b). `Backend.kt` is the composition root; `ServerDeps` carries it. 43 fixture functions still pending (Phase 2 areas). |
-| Idiomatic-Kotlin rule | In force (Ian, 2026-12-01): see "Shared acceptance for every `:core` port task" and the decision log. Existing Kotlin was cleaned to it. Phase 1 task texts state behavior, with Python as the reference.                                                                                                                                                                                                                                  |
-| Python side           | `ruff format`-clean; pure pytests moved into fixtures; fixtures name only public functions.                                                                                                                                                                                                                                                                                                                                                |
+| Area                  | State                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 0′ (K0.1–K0.7)  | Done. The APK runs a Ktor server on `127.0.0.1:28737`, serves the client in a WebView, lists AnkiDroid decks. Routes live: `/api/health`, `/api/platform`, `/api/anki/decks`, `/api/anki/status` (verified on the emulator 2026-12-01).                                                                                                                                                                                                                |
+| Phase D (anti-drift)  | Done: D1–D10, fixture sets D3a–D3g. 742 fixture cases, the fresh-DB schema dump (`shared/schema/*.sql`), 6 route scenarios (`shared/conformance/routes/`), port map, route parity, enforcement rules, CI job.                                                                                                                                                                                                                                          |
+| Kotlin ported         | Phase 1 core (2026-12-01): shared snapshot + model registry (M1), settings (M2a), language resolution (M2c), database + session/usage stores (M3), breaker (M4), gateway + OpenRouter (M5), prompts (M6), cards + note types (M7), Anki engine + word cache (M8), route-scenario harness (M10), Keystore secrets (M2b). `Backend.kt` is the composition root; `ServerDeps` carries it. 24 fixture functions still pending (Phase 2 areas; 2026-12-04). |
+| Idiomatic-Kotlin rule | In force (Ian, 2026-12-01): see "Shared acceptance for every `:core` port task" and the decision log. Existing Kotlin was cleaned to it. Phase 1 task texts state behavior, with Python as the reference.                                                                                                                                                                                                                                              |
+| Python side           | `ruff format`-clean; pure pytests moved into fixtures; fixtures name only public functions.                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Decisions already made for Phase 1 (don't let workers re-decide them)
 
@@ -1431,6 +1431,11 @@ The acceptance bar for every area:
      `routes/names.py`.
    - Acceptance: the Reader library, pages, marks and recordings work in the WebView.
    - Budget: 0 paid calls.
+   - Tasks (2026-12-04):
+     - **R1 Texts store and files** (sonnet, `:core` `db/` + `reader/`): see "Phase 2 task texts".
+     - **R2 Texts and names routes** (sonnet, after R1): see "Phase 2 task texts".
+     - **R3** (coordinator): install on the emulator, try the Reader library, pages, marks and a
+       recording upload in the WebView; then the area's code-quality pass (below).
 2. **Known words and comprehensibility.**
    - Goal: the known-word check (reference `known_check.py`), the studied set (`WordCache.studiedWords`, sentence forms),
      `lemma_index` (cache first, backoff, `work_plan`), and `/api/anki/comprehensibility` with
@@ -1480,7 +1485,65 @@ The acceptance bar for every area:
 13. **Parity close-out**: `route-status.json` and the Kotlin pending list are empty except for
     `excluded`, and `"frozen": true` is set in both.
 
-**Deferred or dropped on Android:**
+**Code-quality pass after every area** (Ian, 2026-12-04: "make sure we do regular code quality
+passes"). The coordinator, after each area merges (or every ~3 merged tasks): read the area's
+Kotlin and Python diff as a whole for duplication across files, non-idiomatic ports, dead code,
+helpers that belong in `shared/` or a common Kotlin file, stale docs (port map, file map, this
+file's counts); run `/simplify` on the area diff; remove merged agent worktrees and branches;
+commit the cleanup as its own `refactor:`/`chore:` commit with both checks green.
+
+### Phase 2 task texts
+
+**R1 Texts store and files** (sonnet)
+
+- Scope: `android/core/.../db/` (new `TextsStore.kt`, `TextFiles.kt`, or the split a Kotlin
+  developer would pick; a `reader/` package for the typed Text model is fine), their tests,
+  `Registry.kt`, the pending list, `port-map.json` (`texts_store.py`, `text_files.py`).
+- Reference: `texts_store.py`, `text_files.py`; rules in `shared/data/text-kinds.json`; schema
+  `shared/schema/texts.sql` (already applied by `Database.open`).
+- Do:
+  - A typed Text model (head, pages with stable ids and fractional `ord`, translation, marks,
+    recordings with their page segments, kind `notes`/`pdf`/`story` with its meta) and a store
+    with every public operation of `texts_store` except the legacy migrations (`_migrate_*`,
+    `_convert_*`, `_add_columns`, the `pre-texts` backup: excluded on Android, no old data).
+    That includes the ones the later paid routes use (`save_read_content`,
+    `unread_image_pages`, `find_pdf_text`, `adopt_pdf_text`).
+  - Content-addressed files under `<dataDir>/files/` (sha256 name + extension from the sniffed
+    mime; the sniffers for PDF, JPEG/PNG/WebP and audio). The Python guarantee holds: an upload
+    is saved together with the rows that name it (Python's `with new_files() as save:`), so a
+    failure rolls back both and no row names a missing file; a file no row names any more is
+    removed. Design the Kotlin shape for that (e.g. a `suspend` block on `Database.write` that
+    receives a `save` function), not a copy of the context manager.
+  - Register `texts_store.auto_title` (the one pure fixture; 1 function leaves pending).
+  - Kotlin unit tests for what can lose data: a failed write leaves no orphan file and no row
+    naming a missing file; deleting a page/recording/Text removes only files no other row names
+    (two Texts sharing one photo); page moves keep ids and order; marks upsert/clear.
+- Accept: `check:android` and `check:py` green; pending shrinks by exactly `texts_store.auto_title`;
+  port map `texts_store.py`/`text_files.py` → `ported` (migrations noted as excluded in the reason
+  field if the map supports it, else in the KDoc).
+
+**R2 Texts and names routes** (sonnet, after R1)
+
+- Scope: `android/core/.../server/routes/Texts.kt`, `Names.kt` (and wiring in `WebApp.kt`),
+  the scenario harnesses (Python `tests/scenario*`, Kotlin `routes` test harness),
+  `shared/conformance/routes/` (new scenarios), `shared/DOCS/conformance.md`,
+  `android/route-status.json`, `port-map.json`.
+- Reference: `routes/texts.py` (all except `POST .../read` and `.../title-suggestion`, which are
+  paid: areas 3 and 7), `routes/names.py`, `routes/_helpers.read_upload`/`read_photos` (size caps
+  from `shared/data/limits.json`).
+- Do:
+  - Extend the scenario format, Python first, then Kotlin, with what these routes need:
+    `PATCH`; and for a non-JSON response `expect.contentType` plus `expect.bodyBase64` (exact
+    bytes). Document both in `shared/DOCS/conformance.md`.
+  - Scenarios (Python harness first, then green in Kotlin): Text library CRUD (create notes
+    Text, list, get, patch title, delete); pages (add photo pages, move, update content, delete,
+    put image, get image bytes, translation); marks put/clear; recordings (upload audio, get bytes,
+    patch page segments, delete); names; a non-image upload is 400 and stores nothing; the PDF
+    `file` route. Draw cases from `tests/test_routes/test_texts_{library,pages,recordings}.py`.
+  - The routes, idiomatic Ktor, over R1's store.
+- Accept: those routes leave `pending` in `route-status.json` (the two paid ones stay); all
+  scenarios pass on both sides; `check:android`, `check:py` green.
+  **Deferred or dropped on Android:**
 
 - **Dropped** (in the port map as `excluded`):
   - `settings_migration.py` (legacy desktop settings);
