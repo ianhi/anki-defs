@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.serialName
 import com.ianhuntisaak.defs.core.text.PY_WORD_END
 import com.ianhuntisaak.defs.core.text.PY_DIGIT
 import com.ianhuntisaak.defs.core.text.PY_SPACE
@@ -18,10 +19,18 @@ import kotlinx.serialization.json.jsonObject
 
 /** The kinds of note the app makes. [wire] is the key in `note-types.json` and the request value. */
 @Serializable
-enum class CardType(val wire: String) {
-    @SerialName("vocab") Vocab("vocab"),
-    @SerialName("cloze") Cloze("cloze"),
-    @SerialName("mcCloze") McCloze("mcCloze"),
+enum class CardType {
+    @SerialName("vocab") Vocab,
+    @SerialName("cloze") Cloze,
+    @SerialName("mcCloze") McCloze,
+    ;
+
+    val wire: String get() = serialName()
+
+    companion object {
+        /** The type named [wire], or null for an unknown name. */
+        fun fromWire(wire: String): CardType? = entries.firstOrNull { it.wire == wire }
+    }
 }
 
 /** One card template of a note type, as `note-types.json` writes it (`{{LOCALE}}` not yet filled in). */

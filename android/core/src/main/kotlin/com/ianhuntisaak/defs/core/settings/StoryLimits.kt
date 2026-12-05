@@ -1,10 +1,6 @@
 package com.ianhuntisaak.defs.core.settings
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 
 /**
  * The graded reader's settings limits, the `story` section of `shared/data/limits.json`
@@ -33,7 +29,3 @@ class StoryLimits(
         fun parse(json: String): StoryLimits = settingsJson.decodeFromString<File>(json).story
     }
 }
-
-/** The JSON number this is, or null for a string, boolean, null or structure. */
-fun JsonElement.asNumber(): Double? =
-    (this as? JsonPrimitive)?.takeUnless { it is JsonNull || it.isString }?.doubleOrNull

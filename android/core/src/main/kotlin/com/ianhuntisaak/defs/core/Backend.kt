@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core
 
+import androidx.sqlite.SQLiteException
 import com.ianhuntisaak.defs.core.ai.Ai
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
@@ -44,6 +45,8 @@ class Platform(
     val secrets: SecretStore,
     val anki: AnkiTransport,
     val clock: Clock = Clock.System,
+    /** Hears about a usage row or breaker seed that could not be stored; the host logs it. */
+    val onStorageError: (SQLiteException) -> Unit = {},
 )
 
 /** The pieces a [Gateway] is built from; a test swaps the real provider for a scripted one here. */
@@ -55,6 +58,7 @@ class GatewayParts(
     val usageLog: UsageLog,
     val limits: AiBreakerLimits,
     val clock: Clock,
+    val onStorageError: (SQLiteException) -> Unit,
 )
 
 /**
@@ -81,8 +85,8 @@ class Backend private constructor(
 
     companion object {
         const val SETTINGS_FILE = "settings.json"
-        const val DATABASE_FILE = "session.db"
-        const val FILES_DIR = "files"
+        private const val DATABASE_FILE = "session.db"
+        private const val FILES_DIR = "files"
         private const val DEFAULT_SETTINGS = "shared/defaults/settings.json"
 
         /** Loads the bundled files, opens the database and wires every service. */
@@ -111,7 +115,7 @@ class Backend private constructor(
             val circuit = AiCircuit(limits, ttsModels.maxPricePerChar, clock)
             val prices = ModelPrices(shared.models, clock)
             val gateway = newGateway(
-                GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits, clock),
+                GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits, clock, platform.onStorageError),
             )
             val languages = LanguageResolver(shared.languages)
             return Backend(
@@ -139,6 +143,6 @@ class Backend private constructor(
         }
 
         private fun GatewayParts.openRouterGateway() =
-            Gateway.openRouter(config, models, prices, circuit, usageLog, limits, clock)
+            Gateway.openRouter(config, models, prices, circuit, usageLog, limits, clock, onStorageError)
     }
 }

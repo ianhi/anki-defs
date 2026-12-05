@@ -23,10 +23,18 @@ private const val VALID_CARD =
 
 /** Provider replies for the chat stream, counted so a test can say how many paid calls happened. */
 class ChatStreamTest {
+    @Test
+    fun anUnknownModeReadsAsTheDefaultNotABadRequest() {
+        val body = requestJson.decodeFromString<ChatStreamRequest>("""{"newMessage":"x","mode":"bogus"}""")
+        assertEquals(null, body.mode)
+        val known = requestJson.decodeFromString<ChatStreamRequest>("""{"newMessage":"x","mode":"english-to-target"}""")
+        assertEquals(com.ianhuntisaak.defs.core.prompts.ChatMode.EnglishToTarget, known.mode)
+    }
+
     private fun backend(transport: AnkiTransport = FakeTransport(), vararg replies: String): Pair<Backend, ScriptedProvider> {
         val queue = ArrayDeque(replies.toList())
         val provider = ScriptedProvider { CompletionReply(queue.removeFirstOrNull() ?: error("an unexpected paid call"), ScriptedProvider.PRICED) }
-        return testBackend(transport, provider).also { it.settings.save(SettingsPatch(openRouterApiKey = "sk-or-test")) } to provider
+        return testBackend(transport, provider).also { runBlocking { it.settings.save(SettingsPatch(openRouterApiKey = "sk-or-test")) } } to provider
     }
 
     private fun events(backend: Backend, message: String = "বই") =

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.ClientError
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveText
 import kotlinx.serialization.SerializationException

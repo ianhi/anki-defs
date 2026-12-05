@@ -4,7 +4,7 @@ import com.ianhuntisaak.defs.core.reader.MarkState
 import com.ianhuntisaak.defs.core.reader.PageOrigin
 import com.ianhuntisaak.defs.core.reader.RecordingKind
 import com.ianhuntisaak.defs.core.reader.TextKind
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import kotlinx.coroutines.test.runTest
 import java.io.File

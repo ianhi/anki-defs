@@ -1,10 +1,11 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.server.Success
 import com.ianhuntisaak.defs.core.db.PendingCard
 import com.ianhuntisaak.defs.core.db.SessionCard
 import com.ianhuntisaak.defs.core.db.SessionCards
 import com.ianhuntisaak.defs.core.db.UsageLog
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.server.receiveJson
 import com.ianhuntisaak.defs.core.server.respondJson
 import io.ktor.server.application.ApplicationCall
@@ -13,10 +14,6 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
-
-/** The `{"success": …}` body most session routes answer with. */
-@Serializable
-private data class Success(val success: Boolean = true)
 
 /** `POST …/promote` success body. */
 @Serializable

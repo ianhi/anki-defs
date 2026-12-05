@@ -1,6 +1,6 @@
 package com.ianhuntisaak.defs.core.shared
 
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

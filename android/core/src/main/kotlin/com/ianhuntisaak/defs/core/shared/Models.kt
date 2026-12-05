@@ -1,16 +1,20 @@
 package com.ianhuntisaak.defs.core.shared
 
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
+import com.ianhuntisaak.defs.core.serialName
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What a model can do; [wire] is its name in `models.json` and in user-facing messages. */
 @Serializable
-enum class ModelCapability(val wire: String) {
-    @SerialName("text") Text("text"),
-    @SerialName("json") Json("json"),
-    @SerialName("vision") Vision("vision"),
+enum class ModelCapability {
+    @SerialName("text") Text,
+    @SerialName("json") Json,
+    @SerialName("vision") Vision,
+    ;
+
+    val wire: String get() = serialName()
 }
 
 /** The registry's default models; a kind's name is its key in `models.json`. */

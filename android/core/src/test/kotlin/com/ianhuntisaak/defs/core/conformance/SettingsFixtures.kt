@@ -7,7 +7,7 @@ import com.ianhuntisaak.defs.core.settings.SettingsFields
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
 import com.ianhuntisaak.defs.core.settings.StoryLimits
 import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
-import com.ianhuntisaak.defs.core.settings.asNumber
+import com.ianhuntisaak.defs.core.text.numberOrNull
 import com.ianhuntisaak.defs.core.settings.mapLanguageDecks
 import com.ianhuntisaak.defs.core.settings.normalizeLanguages
 import com.ianhuntisaak.defs.core.settings.settingsJson
@@ -53,7 +53,7 @@ object SettingsFixtures {
         "settings_base.mask_key" to { i -> JsonPrimitive(fields.mask(i.field("key").text()!!)) },
         "settings_base.is_masked" to { i -> JsonPrimitive(i.field("value").text()?.let(fields::isMasked) ?: false) },
         "settings_base.get_masked" to { i -> maskedPartial(i.field("settings").jsonObject) },
-        "settings_base.clamp_story_pct" to { i -> JsonPrimitive(story.clampPercent(i.field("value").asNumber())) },
+        "settings_base.clamp_story_pct" to { i -> JsonPrimitive(story.clampPercent(i.field("value").numberOrNull())) },
         "settings_base.normalize_story_level" to { i -> JsonPrimitive(story.normalizeLevel(i.field("value").text())) },
         "settings_base.map_language_decks" to { i ->
             val s = i.settings()
@@ -98,6 +98,6 @@ object SettingsFixtures {
         val full = settingsJson.decodeFromString(JsonObject.serializer(), defaultsText) + supplied
         val view = fields.masked(settingsJson.decodeFromJsonElement(Settings.serializer(), JsonObject(full)))
         val encoded = settingsJson.encodeToJsonElement(Settings.serializer(), view).jsonObject
-        return JsonObject(encoded.filterKeys { it in input.keys || it in fields.visibleSecretFields })
+        return JsonObject(encoded.filterKeys { it in input.keys || fields.visibleSecretFields.any { field -> field.key == it } })
     }
 }

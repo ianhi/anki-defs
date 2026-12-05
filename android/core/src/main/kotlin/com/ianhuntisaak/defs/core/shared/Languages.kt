@@ -23,7 +23,7 @@ data class SentenceAnalysis(val skipParticles: String = "")
 
 /**
  * A language's definition: the file `shared/languages/<code>.json`, or one generated for a
- * language without a file (M2c). Fields the files always carry but a generated language lacks
+ * language without a file. Fields the files always carry but a generated language lacks
  * are nullable or empty. Matches the dicts of `languages.file_language`.
  */
 @Serializable

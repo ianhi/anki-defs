@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.ClientError
 import java.util.Locale
 
 /**
@@ -7,4 +8,8 @@ import java.util.Locale
  * [size] and [limit] are in [unit].
  */
 fun tooLarge(what: String, size: Int, limit: Int, unit: String = "characters"): ClientError =
-    ClientError(400, "$what is too large (${"%,d".format(Locale.US, size)} $unit; the limit is ${"%,d".format(Locale.US, limit)})")
+    ClientError(400, tooLargeMessage(what, size, limit, unit))
+
+/** The message of [tooLarge], for a route that reports it another way (an SSE `error` event). */
+fun tooLargeMessage(what: String, size: Int, limit: Int, unit: String = "characters"): String =
+    "$what is too large (${"%,d".format(Locale.US, size)} $unit; the limit is ${"%,d".format(Locale.US, limit)})"

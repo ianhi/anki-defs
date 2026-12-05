@@ -17,7 +17,7 @@ import com.ianhuntisaak.defs.core.reader.TextPage
 import com.ianhuntisaak.defs.core.reader.UNTITLED
 import com.ianhuntisaak.defs.core.reader.WordMark
 import com.ianhuntisaak.defs.core.reader.autoTitle
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 

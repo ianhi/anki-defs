@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.ai
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.anki.Distractor
 import com.ianhuntisaak.defs.core.cards.ModelJson
 import com.ianhuntisaak.defs.core.cards.parseModelJson
@@ -8,7 +9,6 @@ import com.ianhuntisaak.defs.core.text.PyStr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** Wrong answers a multiple-choice card needs. */
 const val DISTRACTOR_COUNT = 3
@@ -48,4 +48,4 @@ internal fun usableDistractors(reply: JsonElement, word: String): DistractorOutc
 }
 
 private fun JsonObject.text(key: String): String =
-    PyStr.strip((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty())
+    PyStr.strip(this[key].stringOrNull().orEmpty())

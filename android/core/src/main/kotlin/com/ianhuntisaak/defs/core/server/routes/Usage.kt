@@ -10,8 +10,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /** `POST /api/ai/circuit/reset` body. */
@@ -57,7 +55,7 @@ fun Route.usageRoutes(backend: Backend) {
     get("/api/models/prices") {
         // Free metadata refresh, at most one attempt per five minutes (see the gateway).
         backend.gateway.refreshModelPricesIfStale()
-        val settings = withContext(Dispatchers.IO) { backend.settings.settings() }
+        val settings = backend.settings.settings()
         val chosen = listOf(settings.openRouterModel, settings.openRouterVisionModel).filter { it.isNotEmpty() }
         call.respondJson(
             ModelPricesResponse(

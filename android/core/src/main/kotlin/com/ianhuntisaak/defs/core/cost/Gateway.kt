@@ -63,8 +63,9 @@ class Gateway(
     /** Runs one metered completion; [plan] attributes it to a declared bulk job, else it is storm-metered. */
     suspend fun call(spec: CallSpec, plan: Plan? = null): Completion {
         currentCoroutineContext().ensureActive()
-        val model = resolveModel(spec)
-        val key = config.openRouterKey() ?: throw MissingApiKeyError()
+        val settings = config.read()
+        val model = resolveModel(spec, settings)
+        val key = settings.openRouterKey ?: throw MissingApiKeyError()
         val request = CompletionRequest(
             model = model,
             system = spec.system,
@@ -85,8 +86,7 @@ class Gateway(
     private class Sent<T>(val result: T, val usage: Usage)
 
     /**
-     * Steps 3 to 6 for one meter (a speech call will use the same path with `Meter.Tts` and its
-     * character count as [units]). The caller has already done steps 1 and 2.
+     * Steps 3 to 6 for one meter ([units] is the character count of a speech call). The caller has already done steps 1 and 2.
      */
     private suspend fun <T> metered(meter: Meter, plan: Plan? = null, units: Int = 0, send: suspend () -> Sent<T>): T {
         ensureSeeded()
@@ -132,14 +132,14 @@ class Gateway(
     private fun RecentUsage.toSeedRow() = SeedRow(meter, age = clock.now() - createdAt, costUsd = cost ?: 0.0)
 
     /** The model for [spec]: its override, else the user's choice, else the registry default; it must serve the capability. */
-    private fun resolveModel(spec: CallSpec): String {
+    private fun resolveModel(spec: CallSpec, settings: AiSettings): String {
         val override = spec.model
         val (model, setting) = if (override != null) {
             if (models[override] == null) throw ModelCapabilityError("The model override '$override' is not in the model registry.")
             override to "model override"
         } else {
             val kind = spec.capability.modelKind
-            val chosen = config.chosenModel(kind)?.takeIf { it.isNotEmpty() }
+            val chosen = settings.chosenModel(kind)?.takeIf { it.isNotEmpty() }
             (chosen ?: models.defaultModel(kind)) to if (kind == DefaultModelKind.Vision) "openRouterVisionModel" else "openRouterModel"
         }
         spec.capability.required.forEach { models.requireCapability(model, it, setting) }

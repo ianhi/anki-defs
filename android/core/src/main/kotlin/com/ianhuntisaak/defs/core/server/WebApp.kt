@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.server
 
+import androidx.sqlite.SQLiteException
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
 import com.ianhuntisaak.defs.core.cost.CircuitNotice
@@ -58,6 +60,8 @@ private fun Application.installErrors() {
         // The other report of a breaker trip is the stream's (`Sse.kt`): plain routes answer 429.
         exception<AiCircuitTripped> { call, e -> call.respondJson(BreakerRefusal(e.notice.message, e.notice), HttpStatusCode.TooManyRequests) }
         exception<ClientError> { call, e -> call.respondError(HttpStatusCode.fromValue(e.status), e.message) }
+        // Matches the `sqlite3.Error` branch of the plugin in `routes/common.py`.
+        exception<SQLiteException> { call, _ -> call.respondError(HttpStatusCode.InternalServerError, "Storage error") }
         status(HttpStatusCode.NotFound) { call, _ -> call.respondError(HttpStatusCode.NotFound, "Not Found") }
     }
 }

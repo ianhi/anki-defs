@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.scenarios
 
+import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
 import com.ianhuntisaak.defs.core.ai.AiRequestException
@@ -99,7 +100,7 @@ class ScenarioWorld private constructor(
     /** A server-owned `apiToken` goes straight to the secret store, as only the host may set it. */
     private fun saveSettings(raw: JsonObject) {
         raw["apiToken"]?.let { secrets.write(SecretField.ApiToken, (it as JsonPrimitive).content) }
-        settings.save(settingsJson.decodeFromJsonElement(SettingsPatch.serializer(), JsonObject(raw - "apiToken")))
+        runBlocking { settings.save(settingsJson.decodeFromJsonElement(SettingsPatch.serializer(), JsonObject(raw - "apiToken"))) }
     }
 
     /** Records calls through the real breaker until [window] trips; the limit comes from `limits.json`. */

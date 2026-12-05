@@ -1,13 +1,11 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.server.Success
 import com.ianhuntisaak.defs.core.anki.Distractor
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.ai.distractors
 import com.ianhuntisaak.defs.core.ai.DistractorOutcome
-import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.server.receiveJson
-import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardType
 import com.ianhuntisaak.defs.core.anki.CreatedCard
@@ -21,12 +19,10 @@ import com.ianhuntisaak.defs.core.anki.TemplateUpdate
 import com.ianhuntisaak.defs.core.anki.VocabTemplates
 import com.ianhuntisaak.defs.core.anki.clozeText
 import com.ianhuntisaak.defs.core.language.AvailableLanguage
-import com.ianhuntisaak.defs.core.language.LanguageResolver
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.server.respondJson
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
@@ -55,9 +51,6 @@ private data class LanguagesResponse(val languages: List<AvailableLanguage>)
 
 @Serializable
 private data class IssuesResponse(val issues: List<NoteTypeIssue>)
-
-@Serializable
-private data class SuccessResponse(val success: Boolean = true)
 
 /** The 409 body that asks the client to confirm adding fields to an existing note type. */
 @Serializable
@@ -146,7 +139,7 @@ fun Route.ankiRoutes(backend: Backend) {
     delete("/api/anki/notes/{id}") {
         val id = call.noteId()
         when (onAnki { anki.deleteNote(id) }) {
-            NoteDeletion.Deleted -> call.respondJson(SuccessResponse())
+            NoteDeletion.Deleted -> call.respondJson(Success())
             NoteDeletion.NotFound -> throw ClientError(404, "Note not found")
             NoteDeletion.NotDeletable -> throw ClientError(403, "Cannot delete notes not created by this app")
         }
@@ -154,7 +147,7 @@ fun Route.ankiRoutes(backend: Backend) {
 
     post("/api/anki/sync") {
         onAnki { anki.sync() }
-        call.respondJson(SuccessResponse())
+        call.respondJson(Success())
     }
 
     get("/api/anki/status") { call.respondJson(withContext(Dispatchers.IO) { anki.status() }) }
@@ -177,7 +170,7 @@ fun Route.ankiRoutes(backend: Backend) {
 /** The card type of a valid request; the first missing piece is a 400, in the order Python checks. */
 private fun CreateNoteRequest.validated(): CardType {
     if (deck.isEmpty()) throw ClientError(400, "deck is required")
-    val type = CardType.entries.firstOrNull { it.wire == cardType } ?: throw ClientError(400, "Invalid cardType: $cardType")
+    val type = CardType.fromWire(cardType) ?: throw ClientError(400, "Invalid cardType: $cardType")
     if (word.isEmpty() && type == CardType.Vocab) throw ClientError(400, "word is required for vocab cards")
     if (type == CardType.McCloze && (word.isEmpty() || definition.isEmpty() || example.isEmpty())) {
         throw ClientError(400, "word, definition and example are required for mcCloze cards")
@@ -187,8 +180,8 @@ private fun CreateNoteRequest.validated(): CardType {
 
 /**
  * Adds the card, in Python's order: a cloze sentence with nothing to blank is refused first, then
- * a multiple-choice cloze makes its one paid distractor call, then the note is written. Audio is
- * left out (`AudioClips` is a Phase 2 seam).
+ * a multiple-choice cloze makes its one paid distractor call, then the note is written. The note
+ * has no audio.
  */
 private suspend fun addCard(backend: Backend, request: CreateNoteRequest, type: CardType): CreatedCard {
     try {
@@ -212,18 +205,13 @@ private suspend fun addCard(backend: Backend, request: CreateNoteRequest, type: 
 
 /**
  * A multiple-choice card's wrong options: one paid call, made before the note exists, never
- * retried. A failed or unusable reply is a 502 and no note is written.
+ * retried. A failed or unusable reply is a 502 and a missing key a 500; no note is written.
  */
 private suspend fun distractorsFor(backend: Backend, request: CreateNoteRequest): List<Distractor> {
-    val language = backend.languages.forDeck(request.deck, backend.settings.settings().languageSettings)
+    val language = backend.languages.forRequestDeck(request.deck, backend.settings.settings().languageSettings).language
     val prompt = backend.prompts.distractors(request.word, request.example, request.definition, language)
-    val outcome = try {
-        backend.ai.distractors(prompt, request.word)
-    } catch (e: AiRequestException) {
-        throw ClientError(502, e.userMessage())
-    }
-    return when (outcome) {
+    return when (val outcome = aiCall(HttpStatusCode.BadGateway.value) { backend.ai.distractors(prompt, request.word) }) {
         is DistractorOutcome.Ready -> outcome.distractors
-        is DistractorOutcome.Unusable -> throw ClientError(502, "Could not generate distractors: ${outcome.reason}")
+        is DistractorOutcome.Unusable -> throw ClientError(HttpStatusCode.BadGateway.value, "Could not generate distractors: ${outcome.reason}")
     }
 }

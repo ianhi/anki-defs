@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
 import com.ianhuntisaak.defs.core.cost.ScriptedProvider
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
@@ -72,7 +73,7 @@ class AnkiRoutesTest {
     private fun withReply(text: String): Pair<ServerDeps, ScriptedProvider> {
         val provider = ScriptedProvider { CompletionReply(text, ScriptedProvider.PRICED) }
         val deps = testDeps(transport, provider = provider)
-        deps.backend.settings.save(SettingsPatch(openRouterApiKey = "sk-or-v1-test0000"))
+        runBlocking { deps.backend.settings.save(SettingsPatch(openRouterApiKey = "sk-or-v1-test0000")) }
         return deps to provider
     }
 
@@ -94,6 +95,17 @@ class AnkiRoutesTest {
         val client = authorizedClient()
         assertEquals(HttpStatusCode.BadGateway, client.postJson("/api/anki/notes", mcCloze).status)
         assertEquals(1, provider.requests.size)
+        assertTrue(transport.notes.isEmpty())
+    }
+
+    @Test
+    fun aMissingKeyOnAMultipleChoiceCardIsAnAnswerNotACrash() = testApplication {
+        val provider = ScriptedProvider { error("no call may be made without a key") }
+        application(buildServer(testDeps(transport, provider = provider)))
+        val response = authorizedClient().postJson("/api/anki/notes", mcCloze)
+        assertEquals(HttpStatusCode.InternalServerError, response.status)
+        assertEquals("""{"error":"OpenRouter API key not configured"}""", response.bodyAsText())
+        assertTrue(provider.requests.isEmpty())
         assertTrue(transport.notes.isEmpty())
     }
 

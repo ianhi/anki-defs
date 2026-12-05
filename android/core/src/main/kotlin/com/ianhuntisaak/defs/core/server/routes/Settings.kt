@@ -1,9 +1,8 @@
 package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
-import com.ianhuntisaak.defs.core.server.ClientError
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.server.receiveJson
-import com.ianhuntisaak.defs.core.server.respondError
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.settings.SettingsFields
@@ -12,8 +11,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.put
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,32 +24,21 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 
-/** What TTS will do for one language (`TtsEffective` in `shared/types.ts`). */
-@Serializable
-private data class TtsEffective(
-    val provider: String?,
-    val providerName: String?,
-    val voiceCount: Int,
-    val reason: String?,
-    val locale: String,
-    val sample: String?,
-)
-
 /**
  * The read-only fields `GET`/`PUT /api/settings` add to the settings. The Keystore is always
- * there, so keys never need a plain-text consent. TTS routing is not ported yet: `_ttsEffective`
+ * there, so keys never need a plain-text consent. There is no TTS routing: `_ttsEffective`
  * is empty and the client falls back to the browser voice.
  */
 @Serializable
 private data class SettingsMeta(
     @SerialName("_keyringAvailable") val keyringAvailable: Boolean = true,
     @SerialName("_insecureStorageConsent") val insecureStorageConsent: Boolean = false,
-    @SerialName("_ttsEffective") val ttsEffective: Map<String, TtsEffective> = emptyMap(),
+    @SerialName("_ttsEffective") val ttsEffective: JsonObject = JsonObject(emptyMap()),
 )
 
 /** The settings a client sees, flat, with the server-owned fields left out, plus [SettingsMeta]. */
 @Serializable(with = SettingsViewSerializer::class)
-private class SettingsView(val masked: Settings, val serverOwned: List<String>)
+private class SettingsView(val masked: Settings, val serverOwned: Set<String>)
 
 private object SettingsViewSerializer : KSerializer<SettingsView> {
     override val descriptor: SerialDescriptor = SettingsMeta.serializer().descriptor
@@ -69,7 +55,7 @@ private object SettingsViewSerializer : KSerializer<SettingsView> {
 
 /**
  * `GET`/`PUT /api/settings`: API keys masked, the API token never in or out, a `null` in an
- * update meaning unchanged. Matches `routes/settings.py` (that module's TTS routes are Phase 2).
+ * update meaning unchanged. Matches `routes/settings.py` (without that module's TTS routes).
  */
 fun Route.settingsRoutes(backend: Backend) {
     val fields = SettingsFields.parse(backend.shared.data(DataFile.SettingsFields))
@@ -78,7 +64,7 @@ fun Route.settingsRoutes(backend: Backend) {
     fun view(settings: Settings) = SettingsView(fields.masked(settings), fields.serverOwnedFields)
 
     get("/api/settings") {
-        call.respondJson(view(withContext(Dispatchers.IO) { store.settings() }))
+        call.respondJson(view(store.settings()))
     }
 
     put("/api/settings") {
@@ -89,9 +75,9 @@ fun Route.settingsRoutes(backend: Backend) {
             throw ClientError(400, "Invalid settings: ${e.message}")
         }
         try {
-            call.respondJson(view(withContext(Dispatchers.IO) { store.save(update) }))
+            call.respondJson(view(store.save(update)))
         } catch (e: IOException) {
-            call.respondError(HttpStatusCode.InternalServerError, e.message ?: "Could not save the settings")
+            throw ClientError(HttpStatusCode.InternalServerError.value, e.message ?: "Could not save the settings")
         }
     }
 }

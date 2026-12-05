@@ -28,7 +28,12 @@ class KeystoreSecretStore(context: Context) : SecretStore {
     override fun read(field: SecretField): String? {
         val stored = prefs.getString(field.key, null) ?: return null
         return try {
-            val (iv, ciphertext) = stored.split(SEPARATOR, limit = 2).map { Base64.decode(it, Base64.NO_WRAP) }
+            val parts = stored.split(SEPARATOR, limit = 2)
+            if (parts.size != 2) {
+                Log.w(DefsApp.TAG, "Secret ${field.key} is malformed; it reads as unset")
+                return null
+            }
+            val (iv, ciphertext) = parts.map { Base64.decode(it, Base64.NO_WRAP) }
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             cipher.doFinal(ciphertext).decodeToString()

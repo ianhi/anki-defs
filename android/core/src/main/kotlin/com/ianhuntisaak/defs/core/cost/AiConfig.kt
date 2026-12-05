@@ -13,19 +13,28 @@ value class ApiKey(private val value: String) {
     override fun toString() = "ApiKey(***)"
 }
 
+/** What the gateway reads from the settings for one call: the chosen models and the OpenRouter key. */
+class AiSettings(
+    /** `openRouterModel`; null or empty when unset. */
+    private val textModel: String?,
+    /** `openRouterVisionModel`; null or empty when unset. */
+    private val visionModel: String?,
+    /** The OpenRouter key, or null when none is configured. */
+    val openRouterKey: ApiKey?,
+) {
+    /** The model the user chose for [kind]; null or empty when unset. */
+    fun chosenModel(kind: DefaultModelKind): String? = when (kind) {
+        DefaultModelKind.Vision -> visionModel
+        DefaultModelKind.Text, DefaultModelKind.Cheap -> textModel
+    }
+}
+
 /**
- * The settings the gateway reads on every call, so a change applies to the next call. Implemented
+ * The settings the gateway reads once per call, so a change applies to the next call. Implemented
  * by the settings service; the gateway knows nothing else about settings.
  */
-interface AiConfig {
-    /**
-     * The model the user chose for [kind] (`openRouterModel` for [DefaultModelKind.Text],
-     * `openRouterVisionModel` for [DefaultModelKind.Vision]); null or empty when unset.
-     */
-    fun chosenModel(kind: DefaultModelKind): String?
-
-    /** The OpenRouter key, or null when none is configured. */
-    fun openRouterKey(): ApiKey?
+fun interface AiConfig {
+    suspend fun read(): AiSettings
 }
 
 /** No OpenRouter key is configured; raised before the breaker is touched or anything is sent. */

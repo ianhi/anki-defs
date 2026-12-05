@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.text.PyStr
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -11,8 +12,6 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import java.security.MessageDigest
 
-/** Why the guard refused a request: the status and message the client sees. */
-class Rejection(val status: Int, val message: String)
 
 /** The request headers the guard decides on; an absent header is the empty string. */
 class GuardedRequest(
@@ -25,7 +24,7 @@ class GuardedRequest(
 )
 
 /**
- * The request policy for an request under `/api`. Unlike the desktop servers, loopback is not trusted
+ * The request policy for a request under `/api`. Unlike the desktop servers, loopback is not trusted
  * here (every app on the phone can reach `127.0.0.1`), so the token is always required.
  * Checks in Python's order: Host, Origin, `Sec-Fetch-Site`, then the token. Matches
  * `request_guard.check_request` with `enforce_token` on for every peer.
@@ -35,16 +34,16 @@ class GuardedRequest(
 class RequestGuard(token: ApiToken) {
     private val expected = token.value.toByteArray()
 
-    /** `null` to allow the request, else the refusal. */
-    fun check(request: GuardedRequest): Rejection? {
+    /** `null` to allow the request, else the refusal ([ClientError] has the status and message the client sees). */
+    fun check(request: GuardedRequest): ClientError? {
         checkPreflight(request.host, request.origin)?.let { return it }
         if (PyStr.strip(request.secFetchSite).lowercase() == "cross-site") {
-            return Rejection(403, "Forbidden: cross-site request")
+            return ClientError(403, "Forbidden: cross-site request")
         }
         val presented = bearerToken(request.authorization) ?: request.cookieToken
         // MessageDigest.isEqual does not stop at the first differing byte.
         val valid = presented != null && MessageDigest.isEqual(presented.toByteArray(), expected)
-        return if (valid) null else Rejection(401, "Invalid or missing API token")
+        return if (valid) null else ClientError(401, "Invalid or missing API token")
     }
 }
 
@@ -55,9 +54,9 @@ private fun bearerToken(authorization: String): String? {
 }
 
 /** Host and Origin checks only: a preflight carries no credentials. Matches `request_guard.check_preflight`. */
-internal fun checkPreflight(host: String, origin: String): Rejection? = when {
-    !isHostAllowed(hostFromHeader(host)) -> Rejection(403, "Forbidden: host not allowed")
-    origin.isNotEmpty() && !isOriginAllowed(origin) -> Rejection(403, "Forbidden: origin not allowed")
+internal fun checkPreflight(host: String, origin: String): ClientError? = when {
+    !isHostAllowed(hostFromHeader(host)) -> ClientError(403, "Forbidden: host not allowed")
+    origin.isNotEmpty() && !isOriginAllowed(origin) -> ClientError(403, "Forbidden: origin not allowed")
     else -> null
 }
 
@@ -139,7 +138,7 @@ internal fun requestGuardPlugin(token: ApiToken) = createApplicationPlugin("Requ
         val origin = request.header(HttpHeaders.Origin).orEmpty()
         val api = isApiPath(request.path())
         if (request.httpMethod == HttpMethod.Options) {
-            if (api) checkPreflight(host, origin)?.let { throw ClientError(it.status, it.message) }
+            if (api) checkPreflight(host, origin)?.let { throw it }
             PREFLIGHT_HEADERS.forEach { (name, value) -> call.response.headers.append(name, value) }
             call.respond(HttpStatusCode.OK)
         } else if (api) {
@@ -150,7 +149,7 @@ internal fun requestGuardPlugin(token: ApiToken) = createApplicationPlugin("Requ
                 authorization = request.header(HttpHeaders.Authorization).orEmpty(),
                 cookieToken = request.cookies[ApiToken.COOKIE_NAME],
             )
-            guard.check(guarded)?.let { throw ClientError(it.status, it.message) }
+            guard.check(guarded)?.let { throw it }
         }
     }
 

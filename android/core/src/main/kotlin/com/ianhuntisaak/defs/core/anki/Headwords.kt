@@ -10,8 +10,6 @@ import java.text.Normalizer
 // Matches `services/headwords.py`: the one headword-field heuristic, the deck-scope and search
 // builders (the only Anki search syntax in Kotlin), tokenizing and the comparison form of a word.
 
-private const val DECK_SEPARATOR = "::"
-
 /** A card has left the new queue (learning, review, lapsed). */
 private const val KNOWN_QUERY_SUFFIX = "-is:new"
 
@@ -59,9 +57,6 @@ fun isDefinitionField(name: String): Boolean {
     val lowered = PyStr.casefold(name)
     return DEFINITION_FIELD_MARKERS.any { it in lowered }
 }
-
-/** The top-level deck (`Bangla::Foo::Bar` is `Bangla`). Matches `headwords.get_root_deck`. */
-fun rootDeck(deck: String): String = deck.substringBefore(DECK_SEPARATOR)
 
 /** Escapes `\` and `"` for use inside a quoted Anki search term. Matches `headwords.escape_search_term`. */
 fun escapeSearchTerm(text: String): String = text.replace("\\", "\\\\").replace("\"", "\\\"")

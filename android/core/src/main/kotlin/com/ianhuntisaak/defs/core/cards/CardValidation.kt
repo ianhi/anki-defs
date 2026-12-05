@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.cards
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.text.PyStr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -83,11 +84,11 @@ internal fun usableShortening(item: JsonObject, full: String): Shortening? {
     val sentence = PyStr.strip(item.text("shortenedSentence"))
     val translation = PyStr.strip(item.text("shortenedTranslation"))
     if (sentence.isEmpty() || translation.isEmpty() || "**" !in sentence) return null
-    return if (wordCount(sentence) < wordCount(full)) Shortening(sentence, translation) else null
+    return if (PyStr.wordCount(sentence) < PyStr.wordCount(full)) Shortening(sentence, translation) else null
 }
 
 /** A text field of a reply: its string, or empty when absent or not a string. */
-private fun JsonObject.text(key: String): String = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+private fun JsonObject.text(key: String): String = this[key].stringOrNull().orEmpty()
 
 private val JsonElement.jsonTypeName: String
     get() = when {
@@ -102,18 +103,3 @@ private val JsonElement.jsonTypeName: String
             }
         }
     }
-
-/** `len(text.split())`: runs of Python whitespace separate words. */
-private fun wordCount(text: String): Int {
-    var count = 0
-    var inWord = false
-    var i = 0
-    while (i < text.length) {
-        val cp = text.codePointAt(i)
-        val word = !PyStr.isSpace(cp)
-        if (word && !inWord) count++
-        inWord = word
-        i += Character.charCount(cp)
-    }
-    return count
-}

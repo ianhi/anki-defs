@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
@@ -28,16 +27,10 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
     private val context = context.applicationContext
     private val resolver = this.context.contentResolver
 
-    private fun isInstalled(): Boolean =
-        context.packageManager.resolveContentProvider(AnkiDroidContract.AUTHORITY, 0) != null
-
-    private fun hasPermission(): Boolean =
-        context.checkSelfPermission(AnkiDroidContract.READ_WRITE_PERMISSION) == PackageManager.PERMISSION_GRANTED
-
     /** Runs a provider call, mapping the ways it fails when AnkiDroid is unreachable. */
     private fun <T> provider(what: String, block: () -> T): T {
-        if (!isInstalled()) throw AnkiUnavailable("AnkiDroid is not installed")
-        if (!hasPermission()) throw AnkiUnavailable("Defs has no permission to use AnkiDroid")
+        if (!AnkiDroidContract.isInstalled(context)) throw AnkiUnavailable("AnkiDroid is not installed")
+        if (!AnkiDroidContract.hasPermission(context)) throw AnkiUnavailable("Defs has no permission to use AnkiDroid")
         return try {
             block()
         } catch (e: SecurityException) {
@@ -162,6 +155,7 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
         }
         return ModelSnapshot(templates, model.css)
     }
+
     override fun addNote(deck: String, modelName: String, fields: Map<String, String>, tags: List<String>): Long {
         val model = model(modelName)
         val deckId = deckId(deck)

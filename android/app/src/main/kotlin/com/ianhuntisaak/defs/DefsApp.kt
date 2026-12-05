@@ -14,6 +14,7 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import java.io.File
 import java.io.IOException
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.runBlocking
 
 /** Starts the backend once per process; the WebView talks to it over loopback. */
@@ -30,7 +31,6 @@ class DefsApp : Application() {
         private set
 
     private var server: EmbeddedServer<*, *>? = null
-    private var backend: Backend? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -45,6 +45,7 @@ class DefsApp : Application() {
             dataDir = filesDir.toPath().resolve(DATA_DIR),
             secrets = KeystoreSecretStore(this),
             anki = AnkiDroidTransport(this),
+            onStorageError = { Log.e(TAG, "A usage row or breaker seed could not be stored: ${it.message}") },
         )
         val services = try {
             runBlocking { Backend.open(platform) }
@@ -55,9 +56,18 @@ class DefsApp : Application() {
             fail("The app's database could not be opened (${e.message}).")
             return
         }
-        backend = services
-        val token = ApiToken.loadOrCreate(platform.secrets)
-        if (BuildConfig.DEBUG) writeDebugToken(token)
+        val token = try {
+            ApiToken.loadOrCreate(platform.secrets).also { if (BuildConfig.DEBUG) writeDebugToken(it) }
+        } catch (e: GeneralSecurityException) {
+            fail("The app's secure storage failed (${e.message}). Close and reopen Defs.")
+            return
+        } catch (e: IllegalStateException) {
+            fail("The app's secure storage could not be written (${e.message}). Close and reopen Defs.")
+            return
+        } catch (e: IOException) {
+            fail("The debug token could not be written (${e.message}).")
+            return
+        }
         val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services, apiToken = token)
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
@@ -70,6 +80,7 @@ class DefsApp : Application() {
     }
 
     /** Debug builds only: lets `adb run-as` tests call the API. The file is owner-only, inside app-private storage. */
+    @Throws(IOException::class)
     private fun writeDebugToken(token: ApiToken) {
         val file = File(filesDir, "$DATA_DIR/debug-token")
         file.parentFile?.mkdirs()
@@ -91,7 +102,8 @@ class DefsApp : Application() {
         const val PORT = 28737
         const val PLATFORM = "android"
         const val TAG = "AnkiDefs"
-        const val ORIGIN = "http://$HOST:$PORT"
+        const val SCHEME = "http"
+        const val ORIGIN = "$SCHEME://$HOST:$PORT"
 
         /** Under `filesDir`: `settings.json` and `session.db`. */
         const val DATA_DIR = "anki-defs"

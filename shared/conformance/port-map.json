@@ -91,7 +91,7 @@
       ]
     },
     "headwords.py": {
-      "kotlin": ["$core/anki/Headwords.kt", "$core/text/PyHtml.kt", "$core/text/CodePointOrder.kt"],
+      "kotlin": ["$core/anki/Headwords.kt", "$core/text/PyHtml.kt", "$core/text/CodePointOrder.kt", "$core/text/DeckNames.kt"],
       "status": "ported",
       "fixtures": [
         "headwords/deck_scope.json",
@@ -113,7 +113,7 @@
       ]
     },
     "http_errors.py": {
-      "kotlin": ["$core/server/Errors.kt"],
+      "kotlin": ["$core/ClientError.kt", "$core/server/Errors.kt"],
       "status": "ported"
     },
     "known_check.py": {

@@ -39,8 +39,7 @@ data class TokenUsage(
 
 /**
  * One server-sent event of a stream route: `{"type": ..., "data": ...}` on the wire, mirroring
- * `ServerEvent` in `shared/events.ts`. The chat stream's events are here; each further stream
- * route adds the ones it sends (the Reader's `page_read`, `story`, ...) with its port.
+ * `ServerEvent` in `shared/events.ts`. The events of the chat stream.
  */
 @Serializable
 sealed interface ServerEvent {

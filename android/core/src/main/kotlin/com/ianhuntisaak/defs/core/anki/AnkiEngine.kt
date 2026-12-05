@@ -58,7 +58,7 @@ class AnkiEngine(
     noteTypes: NoteTypeCatalog,
     private val languages: LanguageResolver,
     wordCacheStore: WordCacheStore,
-    private val settings: () -> Settings,
+    private val settings: suspend () -> Settings,
     clock: Clock = Clock.System,
 ) {
     private val noteTypeSync = NoteTypeSync(transport, noteTypes, languages)
@@ -100,7 +100,7 @@ class AnkiEngine(
      * the language, with subdecks), recently reviewed first when [recentFirst], plus the words only
      * seen in sentences. Free. Matches `anki_engine.known_words`.
      */
-    fun knownWords(deck: String, recentFirst: Boolean = true): KnownWords {
+    suspend fun knownWords(deck: String, recentFirst: Boolean = true): KnownWords {
         val languageSettings = settings().languageSettings
         val roots = languageSettings.languageRootDecks(deck)
         val recent = if (recentFirst) transport.findNotes(knownQuery(roots, recentOnly = true)) else emptyList()
@@ -182,20 +182,20 @@ class AnkiEngine(
     // --- note types ---
 
     /** Note types of [deck]'s language for [types] that exist but lack fields; changes nothing. */
-    fun pendingMigrations(deck: String, types: List<CardType> = CardType.entries): List<PendingMigration> {
+    suspend fun pendingMigrations(deck: String, types: List<CardType> = CardType.entries): List<PendingMigration> {
         val current = settings()
         val language = languages.forDeck(deck, current.languageSettings)
         return noteTypeSync.pendingMigrations(language, current.noteTypePrefix, current.languageSettings.ttsLocale(language), types)
     }
 
     /** The app's note types in the collection that are out of date; changes nothing. */
-    fun templateIssues(): List<NoteTypeIssue> {
+    suspend fun templateIssues(): List<NoteTypeIssue> {
         val current = settings()
         return noteTypeSync.templateIssues(current.languageSettings, current.noteTypePrefix)
     }
 
     /** Rewrites [modelName]'s templates and CSS after the user approved the update. */
-    fun updateTemplates(
+    suspend fun updateTemplates(
         modelName: String,
         overrides: Map<String, TemplateOverride> = emptyMap(),
         cssOverride: String? = null,

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import com.ianhuntisaak.defs.core.shared.RepoAssetSource
