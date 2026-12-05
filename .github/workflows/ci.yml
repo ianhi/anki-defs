@@ -54,7 +54,7 @@ jobs:
 
       - name: Kotlin's Python Unicode table is current
         working-directory: python-server
-        run: uv run python ../scripts/python-unicode-table.py --check
+        run: uv run python ../scripts/unicode-text-table.py --check
 
   android-core:
     # The Kotlin backend's JVM tests: conformance fixtures, route parity, enforcement. No emulator.

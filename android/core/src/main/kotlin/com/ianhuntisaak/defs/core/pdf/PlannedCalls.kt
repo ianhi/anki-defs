@@ -1,6 +1,7 @@
 package com.ianhuntisaak.defs.core.pdf
 
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.splitLines
+import com.ianhuntisaak.defs.core.text.trimSpace
 
 /** The kinds of PDF section an extract turns into cards; the client's `contentType` names them. */
 enum class ExtractableType(val wire: String) {
@@ -15,8 +16,8 @@ enum class ExtractableType(val wire: String) {
     }
 }
 
-/** The lines of [text] that hold something: Python's `splitlines()` minus those `strip()` empties. Not `lines()`/`trim()`. */
-internal fun contentLines(text: String): List<String> = PyStr.splitlines(text).filter { PyStr.strip(it).isNotEmpty() }
+/** The lines of [text] that hold something: the lines from [splitLines] minus those [trimSpace] empties. Not `lines()`/`trim()`. */
+internal fun contentLines(text: String): List<String> = text.splitLines().filter { it.trimSpace().isNotEmpty() }
 
 /**
  * The AI calls an extract of [contentType] will make, from the text alone (no AI): what the

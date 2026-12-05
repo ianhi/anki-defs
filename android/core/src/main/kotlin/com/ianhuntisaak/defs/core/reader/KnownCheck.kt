@@ -3,8 +3,9 @@ package com.ianhuntisaak.defs.core.reader
 import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.text.CodePointOrder
-import com.ianhuntisaak.defs.core.text.PyStr
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.isMarkCodePoint
+import com.ianhuntisaak.defs.core.text.isViramaCodePoint
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 // Matches `services/known_check.py`: is a word one the learner has studied, by exact match or by a
 // language's inflectional and derivational suffixes ([Matcher]), and which passage words are known,
@@ -25,8 +26,8 @@ fun graphemeCount(text: String): Int {
     var count = 0
     var afterVirama = false
     text.codePoints().forEach { cp ->
-        if (afterVirama || PyStr.isMark(cp) || cp == ZERO_WIDTH_NON_JOINER || cp == ZERO_WIDTH_JOINER) {
-            afterVirama = PyStr.isVirama(cp)
+        if (afterVirama || cp.isMarkCodePoint() || cp == ZERO_WIDTH_NON_JOINER || cp == ZERO_WIDTH_JOINER) {
+            afterVirama = cp.isViramaCodePoint()
             count = maxOf(count, 1)
         } else {
             count++
@@ -76,7 +77,7 @@ class Matcher(
     /** Every suffix tried by [match], longest first, then by code point. */
     val suffixOrder: List<String> =
         (suffixes.filter { it.isNotEmpty() }.map(::normalizeWord) + derived).toSet()
-            .sortedWith(compareByDescending<String> { it.pyLength() }.then(CodePointOrder))
+            .sortedWith(compareByDescending<String> { it.codePointLength() }.then(CodePointOrder))
 
     /** Stem to a studied word equal to stem + derived suffix (the token is the shorter form). */
     private val longerByStem: Map<String, String> = buildMap {
@@ -119,8 +120,8 @@ class Matcher(
  * suffixes such as `ে` do start with a mark and are allowed. Matches `known_check._clean_cut`.
  */
 private fun isCleanCut(stem: String, suffix: String, derived: Boolean): Boolean {
-    if (' ' in stem || PyStr.isVirama(stem.codePointBefore(stem.length))) return false
-    if (derived && (PyStr.isMark(suffix.codePointAt(0)) || PyStr.isMark(stem.codePointBefore(stem.length)))) return false
+    if (' ' in stem || (stem.codePointBefore(stem.length)).isViramaCodePoint()) return false
+    if (derived && ((suffix.codePointAt(0)).isMarkCodePoint() || (stem.codePointBefore(stem.length)).isMarkCodePoint())) return false
     return graphemeCount(stem) >= MIN_STEM_GRAPHEMES
 }
 
@@ -176,9 +177,9 @@ private const val GLOSS_STEM_SLACK = 4
 
 /** Whether the shorter of [a] and [b] is a stem of the other (see [GLOSS_STEM_SLACK]). */
 private fun related(a: String, b: String): Boolean {
-    val (short, long) = if (b.pyLength() < a.pyLength()) b to a else a to b
+    val (short, long) = if (b.codePointLength() < a.codePointLength()) b to a else a to b
     return long.startsWith(short) &&
-        long.pyLength() - short.pyLength() <= GLOSS_STEM_SLACK &&
+        long.codePointLength() - short.codePointLength() <= GLOSS_STEM_SLACK &&
         graphemeCount(short) >= MIN_STEM_GRAPHEMES
 }
 

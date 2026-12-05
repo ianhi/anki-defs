@@ -1,9 +1,10 @@
 package com.ianhuntisaak.defs.core.anki
 
-import com.ianhuntisaak.defs.core.text.PY_DIGIT
+import com.ianhuntisaak.defs.core.text.DIGIT_CLASS
 import com.ianhuntisaak.defs.core.text.CodePointOrder
-import com.ianhuntisaak.defs.core.text.PyStr
-import com.ianhuntisaak.defs.core.text.pyRegex
+import com.ianhuntisaak.defs.core.text.foldCase
+import com.ianhuntisaak.defs.core.text.trimSpace
+import com.ianhuntisaak.defs.core.text.textRegex
 import com.ianhuntisaak.defs.core.text.unescapeHtml
 import java.text.Normalizer
 
@@ -38,7 +39,7 @@ private val DEFINITION_FIELD_MARKERS = listOf(
     "back",
 )
 
-private val CLOZE = pyRegex("""(?s)\{\{c$PY_DIGIT+::(.*?)(?:::.*?)?\}\}""")
+private val CLOZE = textRegex("""(?s)\{\{c$DIGIT_CLASS+::(.*?)(?:::.*?)?\}\}""")
 private val SOUND = Regex("""\[sound:[^\]]*\]""")
 private val TAG = Regex("<[^>]*>")
 
@@ -50,11 +51,11 @@ private val JOINERS = charArrayOf('‌', '‍')
  * and every lemma-cache key goes through this. Matches `headwords.normalize_word`.
  */
 fun normalizeWord(text: String): String =
-    PyStr.casefold(PyStr.strip(Normalizer.normalize(text, Normalizer.Form.NFC)))
+    Normalizer.normalize(text, Normalizer.Form.NFC).trimSpace().foldCase()
 
 /** Whether the field named [name] holds definitions or translations, not studied text. Matches `headwords.is_definition_field`. */
 fun isDefinitionField(name: String): Boolean {
-    val lowered = PyStr.casefold(name)
+    val lowered = name.foldCase()
     return DEFINITION_FIELD_MARKERS.any { it in lowered }
 }
 
@@ -111,8 +112,8 @@ fun wordsSearchQuery(words: List<String>, rootDecks: List<String>): String {
 /** Headwords of [notes] in order, deduplicated case-insensitively (the first spelling wins). Matches `headwords.ordered_unique_headwords`. */
 fun orderedUniqueHeadwords(notes: List<NoteInfo>, rootDecks: List<String>): List<String> {
     val seen = mutableSetOf<String>()
-    return notes.mapNotNull { it.headword(rootDecks)?.let(PyStr::strip) }
-        .filter { word -> word.isNotEmpty() && seen.add(PyStr.casefold(word)) }
+    return notes.mapNotNull { it.headword(rootDecks)?.let(String::trimSpace) }
+        .filter { word -> word.isNotEmpty() && seen.add(word.foldCase()) }
 }
 
 /** What a deck's studied notes teach: headwords, plus words seen only in sentences. */

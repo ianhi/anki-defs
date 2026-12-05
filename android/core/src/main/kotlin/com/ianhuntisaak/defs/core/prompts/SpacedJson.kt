@@ -6,17 +6,18 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Pretty-prints like Python's `json.dumps(value, ensure_ascii=False, indent=2)`: two-space indent,
- * `": "` after keys, non-ASCII left as is, only the characters Python escapes escaped (kotlinx's
- * printer also escapes DEL). Numbers keep the text they were parsed from.
+ * Pretty-prints with a two-space indent, `": "` after keys, non-ASCII left as is and only quote,
+ * backslash and the C0 controls escaped (kotlinx's printer also escapes DEL). Numbers keep the text
+ * they were parsed from. Matches `json.dumps(value, ensure_ascii=False, indent=2)`.
  */
-internal fun JsonElement.toPythonJson(): String = buildString { appendJson(this@toPythonJson, depth = 0, indented = true) }
+internal fun JsonElement.toIndentedJson(): String = buildString { appendJson(this@toIndentedJson, depth = 0, indented = true) }
 
 /**
- * Writes like Python's `json.dumps(value, ensure_ascii=False)` with no indent: `", "` between items
- * and `": "` after keys, so its length is the `len()` of Python's text.
+ * Writes on one line with `", "` between items and `": "` after keys (the spec's size limits
+ * measure this text, in code points). Escapes as [toIndentedJson]. Matches
+ * `json.dumps(value, ensure_ascii=False)`.
  */
-internal fun JsonElement.toCompactPythonJson(): String = buildString { appendJson(this@toCompactPythonJson, depth = 0, indented = false) }
+internal fun JsonElement.toSpacedJson(): String = buildString { appendJson(this@toSpacedJson, depth = 0, indented = false) }
 
 private const val INDENT = "  "
 

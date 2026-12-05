@@ -2,7 +2,7 @@ package com.ianhuntisaak.defs.core.cards
 
 import com.ianhuntisaak.defs.core.cost.Usage
 import com.ianhuntisaak.defs.core.cost.Completion
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.isSpaceCodePoint
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -57,11 +57,11 @@ suspend fun parseModelJsonHealing(raw: String, heal: suspend (malformed: String)
 /** `re.sub("^```(?:json)?\s*\n?", "")` then `re.sub("\n?```\s*$", "")`, each applied once. */
 private fun String.withoutCodeFence(): String {
     val opened = if (startsWith(FENCE)) {
-        removePrefix(FENCE).removePrefix("json").dropWhile { PyStr.isSpace(it.code) }
+        removePrefix(FENCE).removePrefix("json").dropWhile { it.code.isSpaceCodePoint() }
     } else {
         this
     }
-    val closed = opened.trimEnd { PyStr.isSpace(it.code) }
+    val closed = opened.trimEnd { it.code.isSpaceCodePoint() }
     return if (closed.endsWith(FENCE)) closed.removeSuffix(FENCE).removeSuffix("\n") else opened
 }
 

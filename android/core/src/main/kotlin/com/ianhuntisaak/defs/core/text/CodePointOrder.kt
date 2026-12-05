@@ -1,7 +1,7 @@
 package com.ianhuntisaak.defs.core.text
 
 /**
- * Orders strings by code point, as Python's `sorted()` does. `String.compareTo` compares UTF-16
+ * Orders strings by code point, as the spec orders strings. `String.compareTo` compares UTF-16
  * units, which puts a supplementary character (a surrogate, 0xD800 and up) before U+E000..U+FFFF.
  */
 val CodePointOrder: Comparator<String> = Comparator { a, b ->

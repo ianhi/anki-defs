@@ -72,23 +72,47 @@ a timeline, `{"steps": [{"at": 0.0, "op": "call", "meter": "ai"}, …]}`, and wh
 the list of per-step outcomes. Python passes `now=`; Kotlin injects a clock. The exact step
 vocabulary is defined with the first timeline fixtures (task D3d).
 
+## Text rules
+
+Both backends follow these rules for text; neither inherits them from its language's standard
+library. The Unicode data they need is the table `android/core/src/main/resources/defs/unicode-text.json`,
+written by `scripts/unicode-text-table.py` and checked in `check:py` (`--check` fails when it is
+stale). Kotlin reads it in `core/text/TextRules.kt` and `HtmlEntities.kt`.
+
+- **Whitespace**: U+0009 to U+000D, U+001C to U+001F, U+0020, U+0085, U+00A0, U+1680,
+  U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Zero-width space (U+200B) and U+180E are
+  not whitespace. Regexes spell the set out (`core/text/RegexClasses.kt`).
+- **Case folding**: Unicode full case folding, per code point, with no final-sigma context
+  (`ß` folds to `ss`, `ſ` to `s`, `İ` to `i` + U+0307). Not lowercasing.
+- **Trimming**: removes whitespace (above) from both ends, by code point.
+- **Word count**: the number of runs of non-whitespace.
+- **Line breaks** for splitting lines: `\n`, `\r`, `\r\n`, U+000B, U+000C, U+001C to U+001E, U+0085,
+  U+2028, U+2029. A terminator ends a line, so a final one adds no empty line and `""` has none.
+- **Length** is the number of code points, not UTF-16 units; limits and slices count code points.
+- **Ordering** is by code point, so a supplementary character sorts after U+E000 to U+FFFF.
+- **Marks and viramas**: general category `M*` and canonical combining class 9, from the table.
+- **HTML entities**: every HTML5 named and numeric character reference, including the legacy
+  names without `;` and the standard's repairs of invalid numeric references (`html.unescape`).
+- **JSON in prompts**: compact text uses `", "` and `": "`, indented text uses two spaces,
+  non-ASCII stays as is (see `core/prompts/SpacedJson.kt`).
+
 ## Porting hazards
 
-Each hazard that applies to a function gets at least one case, so a naive port fails:
+These rules are spelled out because a language's defaults differ; each hazard that applies to a
+function gets at least one case, so a naive port fails:
 
-- case: Python `casefold()` folds `ß` to `ss` and has no final-sigma rule; Kotlin `lowercase()`
-  does neither. `lower()` vs `lowercase(Locale.ROOT)`.
-- Unicode versions: `unicodedata` vs ICU (`category`, `combining`, NFC); composition exclusions
-  (Bangla U+09DC normalizes to U+09A1 U+09BC).
-- `len()` counts code points; Kotlin `length` counts UTF-16 units. `sorted()` orders by code
-  point; Kotlin by UTF-16 unit.
-- Regex `\w`/`\s` (`UNICODE_CHARACTER_CLASS` in Java), lookbehind.
-- `round()` is banker's rounding; float formatting.
-- `str.strip()` trims every Unicode space (`\u00a0`, `\u3000`, `\u0085`).
-- Kotlin gets `casefold`, `isspace` and `strip` from `core/text/PyStr.kt`, a table generated from
-  python-server's Python (`scripts/python-unicode-table.py`, checked in `check:py`).
-- `html.unescape` covers all HTML5 entities; `json.dumps` separators and `ensure_ascii` inside
-  prompts (prompt fixtures compare exact strings).
+- case: `ß` folds to `ss` and there is no final-sigma rule; Kotlin `lowercase()` does neither.
+- Unicode versions: the JVM and Android carry their own Unicode data (`category`, `combining`,
+  NFC), hence the table; composition exclusions (Bangla U+09DC normalizes to U+09A1 U+09BC).
+- Length counts code points; Kotlin `length` counts UTF-16 units. Ordering is by code point;
+  Kotlin's `compareTo` is by UTF-16 unit.
+- Regex `\w`/`\s`/`\d`/`\b` differ between the JVM and Android's ICU engine, which also rejects
+  `UNICODE_CHARACTER_CLASS`; lookbehind.
+- Rounding is half to even; float formatting.
+- Trimming removes every Unicode space (`\u00a0`, `\u3000`, `\u0085`), not only ASCII.
+- Kotlin implements the text rules in `core/text/TextRules.kt` from the generated table.
+- All HTML5 entities are unescaped; JSON separators and `ensure_ascii` inside prompts matter
+  (prompt fixtures compare exact strings).
 
 ## Workflow
 

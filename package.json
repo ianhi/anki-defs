@@ -21,7 +21,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run format:check",
     "check:android": "cd android && ./gradlew :core:test :app:compileDebugKotlin --console=plain",
-    "check:py": "cd python-server && uv run ruff check . && uv run pyright && uv run pytest tests/ -q && uv run python ../scripts/export-api-contract.py --check && uv run python ../scripts/conformance.py --check && uv run python ../scripts/python-unicode-table.py --check",
+    "check:py": "cd python-server && uv run ruff check . && uv run pyright && uv run pytest tests/ -q && uv run python ../scripts/export-api-contract.py --check && uv run python ../scripts/conformance.py --check && uv run python ../scripts/unicode-text-table.py --check",
     "test": "vitest run"
   },
   "devDependencies": {

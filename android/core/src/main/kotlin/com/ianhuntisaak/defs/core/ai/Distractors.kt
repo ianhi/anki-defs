@@ -5,7 +5,8 @@ import com.ianhuntisaak.defs.core.anki.Distractor
 import com.ianhuntisaak.defs.core.cards.ModelJson
 import com.ianhuntisaak.defs.core.cards.parseModelJson
 import com.ianhuntisaak.defs.core.prompts.PromptPair
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.foldCase
+import com.ianhuntisaak.defs.core.text.trimSpace
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -35,11 +36,11 @@ suspend fun Ai.distractors(prompt: PromptPair, word: String): DistractorOutcome 
 /** The first [DISTRACTOR_COUNT] usable items of the reply: not blank, not repeated, not [word] itself. */
 internal fun usableDistractors(reply: JsonElement, word: String): DistractorOutcome {
     val items = ((reply as? JsonObject)?.get("distractors") as? JsonArray).orEmpty()
-    val seen = mutableSetOf(PyStr.casefold(PyStr.strip(word)))
+    val seen = mutableSetOf((word.trimSpace()).foldCase())
     val usable = items.mapNotNull { item ->
         val fields = item as? JsonObject ?: return@mapNotNull null
         val candidate = Distractor(fields.text("word"), fields.text("definition"))
-        candidate.takeIf { it.word.isNotEmpty() && it.definition.isNotEmpty() && seen.add(PyStr.casefold(it.word)) }
+        candidate.takeIf { it.word.isNotEmpty() && it.definition.isNotEmpty() && seen.add(it.word.foldCase()) }
     }
     if (usable.size < DISTRACTOR_COUNT) {
         return DistractorOutcome.Unusable("The model returned ${usable.size} usable distractors, $DISTRACTOR_COUNT are needed. Try again.")
@@ -48,4 +49,4 @@ internal fun usableDistractors(reply: JsonElement, word: String): DistractorOutc
 }
 
 private fun JsonObject.text(key: String): String =
-    PyStr.strip(this[key].stringOrNull().orEmpty())
+    (this[key].stringOrNull().orEmpty()).trimSpace()

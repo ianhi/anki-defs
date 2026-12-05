@@ -16,13 +16,13 @@ import com.ianhuntisaak.defs.core.server.respondSseRefusal
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.tooLargeMessage
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 @Serializable
 private class ShortenRequest(
@@ -75,7 +75,7 @@ fun Route.chatRoutes(backend: Backend) {
 
     post("/api/chat/stream") {
         val request = call.receiveJson<ChatStreamRequest>()
-        val size = request.newMessage.pyLength()
+        val size = request.newMessage.codePointLength()
         val refusal = when {
             request.newMessage.isEmpty() -> "newMessage is required"
             size > limits.chatMessageChars -> tooLargeMessage("newMessage", size, limits.chatMessageChars)
@@ -90,10 +90,10 @@ fun Route.chatRoutes(backend: Backend) {
 
     post("/api/chat/shorten") {
         val body = call.receiveJson<ShortenRequest>()
-        val sentence = PyStr.strip(body.sentence.orEmpty())
-        val word = PyStr.strip(body.word.orEmpty())
-        val previous = PyStr.strip(body.previous.orEmpty()).ifEmpty { null }
-        val note = PyStr.strip(body.note.orEmpty()).ifEmpty { null }
+        val sentence = body.sentence.orEmpty().trimSpace()
+        val word = body.word.orEmpty().trimSpace()
+        val previous = body.previous.orEmpty().trimSpace().ifEmpty { null }
+        val note = body.note.orEmpty().trimSpace().ifEmpty { null }
         if (sentence.isEmpty() || word.isEmpty()) throw ClientError(400, "sentence and word are required")
         requireWithin("sentence", sentence, limits.shortenSentenceChars)
         previous?.let { requireWithin("previous", it, limits.shortenNoteChars) }
@@ -136,6 +136,6 @@ fun Route.chatRoutes(backend: Backend) {
 
 /** Refuses a [value] of more than [limit] code points with a 400. */
 private fun requireWithin(name: String, value: String, limit: Int) {
-    val size = value.pyLength()
+    val size = value.codePointLength()
     if (size > limit) throw tooLarge(name, size, limit)
 }

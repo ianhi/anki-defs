@@ -1,7 +1,8 @@
 package com.ianhuntisaak.defs.core.cards
 
 import com.ianhuntisaak.defs.core.text.stringOrNull
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
+import com.ianhuntisaak.defs.core.text.wordCount
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -35,7 +36,7 @@ fun validateCardResponses(parsed: JsonElement): CardValidation {
 
 /** Null when the card is a found one without a word. */
 private fun validatedCard(item: JsonObject): ValidatedCard? {
-    val word = PyStr.strip(item.text("word"))
+    val word = (item.text("word")).trimSpace()
     val candidates = spellingCandidates(item["spellingCandidates"])
     // Only an explicit false means "not found"; a model may omit or null the key.
     val meaningFound = (item["meaningFound"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != false
@@ -59,7 +60,7 @@ private fun validatedCard(item: JsonObject): ValidatedCard? {
 }
 
 private fun misspelledWord(item: JsonObject, word: String): String {
-    return PyStr.strip(item.text("misspelledWord").ifEmpty { word })
+    return (item.text("misspelledWord").ifEmpty { word }).trimSpace()
 }
 
 /**
@@ -70,8 +71,8 @@ private fun spellingCandidates(raw: JsonElement?): List<SpellingCandidate> {
     if (raw !is JsonArray) return emptyList()
     val seen = LinkedHashMap<String, SpellingCandidate>()
     for (entry in raw.filterIsInstance<JsonObject>()) {
-        val word = PyStr.strip(entry.text("word"))
-        if (word.isNotEmpty()) seen.putIfAbsent(word, SpellingCandidate(word, PyStr.strip(entry.text("meaning"))))
+        val word = (entry.text("word")).trimSpace()
+        if (word.isNotEmpty()) seen.putIfAbsent(word, SpellingCandidate(word, (entry.text("meaning")).trimSpace()))
     }
     return if (seen.size >= 2) seen.values.take(MAX_SPELLING_CANDIDATES) else emptyList()
 }
@@ -81,10 +82,10 @@ private fun spellingCandidates(raw: JsonElement?): List<SpellingCandidate> {
  * bolds the word, and it has fewer words than [full]. Matches `card_extraction.usable_shortening`.
  */
 internal fun usableShortening(item: JsonObject, full: String): Shortening? {
-    val sentence = PyStr.strip(item.text("shortenedSentence"))
-    val translation = PyStr.strip(item.text("shortenedTranslation"))
+    val sentence = (item.text("shortenedSentence")).trimSpace()
+    val translation = (item.text("shortenedTranslation")).trimSpace()
     if (sentence.isEmpty() || translation.isEmpty() || "**" !in sentence) return null
-    return if (PyStr.wordCount(sentence) < PyStr.wordCount(full)) Shortening(sentence, translation) else null
+    return if (sentence.wordCount() < full.wordCount()) Shortening(sentence, translation) else null
 }
 
 /** A text field of a reply: its string, or empty when absent or not a string. */

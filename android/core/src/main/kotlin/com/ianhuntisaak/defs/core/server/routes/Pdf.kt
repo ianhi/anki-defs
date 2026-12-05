@@ -10,15 +10,15 @@ import com.ianhuntisaak.defs.core.pdf.PdfExtraction
 import com.ianhuntisaak.defs.core.pdf.PdfScout
 import com.ianhuntisaak.defs.core.pdf.ScoutOutcome
 import com.ianhuntisaak.defs.core.pdf.plannedCalls
-import com.ianhuntisaak.defs.core.prompts.toCompactPythonJson
+import com.ianhuntisaak.defs.core.prompts.toSpacedJson
 import com.ianhuntisaak.defs.core.server.TokenUsage
 import com.ianhuntisaak.defs.core.server.receiveJson
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondEventStream
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.server.respondSseRefusal
-import com.ianhuntisaak.defs.core.text.PyStr
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.trimSpace
+import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.tooLargeMessage
@@ -101,7 +101,7 @@ fun Route.pdfRoutes(backend: Backend) {
         }
         val glossaryText = supportingText(request.supporting.orEmpty())
         for ((what, text) in listOf("primary text" to primaryText, "supporting text" to glossaryText)) {
-            val size = text.pyLength()
+            val size = text.codePointLength()
             if (size > input.pdfExtractChars) {
                 return@post call.respondSseRefusal(HttpStatusCode.BadRequest, tooLargeMessage(what, size, input.pdfExtractChars))
             }
@@ -122,7 +122,7 @@ fun Route.pdfRoutes(backend: Backend) {
 /**
  * The scout request's sections, checked: a non-empty list of objects that each have a non-empty
  * string `id`, within the count and size limits (a 400 each, before any AI call). The size is the
- * length of the outline as Python's `json.dumps(sections, ensure_ascii=False)` writes it.
+ * length, in code points, of the outline as [toSpacedJson] writes it.
  */
 private fun scoutSections(element: JsonElement?, maxSections: Int, maxChars: Int): List<JsonObject> {
     val empty = element == null || element is JsonNull || (element is JsonArray && element.isEmpty()) ||
@@ -133,7 +133,7 @@ private fun scoutSections(element: JsonElement?, maxSections: Int, maxChars: Int
         throw ClientError(400, "each section needs a string id")
     }
     if (sections.size > maxSections) throw tooLarge("sections", sections.size, maxSections, "sections")
-    val size = JsonArray(sections.filterNotNull()).toCompactPythonJson().pyLength()
+    val size = JsonArray(sections.filterNotNull()).toSpacedJson().codePointLength()
     if (size > maxChars) throw tooLarge("sections", size, maxChars)
     return sections.filterNotNull()
 }
@@ -145,4 +145,4 @@ private fun supportingText(supporting: List<SectionText>): String {
 }
 
 /** The tags stripped, without blanks or repeats, in order. */
-private fun cleanTags(tags: List<String>): List<String> = tags.map(PyStr::strip).filter { it.isNotEmpty() }.distinct()
+private fun cleanTags(tags: List<String>): List<String> = tags.map(String::trimSpace).filter { it.isNotEmpty() }.distinct()

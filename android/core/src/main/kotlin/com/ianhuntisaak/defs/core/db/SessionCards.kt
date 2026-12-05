@@ -2,7 +2,7 @@ package com.ianhuntisaak.defs.core.db
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import kotlinx.serialization.Serializable
 
 /** A card added to Anki in this app; `GET /api/session` lists them. */
@@ -97,7 +97,7 @@ class SessionCards(private val db: Database) {
      * newest first. As in Python, `%` and `_` in [query] act as `LIKE` wildcards.
      */
     suspend fun searchHistory(query: String?, limit: Int = 50, offset: Int = 0): HistoryPage = db.read { conn ->
-        val term = query?.let(PyStr::strip)?.takeIf { it.isNotEmpty() }
+        val term = query?.let(String::trimSpace)?.takeIf { it.isNotEmpty() }
         val where = if (term == null) "" else "WHERE $MATCHES_TERM"
         val args = listOfNotNull(term?.let { "%$it%" }).toTypedArray()
         HistoryPage(

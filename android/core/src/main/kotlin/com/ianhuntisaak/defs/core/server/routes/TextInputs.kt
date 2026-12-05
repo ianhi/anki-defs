@@ -16,14 +16,14 @@ import com.ianhuntisaak.defs.core.text.longOrNull
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
-import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.trimSpace
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import com.ianhuntisaak.defs.core.text.pyLength
+import com.ianhuntisaak.defs.core.text.codePointLength
 
 /**
  * Turns what the Reader routes receive (JSON values and form fields) into typed values, or the 400
@@ -36,22 +36,22 @@ internal class TextInputs(
 ) {
     /** The language of a Text; its code must be one the app knows. */
     suspend fun language(raw: String?): LanguageDefinition {
-        val code = raw?.let(PyStr::strip)?.takeIf { it.isNotEmpty() } ?: throw ClientError(400, "language is required")
-        if (code.pyLength() > limits.languageCodeChars) throw tooLarge("language", code.pyLength(), limits.languageCodeChars)
+        val code = raw?.let(String::trimSpace)?.takeIf { it.isNotEmpty() } ?: throw ClientError(400, "language is required")
+        if (code.codePointLength() > limits.languageCodeChars) throw tooLarge("language", code.codePointLength(), limits.languageCodeChars)
         return knownLanguage(code) ?: throw ClientError(400, "unknown language: $code")
     }
 
     /** A title the user typed (`""` when none). */
     fun title(raw: String?): String {
-        val title = raw?.let(PyStr::strip).orEmpty()
-        if (title.pyLength() > limits.textTitleChars) throw tooLarge("title", title.pyLength(), limits.textTitleChars)
+        val title = raw?.let(String::trimSpace).orEmpty()
+        if (title.codePointLength() > limits.textTitleChars) throw tooLarge("title", title.codePointLength(), limits.textTitleChars)
         return title
     }
 
     /** One page's text: not blank, within the page limit. */
     fun content(raw: String?): String {
-        if (raw == null || PyStr.strip(raw).isEmpty()) throw ClientError(400, "content must be non-empty text")
-        if (raw.pyLength() > limits.textPageChars) throw tooLarge("text", raw.pyLength(), limits.textPageChars)
+        if (raw == null || raw.trimSpace().isEmpty()) throw ClientError(400, "content must be non-empty text")
+        if (raw.codePointLength() > limits.textPageChars) throw tooLarge("text", raw.codePointLength(), limits.textPageChars)
         return raw
     }
 
@@ -105,8 +105,8 @@ internal class TextInputs(
 
     /** A recording's label (`""` is none). */
     fun label(raw: String?): String {
-        val label = raw?.let(PyStr::strip).orEmpty()
-        if (label.pyLength() > limits.recordingLabelChars) throw tooLarge("label", label.pyLength(), limits.recordingLabelChars)
+        val label = raw?.let(String::trimSpace).orEmpty()
+        if (label.codePointLength() > limits.recordingLabelChars) throw tooLarge("label", label.codePointLength(), limits.recordingLabelChars)
         return label
     }
 
@@ -142,9 +142,9 @@ internal class TextInputs(
 
     /** The word of a mark, trimmed and lowercased. */
     fun markSurface(raw: String?): String {
-        if (raw == null || PyStr.strip(raw).isEmpty()) throw ClientError(400, "surface is required")
-        val surface = PyStr.strip(raw).lowercase(java.util.Locale.ROOT)
-        if (surface.pyLength() > limits.markSurfaceChars) throw tooLarge("surface", surface.pyLength(), limits.markSurfaceChars)
+        if (raw == null || raw.trimSpace().isEmpty()) throw ClientError(400, "surface is required")
+        val surface = raw.trimSpace().lowercase(java.util.Locale.ROOT)
+        if (surface.codePointLength() > limits.markSurfaceChars) throw tooLarge("surface", surface.codePointLength(), limits.markSurfaceChars)
         return surface
     }
 
@@ -157,7 +157,7 @@ internal class TextInputs(
 
     /** The page's English must stay within twice the translate limit (the text and its translation). */
     fun checkTranslationSize(sentences: List<String>, translations: List<String>) {
-        val size = (sentences + translations).sumOf { it.pyLength() }
+        val size = (sentences + translations).sumOf { it.codePointLength() }
         if (size > limits.translateChars * 2) throw tooLarge("translation", size, limits.translateChars * 2)
     }
 
@@ -175,8 +175,8 @@ internal class TextInputs(
                 item is JsonNull -> null
                 item.stringOrNull() == null -> throw ClientError(400, "each page must be text or null")
                 else -> checkNotNull(item.stringOrNull()).let {
-                    if (it.pyLength() > limits.textPageChars) throw tooLarge("a page", it.pyLength(), limits.textPageChars)
-                    it.takeIf { text -> PyStr.strip(text).isNotEmpty() }
+                    if (it.codePointLength() > limits.textPageChars) throw tooLarge("a page", it.codePointLength(), limits.textPageChars)
+                    it.takeIf { text -> text.trimSpace().isNotEmpty() }
                 }
             }
         }

@@ -96,7 +96,7 @@
     "headwords.py": {
       "kotlin": [
         "$core/anki/Headwords.kt",
-        "$core/text/PyHtml.kt",
+        "$core/text/HtmlEntities.kt",
         "$core/text/CodePointOrder.kt",
         "$core/text/DeckNames.kt"
       ],
@@ -135,7 +135,7 @@
         "known_check/matcher.json",
         "known_check/new_words.json"
       ],
-      "note": "Matcher, grapheme_count, language_suffixes, classify, new_words (marks and viramas come from the generated python-unicode table); studied_set is WordCache.studiedWords"
+      "note": "Matcher, grapheme_count, language_suffixes, classify, new_words (marks and viramas come from the generated unicode-text table); studied_set is WordCache.studiedWords"
     },
     "language_resolver.py": {
       "kotlin": [
@@ -213,7 +213,7 @@
         "$core/prompts/DocumentPrompts.kt",
         "$core/prompts/PromptTypes.kt",
         "$core/prompts/Substitution.kt",
-        "$core/prompts/PyJson.kt"
+        "$core/prompts/SpacedJson.kt"
       ],
       "status": "ported",
       "fixtures": [

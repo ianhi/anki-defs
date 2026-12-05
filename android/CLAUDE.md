@@ -37,7 +37,7 @@ Two Gradle modules:
   `AiCircuitTripped` handled only in `Sse.kt` and `WebApp.kt`, Anki search syntax only in
   `Headwords.kt`, no `SQLiteException` in `:core` (a JVM class but an Android alias: `:core` catches
   `StorageError`, made by the host's `DriverErrors`), no regex shorthand (`\s`, `\d`, `\w`, `\b`): Android's ICU engine reads
-  them unlike the JVM the tests run on, so classes are spelled out (`text/PySpace.kt`).
+  them unlike the JVM the tests run on, so classes are spelled out (`text/RegexClasses.kt`).
 - **Shared data is bundled as-is.** Prompts, languages, defaults, the model registry and
   text-kind rules come from `shared/` at build time. Never copy or hand-edit them under `android/`.
 - **Conformance fixtures.** Pure logic shared with `python-server` (tokenizing, known/new
