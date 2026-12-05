@@ -19,7 +19,7 @@
 - Request guard shared with python-server (Host/Origin allowlist, Sec-Fetch-Site, then bearer token for non-loopback/non-Tailscale peers; CORS echoes allowlisted Origin only) -- see PLANNING/security-audit.md
 - MAX_BODY_SIZE enforcement in ClientBuffer
 - Dev workflow: `uv` + `ruff` + `pyright` + `pytest` (45 tests)
-- Note deletion safety (requires `auto-generated` tag)
+- No note deletion: the add-on's transport has no delete or remove (tested)
 - Backslash escaping in Anki search queries
 - Build script (`scripts/build-addon.sh`) -- packages as .ankiaddon
 - Dev install script (`scripts/install-dev.sh`) -- symlinks into Anki addons dir
@@ -361,13 +361,6 @@ def get_note(note_id):
         "tags": list(note.tags),
         "fields": fields,
     }
-```
-
-### DELETE /api/anki/notes/:id -- Delete a Note
-
-```python
-def delete_note(note_id):
-    mw.col.remove_notes([note_id])
 ```
 
 ### Duplicate Detection (searchWord equivalent)

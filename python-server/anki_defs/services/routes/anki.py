@@ -13,7 +13,6 @@ import httpx
 from bottle import request, response
 
 from .. import ai, known_check, language_resolver, lemma_index
-from ..anki_engine import NoteNotDeletable, NoteNotFound
 from ..headwords import normalize_word
 from ..note_types import CardType, all_card_types, cloze_text
 from ..settings import get_settings
@@ -154,22 +153,6 @@ def register(app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = 
             return {"note": note}
         except (RuntimeError, ValueError) as e:
             log.error("Error fetching note: %s", e)
-            response.status = 500
-            return {"error": str(e)}
-
-    @app.delete("/api/anki/notes/<note_id:int>")
-    def delete_note(note_id: int) -> dict:
-        try:
-            anki.delete_note(note_id)
-            return {"success": True}
-        except NoteNotFound:
-            response.status = 404
-            return {"error": "Note not found"}
-        except NoteNotDeletable as e:
-            response.status = 403
-            return {"error": str(e)}
-        except (RuntimeError, ValueError) as e:
-            log.error("Error deleting note: %s", e)
             response.status = 500
             return {"error": str(e)}
 

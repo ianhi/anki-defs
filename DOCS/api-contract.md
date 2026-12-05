@@ -58,7 +58,6 @@ response shapes are the same as on the desktop.
 | POST   | `/search`              | Search notes by query                                                                                           |
 | POST   | `/notes`               | Create a new note/card                                                                                          |
 | GET    | `/notes/:id`           | Get note details                                                                                                |
-| DELETE | `/notes/:id`           | Delete a note                                                                                                   |
 | POST   | `/sync`                | Trigger Anki sync                                                                                               |
 | GET    | `/status`              | Check AnkiConnect connection (polled every 10 s; refreshes the word cache for free, **never** makes an AI call) |
 | GET    | `/languages`           | List available languages                                                                                        |

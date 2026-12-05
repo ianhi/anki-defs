@@ -124,7 +124,7 @@ context with `; ` separators.
 | `python-server/anki_defs/services/prompt_builder.py`       | Prompt loading, rendering, `select_prompt()`        |
 | `python-server/anki_defs/services/language_resolver.py`    | Deck/code -> language definition                    |
 | `python-server/anki_defs/services/providers/openrouter.py` | OpenRouter JSON completion                          |
-| `client/src/components/CardPreview.tsx`                    | Card UI, add/undo/edit, retry-with-context          |
+| `client/src/components/CardPreview.tsx`                    | Card UI, add/edit, retry-with-context               |
 | `client/src/lib/utils.ts`                                  | (removed; bolding is server-side, `note_types.py`)  |
 | `shared/prompts/*.json`                                    | Prompt templates with `{{variable}}` substitution   |
 | `shared/prompts/variables.json`                            | Universal variables (outputRules)                   |

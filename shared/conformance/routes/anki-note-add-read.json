@@ -1,0 +1,183 @@
+{
+  "name": "anki-note-add-read",
+  "description": "A card added through the API is tagged auto-generated and can be read back; the API has no way to delete a note, so DELETE is refused and every note (added, hand-made, another tool's) is still there",
+  "settings": {
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": [],
+        "fields": {
+          "Front": "হাতে লেখা",
+          "Back": "handwritten"
+        }
+      },
+      {
+        "noteId": 501,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": ["auto-generated"],
+        "fields": {
+          "Front": "অন্য টুল",
+          "Back": "another tool's note"
+        }
+      }
+    ]
+  },
+  "ai": [],
+  "steps": [
+    {
+      "name": "add a vocab card",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "বই",
+          "definition": "book",
+          "nativeDefinition": "পুস্তক",
+          "example": "আমার **বই** নতুন",
+          "translation": "My **book** is new"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1001,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "read it back",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1001"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1001,
+            "tags": ["auto-generated"]
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown note is a 404",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/9999"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Note not found"
+        }
+      }
+    },
+    {
+      "name": "DELETE is not a route",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/anki/notes/1001"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Not Found"
+        }
+      }
+    },
+    {
+      "name": "DELETE on a hand-made note is not a route either",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/anki/notes/500"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Not Found"
+        }
+      }
+    },
+    {
+      "name": "the added note is still there",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1001"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1001,
+            "tags": ["auto-generated"]
+          }
+        }
+      }
+    },
+    {
+      "name": "the hand-made note is still there",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/500"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 500,
+            "tags": []
+          }
+        }
+      }
+    },
+    {
+      "name": "another tool's tagged note is still there",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/501"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 501,
+            "tags": ["auto-generated"]
+          }
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [],
+  "expectUsage": []
+}

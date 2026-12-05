@@ -112,10 +112,7 @@ export function CardPreview({
         isAdded={session.isAdded}
         isQueued={session.isQueued}
         addedToDeck={session.addedToDeck}
-        addedNoteId={session.addedNoteId}
         unverified={session.unverified}
-        undoPending={session.undoPending}
-        onUndo={session.handleUndo}
         onRemoveFromQueue={session.handleRemoveFromQueue}
         confirmDuplicate={add.confirmDuplicate}
         migrationInfo={add.migrationInfo}

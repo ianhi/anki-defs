@@ -9,7 +9,7 @@ import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
-/** Notes this app created carry this tag; only they may be deleted through the API. */
+/** Notes this app created carry this tag, so the user can find them in the browser. */
 const val AUTO_GENERATED_TAG = "auto-generated"
 
 /** `GET /api/anki/status` body. */
@@ -19,15 +19,6 @@ data class AnkiStatus(val connected: Boolean)
 /** A card added to Anki. */
 @Serializable
 data class CreatedCard(val noteId: Long, val modelName: String)
-
-/** The outcome of asking to delete a note. */
-sealed interface NoteDeletion {
-    data object Deleted : NoteDeletion
-    data object NotFound : NoteDeletion
-
-    /** The note lacks the [AUTO_GENERATED_TAG], so it is not the app's to delete. */
-    data object NotDeletable : NoteDeletion
-}
 
 /**
  * Makes the audio of a card: the `[sound:file.mp3]` reference for [text] spoken in [language] with
@@ -169,20 +160,6 @@ class AnkiEngine(
         val noteId = transport.addNote(deck, modelName, fields, tags.ifEmpty { listOf(AUTO_GENERATED_TAG) })
         if (content.word.isNotEmpty()) wordCache.addWord(content.word, deck)
         return CreatedCard(noteId, modelName)
-    }
-
-    /**
-     * Deletes the note [noteId] if this app created it: it has the [AUTO_GENERATED_TAG] and uses
-     * one of the app's own note types (`<noteTypePrefix>-…`). The tag alone is not enough, since
-     * other tools use the same tag on notes of their own. Matches `AnkiEngine.delete_note`.
-     */
-    suspend fun deleteNote(noteId: Long): NoteDeletion {
-        val note = note(noteId) ?: return NoteDeletion.NotFound
-        val prefix = settings().noteTypePrefix
-        val ownModel = prefix.isNotEmpty() && note.modelName.startsWith("$prefix-")
-        if (AUTO_GENERATED_TAG !in note.tags || !ownModel) return NoteDeletion.NotDeletable
-        transport.deleteNotes(listOf(noteId))
-        return NoteDeletion.Deleted
     }
 
     fun sync() = transport.sync()

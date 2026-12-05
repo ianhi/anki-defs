@@ -55,17 +55,6 @@ export function useLanguages() {
   });
 }
 
-export function useDeleteNote() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (noteId: number) => ankiApi.deleteNote(noteId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['anki', 'notes', 'search'] });
-    },
-  });
-}
-
 export function useNoteTypeHealth() {
   const { data: connected } = useAnkiStatus();
 

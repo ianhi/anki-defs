@@ -121,10 +121,6 @@ class FakeTransport:
         }
         return nid
 
-    def delete_notes(self, note_ids: list[int]) -> None:
-        for nid in note_ids:
-            self.notes.pop(nid, None)
-
     # --- NoteTypeStore ---
 
     def model_names(self) -> list[str]:

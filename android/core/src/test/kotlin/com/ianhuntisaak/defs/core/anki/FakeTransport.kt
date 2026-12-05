@@ -102,11 +102,6 @@ class FakeTransport(
         return nextId++.also { notes[it] = FakeNote(it, deck, modelName, fields, tags) }
     }
 
-    override fun deleteNotes(noteIds: List<Long>) {
-        reachable()
-        noteIds.forEach(notes::remove)
-    }
-
     override fun modelNames(): List<String> = models.keys.toList().also { reachable() }
     override fun fieldNames(modelName: String): List<String> = models.getValue(modelName).fields.toList().also { reachable() }
 

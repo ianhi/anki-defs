@@ -47,8 +47,6 @@ export const ankiApi = {
   },
   verifyNote: (id: number, signal?: AbortSignal) =>
     verifyNoteAt(`${API_BASE}/anki/notes/${id}`, signal),
-  deleteNote: (id: number) =>
-    fetchJson<{ success: boolean }>(`/anki/notes/${id}`, { method: 'DELETE' }),
   getStatus: () => fetchJson<{ connected: boolean }>('/anki/status').then((r) => r.connected),
   sync: () => fetchJson<{ success: boolean }>('/anki/sync', { method: 'POST' }),
   comprehensibility: (req: ComprehensibilityRequest, signal?: AbortSignal) =>
