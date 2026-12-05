@@ -27,6 +27,7 @@ class Limits(
     val reader: ReaderSection,
     val story: StoryLimits,
     val pdf: PdfLimits,
+    val tts: TtsLimits,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -109,6 +110,14 @@ class InputLimits(
     val recordingBytes: Long,
     /** Passage forms one comprehensibility check takes. */
     val comprehensibilityForms: Int,
+)
+
+/** What one clip may be and how much of them the disk cache keeps (the `tts` section). */
+@Serializable
+class TtsLimits(
+    /** Longest text, in code points, one clip may carry. */
+    val maxSpeakChars: Int,
+    val cacheMaxBytes: Long,
 )
 
 /** How PDF extraction is batched and what the scout may answer with (the `pdf` section). */

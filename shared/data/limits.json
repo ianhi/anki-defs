@@ -128,5 +128,9 @@
     "batchLines": 12,
     "scoutMinOutputTokens": 4096,
     "scoutOutputTokensPerSection": 120
+  },
+  "tts": {
+    "maxSpeakChars": 500,
+    "cacheMaxBytes": 209715200
   }
 }

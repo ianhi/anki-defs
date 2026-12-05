@@ -1,0 +1,75 @@
+{
+  "providers": [
+    {
+      "id": "google",
+      "displayName": "Google Cloud TTS",
+      "supportedLanguages": "*",
+      "requiresNetwork": true,
+      "configSchema": []
+    },
+    {
+      "id": "mms",
+      "displayName": "MMS-TTS (self-hosted, local sidecar)",
+      "supportedLanguages": ["kmr", "ckb", "ku"],
+      "requiresNetwork": false,
+      "configSchema": [
+        {
+          "key": "sidecarUrl",
+          "label": "Sidecar URL",
+          "type": "url",
+          "placeholder": "http://localhost:5005",
+          "required": true,
+          "help": "URL of the local MMS-TTS sidecar process."
+        },
+        {
+          "key": "modelId",
+          "label": "MMS model variant",
+          "type": "select",
+          "options": ["kmr-script_latin", "ckb-script_arabic", "ku-script_latin"],
+          "required": false,
+          "help": "Which MMS-TTS checkpoint to load (default: kmr-script_latin)."
+        }
+      ]
+    },
+    {
+      "id": "kurdishtts",
+      "displayName": "kurdishtts.com",
+      "supportedLanguages": ["kmr", "ckb", "ku"],
+      "requiresNetwork": true,
+      "configSchema": [
+        {
+          "key": "modelVersion",
+          "label": "Model version",
+          "type": "select",
+          "options": ["v4", "v3"],
+          "required": false,
+          "help": "v4 (latest) has 664 voices on Pro plans and better quality. v3 has 198 voices. Each version has its own speaker_id pool — switching versions usually means picking different voices."
+        },
+        {
+          "key": "speed",
+          "label": "Speed",
+          "type": "string",
+          "placeholder": "1.0",
+          "required": false,
+          "help": "Speech speed multiplier (0.25–4.0). 1.0 is normal, 0.75 is good for language learners, 0.5 is half-speed. Native-quality slow speech, not playback-rate slowdown."
+        }
+      ]
+    },
+    {
+      "id": "openrouter",
+      "displayName": "OpenRouter TTS",
+      "supportedLanguages": "*",
+      "requiresNetwork": true,
+      "configSchema": [
+        {
+          "key": "model",
+          "label": "Model",
+          "type": "select",
+          "required": false,
+          "help": "Billed per character. Each model has its own voices.",
+          "optionsFromModels": true
+        }
+      ]
+    }
+  ]
+}

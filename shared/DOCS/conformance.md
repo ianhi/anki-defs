@@ -186,9 +186,13 @@ data directory starts empty, so a Text, its files and its recordings exist only 
   one provider call; the capability guard, breaker, costing and usage recording stay real. Give
   `cost` in scripted usage when a scenario is not about pricing, so it does not depend on the
   price registry.
+- **`tts`**: the scripted speech provider's replies, consumed in order: `{audioBase64}` or
+  `{error: "http_500"}`. As for `ai`, only the provider's one paid call is replaced; the dispatcher,
+  its clip cache, the gateway, the breaker and the usage recording are real, and a synthesis beyond
+  the script fails the scenario.
 - **`breaker`**: `{"trip": "short"}` opens the `ai` breaker before the first step by recording
   calls through the real breaker (`record_and_check`, no provider involved) until the named
-  window trips; the window's limit comes from `shared/data/limits.json`. Only `short` is
+  window trips; the window's limit comes from `shared/data/limits.json`; `"meter": "tts"` opens the `tts` meter's breaker instead (its `tts_short` window). Only `short` is
   supported (the longer windows cannot trip without the shorter one tripping first at a real
   clock). Every scenario starts with a closed breaker, an empty usage log and an empty data
   directory, whatever ran before.
@@ -250,6 +254,9 @@ capability, system, user}`. **Absent means none**: a scenario that does not list
   `prompt_builder/get_system_prompts.json`, or `system` in the `build_*` fixtures). A reference to
   a missing case fails the file format check, so prompts are never copied into scenarios.
   Images of vision calls are not compared yet.
+- **`expectTtsRequests`**: every synthesis of the whole scenario, in order, as `{provider, text,
+locale, voice}` (`voice` is null when the model's default is meant). Absent means none, so a
+  clip served from the cache or refused before the call is asserted by leaving it out.
 - **`expectUsage`**: the rows recorded in the usage log (`usage_log`), oldest first. Absent means
   none. A row has exactly `meter`, `provider`, `model`, `inputTokens`, `cachedInputTokens`,
   `outputTokens`, `cost`, `priced` (`priced` is a boolean, an unknown price is `cost` 0 with

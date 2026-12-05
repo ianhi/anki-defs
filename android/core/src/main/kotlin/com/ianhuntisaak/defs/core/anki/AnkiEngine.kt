@@ -26,19 +26,25 @@ data class AnkiStatus(val connected: Boolean)
 data class CreatedCard(val noteId: Long, val modelName: String)
 
 /**
- * Makes the audio of a card: the `[sound:file.mp3]` reference for [text] spoken in [language] with
- * [ttsLocale], after saving the clip with [saveMedia] (which returns the stored name the reference
- * must use), or null when it could not be made (that
- * field stays empty). This is where a paid TTS call goes, through the gateway; an implementation
- * does not retry, and lets a tripped breaker propagate.
+ * The audio of one note: the `[sound:file.mp3]` reference for a text, or null when it could not be
+ * made (that field stays empty). Every note gets its own, so the voice is chosen once per note.
+ */
+fun interface NoteAudio {
+    suspend fun clip(text: String): String?
+}
+
+/**
+ * Makes a note's audio ([NoteAudio]) for [language] spoken with [ttsLocale]: it saves each clip with
+ * `saveMedia`, which returns the stored name the reference must use. This is where a paid TTS call
+ * goes, through the gateway; an implementation does not retry, and lets a tripped breaker propagate.
  */
 fun interface AudioClips {
-    suspend fun clip(
-        text: String,
+    fun forNote(
+        settings: Settings,
         language: LanguageDefinition,
         ttsLocale: String,
         saveMedia: (filename: String, data: ByteArray) -> String,
-    ): String?
+    ): NoteAudio
 }
 
 /**
@@ -59,6 +65,7 @@ class AnkiEngine(
     private val lemmas: CachedLemmas,
     private val settings: suspend () -> Settings,
     clock: Clock = Clock.System,
+    private val audio: AudioClips? = null,
 ) {
     private val noteTypeSync = NoteTypeSync(transport, noteTypes, languages)
 
@@ -171,8 +178,8 @@ class AnkiEngine(
 
     /**
      * Adds a note for [content] to [deck]: resolves the deck's language, creates its note type on
-     * first use, builds the fields, and adds audio when [audio] is given (the caller decides
-     * whether TTS is on). [tags] default to the auto-generated tag. [vocabTemplates] default to the settings'. Throws
+     * first use, builds the fields, and adds audio when the settings have TTS on and the language
+     * has a provider. [tags] default to the auto-generated tag. [vocabTemplates] default to the settings'. Throws
      * [IllegalArgumentException] for a cloze whose example marks no word. Matches
      * `anki_engine.create_card`.
      */
@@ -183,7 +190,6 @@ class AnkiEngine(
         vocabTemplates: VocabTemplates? = null,
         distractors: List<Distractor> = emptyList(),
         tags: List<String> = emptyList(),
-        audio: AudioClips? = null,
     ): CreatedCard {
         val current = settings()
         val language = languages.forDeck(deck, current.languageSettings)
@@ -192,10 +198,9 @@ class AnkiEngine(
         // Before the note type is ensured, so a refused card leaves the collection untouched.
         var fields = content.cardFields(type, templates, distractors)
         val modelName = noteTypeSync.ensure(language, current.noteTypePrefix, ttsLocale, listOf(type)).getValue(type)
-        if (audio != null) {
-            fields = embedAudioFields(fields, type, content.word, content.example) { text ->
-                audio.clip(text, language, ttsLocale, transport::storeMedia)
-            }
+        if (audio != null && current.ttsEnabled) {
+            val noteAudio = audio.forNote(current, language, ttsLocale, transport::storeMedia)
+            fields = embedAudioFields(fields, type, content.word, content.example, noteAudio::clip)
         }
         val noteId = transport.addNote(deck, modelName, fields, tags.ifEmpty { listOf(AUTO_GENERATED_TAG) })
         if (content.word.isNotEmpty()) wordCache.addWord(content.word, deck)

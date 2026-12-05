@@ -1,0 +1,36 @@
+{
+  "name": "tts-speak-no-key",
+  "description": "Without an OpenRouter key a language set to OpenRouter has no usable provider: speak is a 400 and nothing is sent",
+  "settings": {
+    "ttsEnabled": true,
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": []
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "no key",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "No TTS provider is enabled for this language"
+        }
+      }
+    }
+  ]
+}

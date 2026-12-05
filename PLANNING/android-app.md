@@ -1573,6 +1573,26 @@ The acceptance bar for every area:
      `[sound:…]` reference uses it.
    - Acceptance: the chat speaker plays, and a card's audio plays in AnkiDroid.
    - Budget: ≤ 2 paid calls.
+   - **K5 done 2026-12-05** (0 real paid calls; scripted speech only). Spec first: scenarios
+     `tts-speak`, `tts-speak-refused`, `tts-speak-no-key`, `tts-speak-failure`,
+     `tts-speak-breaker-open`, `tts-providers-check-voices`, `tts-card-audio`; both harnesses gained
+     `tts` (scripted clips), `expectTtsRequests` and `breaker.meter`. Pure fixtures `tts.*` are
+     wired. `Gateway.synthesizeSpeech` (tts meter, units = code points, cost = characters x model
+     price, unpriced for Google), `Speech` (dispatcher, clip cache, one lock per clip),
+     `HttpSpeech` (OpenRouter and Google), `/api/tts/*`, `_ttsEffective`, and card audio through
+     `AudioClips` on `AnkiEngine` (the `[sound:…]` reference uses the stored name).
+     Spec changes made on the way (Python and fixtures together): `limits.json` `tts`
+     (`maxSpeakChars`, `cacheMaxBytes`: no literal 500 in two languages); the provider metadata is
+     `shared/data/tts-providers.json` (a Python test checks the provider classes against it);
+     messages use plain quotes instead of Python `repr` (`Unknown TTS provider: 'x'`, no
+     `language None`); `tts.language_entry` fixtures use real entry fields, and the unreachable
+     "integer `ttsLocale`" case is gone (save-time normalization drops it). `resolve_locale` in
+     Kotlin now falls back to the base-code entry like Python.
+   - KurdishTTS and MMS are listed but unavailable on Android, so a language set to them speaks
+     with the browser voice (`available: false` in `/api/tts/providers`).
+   - **Left for Ian (emulator, ≤ 2 real calls)**: one chat speaker tap (OpenRouter TTS) and one card
+     added with TTS on; check both play, that AnkiDroid's renamed file is referenced, and WebView
+     autoplay of the speaker.
 6. **Graded story** (reference `graded_story.py`; `/api/reader/story`).
    - Budget: ≤ 2 paid calls (1 + at most 1 heal).
 7. **The rest of the routes**: translate passage, title suggestion, prompts preview.

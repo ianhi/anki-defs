@@ -16,6 +16,7 @@ import com.ianhuntisaak.defs.core.cost.FakeClock
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.Meter
 import com.ianhuntisaak.defs.core.cost.ScriptedProvider
+import com.ianhuntisaak.defs.core.cost.ScriptedSpeech
 import com.ianhuntisaak.defs.core.cost.realLimits
 import com.ianhuntisaak.defs.core.db.query
 import com.ianhuntisaak.defs.core.server.ServerDeps
@@ -25,6 +26,7 @@ import com.ianhuntisaak.defs.core.settings.SecretField
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
 import com.ianhuntisaak.defs.core.settings.settingsJson
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
+import com.ianhuntisaak.defs.core.tts.SpeechRequest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -32,6 +34,7 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -49,6 +52,7 @@ class ScenarioWorld private constructor(
     private val dataDir: Path,
     private val secrets: InMemorySecretStore,
     private val replies: ArrayDeque<ScriptedReply>,
+    private val speech: ScriptedSpeech,
     val transport: FakeTransport,
     val provider: ScriptedProvider,
     private val backend: Backend,
@@ -74,6 +78,16 @@ class ScenarioWorld private constructor(
 
     /** Every request the provider received, in order. */
     fun aiRequests(): List<ProviderCall> = provider.requests.map { it.facts() }
+
+    /** Every synthesis the speech provider received, in order, as `expectTtsRequests` names them. */
+    fun speechRequests(): List<JsonObject> = speech.requests.map { request ->
+        buildJsonObject {
+            put("provider", request.provider.wire)
+            put("text", request.text)
+            put("locale", request.locale)
+            put("voice", request.voice)
+        }
+    }
 
     /** The `usage_log` rows, oldest first, as JSON objects with the columns `expectUsage` names. */
     suspend fun usageRows(): List<JsonObject> = backend.database.read { conn ->
@@ -106,10 +120,12 @@ class ScenarioWorld private constructor(
 
     /** Records calls through the real breaker until [window] trips; the limit comes from `limits.json`. */
     private fun tripBreaker(window: TripWindow) {
-        val name = window.name.lowercase()
-        val limit = realLimits().aiWindows.first { it.name == name }.limit
-        repeat(limit) { circuit.recordAndCheck(Meter.Ai) }
-        val tripped = assertFailsWith<AiCircuitTripped.WindowExceeded> { circuit.recordAndCheck(Meter.Ai) }
+        val meter = if (scenario.breaker?.meter == BreakerMeter.Tts) Meter.Tts else Meter.Ai
+        val name = (if (meter == Meter.Tts) "tts_" else "") + window.name.lowercase()
+        val windows = realLimits().let { if (meter == Meter.Tts) it.ttsWindows else it.aiWindows }
+        val limit = windows.first { it.name == name }.limit
+        repeat(limit) { circuit.recordAndCheck(meter) }
+        val tripped = assertFailsWith<AiCircuitTripped.WindowExceeded> { circuit.recordAndCheck(meter) }
         assertEquals(name, tripped.window, "the breaker tripped on a different window")
     }
 
@@ -121,6 +137,8 @@ class ScenarioWorld private constructor(
             val replies = ArrayDeque(scenario.ai)
             val transport = scenario.anki.toTransport()
             val provider = ScriptedProvider { request -> replies.next(request) }
+            val speechReplies = ArrayDeque(scenario.tts)
+            val speech = ScriptedSpeech { request -> speechReplies.next(request) }
             val platform = Platform(
                 assets = DirectoryAssetSource(File(System.getProperty("defs.repoRoot"))),
                 dataDir = dataDir,
@@ -130,9 +148,9 @@ class ScenarioWorld private constructor(
                 clock = FakeClock(),
             )
             val backend = Backend.open(platform) { parts ->
-                with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock) }
+                with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock, speech = speech) }
             }
-            return ScenarioWorld(scenario, dataDir, secrets, replies, transport, provider, backend)
+            return ScenarioWorld(scenario, dataDir, secrets, replies, speech, transport, provider, backend)
         }
     }
 }
@@ -171,6 +189,15 @@ private fun ArrayDeque<ScriptedReply>.next(request: CompletionRequest): Completi
     when (val reply = removeFirstOrNull() ?: error("no scripted reply left for a ${request.facts().capability} request")) {
         is ScriptedReply.Text -> CompletionReply(reply.text, reply.usage.toRaw())
         is ScriptedReply.Failure -> when (reply.error) {
+            ProviderFailure.Http500 -> throw AiRequestException.Rejected(500, "upstream failure")
+        }
+    }
+
+/** The next scripted clip for [request]; running out is a scenario error (an unexpected paid call). */
+private fun ArrayDeque<ScriptedSpeechReply>.next(request: SpeechRequest): ByteArray =
+    when (val reply = removeFirstOrNull() ?: error("no scripted TTS reply left for ${request.text}")) {
+        is ScriptedSpeechReply.Audio -> Base64.getDecoder().decode(reply.audioBase64)
+        is ScriptedSpeechReply.Failure -> when (reply.error) {
             ProviderFailure.Http500 -> throw AiRequestException.Rejected(500, "upstream failure")
         }
     }

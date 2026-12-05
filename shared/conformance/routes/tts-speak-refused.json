@@ -1,0 +1,161 @@
+{
+  "name": "tts-speak-refused",
+  "description": "A speak request that cannot be served is a 400 before any paid call: no text, text over the length cap, an unknown language, TTS off, no provider or key for the language, a voice the model does not offer",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "ttsEnabled": true,
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": ["george"]
+        }
+      },
+      {
+        "code": "ta-IN",
+        "tts": {
+          "provider": null,
+          "voices": []
+        }
+      }
+    ]
+  },
+  "tts": [],
+  "steps": [
+    {
+      "name": "no text",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "  ",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "text and a known language are required"
+        }
+      }
+    },
+    {
+      "name": "no body fields",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "text and a known language are required"
+        }
+      }
+    },
+    {
+      "name": "over the length cap",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "ককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককক",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "text and a known language are required"
+        }
+      }
+    },
+    {
+      "name": "a language that is neither bundled nor custom",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "hello",
+          "language": "zz-ZZ"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "text and a known language are required"
+        }
+      }
+    },
+    {
+      "name": "a language with no provider set",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "வணக்கம்",
+          "language": "ta-IN"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "No TTS provider is enabled for this language"
+        }
+      }
+    },
+    {
+      "name": "a voice the configured model does not offer",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN",
+          "voice": "nobody"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Voice 'nobody' is not offered by the configured model"
+        }
+      }
+    },
+    {
+      "name": "turn TTS off",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": {
+          "ttsEnabled": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "ttsEnabled": false
+        }
+      }
+    },
+    {
+      "name": "TTS off",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "No TTS provider is enabled for this language"
+        }
+      }
+    }
+  ]
+}

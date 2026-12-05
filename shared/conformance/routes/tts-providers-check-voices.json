@@ -1,0 +1,336 @@
+{
+  "name": "tts-providers-check-voices",
+  "description": "The free TTS routes: the provider list, the availability check (an explicit provider, else the language's own, never a paid probe) and the voice list of the configured or a draft model",
+  "settings": {
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": []
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "providers lists the registered ones in order",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/providers"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "providers": [
+            {
+              "id": "google",
+              "displayName": "Google Cloud TTS",
+              "supportedLanguages": "*",
+              "requiresNetwork": true,
+              "available": true,
+              "configSchema": []
+            },
+            {
+              "id": "mms",
+              "displayName": "MMS-TTS (self-hosted, local sidecar)",
+              "supportedLanguages": ["kmr", "ckb", "ku"],
+              "requiresNetwork": false,
+              "available": false,
+              "configSchema": {
+                "$ignore": true
+              }
+            },
+            {
+              "id": "kurdishtts",
+              "displayName": "kurdishtts.com",
+              "supportedLanguages": ["kmr", "ckb", "ku"],
+              "requiresNetwork": true,
+              "available": {
+                "$ignore": true
+              },
+              "configSchema": {
+                "$ignore": true
+              }
+            },
+            {
+              "id": "openrouter",
+              "displayName": "OpenRouter TTS",
+              "supportedLanguages": "*",
+              "requiresNetwork": true,
+              "available": true,
+              "configSchema": {
+                "$ignore": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "OpenRouter without a key is unavailable",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?provider=openrouter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": false,
+          "error": "No OpenRouter API key configured"
+        }
+      }
+    },
+    {
+      "name": "an unknown provider is reported, not raised",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?provider=nope"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": false,
+          "error": "Unknown TTS provider: 'nope'"
+        }
+      }
+    },
+    {
+      "name": "a language with no provider set",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?language=bn-IN"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": false,
+          "error": "No TTS provider configured for language 'bn-IN'"
+        }
+      }
+    },
+    {
+      "name": "no provider and no language",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": false,
+          "error": "No TTS provider configured"
+        }
+      }
+    },
+    {
+      "name": "a stub provider says so",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?provider=mms"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": false,
+          "error": "MMS-TTS (self-hosted, local sidecar) provider is not yet implemented."
+        }
+      }
+    },
+    {
+      "name": "voices need a provider and a locale",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=openrouter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "voices": []
+        }
+      }
+    },
+    {
+      "name": "voices of an unknown provider",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=nope&locale=bn-IN"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "voices": []
+        }
+      }
+    },
+    {
+      "name": "voices of a provider with no list",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=mms&locale=kmr"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "voices": []
+        }
+      }
+    },
+    {
+      "name": "Google voices need its key",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=google&locale=bn-IN"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "voices": []
+        }
+      }
+    },
+    {
+      "name": "save a key, a model and a language that uses OpenRouter",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": {
+          "openRouterApiKey": "sk-or-v1-scenario0000",
+          "ttsEnabled": true,
+          "ttsProviderConfig": {
+            "openrouter": {
+              "model": "x-ai/grok-voice-tts-1.0"
+            }
+          },
+          "languages": [
+            {
+              "code": "bn-IN",
+              "chatDeck": "Bangla::Chat",
+              "tts": {
+                "provider": "openrouter",
+                "voices": ["eve", "rex"]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "$ignore": true
+        }
+      }
+    },
+    {
+      "name": "OpenRouter with a key is available (no paid probe)",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?provider=openrouter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": true
+        }
+      }
+    },
+    {
+      "name": "the language resolves to its own provider",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/check?language=bn-IN"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "available": true
+        }
+      }
+    },
+    {
+      "name": "voices of the configured model",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=openrouter&locale=bn-IN"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "voices": [
+            {
+              "id": "eve",
+              "displayName": "eve",
+              "gender": null,
+              "category": "Grok Voice TTS 1.0",
+              "isDefault": true
+            },
+            {
+              "id": "ara",
+              "displayName": "ara",
+              "gender": null,
+              "category": "Grok Voice TTS 1.0",
+              "isDefault": false
+            },
+            {
+              "id": "rex",
+              "displayName": "rex",
+              "gender": null,
+              "category": "Grok Voice TTS 1.0",
+              "isDefault": false
+            },
+            {
+              "id": "sal",
+              "displayName": "sal",
+              "gender": null,
+              "category": "Grok Voice TTS 1.0",
+              "isDefault": false
+            },
+            {
+              "id": "leo",
+              "displayName": "leo",
+              "gender": null,
+              "category": "Grok Voice TTS 1.0",
+              "isDefault": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an unknown draft model is a 400",
+      "request": {
+        "method": "GET",
+        "path": "/api/tts/voices?provider=openrouter&locale=bn-IN&model=nope"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "Unknown OpenRouter TTS model: 'nope'"
+        }
+      }
+    },
+    {
+      "name": "settings report what TTS will do per language",
+      "request": {
+        "method": "GET",
+        "path": "/api/settings"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "_ttsEffective": {
+            "bn-IN": {
+              "provider": "openrouter",
+              "providerName": "Grok Voice TTS 1.0",
+              "voiceCount": 2,
+              "reason": null,
+              "locale": "bn-IN",
+              "sample": "আমি প্রতিদিন বই পড়ি।"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

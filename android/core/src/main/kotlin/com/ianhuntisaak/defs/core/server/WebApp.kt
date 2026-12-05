@@ -16,6 +16,7 @@ import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
 import com.ianhuntisaak.defs.core.server.routes.textRoutes
 import com.ianhuntisaak.defs.core.server.routes.translateRoutes
+import com.ianhuntisaak.defs.core.server.routes.ttsRoutes
 import com.ianhuntisaak.defs.core.server.routes.usageRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import io.ktor.http.ContentType
@@ -62,6 +63,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         nameRoutes(deps.backend)
         promptRoutes(deps.backend)
         translateRoutes(deps.backend)
+        ttsRoutes(deps.backend)
         pdfRoutes(deps.backend)
         spa(deps.assets)
     }

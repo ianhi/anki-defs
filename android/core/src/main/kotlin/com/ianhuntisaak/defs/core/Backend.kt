@@ -35,6 +35,9 @@ import com.ianhuntisaak.defs.core.shared.ModelRegistry
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import com.ianhuntisaak.defs.core.shared.SharedFiles
 import com.ianhuntisaak.defs.core.shared.readText
+import com.ianhuntisaak.defs.core.tts.Speech
+import com.ianhuntisaak.defs.core.tts.SpeechCache
+import com.ianhuntisaak.defs.core.tts.TtsProviders
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Clock
@@ -88,6 +91,7 @@ class Backend private constructor(
     val prompts: PromptBuilder,
     val languages: LanguageResolver,
     val anki: AnkiEngine,
+    val speech: Speech,
 ) : AutoCloseable {
     override fun close() = database.close()
 
@@ -95,6 +99,7 @@ class Backend private constructor(
         const val SETTINGS_FILE = "settings.json"
         private const val DATABASE_FILE = "session.db"
         const val FILES_DIR = "files"
+        const val SPEECH_CACHE_DIR = "tts-cache"
         private const val DEFAULT_SETTINGS = "shared/defaults/settings.json"
 
         /** Loads the bundled files, opens the database and wires every service. */
@@ -132,6 +137,10 @@ class Backend private constructor(
             val texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock)
             // A process killed between saving a file and writing its row leaves the file; sweep it now.
             texts.removeUnreferencedFiles()
+            val speech = Speech(
+                gateway, settings::settings, TtsProviders(shared.data(DataFile.TtsProviders), ttsModels), shared.languages, languages,
+                SpeechCache(platform.dataDir.resolve(SPEECH_CACHE_DIR), limits.tts.cacheMaxBytes), limits.tts,
+            )
             return Backend(
                 shared = shared,
                 settings = settings,
@@ -156,7 +165,9 @@ class Backend private constructor(
                     lexicon,
                     settings::settings,
                     clock,
+                    speech,
                 ),
+                speech = speech,
             )
         }
 

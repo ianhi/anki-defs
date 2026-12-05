@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs.core.settings
 
 import com.ianhuntisaak.defs.core.anki.CardType
 import com.ianhuntisaak.defs.core.text.numberOrNull
+import com.ianhuntisaak.defs.core.tts.SpeechSettings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -65,6 +66,10 @@ data class Settings(
         SecretField.KurdishttsApiKey -> copy(kurdishttsApiKey = value)
         SecretField.TtsGoogleApiKey -> copy(ttsGoogleApiKey = value)
     }
+
+    /** The part of the settings that decides how a language is spoken. */
+    val speech: SpeechSettings
+        get() = SpeechSettings(languages, openRouterApiKey, ttsProviderConfig)
 
     /** The settings-only language rules over this settings object. */
     val languageSettings: LanguageSettings

@@ -30,5 +30,6 @@ INPUT: dict[str, int] = LIMITS["input"]
 READER: dict[str, int] = LIMITS["reader"]
 PDF: dict[str, int] = LIMITS["pdf"]
 STORY: dict[str, Any] = LIMITS["story"]
+TTS: dict[str, int] = LIMITS["tts"]
 
 SETTINGS_FIELDS: dict[str, Any] = _load("settings-fields.json")

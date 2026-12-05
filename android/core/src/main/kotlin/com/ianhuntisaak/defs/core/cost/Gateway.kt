@@ -13,6 +13,12 @@ import com.ianhuntisaak.defs.core.shared.ModelCapabilityError
 import com.ianhuntisaak.defs.core.shared.AiLimits
 import com.ianhuntisaak.defs.core.shared.ModelPrices
 import com.ianhuntisaak.defs.core.shared.ModelRegistry
+import com.ianhuntisaak.defs.core.text.codePointLength
+import com.ianhuntisaak.defs.core.tts.GoogleVoice
+import com.ianhuntisaak.defs.core.tts.SpeechRequest
+import com.ianhuntisaak.defs.core.tts.TtsProviderId
+import com.ianhuntisaak.defs.core.tts.providers.HttpSpeech
+import com.ianhuntisaak.defs.core.tts.providers.SpeechTransport
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -40,7 +46,8 @@ import kotlin.time.Instant
  * row). A request that fails records nothing, since what it cost is unknown; it is never retried
  * here or anywhere else.
  *
- * Safe to share between coroutines. [onStorageError] hears about usage rows that could not be
+ * [synthesizeSpeech] is the same path for a paid TTS clip, on the `tts` meter with the clip's
+ * character count. Safe to share between coroutines. [onStorageError] hears about usage rows that could not be
  * written (the call's result is kept) and about a failed breaker seed (the breaker then seeds on
  * a later call).
  */
@@ -55,6 +62,7 @@ class Gateway(
     private val ai: AiLimits,
     private val clock: Clock,
     private val onStorageError: (StorageError) -> Unit = {},
+    private val speech: SpeechTransport = SpeechTransport.None,
 ) {
     private val seedWindow = (limits.aiWindows + limits.ttsWindows).maxOf { it.seconds }.seconds
     private val seedLock = Mutex()
@@ -81,6 +89,45 @@ class Gateway(
             val usage = normalizeUsage(reply.usage, prices)
             Sent(Completion(reply.text, usage), usage)
         }
+    }
+
+    /**
+     * Runs one metered speech synthesis and returns the audio. Same order as [call]: the caller's
+     * cancellation, the provider's key (a missing one touches nothing), the breaker with the clip's
+     * code points as units, the provider call, then one usage row. The cost is the model's
+     * per-character price times the length, or unknown (never $0) for a provider without a price.
+     * A failed call records nothing and is never retried here. Matches `gateway.synthesize_speech`.
+     */
+    suspend fun synthesizeSpeech(request: SpeechRequest): ByteArray {
+        currentCoroutineContext().ensureActive()
+        val settings = config.read()
+        val key = when (request.provider) {
+            TtsProviderId.OpenRouter -> settings.openRouterKey ?: throw MissingApiKeyError()
+            TtsProviderId.Google -> settings.googleTtsKey ?: throw MissingApiKeyError("Google Cloud TTS")
+            TtsProviderId.Mms, TtsProviderId.KurdishTts -> throw MissingApiKeyError(request.provider.wire)
+        }
+        val units = request.text.codePointLength()
+        return metered(Meter.Tts, units = units) {
+            val audio = speech.synthesize(request, key)
+            val model = request.model
+            Sent(
+                audio,
+                Usage(
+                    inputTokens = 0,
+                    cachedInputTokens = 0,
+                    outputTokens = 0,
+                    provider = request.provider.wire,
+                    model = model?.id ?: request.voice.orEmpty(),
+                    cost = model?.let { units * it.pricePerChar },
+                ),
+            )
+        }
+    }
+
+    /** Google's voices for [locale]: free metadata, not metered. Throws [MissingApiKeyError] without a key. */
+    suspend fun googleVoices(locale: String?): List<GoogleVoice> {
+        val key = config.read().googleTtsKey ?: throw MissingApiKeyError("Google Cloud TTS")
+        return speech.googleVoices(key, locale)
     }
 
     /** The result of a provider call and the usage to record for it. */
@@ -189,6 +236,6 @@ class Gateway(
             ai: AiLimits,
             clock: Clock,
             onStorageError: (StorageError) -> Unit = {},
-        ) = Gateway(OpenRouterProvider(ai), config, models, prices, circuit, usageLog, limits, ai, clock, onStorageError)
+        ) = Gateway(OpenRouterProvider(ai), config, models, prices, circuit, usageLog, limits, ai, clock, onStorageError, HttpSpeech())
     }
 }

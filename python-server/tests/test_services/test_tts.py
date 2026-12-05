@@ -142,3 +142,23 @@ def test_google_list_voices_returns_empty_without_api_key() -> None:
     from anki_defs.services.tts_providers.google import PROVIDER
 
     assert PROVIDER.list_voices({}, "es-US") == []
+
+
+def test_provider_metadata_matches_the_shared_catalog() -> None:
+    """``shared/data/tts-providers.json`` is what the Kotlin backend lists; it must not drift."""
+    import json
+
+    from anki_defs.config import DATA_DIR
+    from anki_defs.services.tts_providers import openrouter
+
+    shared = json.loads((DATA_DIR / "tts-providers.json").read_text(encoding="utf-8"))["providers"]
+    for entry in shared:  # the model field's options come from shared/data/tts-models.json
+        for field in entry["configSchema"]:
+            if field.pop("optionsFromModels", False):
+                field["options"] = list(openrouter.TTS_MODELS)
+                field["optionLabels"] = {
+                    m.id: f"{m.name} · ${m.price_per_char * 1_000_000:g}/M chars"
+                    for m in openrouter.TTS_MODELS.values()
+                }
+    listed = [{k: v for k, v in m.items() if k != "available"} for m in tts.list_providers()]
+    assert listed == shared
