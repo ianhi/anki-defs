@@ -114,7 +114,8 @@
         "headwords/sentence_forms.json",
         "headwords/studied_words.json",
         "headwords/tokenize.json",
-        "headwords/word_search_query.json"
+        "headwords/word_search_query.json",
+        "headwords/words_search_query.json"
       ]
     },
     "http_errors.py": {
@@ -123,7 +124,7 @@
     },
     "known_check.py": {
       "kotlin": ["$core/reader/KnownCheck.kt"],
-      "status": "pending",
+      "status": "partial",
       "fixtures": [
         "known_check/classify.json",
         "known_check/grapheme_count.json",
@@ -131,7 +132,7 @@
         "known_check/matcher.json",
         "known_check/new_words.json"
       ],
-      "note": "grapheme_count and _clean_cut need Python's canonical combining class 9 (virama): extend the generated python-unicode table when porting"
+      "note": "ported: Matcher, grapheme_count, language_suffixes (the duplicate check uses Matcher; marks and viramas come from the generated python-unicode table); pending: classify, new_words, studied_set"
     },
     "language_resolver.py": {
       "kotlin": [
@@ -157,7 +158,8 @@
     },
     "lemma_index.py": {
       "kotlin": ["$core/reader/LemmaIndex.kt"],
-      "status": "pending",
+      "status": "partial",
+      "note": "ported: cached_lemma (CachedLemmas, implemented by db/LanguageLexicon); pending: language_code and every lemmatize path",
       "fixtures": ["lemma_index/language_code.json"]
     },
     "limits.py": {

@@ -19,6 +19,7 @@ import com.ianhuntisaak.defs.core.anki.sentenceForms
 import com.ianhuntisaak.defs.core.anki.studiedWords
 import com.ianhuntisaak.defs.core.anki.tokenize
 import com.ianhuntisaak.defs.core.anki.wordSearchQuery
+import com.ianhuntisaak.defs.core.anki.wordsSearchQuery
 import com.ianhuntisaak.defs.core.text.CodePointOrder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -48,6 +49,7 @@ object HeadwordsFixtures {
             i.jsonObject.getValue("note").note().headword(i.texts("rootDecks"))?.let(::JsonPrimitive) ?: JsonNull
         },
         "headwords.word_search_query" to { i -> JsonPrimitive(wordSearchQuery(i.text("word"), i.texts("rootDecks"))) },
+        "headwords.words_search_query" to { i -> JsonPrimitive(wordsSearchQuery(i.texts("words"), i.texts("rootDecks"))) },
         "headwords.ordered_unique_headwords" to { i -> strings(orderedUniqueHeadwords(i.notes(), i.texts("rootDecks"))) },
         "headwords.field_text" to { i -> JsonPrimitive(fieldText(i.text("value"))) },
         "headwords.tokenize" to { i -> strings(tokenize(i.text("text"))) },

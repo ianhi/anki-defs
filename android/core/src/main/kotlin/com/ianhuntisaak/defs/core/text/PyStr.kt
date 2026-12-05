@@ -20,7 +20,13 @@ internal val pythonTable: JsonObject by lazy {
  * with Python on every device, whatever its own Unicode data.
  */
 object PyStr {
-    private class Table(val casefold: Map<Int, String>, val space: Set<Int>)
+    private class Table(
+        val casefold: Map<Int, String>,
+        val space: Set<Int>,
+        /** Sorted, non-overlapping `[first, last]` code point ranges of the mark categories (`M*`). */
+        val marks: List<IntRange>,
+        val viramas: Set<Int>,
+    )
 
     private val table: Table by lazy {
         val raw = pythonTable
@@ -29,6 +35,11 @@ object PyStr {
                 cp.toInt(16) to folded.jsonPrimitive.content
             },
             space = raw.getValue("space").jsonArray.map { it.jsonPrimitive.content.toInt(16) }.toSet(),
+            marks = raw.getValue("marks").jsonArray.map {
+                val (first, last) = it.jsonPrimitive.content.split('-').let { parts -> parts.first() to parts.last() }
+                first.toInt(16)..last.toInt(16)
+            },
+            viramas = raw.getValue("viramas").jsonArray.map { it.jsonPrimitive.content.toInt(16) }.toSet(),
         )
     }
 
@@ -48,6 +59,26 @@ object PyStr {
 
     /** `str.isspace()` for one code point. */
     fun isSpace(codePoint: Int): Boolean = codePoint in table.space
+
+    /** Whether `unicodedata.category(chr(cp))` starts with `M` (a combining mark). */
+    fun isMark(codePoint: Int): Boolean {
+        val marks = table.marks
+        var low = 0
+        var high = marks.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val range = marks[mid]
+            when {
+                codePoint < range.first -> high = mid - 1
+                codePoint > range.last -> low = mid + 1
+                else -> return true
+            }
+        }
+        return false
+    }
+
+    /** Whether `unicodedata.combining(chr(cp)) == 9`: a virama, which joins the next letter into a conjunct. */
+    fun isVirama(codePoint: Int): Boolean = codePoint in table.viramas
 
     /** `len(text.split())`: the runs of code points that are not Python whitespace. */
     fun wordCount(text: String): Int {

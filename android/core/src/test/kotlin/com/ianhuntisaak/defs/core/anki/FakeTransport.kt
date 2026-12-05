@@ -4,6 +4,7 @@ import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import com.ianhuntisaak.defs.core.db.Database
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
+import com.ianhuntisaak.defs.core.reader.CachedLemmas
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.shared.DataFile
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
@@ -150,6 +151,7 @@ class FakeTransport(
 fun testEngine(
     transport: FakeTransport,
     settings: Settings = TestShared.defaultSettings,
+    lemmas: CachedLemmas = CachedLemmas { _, _ -> null },
     clock: Clock = Clock.System,
 ): AnkiEngine = AnkiEngine(
     transport,
@@ -157,6 +159,7 @@ fun testEngine(
     LanguageResolver(TestShared.files.languages),
     WordCacheStore(runBlocking { Database.open(":memory:", TestShared.assets, JvmDriverErrors) }),
     TestShared.files.limits.wordCache,
+    lemmas,
     { settings },
     clock,
 )

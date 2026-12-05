@@ -1,6 +1,7 @@
 package com.ianhuntisaak.defs.core.anki
 
 import kotlinx.coroutines.runBlocking
+import com.ianhuntisaak.defs.core.reader.CachedLemmas
 import com.ianhuntisaak.defs.core.settings.LanguageConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -97,5 +98,53 @@ class AnkiEngineTest {
             engine.createCard("Bangla::Chat", CardType.Cloze, content.copy(example = "আমি পানি খাই"))
         }
         assertEquals(emptySet(), transport.notes.keys - setOf(1L, 2L, 3L))
+    }
+
+    /** An engine over a deck holding বই, যাওয়া and সতর্ক, with [cachedLemmas] as the lemma cache and the word set filled. */
+    private suspend fun inflectionEngine(cachedLemmas: Map<String, String> = emptyMap()): Pair<FakeTransport, AnkiEngine> {
+        val notes = listOf("বই", "যাওয়া", "সতর্ক").mapIndexed { index, word ->
+            FakeNote(index + 1L, "Bangla::Vocab", "basic", mapOf("Word" to word))
+        }
+        val fake = FakeTransport(
+            decks = mutableListOf("Bangla::Chat", "Bangla::Vocab"),
+            models = mutableMapOf("basic" to wordModel),
+            notes = notes,
+        )
+        return fake to testEngine(fake, settings, CachedLemmas { _, surface -> cachedLemmas[surface] }).also { it.status() }
+    }
+
+    @Test
+    fun `an inflected form of a headword is a duplicate of its note`() = runTest {
+        val (_, inflected) = inflectionEngine()
+        assertEquals(1, inflected.searchWord("বইগুলো", "Bangla::Chat")?.noteId)
+    }
+
+    @Test
+    fun `with Anki unreachable an inflected form is still a duplicate`() = runTest {
+        val (fake, inflected) = inflectionEngine()
+        fake.unavailable = true
+        assertEquals(0, inflected.searchWord("বইগুলো", "Bangla::Chat")?.noteId)
+        assertNull(inflected.searchWord("কলম", "Bangla::Chat"))
+    }
+
+    @Test
+    fun `a cached lemma finds the headword note, also offline`() = runTest {
+        val (fake, inflected) = inflectionEngine(mapOf("গেলাম" to "যাওয়া"))
+        assertEquals(2, inflected.searchWord("গেলাম", "Bangla::Chat")?.noteId)
+        fake.unavailable = true
+        assertEquals(0, inflected.searchWord("গেলাম", "Bangla::Chat")?.noteId)
+    }
+
+    @Test
+    fun `a derived word is not a duplicate of its stem`() = runTest {
+        val (_, inflected) = inflectionEngine()
+        assertEquals(3, inflected.searchWord("সতর্ক", "Bangla::Chat")?.noteId)
+        assertNull(inflected.searchWord("সতর্কতা", "Bangla::Chat"))
+    }
+
+    @Test
+    fun `a word that only ends like a suffix is not a duplicate`() = runTest {
+        val (_, inflected) = inflectionEngine()
+        assertNull(inflected.searchWord("টেবিলে", "Bangla::Chat"))
     }
 }

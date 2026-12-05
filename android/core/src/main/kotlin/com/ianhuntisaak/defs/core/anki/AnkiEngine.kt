@@ -3,6 +3,11 @@ package com.ianhuntisaak.defs.core.anki
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.language.languageRootDecks
+import com.ianhuntisaak.defs.core.reader.CachedLemmas
+import com.ianhuntisaak.defs.core.reader.KnownMatch
+import com.ianhuntisaak.defs.core.reader.Matcher
+import com.ianhuntisaak.defs.core.reader.usableSuffixes
+import com.ianhuntisaak.defs.core.settings.LanguageSettings
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.shared.WordCacheLimits
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
@@ -51,6 +56,7 @@ class AnkiEngine(
     private val languages: LanguageResolver,
     wordCacheStore: WordCacheStore,
     wordCacheLimits: WordCacheLimits,
+    private val lemmas: CachedLemmas,
     private val settings: suspend () -> Settings,
     clock: Clock = Clock.System,
 ) {
@@ -75,18 +81,49 @@ class AnkiEngine(
 
     /**
      * The first note whose headword field is [word], in any deck of [deck]'s language (the
-     * top-level deck of every deck mapped to it). With Anki unreachable, falls back to the word
-     * cache and returns a stub note (id 0), so duplicate detection still works offline.
+     * top-level deck of every deck mapped to it).
+     *
+     * When no headword equals [word], an inflected form still counts: the note of its cached
+     * dictionary form, or of the studied word it is an inflectional suffix away from (`বইগুলো` for
+     * `বই`). A derived word is a different word and never matches. Free: nothing here calls AI.
+     *
+     * With Anki unreachable, falls back to the word cache and returns a stub note (id 0), so
+     * duplicate detection still works offline. Matches `anki_engine.search_word`.
      */
     suspend fun searchWord(word: String, deck: String): NoteInfo? {
         val languageSettings = settings().languageSettings
+        val roots = languageSettings.languageRootDecks(deck)
         return try {
-            searchNotes(wordSearchQuery(word, languageSettings.languageRootDecks(deck))).firstOrNull()
+            searchNotes(wordSearchQuery(word, roots)).firstOrNull() ?: inflectedNote(word, deck, languageSettings, roots)
         } catch (_: AnkiUnavailable) {
+            val (candidates, deckWords) = inflectionCandidates(word, deck, languageSettings)
             NoteInfo(noteId = 0, modelName = "", tags = emptyList(), fields = emptyMap())
-                .takeIf { word.lowercase() in wordCache.cachedWords(deck, languageSettings) }
+                .takeIf { (candidates + word).any { normalizeWord(it) in deckWords } }
         }
     }
+
+    /** The note of the best of [word]'s inflection candidates that has one (the cached lemma before the stem). */
+    private suspend fun inflectedNote(word: String, deck: String, languageSettings: LanguageSettings, roots: List<String>): NoteInfo? {
+        val candidates = inflectionCandidates(word, deck, languageSettings).headwords.ifEmpty { return null }
+        val rank = candidates.withIndex().associate { (index, candidate) -> normalizeWord(candidate) to index }
+        return searchNotes(wordsSearchQuery(candidates, roots))
+            .minByOrNull { note -> rank[normalizeWord(note.headword(roots).orEmpty())] ?: rank.size }
+    }
+
+    /**
+     * What [word] may be an inflected form of: the headwords (its cached lemma, then the studied
+     * stem under an inflectional suffix), and the language's whole-deck word set (normalized). Never
+     * the derivational direction: `সতর্কতা` is its own word.
+     */
+    private suspend fun inflectionCandidates(word: String, deck: String, languageSettings: LanguageSettings): InflectionCandidates {
+        val language = languages.forDeck(deck, languageSettings)
+        val matcher = Matcher(wordCache.cachedWords(deck, languageSettings), usableSuffixes(language.knownSuffixes))
+        val lemma = lemmas.lemma(language.code, word)?.takeIf { normalizeWord(it) != normalizeWord(word) }
+        val stem = (matcher.match(word) as? KnownMatch.Suffixed)?.word
+        return InflectionCandidates(listOfNotNull(lemma, stem).distinct(), matcher.studied)
+    }
+
+    private data class InflectionCandidates(val headwords: List<String>, val deckWords: Set<String>)
 
     /**
      * The headwords of [deck]'s language whose cards have left the new queue (every deck mapped to

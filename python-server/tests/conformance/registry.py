@@ -293,6 +293,9 @@ FUNCTIONS: dict[str, Function] = {
     "headwords.headword_fields": lambda i: headwords.headword_fields(i["rootDecks"]),
     "headwords.headword": lambda i: headwords.headword(i["note"], i["rootDecks"]),
     "headwords.word_search_query": lambda i: headwords.word_search_query(i["word"], i["rootDecks"]),
+    "headwords.words_search_query": lambda i: headwords.words_search_query(
+        i["words"], i["rootDecks"]
+    ),
     "headwords.ordered_unique_headwords": lambda i: headwords.ordered_unique_headwords(
         i["notes"], i["rootDecks"]
     ),

@@ -16,16 +16,20 @@ from typing import Any, Protocol
 
 import httpx
 
-from . import language_resolver, note_type_sync
+from . import language_resolver, lemma_index, note_type_sync
 from .ai_circuit import AICircuitTripped
 from .headwords import (
     KnownWords,
     deck_scope,
     deck_skips_ascii,
+    headword,
     known_query,
     known_vocabulary,
+    normalize_word,
     word_search_query,
+    words_search_query,
 )
+from .known_check import Matcher, language_suffixes
 from .note_type_sync import EnsuredModels, NoteTypeStore
 from .note_types import CardType
 from .word_cache import WordCache
@@ -105,18 +109,54 @@ class AnkiEngine:
         """The first note whose headword field is ``word``, in any deck of ``deck_name``'s
         language (the top-level deck of every deck mapped to it).
 
+        When no headword equals ``word``, an inflected form still counts: the note of its
+        cached dictionary form, or of the studied word it is an inflectional suffix away
+        from (``বইগুলো`` for ``বই``). Derived words are different words and never match.
+        Free: nothing here calls AI.
+
         With Anki unreachable, falls back to the word cache and returns a stub note
         (``noteId`` 0) so duplicate detection still works offline.
         """
+        roots = language_resolver.language_root_decks(deck_name)
         try:
-            notes = self.search_notes(
-                word_search_query(word, language_resolver.language_root_decks(deck_name))
+            notes = self.search_notes(word_search_query(word, roots))
+            if notes:
+                return notes[0]
+            candidates, _ = self._inflection_candidates(word, deck_name)
+            if not candidates:
+                return None
+            notes = self.search_notes(words_search_query(candidates, roots))
+            rank = {normalize_word(c): i for i, c in enumerate(candidates)}
+            return min(
+                notes,
+                key=lambda n: rank.get(normalize_word(headword(n, roots) or ""), len(rank)),
+                default=None,
             )
-            return notes[0] if notes else None
         except (httpx.HTTPError, RuntimeError):
-            if word.lower() in self.word_cache.cached_words(deck_name):
+            candidates, cached = self._inflection_candidates(word, deck_name)
+            if normalize_word(word) in cached or any(
+                normalize_word(c) in cached for c in candidates
+            ):
                 return {"noteId": 0, "modelName": "", "tags": [], "fields": {}}
             return None
+
+    def _inflection_candidates(self, word: str, deck_name: str) -> tuple[list[str], frozenset[str]]:
+        """Headwords ``word`` may be an inflected form of (cached lemma first, then the
+        studied stem under an inflectional suffix), and the language's whole-deck word set
+        (normalized)."""
+        language = language_resolver.get_language_for_deck(deck_name)
+        matcher = Matcher(
+            self.word_cache.cached_words(deck_name), language_suffixes(language, "knownSuffixes")
+        )
+        key = normalize_word(word)
+        candidates: list[str] = []
+        lemma = lemma_index.cached_lemma(language["code"], word)
+        if lemma and normalize_word(lemma) != key:
+            candidates.append(lemma)
+        hit = matcher.match(word)
+        if hit is not None and hit[0] == "suffix" and hit[1] not in candidates:
+            candidates.append(hit[1])
+        return candidates, matcher.studied
 
     def known_words(self, deck: str, recent_first: bool = True) -> KnownWords:
         """Headwords of ``deck``'s language whose cards have left the new queue: every deck
