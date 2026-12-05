@@ -17,6 +17,8 @@ interface AddControlsProps {
   onRemoveFromQueue: () => void;
   // Add state machine (see useAddCard)
   confirmDuplicate: boolean;
+  /** Anki has a note with this spelling, shown above for comparison: the add is a new meaning. */
+  sameSpelling: boolean;
   migrationInfo: MigrationInfo[] | null;
   addError: string | null;
   generatingMC: boolean;
@@ -41,6 +43,7 @@ export function AddControls({
   unverified,
   onRemoveFromQueue,
   confirmDuplicate,
+  sameSpelling,
   migrationInfo,
   addError,
   generatingMC,
@@ -196,7 +199,11 @@ export function AddControls({
             ) : (
               <>
                 <Plus className="h-4 w-4 mr-2" />
-                {ankiConnected ? 'Add to Anki' : 'Queue for Anki'}
+                {sameSpelling
+                  ? 'Add as another meaning'
+                  : ankiConnected
+                    ? 'Add to Anki'
+                    : 'Queue for Anki'}
               </>
             )}
           </Button>

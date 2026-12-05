@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { CardPreview as CardPreviewType } from 'shared';
 import { Card } from './ui/Card';
 import { useSettingsStore } from '@/hooks/useSettings';
@@ -34,7 +33,6 @@ export function CardPreview({
 }: CardPreviewProps) {
   const session = useSessionStatus(preview.word);
   const edits = useCardEdits(preview);
-  const [showExisting, setShowExisting] = useState(true);
 
   const leftHanded = useSettingsStore((s) => s.settings.leftHanded);
   const { language: cardLanguage } = useCardDestination();
@@ -92,8 +90,6 @@ export function CardPreview({
       <CardBody
         preview={preview}
         alreadyExists={alreadyExists}
-        showExisting={showExisting}
-        onToggleExisting={() => setShowExisting(!showExisting)}
         cardLanguage={cardLanguage}
         audioSeed={audioSeed}
         shortened={edits.shortened}
@@ -115,6 +111,7 @@ export function CardPreview({
         unverified={session.unverified}
         onRemoveFromQueue={session.handleRemoveFromQueue}
         confirmDuplicate={add.confirmDuplicate}
+        sameSpelling={!!preview.existingCard && alreadyExists}
         migrationInfo={add.migrationInfo}
         addError={add.addError}
         generatingMC={add.generatingMC}

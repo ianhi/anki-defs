@@ -78,8 +78,9 @@ export function useAddCard({
   const createNote = useCreateNote();
 
   const handleAddCard = async (approveMigration = false) => {
-    // If word exists and user hasn't confirmed, show confirmation
-    if (alreadyExists && !confirmDuplicate) {
+    // A duplicate with nothing to compare (added earlier this session) asks first; with the
+    // Anki card shown above, the "Add as another meaning" tap is the confirmation.
+    if (alreadyExists && !preview.existingCard && !confirmDuplicate) {
       setConfirmDuplicate(true);
       return;
     }

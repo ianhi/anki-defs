@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { CardPreview as CardPreviewType } from 'shared';
 import { cn, stripHtml } from '@/lib/utils';
 import { focusOnlyToken, parseWordTokens } from '@/lib/focus';
-import { Check, ChevronDown, ChevronUp, Loader2, Scissors } from 'lucide-react';
+import { Check, Loader2, Scissors } from 'lucide-react';
 import { CardContent } from '../ui/Card';
 import { SpeakButton } from '../SpeakButton';
 import { Button } from '../ui/Button';
@@ -214,8 +214,6 @@ function ShortenControls({ label, shorten }: { label: string; shorten: ShortenSt
 interface CardBodyProps {
   preview: CardPreviewType;
   alreadyExists: boolean;
-  showExisting: boolean;
-  onToggleExisting: () => void;
   cardLanguage: string;
   audioSeed: string;
   /** Whether the shortened sentence (not the original) goes on the card. */
@@ -229,8 +227,6 @@ interface CardBodyProps {
 export function CardBody({
   preview,
   alreadyExists,
-  showExisting,
-  onToggleExisting,
   cardLanguage,
   audioSeed,
   shortened,
@@ -244,14 +240,10 @@ export function CardBody({
     <>
       {preview.existingCard && alreadyExists && (
         <div className="px-3 sm:px-6 pt-0 pb-1">
-          <button
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-            onClick={onToggleExisting}
-          >
-            {showExisting ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            {showExisting ? 'Hide' : 'Show'} existing card
-          </button>
-          {showExisting && <ExistingCardContent card={preview.existingCard} />}
+          <p className="text-xs text-yellow-700 dark:text-yellow-400">
+            Same spelling in Anki. Is it the same meaning?
+          </p>
+          <ExistingCardContent card={preview.existingCard} />
         </div>
       )}
       {preview.nativeDefinition && (
