@@ -1,6 +1,8 @@
 package com.ianhuntisaak.defs
 
 import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 
 /** AnkiDroid's ContentProvider API (`com.ichi2.anki.FlashCardsContract`), the parts we use. */
@@ -8,6 +10,13 @@ object AnkiDroidContract {
     const val PACKAGE = "com.ichi2.anki"
     const val AUTHORITY = "com.ichi2.anki.flashcards"
     const val READ_WRITE_PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
+
+    /** Whether AnkiDroid is installed (its provider resolves). */
+    fun isInstalled(context: Context): Boolean = context.packageManager.resolveContentProvider(AUTHORITY, 0) != null
+
+    /** Whether this app holds AnkiDroid's database permission. */
+    fun hasPermission(context: Context): Boolean =
+        context.checkSelfPermission(READ_WRITE_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     /** Separates fields in `flds` and field names in `field_names`. */
     const val FIELD_SEPARATOR = '\u001f'

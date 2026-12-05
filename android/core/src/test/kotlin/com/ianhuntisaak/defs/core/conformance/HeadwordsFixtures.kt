@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.conformance
 
+import com.ianhuntisaak.defs.core.text.rootDeck
 import com.ianhuntisaak.defs.core.anki.KnownWords
 import com.ianhuntisaak.defs.core.anki.NoteField
 import com.ianhuntisaak.defs.core.anki.NoteInfo
@@ -14,7 +15,6 @@ import com.ianhuntisaak.defs.core.anki.isDefinitionField
 import com.ianhuntisaak.defs.core.anki.knownQuery
 import com.ianhuntisaak.defs.core.anki.knownVocabulary
 import com.ianhuntisaak.defs.core.anki.orderedUniqueHeadwords
-import com.ianhuntisaak.defs.core.anki.rootDeck
 import com.ianhuntisaak.defs.core.anki.sentenceForms
 import com.ianhuntisaak.defs.core.anki.studiedWords
 import com.ianhuntisaak.defs.core.anki.tokenize

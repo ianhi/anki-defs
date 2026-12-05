@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.settings
 
+import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.conformance.SettingsFixtures
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -23,7 +24,7 @@ class SettingsServiceTest {
     )
 
     @Test
-    fun aSecretIsNeverWrittenToTheSettingsFile() {
+    fun aSecretIsNeverWrittenToTheSettingsFile() = runBlocking<Unit> {
         service().save(SettingsPatch(openRouterApiKey = "sk-or-secret", kurdishttsApiKey = "kt-secret", openRouterModel = "m"))
 
         val text = file.readText()
@@ -34,7 +35,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun aMaskedKeyFromTheClientNeverReplacesTheRealOne() {
+    fun aMaskedKeyFromTheClientNeverReplacesTheRealOne() = runBlocking<Unit> {
         val svc = service()
         svc.save(SettingsPatch(openRouterApiKey = "sk-or-real-1234"))
         val shown = SettingsFixtures.fields.masked(svc.settings())
@@ -51,7 +52,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun anEmptySecretDeletesIt() {
+    fun anEmptySecretDeletesIt() = runBlocking<Unit> {
         val svc = service()
         svc.save(SettingsPatch(ttsGoogleApiKey = "g"))
         svc.save(SettingsPatch(ttsGoogleApiKey = ""))
@@ -60,7 +61,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun mergeOrderIsDefaultsThenStoredThenSecrets() {
+    fun mergeOrderIsDefaultsThenStoredThenSecrets() = runBlocking<Unit> {
         val defaults = SettingsFixtures.defaults
         val stored = SettingsPatch(openRouterModel = "stored-model", translationPrefix = "xx:", openRouterApiKey = "in-file")
         val merged = mergeSettings(defaults, stored, mapOf(SecretField.OpenRouterApiKey to "from-secrets"))
@@ -72,7 +73,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun aSaveStoresOnlyWhatWasSetAndCanonicalizesLanguages() {
+    fun aSaveStoresOnlyWhatWasSetAndCanonicalizesLanguages() = runBlocking<Unit> {
         val svc = service()
         svc.save(
             SettingsPatch(
@@ -89,7 +90,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun concurrentSavesDoNotDropEachOthersFields() {
+    fun concurrentSavesDoNotDropEachOthersFields() = runBlocking<Unit> {
         val slowStore = object : SettingsStore {
             private val inner = JsonFileSettingsStore(file)
             override fun read(): SettingsPatch = inner.read().also { Thread.sleep(2) }
@@ -99,7 +100,7 @@ class SettingsServiceTest {
         val start = CountDownLatch(1)
         val pool = Executors.newFixedThreadPool(2)
         val saves = listOf(SettingsPatch(openRouterModel = "m"), SettingsPatch(translationPrefix = "p:")).map { patch ->
-            pool.submit { start.await(); svc.save(patch) }
+            pool.submit { start.await(); runBlocking { svc.save(patch) } }
         }
         start.countDown()
         saves.forEach { it.get() }
@@ -110,7 +111,7 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun theSettingsFileIsReplacedWholeAndALeftoverTempFileIsNotKept() {
+    fun theSettingsFileIsReplacedWholeAndALeftoverTempFileIsNotKept() = runBlocking<Unit> {
         val store = JsonFileSettingsStore(file)
         store.write(SettingsPatch(openRouterModel = "a"))
         store.write(SettingsPatch(openRouterModel = "b"))
@@ -120,13 +121,13 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun aCorruptFileReadsAsEmpty() {
+    fun aCorruptFileReadsAsEmpty() = runBlocking<Unit> {
         Files.writeString(file, "{ not json")
         assertEquals(SettingsPatch(), JsonFileSettingsStore(file).read())
     }
 
     @Test
-    fun theUpdateShapeHasEverySettingExceptServerOwnedOnes() {
+    fun theUpdateShapeHasEverySettingExceptServerOwnedOnes() = runBlocking<Unit> {
         fun names(d: kotlinx.serialization.descriptors.SerialDescriptor) = (0 until d.elementsCount).map(d::getElementName).toSet()
         val settings = names(Settings.serializer().descriptor)
         val patch = names(SettingsPatch.serializer().descriptor)

@@ -1,10 +1,10 @@
 package com.ianhuntisaak.defs.core.ai
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** A word's dictionary form and meaning; wire shape of `POST /api/chat/relemmatize`. */
 @Serializable
@@ -23,6 +23,6 @@ suspend fun Ai.relemmatize(prompt: String, word: String): Relemmatized {
     } catch (_: SerializationException) {
         null
     }
-    fun field(name: String) = (parsed?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+    fun field(name: String) = parsed?.get(name).stringOrNull()
     return Relemmatized(lemma = field("lemma") ?: word, definition = field("definition").orEmpty())
 }

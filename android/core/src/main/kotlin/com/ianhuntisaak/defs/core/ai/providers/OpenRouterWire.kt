@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.ai.providers
 
+import com.ianhuntisaak.defs.core.text.numberOrNull
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.cost.RawUsage
 import com.ianhuntisaak.defs.core.shared.PricePerMillion
 import com.ianhuntisaak.defs.core.shared.ReasoningConfig
@@ -14,7 +16,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import java.math.RoundingMode
 
 /*
@@ -126,9 +127,6 @@ private data class ChatResponse(val choices: List<Choice>? = null, val usage: Js
     class PromptDetails(@SerialName("cached_tokens") val cachedTokens: Long? = null)
 }
 
-/** A JSON number as a double; strings, booleans and null are not numbers. */
-internal fun JsonElement?.asNumber(): Double? = (this as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
-
 /**
  * The text and usage of a chat-completions reply to a request for [model]. Text is empty unless
  * the message content is a string; usage is null when the reply has none (or an empty object).
@@ -138,7 +136,7 @@ internal fun JsonElement?.asNumber(): Double? = (this as? JsonPrimitive)?.takeUn
 internal fun parseResponse(body: String, model: String): CompletionReply {
     val reply = wireJson.decodeFromString<ChatResponse>(body)
     val content = reply.choices?.firstOrNull()?.message?.content
-    val text = (content as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+    val text = content.stringOrNull().orEmpty()
     val usage = reply.usage?.takeIf { it.isNotEmpty() }?.let { raw ->
         val wire = wireJson.decodeFromJsonElement(ChatResponse.WireUsage.serializer(), raw)
         RawUsage(
@@ -147,7 +145,7 @@ internal fun parseResponse(body: String, model: String): CompletionReply {
             outputTokens = wire.completionTokens,
             provider = PROVIDER_ID,
             model = model,
-            cost = wire.cost.asNumber(),
+            cost = wire.cost.numberOrNull(),
         )
     }
     return CompletionReply(text, usage)

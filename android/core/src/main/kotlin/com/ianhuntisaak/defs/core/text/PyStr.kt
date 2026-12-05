@@ -49,6 +49,21 @@ object PyStr {
     /** `str.isspace()` for one code point. */
     fun isSpace(codePoint: Int): Boolean = codePoint in table.space
 
+    /** `len(text.split())`: the runs of code points that are not Python whitespace. */
+    fun wordCount(text: String): Int {
+        var count = 0
+        var inWord = false
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val word = !isSpace(cp)
+            if (word && !inWord) count++
+            inWord = word
+            i += Character.charCount(cp)
+        }
+        return count
+    }
+
     /** `str.strip()` with no argument: trims every code point for which `isspace()` is true. */
     fun strip(s: String): String {
         var start = 0

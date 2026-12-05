@@ -1,9 +1,9 @@
 package com.ianhuntisaak.defs.core.settings
 
+import com.ianhuntisaak.defs.core.text.DECK_SEPARATOR
+
 /** The language id used when settings name none (the client has the same rule in `lib/languages.ts`). */
 const val DEFAULT_LANGUAGE_CODE = "bn-IN"
-
-private const val DECK_SEPARATOR = "::"
 
 /**
  * The part of the settings that decides which language a deck or a request uses. Matches the

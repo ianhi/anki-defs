@@ -2,7 +2,7 @@ package com.ianhuntisaak.defs
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -38,7 +38,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.i(TAG, "Defs started")
+        Log.i(DefsApp.TAG, "Defs started")
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         showMessage("Starting…")
         useDarkBarIcons() // needs the decor view that setContentView creates
@@ -114,9 +114,7 @@ class MainActivity : Activity() {
      * it is not yet granted. The client learns the result from `/api/anki/status`.
      */
     private fun requestAnkiPermission() {
-        val installed = packageManager.resolveContentProvider(AnkiDroidContract.AUTHORITY, 0) != null
-        val granted = checkSelfPermission(AnkiDroidContract.READ_WRITE_PERMISSION) == PackageManager.PERMISSION_GRANTED
-        if (installed && !granted) requestPermissions(arrayOf(AnkiDroidContract.READ_WRITE_PERMISSION), ANKI_PERMISSION_REQUEST)
+        if (AnkiDroidContract.isInstalled(this) && !AnkiDroidContract.hasPermission(this)) requestPermissions(arrayOf(AnkiDroidContract.READ_WRITE_PERMISSION), ANKI_PERMISSION_REQUEST)
     }
 
     /** The client's background is light, so the status and navigation bar icons are dark. */
@@ -169,11 +167,12 @@ class MainActivity : Activity() {
 
     private inner class HostClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            // Only our own origin loads inside the app.
-            !request.url.toString().startsWith(DefsApp.ORIGIN)
+            // Only our own origin loads inside the app: compared as a URL, since a prefix of the
+            // text also matches `http://127.0.0.1:28737@evil.example/`.
+            !request.url.isOwnOrigin()
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            Log.w(TAG, "WebView renderer gone (crashed=${detail.didCrash()})")
+            Log.w(DefsApp.TAG, "WebView renderer gone (crashed=${detail.didCrash()})")
             if (view === webView) webView = null
             view.destroy()
             val now = SystemClock.elapsedRealtime()
@@ -187,6 +186,8 @@ class MainActivity : Activity() {
             return true
         }
     }
+
+    private fun Uri.isOwnOrigin(): Boolean = scheme == DefsApp.SCHEME && host == DefsApp.HOST && port == DefsApp.PORT
 
     private fun registerBack() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -206,7 +207,6 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        const val TAG = "AnkiDefs"
         const val ANKI_PERMISSION_REQUEST = 1
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L

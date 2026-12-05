@@ -1,8 +1,8 @@
 package com.ianhuntisaak.defs.core.settings
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** The provider id whose voices depend on the configured model. */
 const val OPENROUTER_TTS_PROVIDER = "openrouter"
@@ -30,8 +30,7 @@ class TtsVoiceCatalog(
      * left alone and the provider reports the model when it is used).
      */
     fun allowedVoices(providerConfig: Map<String, JsonObject>): Map<String, List<String>> {
-        val configured = (providerConfig[OPENROUTER_TTS_PROVIDER]?.get("model") as? JsonPrimitive)
-            ?.takeIf { it.isString }?.content?.ifEmpty { null }
+        val configured = providerConfig[OPENROUTER_TTS_PROVIDER]?.get("model").stringOrNull()?.ifEmpty { null }
         val model = models.firstOrNull { it.id == (configured ?: default) } ?: return emptyMap()
         return mapOf(OPENROUTER_TTS_PROVIDER to model.voices)
     }

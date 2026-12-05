@@ -1,11 +1,10 @@
 package com.ianhuntisaak.defs.core.language
 
+import com.ianhuntisaak.defs.core.text.rootDeck
 import com.ianhuntisaak.defs.core.settings.LanguageSettings
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.shared.fileLanguage
 import kotlinx.serialization.Serializable
-
-private const val DECK_SEPARATOR = "::"
 
 /** One entry of `/api/anki/languages`: a file-backed language as the client lists it. */
 @Serializable
@@ -16,6 +15,9 @@ data class AvailableLanguage(
     val ttsLocale: String,
     val script: String,
 )
+
+/** A deck and its language. */
+data class DeckLanguage(val deck: String, val language: LanguageDefinition)
 
 /**
  * Turns a language code or a deck into a [LanguageDefinition]: the bundled file (exact, then base
@@ -47,8 +49,14 @@ class LanguageResolver(private val files: Map<String, LanguageDefinition>) {
     fun forDeck(deck: String, settings: LanguageSettings): LanguageDefinition =
         resolve(settings.codeForDeck(deck) ?: settings.primaryCode, settings)
 
-    /** The primary language. Matches `language_resolver.get_default_language`. */
-    fun primary(settings: LanguageSettings): LanguageDefinition = resolve(settings.primaryCode, settings)
+    /**
+     * The deck a request targets and its language: the [requested] deck, or the chat deck when the
+     * request names none (null or empty).
+     */
+    fun forRequestDeck(requested: String?, settings: LanguageSettings): DeckLanguage {
+        val deck = requested?.takeIf { it.isNotEmpty() } ?: settings.chatDeck()
+        return DeckLanguage(deck, forDeck(deck, settings))
+    }
 
     /** The bundled languages, as `/api/anki/languages` lists them. Matches `get_available_languages`. */
     fun available(): List<AvailableLanguage> = files.values.map {
@@ -69,10 +77,10 @@ class LanguageResolver(private val files: Map<String, LanguageDefinition>) {
  */
 fun LanguageSettings.languageRootDecks(deck: String): List<String> {
     val code = codeForDeck(deck) ?: primaryCode
-    val own = deck.substringBefore(DECK_SEPARATOR)
+    val own = rootDeck(deck)
     val mappedRoots = deckLanguages
         .filterValues { it == code }
         .keys
-        .map { it.substringBefore(DECK_SEPARATOR) }
+        .map(::rootDeck)
     return (listOf(own) + mappedRoots).filter { it.isNotEmpty() }.distinct()
 }

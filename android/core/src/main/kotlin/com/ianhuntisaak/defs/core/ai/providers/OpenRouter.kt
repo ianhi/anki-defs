@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.ai.providers
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.cost.ApiKey
 import com.ianhuntisaak.defs.core.shared.PricePerMillion
@@ -90,8 +91,8 @@ private fun errorDetail(body: String): String {
         null
     }
     val message = when (error) {
-        is JsonObject -> (error["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        is JsonPrimitive -> error.takeIf { it.isString }?.content
+        is JsonObject -> error["message"].stringOrNull()
+        is JsonPrimitive -> error.stringOrNull()
         else -> null
     }
     return (message ?: body).trim()

@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.settings
 
+import com.ianhuntisaak.defs.core.anki.CardType
+import com.ianhuntisaak.defs.core.text.numberOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,8 +37,7 @@ data class Settings(
     /** Deck name to language code. */
     val deckLanguages: Map<String, String>,
     val languages: List<@Serializable(with = LenientLanguageConfigSerializer::class) LanguageConfig>,
-    /** `CardType` ids (`vocab`, `cloze`, `mcCloze`). */
-    val defaultCardTypes: List<String>,
+    val defaultCardTypes: List<CardType>,
     val vocabCardTemplates: VocabCardTemplates,
     val noteTypePrefix: String,
     val ttsEnabled: Boolean,
@@ -100,7 +101,7 @@ data class SettingsPatch(
     val storyLevel: String? = null,
     val deckLanguages: Map<String, String>? = null,
     val languages: List<@Serializable(with = LenientLanguageConfigSerializer::class) LanguageConfig>? = null,
-    val defaultCardTypes: List<String>? = null,
+    val defaultCardTypes: List<CardType>? = null,
     val vocabCardTemplates: VocabCardTemplates? = null,
     val noteTypePrefix: String? = null,
     val ttsEnabled: Boolean? = null,
@@ -128,7 +129,7 @@ data class SettingsPatch(
      * default.
      */
     fun normalized(story: StoryLimits): SettingsPatch = copy(
-        storyTargetKnownPct = storyTargetKnownPct?.let { JsonPrimitive(story.clampPercent(it.asNumber())) },
+        storyTargetKnownPct = storyTargetKnownPct?.let { JsonPrimitive(story.clampPercent(it.numberOrNull())) },
         storyLevel = storyLevel?.let(story::normalizeLevel),
     )
 }

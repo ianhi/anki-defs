@@ -11,7 +11,7 @@
 | `core/build.gradle.kts`                                     | Pure-JVM backend module; tests get `defs.sharedDir` / `defs.repoRoot`      |
 | `core/src/main/kotlin/com/ianhuntisaak/defs/core/`          | Backend logic (package layout in `PLANNING/android-app.md`)                |
 | `core/.../core/Backend.kt` | The composition root: `Platform` (what the host supplies: assets, data dir, `SecretStore`, `AnkiTransport`, `Clock`) and `Backend.open`, which builds every service once (settings, database, usage log, breaker, gateway, prompts, languages, engine). The app and the scenario harness both use it |
-| `core/.../core/shared/AssetSource.kt` | Read-only bundled files (`shared/…`, `web/…`); listing for the language files; directory-backed sources for tests |
+| `core/.../core/shared/AssetSource.kt` | Read-only bundled files (`shared/…`, `web/…`); listing for the language files (the directory-backed sources are in the test source set) |
 | `core/.../core/shared/SharedFiles.kt` | The immutable snapshot of `shared/` (prompts, models, languages, raw data texts), loaded once through `AssetSource` |
 | `core/.../core/shared/Prompts.kt` | `PromptKey`, `PromptTemplate`, `PromptVariables` |
 | `core/.../core/shared/Languages.kt` | Typed `LanguageDefinition` and `fileLanguage` (file-backed, settings-free) |
@@ -29,16 +29,19 @@
 | `core/.../core/server/ApiToken.kt` | `ApiToken` value class (redacted `toString`), `loadOrCreate` from the `SecretStore` (32 random bytes, URL-safe base64) |
 | `core/src/test/.../core/server/RequestGuardTest.kt` | what the guard must refuse: no token, wrong cookie, foreign Host/Origin, cross-site; preflight; CORS echo |
 | `core/src/test/.../core/server/TestBackend.kt` | `testBackend`/`testDeps`, `TEST_TOKEN`, `authorizedClient()` (bearer + Host on every request): route tests run on `Backend.open` (temp dir, in-memory secrets, a provider that fails on any paid call) |
-| `core/.../core/server/Errors.kt` | `ClientError(status, message)`, `respondJson`, `respondError` |
+| `core/.../core/ClientError.kt` | `ClientError(status, message)`: an error answer thrown from any layer (no HTTP types, so `shared/` can subclass it) |
+| `core/.../core/WireNames.kt` | `serialName()`: an enum constant's `@SerialName`, the one spelling behind each `wire` property |
+| `core/.../core/server/Errors.kt` | `respondJson`, `respondError`, the `Success` body |
 | `core/.../core/server/Sse.kt` | `respondEventStream`/`toFrames`: a `Flow<ServerEvent>` as SSE (heartbeat, lifetime cap from `limits.json` `stream`, the breaker trip as `circuit_open`; one of the two places `AiCircuitTripped` is handled); the 429 handler is in `WebApp.kt` |
 | `core/.../core/server/ServerEvent.kt` | `ServerEvent` sealed interface (the chat stream's subset of `shared/events.ts`), `TokenUsage`, `frame()` |
-| `core/.../core/server/InputLimits.kt` | `tooLarge`: the 400 for an input over its limit, before any AI call (reference `_limits.too_large`) |
+| `core/.../core/server/InputLimits.kt` | `tooLarge`/`tooLargeMessage`: the 400 for an input over its limit, before any AI call (reference `_limits.too_large`) |
 | `core/.../core/server/routes/{Chat,ChatStream}.kt` | `/api/chat/{stream,shorten,distractors,relemmatize}`; `ChatStream` is the stream's pipeline (duplicate check, one call, one repair at most) |
+| `core/.../core/server/routes/AiFailures.kt` | `attempt` (a paid call's failure as a value, for the stream) and `aiCall` (the same as a `ClientError` with the route's status; a missing key is a 500) |
 | `core/.../core/ai/{JsonHeal,Relemmatize,Shorten,Distractors,AiErrorText}.kt` | The chat-feature calls over `Ai` (typed outcomes), the one JSON repair call, and `AiRequestException.userMessage()` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
-| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds no audio (Phase 2) |
+| `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` and `merge-templates` (paid, pending); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds no audio |
 | `core/.../core/server/RequestBody.kt` | `receiveJson<T>()`: a request body decoded once into a typed model (empty body is `{}`, malformed is a 400) |
-| `core/.../core/server/routes/Settings.kt` | `GET`/`PUT /api/settings`: masked keys, no `apiToken`, `_keyringAvailable`/`_insecureStorageConsent`, `_ttsEffective` (empty until TTS is ported) |
+| `core/.../core/server/routes/Settings.kt` | `GET`/`PUT /api/settings`: masked keys, no `apiToken`, `_keyringAvailable`/`_insecureStorageConsent`, `_ttsEffective` (always empty) |
 | `core/.../core/server/routes/Session.kt` | `/api/session*`: state, cards, pending queue and promote, clear, history, usage totals and reset |
 | `core/.../core/server/routes/Usage.kt` | `/api/ai/circuit`, `/api/ai/circuit/reset`, `/api/usage/series`, `/api/models/prices` |
 | `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
@@ -56,7 +59,7 @@
 | `core/.../core/cost/AiBreakerLimits.kt` | typed `aiBreaker` limits of `limits.json`, `Window`, `Cooldown`, `parseAiBreakerLimits` |
 | `core/.../core/cost/{Plan,BreakerStatus,SlidingLog}.kt` | `Plan` + `padded`; `BreakerStatus` + `SeedRow`; the timestamp log the windows count over |
 | `core/.../core/settings/Settings.kt` | `Settings` (merged, typed), `SettingsPatch` (a client update and the stored file's shape), `mergeSettings` (defaults < stored < secrets) |
-| `core/.../core/settings/SettingsService.kt` | `SettingsService`: `settings()`/`save()` under one lock; secrets only to `SecretStore` (reference `settings_core.py`) |
+| `core/.../core/settings/SettingsService.kt` | `SettingsService`: suspending `settings()`/`save()` on `Dispatchers.IO` under one lock, decrypted secrets cached until a save; secrets only to `SecretStore` (reference `settings_core.py`) |
 | `core/.../core/settings/SettingsJson.kt` | The one settings `Json` (unknown keys ignored, defaults not written) |
 | `core/.../core/settings/SettingsStore.kt` | `SettingsStore`, `SecretStore` interfaces; `JsonFileSettingsStore` (atomic write) |
 | `core/.../core/settings/SettingsAiConfig.kt` | `SettingsAiConfig`: the gateway's `AiConfig` over the settings (chosen models, saved OpenRouter key) |
@@ -64,7 +67,7 @@
 | `core/.../core/settings/{StoryLimits,TtsVoiceCatalog}.kt` | Typed `limits.json` story section and `tts-models.json` voices, passed in by the caller |
 | `core/.../core/settings/{LanguageConfig,LanguageNormalization,LanguageSettings}.kt` | Language entries, `normalizeLanguages`, `mapLanguageDecks`, and the settings-only language rules (`codeForDeck`, `primaryCode`, ...) |
 | `core/.../core/cost/Gateway.kt` | `Gateway`: the only path to a paid provider (cancel check, model and key checks, breaker seed + `recordAndCheck`, provider call, usage recorded once; steps 5-6 in `NonCancellable`); stale-price refresh |
-| `core/.../core/cost/{CallSpec,AiConfig,Usage}.kt` | `CallSpec`/`Capability`/`Completion`; `AiConfig` (model choice + `ApiKey`, implemented by settings); `Usage`, `normalizeUsage`, `priceTokens`, `UsageAccumulator` |
+| `core/.../core/cost/{CallSpec,AiConfig,Usage}.kt` | `CallSpec`/`Capability`/`Completion`; `AiConfig` (one `AiSettings` read per call: model choice + `ApiKey`, implemented by settings); `Usage`, `normalizeUsage`, `priceTokens`, `UsageAccumulator` |
 | `core/.../core/ai/Ai.kt` | `Ai`: JSON and text completions over the gateway |
 | `core/.../core/ai/AiRequestException.kt` | `Rejected(status, detail)` / `Unreachable` provider failures |
 | `core/.../core/ai/providers/` | `CompletionProvider` (only `Gateway` may use the package), `OpenRouterProvider` (OkHttp, no retries or redirects), `OpenRouterWire` (typed payload and reply) |
@@ -73,9 +76,11 @@
 | `core/.../core/text/PySpace.kt` | `pyRegex` and Python's regex classes spelled out (`PY_SPACE`, `PY_DIGIT`, `PY_WORD_END`): the same meaning on the JVM and Android's ICU engine |
 | `core/.../core/anki/NoteTypes.kt` | `CardType`, `NoteTypeCatalog` (`note-types.json`), `render` to `RenderedNoteType`, `templateVersion`, `toAnkiLocale` (reference `note_types.py`) |
 | `core/.../core/anki/CardFields.kt` | `NoteContent.cardFields`, `clozeText`, `embedAudioFields` (`speak` lambda is where TTS plugs in) |
-| `core/.../core/text/PyStr.kt` | Python `casefold`/`isspace`/`strip` from `resources/defs/python-unicode.json` (the table also holds `html.entities.html5`) |
+| `core/.../core/text/PyStr.kt` | Python `casefold`/`isspace`/`strip`/`split` word count from `resources/defs/python-unicode.json` (the table also holds `html.entities.html5`) |
 | `core/.../core/text/PyHtml.kt` | `String.unescapeHtml`: Python `html.unescape` |
 | `core/.../core/text/CodePointOrder.kt` | `CodePointOrder`: Python's code-point sort order |
+| `core/.../core/text/DeckNames.kt` | `DECK_SEPARATOR` and `rootDeck` (the top-level deck of a name) |
+| `core/.../core/text/JsonValues.kt` | `JsonElement?.stringOrNull()`/`numberOrNull()`: a JSON string or number, else null |
 | `core/src/main/resources/defs/python-unicode.json` | Generated by `scripts/python-unicode-table.py` (never edit by hand) |
 | `core/src/test/kotlin/com/ianhuntisaak/defs/core/` | JVM tests (`server/WebAppTest`, `server/AnkiRoutesTest`, `anki/FakeTransport` with `testEngine`, `anki/{AnkiEngine,NoteTypeSync,WordCache}Test`) |
 | `core/src/test/kotlin/.../core/scenarios/` | Route-scenario harness (`shared/conformance/routes/`): `Scenario.kt` typed model, `Expected.kt` matchers (sealed), `Matching.kt` (`mismatches`, `parseEventStream`), `ScenarioFiles.kt` strict loading + `$fixture` references, `PendingRoutes.kt` (scenarios touching routes pending in `route-status.json` are skipped), `ScenarioWorld.kt` (fake collection, scripted provider, temp data dir, fresh breaker; `serverDeps()` is where route tasks add dependencies), `ScenarioRunner.kt` (`runScenario` via `testApplication`), `ScenarioTest.kt`, `HarnessTest.kt` |

@@ -2,9 +2,7 @@ package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ai.Ai
-import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.healJson
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.NoteInfo
 import com.ianhuntisaak.defs.core.cards.CardValidation
@@ -13,7 +11,6 @@ import com.ianhuntisaak.defs.core.cards.buildCardPreviews
 import com.ianhuntisaak.defs.core.cards.parseModelJsonHealing
 import com.ianhuntisaak.defs.core.cards.splitNotFound
 import com.ianhuntisaak.defs.core.cards.validateCardResponses
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.cost.Usage
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.prompts.ChatMode
@@ -28,6 +25,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
@@ -39,30 +37,11 @@ class ChatStreamRequest(
     val deck: String? = null,
     val highlightedWords: List<String> = emptyList(),
     val userContext: String? = null,
-    /** `english-to-target` asks for the other direction; anything else is the default. */
-    val mode: String? = null,
+    /** `english-to-target` asks for the other direction; any other mode is the default. */
+    val mode: ChatMode? = null,
     /** A registry model for this request only. */
     val model: String? = null,
-) {
-    val englishToTarget: Boolean get() = mode == ENGLISH_TO_TARGET
-}
-
-private const val ENGLISH_TO_TARGET = "english-to-target"
-
-/** The failure of a paid call that the stream reports as an `error` event, or its result. */
-private sealed interface Attempt<out T> {
-    class Ok<T>(val value: T) : Attempt<T>
-    class Failed(val message: String) : Attempt<Nothing>
-}
-
-private suspend inline fun <T> attempt(call: () -> T): Attempt<T> =
-    try {
-        Attempt.Ok(call())
-    } catch (e: AiRequestException) {
-        Attempt.Failed(e.userMessage())
-    } catch (e: MissingApiKeyError) {
-        Attempt.Failed(e.message.orEmpty())
-    }
+)
 
 private const val PARSE_FAILURE = "Failed to parse AI response as JSON"
 
@@ -87,15 +66,13 @@ class ChatStream(
     /** The events answering [request]; cold, so each collection is one request. */
     fun events(request: ChatStreamRequest): Flow<ServerEvent> = flow {
         val current = settings.settings()
-        val languageSettings = current.languageSettings
-        val deck = request.deck?.takeIf { it.isNotEmpty() } ?: languageSettings.chatDeck()
-        val language = languages.forDeck(deck, languageSettings)
+        val (deck, language) = languages.forRequestDeck(request.deck, current.languageSettings)
         val selection = prompts.selectPrompt(
             prompts.systemPrompts(language, current.showTransliteration),
             request.newMessage,
             request.highlightedWords,
             request.userContext,
-            request.englishToTarget,
+            englishToTarget = request.mode == ChatMode.EnglishToTarget,
         )
         if (selection.mode == ChatMode.SentenceTranslate) {
             emitAll(translation(selection, request.model))
@@ -116,7 +93,7 @@ class ChatStream(
     }
 
     private fun cards(selection: PromptSelection, request: ChatStreamRequest, deck: String): Flow<ServerEvent> = flow {
-        val englishToTarget = selection.mode == ChatMode.EnglishToTarget || selection.mode == ChatMode.EnglishToTargetFocused
+        val englishToTarget = selection.mode.isEnglishToTarget
         val inputs = request.highlightedWords.ifEmpty { listOf(selection.userMessage) }
         // Free, and before the paid call so a vanished client never reaches it.
         val checked = if (englishToTarget) emptyMap() else anki.searchWords(inputs, deck)
@@ -127,18 +104,13 @@ class ChatStream(
         }
         emit(usageEvent(reply.usage))
 
-        var healUsage: Usage? = null
-        val parsed = when (
-            val healed = attempt {
-                parseModelJsonHealing(reply.text) { malformed -> ai.healJson(malformed).also { healUsage = it.usage }.text }
-            }
-        ) {
-            is Attempt.Failed -> return@flow emitFailure(healed.message)
-            is Attempt.Ok -> healed.value
+        val healed = when (val result = attempt { parseModelJsonHealing(reply.text, ai::healJson) }) {
+            is Attempt.Failed -> return@flow emitFailure(result.message)
+            is Attempt.Ok -> result.value
         }
-        healUsage?.let { emit(usageEvent(it)) }
+        healed.healUsage?.let { emit(usageEvent(it)) }
 
-        val validated = (parsed as? ModelJson.Valid)?.let { validateCardResponses(it.value) }
+        val validated = (healed.parsed as? ModelJson.Valid)?.let { validateCardResponses(it.value) }
         val found = (validated as? CardValidation.Valid)?.cards ?: return@flow emitFailure(PARSE_FAILURE)
 
         val (cards, notices) = found.splitNotFound(inputs, englishInput = englishToTarget)
@@ -150,7 +122,7 @@ class ChatStream(
     }
 }
 
-private suspend fun kotlinx.coroutines.flow.FlowCollector<ServerEvent>.emitFailure(message: String) {
+private suspend fun FlowCollector<ServerEvent>.emitFailure(message: String) {
     emit(ServerEvent.Error(message))
     emit(ServerEvent.Done())
 }

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.settings.LanguageConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -66,7 +67,7 @@ class AnkiEngineTest {
     }
 
     @Test
-    fun `known words are the studied headwords of every deck of the language`() {
+    fun `known words are the studied headwords of every deck of the language`() = runBlocking {
         assertEquals(listOf("বই"), engine.knownWords("Bangla::Chat").headwords)
         assertEquals(emptyList(), engine.knownWords("Spanish").headwords)
     }

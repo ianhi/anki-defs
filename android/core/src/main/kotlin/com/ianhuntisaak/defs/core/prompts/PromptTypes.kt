@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.prompts
 
+import com.ianhuntisaak.defs.core.serialName
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** A rendered prompt: the system message and the user message of one AI call. */
@@ -15,12 +17,19 @@ data class SystemPrompts(
 )
 
 /** How the chat classified an input; [wire] is the mode the API reports. */
-enum class ChatMode(val wire: String) {
-    SingleWord("single-word"),
-    SentenceTranslate("sentence-translate"),
-    FocusedWords("focused-words"),
-    EnglishToTarget("english-to-target"),
-    EnglishToTargetFocused("english-to-target-focused"),
+@Serializable
+enum class ChatMode {
+    @SerialName("single-word") SingleWord,
+    @SerialName("sentence-translate") SentenceTranslate,
+    @SerialName("focused-words") FocusedWords,
+    @SerialName("english-to-target") EnglishToTarget,
+    @SerialName("english-to-target-focused") EnglishToTargetFocused,
+    ;
+
+    val wire: String get() = serialName()
+
+    /** Whether this is the English-to-target direction, focused or not. */
+    val isEnglishToTarget: Boolean get() = this == EnglishToTarget || this == EnglishToTargetFocused
 }
 
 /** The classified chat input with the prompt pair to send for it. */

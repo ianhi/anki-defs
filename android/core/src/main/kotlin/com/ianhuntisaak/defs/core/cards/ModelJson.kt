@@ -1,5 +1,7 @@
 package com.ianhuntisaak.defs.core.cards
 
+import com.ianhuntisaak.defs.core.cost.Usage
+import com.ianhuntisaak.defs.core.cost.Completion
 import com.ianhuntisaak.defs.core.text.PyStr
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -26,24 +28,30 @@ fun parseModelJson(raw: String): ModelJson =
     }
 
 /**
- * Instruction of the one repair call [parseModelJsonHealing] makes (`ai.get_json_completion` with
- * purpose `json-heal`), with the malformed reply as the user message.
+ * Instruction of the one repair call [parseModelJsonHealing] makes (`ai.get_json_completion`),
+ * with the malformed reply as the user message.
  */
 const val JSON_HEAL_INSTRUCTION = "Fix the following malformed JSON. Return ONLY valid JSON, nothing else."
+
+/** A reply parsed with at most one repair: the [parsed] reply, and the [healUsage] of the repair when one was made. */
+class Healed(val parsed: ModelJson, val healUsage: Usage?)
 
 /**
  * Parses [raw]; when it is malformed, asks [heal] once for a repaired reply and parses that.
  * Matches `_utils.parse_json_with_healing`.
  *
  * [heal] is the only paid step: the caller passes a call through the gateway (instruction
- * [JSON_HEAL_INSTRUCTION], user text the malformed reply, purpose `json-heal`) and returns the
- * reply's text, recording its usage there. It runs at most once and its own failure is never
+ * [JSON_HEAL_INSTRUCTION], user text the malformed reply), which records its usage; the usage is
+ * also returned so the caller can report it. It runs at most once and its own failure is never
  * retried here. A second [ModelJson.Malformed] is returned to the caller as the final answer.
  */
-suspend fun parseModelJsonHealing(raw: String, heal: suspend (malformed: String) -> String): ModelJson =
+suspend fun parseModelJsonHealing(raw: String, heal: suspend (malformed: String) -> Completion): Healed =
     when (val first = parseModelJson(raw)) {
-        is ModelJson.Valid -> first
-        is ModelJson.Malformed -> parseModelJson(heal(raw))
+        is ModelJson.Valid -> Healed(first, healUsage = null)
+        is ModelJson.Malformed -> {
+            val repaired = heal(raw)
+            Healed(parseModelJson(repaired.text), repaired.usage)
+        }
     }
 
 /** `re.sub("^```(?:json)?\s*\n?", "")` then `re.sub("\n?```\s*$", "")`, each applied once. */

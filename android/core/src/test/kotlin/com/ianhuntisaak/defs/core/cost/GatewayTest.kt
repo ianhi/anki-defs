@@ -24,12 +24,7 @@ import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 
 private class FakeConfig(var text: String? = null, var vision: String? = null, var key: ApiKey? = ApiKey("sk-secret")) : AiConfig {
-    override fun chosenModel(kind: DefaultModelKind) = when (kind) {
-        DefaultModelKind.Vision -> vision
-        else -> text
-    }
-
-    override fun openRouterKey() = key
+    override suspend fun read() = AiSettings(text, vision, key)
 }
 
 class GatewayTest {

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.text.rootDeck
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.language.languageRootDecks
@@ -21,9 +22,8 @@ private val REFRESH_TTL = 5.minutes
  * Matches the duplicate-set part of `word_cache.WordCache`.
  *
  * Free: a refresh only reads notes through [fetchNotes] (the notes of a top-level deck and its
- * subdecks, a blocking transport read, so callers run on `Dispatchers.IO`). The studied set the
- * Reader treats as known and the paid lemma index are not here (Phase 2): they add their
- * entries to the set [refresh] stores, next to the sentence forms.
+ * subdecks, a blocking transport read, so callers run on `Dispatchers.IO`). The set [refresh]
+ * stores holds the deck's headwords and sentence forms.
  *
  * Thread-safe: the in-memory words are guarded by one lock and refreshes of one deck run one at a
  * time, so two requests do not read the same deck twice.

@@ -2,7 +2,7 @@ package com.ianhuntisaak.defs.core.conformance
 
 import com.ianhuntisaak.defs.core.ai.providers.ChatPayload
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
-import com.ianhuntisaak.defs.core.ai.providers.asNumber
+import com.ianhuntisaak.defs.core.text.numberOrNull
 import com.ianhuntisaak.defs.core.ai.providers.parseResponse
 import com.ianhuntisaak.defs.core.ai.providers.toPayload
 import com.ianhuntisaak.defs.core.ai.providers.wireJson
@@ -93,7 +93,7 @@ private fun rawUsage(o: JsonObject) = RawUsage(
     outputTokens = o.longOrNull("outputTokens"),
     model = o["model"]?.jsonPrimitive?.contentOrNull,
     provider = o["provider"]?.jsonPrimitive?.contentOrNull,
-    cost = o["cost"].asNumber(),
+    cost = o["cost"].numberOrNull(),
 )
 
 private fun rawUsageJson(usage: RawUsage): JsonObject = buildJsonObject {
@@ -107,7 +107,7 @@ private fun rawUsageJson(usage: RawUsage): JsonObject = buildJsonObject {
 
 /** A usage dict as the accumulator fixtures add it: absent counts are 0, `priced: false` or no cost is unpriced. */
 private fun usageFromJson(o: JsonObject): Usage {
-    val cost = o["cost"].asNumber()
+    val cost = o["cost"].numberOrNull()
     val priced = o["priced"]?.jsonPrimitive?.booleanOrNull ?: (cost != null)
     return Usage(
         inputTokens = o.longOrNull("inputTokens") ?: 0,

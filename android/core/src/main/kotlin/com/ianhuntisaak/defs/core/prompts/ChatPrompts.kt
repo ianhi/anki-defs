@@ -89,19 +89,7 @@ private fun PromptBuilder.userMessage(key: PromptKey, focused: Boolean, fields: 
 
 /** The line asking for shortened sentences; empty for a sentence of [SHORTEN_MIN_WORDS] words or fewer. */
 private fun PromptBuilder.shortenRequest(sentence: String): String {
-    val count = wordCount(sentence)
+    val count = PyStr.wordCount(sentence)
     if (count <= SHORTEN_MIN_WORDS) return ""
     return template(PromptKey.FocusedWords).shortenRequest.orEmpty().fill("wordCount" to count.toString())
-}
-
-/** Words as `str.split()` sees them: runs of code points that are not Python whitespace. */
-private fun wordCount(text: String): Int {
-    var count = 0
-    var inWord = false
-    text.codePoints().forEach { cp ->
-        val isSpace = PyStr.isSpace(cp)
-        if (!isSpace && !inWord) count++
-        inWord = !isSpace
-    }
-    return count
 }

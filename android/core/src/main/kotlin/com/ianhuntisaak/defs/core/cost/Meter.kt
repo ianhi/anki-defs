@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.cost
 
+import com.ianhuntisaak.defs.core.serialName
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -8,9 +9,12 @@ import kotlinx.serialization.Serializable
  * (`usage_log.meter`, the breaker's notice and status); it equals the JSON name.
  */
 @Serializable
-enum class Meter(val wire: String) {
-    @SerialName("ai") Ai("ai"),
-    @SerialName("tts") Tts("tts");
+enum class Meter {
+    @SerialName("ai") Ai,
+    @SerialName("tts") Tts,
+    ;
+
+    val wire: String get() = serialName()
 
     companion object {
         fun fromWire(value: String): Meter =
