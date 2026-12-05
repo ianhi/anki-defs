@@ -104,7 +104,7 @@
 | `app/src/main/AndroidManifest.xml` | `INTERNET`, `DefsApp`, one launcher activity, label "Defs" |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt` | Application: opens the `Backend` (data in `files/anki-defs/`) and starts Ktor CIO on `127.0.0.1:28737` (fixed port; error state on bind, bundle or database failure) |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/KeystoreSecretStore.kt` | `SecretStore`: AES-256-GCM key in AndroidKeyStore, IV + ciphertext in private SharedPreferences; an undecryptable secret reads as unset (field name logged only) |
-| `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min, `window.confirm` as a native dialog |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min, `window.confirm` as a native dialog, the microphone for our origin only (`RECORD_AUDIO` asked on first use; `MODIFY_AUDIO_SETTINGS` is what lets the WebView open it) |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AndroidAssetSource.kt` | `AssetSource` over APK assets |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidContract.kt` | AnkiDroid provider authority, permission, URIs, columns |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt` | `AnkiTransport` over the provider: reads (`findNotes`, `notesInfo`, note types and templates) and `deckNames`/`isConnected`, notes and media writes (`addNote`, `storeMedia` via the FileProvider), note types (`createModel`, `addFields`, `writeTemplatesAndCss`) and `sync` |

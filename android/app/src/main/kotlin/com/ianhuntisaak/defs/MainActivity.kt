@@ -1,9 +1,11 @@
 package com.ianhuntisaak.defs
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,6 +18,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -39,6 +42,9 @@ class MainActivity : Activity() {
     private var webView: WebView? = null
     private var lastRendererRecovery = 0L
 
+    /** The page's microphone request while Android's own permission dialog is open. */
+    private var pendingAudio: PermissionRequest? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(DefsApp.TAG, "Defs started")
@@ -52,6 +58,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        pendingAudio?.deny()
+        pendingAudio = null
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -120,6 +128,14 @@ class MainActivity : Activity() {
         if (AnkiDroidContract.isInstalled(this) && !AnkiDroidContract.hasPermission(this)) requestPermissions(arrayOf(AnkiDroidContract.READ_WRITE_PERMISSION), ANKI_PERMISSION_REQUEST)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != AUDIO_PERMISSION_REQUEST) return
+        val request = pendingAudio ?: return
+        pendingAudio = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(AUDIO_ONLY) else request.deny()
+    }
+
     /** The client's background is light, so the status and navigation bar icons are dark. */
     private fun useDarkBarIcons() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -173,8 +189,29 @@ class MainActivity : Activity() {
      * Shows the client's `window.confirm` as a native dialog. Without it a WebView answers every
      * confirm with false, so each action that asks first (delete a page, bulk add, a paid
      * estimate) would silently do nothing. Back or a tap outside answers false.
+     *
+     * Grants the microphone, and nothing else, to our own origin for the Reader's recordings,
+     * asking Android for `RECORD_AUDIO` the first time. A refusal reaches the page as a failed
+     * `getUserMedia`, which the client reports itself.
      */
     private inner class HostChromeClient : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest) {
+            val audioOnly = request.resources.toList() == AUDIO_ONLY.toList()
+            when {
+                !audioOnly || !request.origin.isOwnOrigin() || isFinishing || isDestroyed -> request.deny()
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> request.grant(AUDIO_ONLY)
+                else -> {
+                    pendingAudio?.deny() // one dialog at a time: the newer request replaces it
+                    pendingAudio = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
+                }
+            }
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            if (pendingAudio === request) pendingAudio = null
+        }
+
         override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
             if (isFinishing || isDestroyed) {
                 result.cancel()
@@ -233,6 +270,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val ANKI_PERMISSION_REQUEST = 1
+        const val AUDIO_PERMISSION_REQUEST = 2
+        val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L
         const val RENDERER_RECOVERY_MS = 60_000L

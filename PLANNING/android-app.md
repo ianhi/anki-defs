@@ -1567,6 +1567,11 @@ The acceptance bar for every area:
        language, as Python does. **Area 7 done** (0 paid calls; the scenarios run in Kotlin).
 8. **Recording**: `RECORD_AUDIO` + `onPermissionRequest` for `getUserMedia`.
    - Acceptance: the Reader AudioBar records 3 s. A denied permission shows the client's own error.
+   - Done 2026-12-05 (emulator). `onPermissionRequest` grants only `RESOURCE_AUDIO_CAPTURE`, only
+     to our origin, asking for `RECORD_AUDIO` on the first recording (one pending request). Deny
+     showed the client's "Permission denied"; allow recorded 8.7 s, saved as `audio/webm` on the
+     page. Found on the way: without `MODIFY_AUDIO_SETTINGS` the WebView refuses the device
+     ("Could not start audio source"; logcat `cr_media: Requires MODIFY_AUDIO_SETTINGS`).
 9. **Background work.**
    - Goal: measure whether a 1–2-page read survives 60 s in the background. If Android kills it,
      add a foreground service while any SSE or paid route is open (question 5). Usage is still
@@ -1580,6 +1585,7 @@ The acceptance bar for every area:
       AnkiDroid instead of AnkiConnect in the header tooltip and Help. The 401 banner keeps its
       wording: on a phone without a token `/api/platform` is refused too, so the platform is
       unknown there (and a 401 on Android is a host bug, not a user setup step).
+    - Emulator 2026-12-05: Preferences ends at "Translation prefix" (no token section). **Done.**
 11. **Release and CI.**
     - Goal: a signed release build (keystore outside the repo, R8 keep rules for Ktor and
       serialization, versionCode from git) and `assembleDebug` in CI.
