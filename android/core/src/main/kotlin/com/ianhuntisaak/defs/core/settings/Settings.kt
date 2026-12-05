@@ -37,7 +37,7 @@ data class Settings(
     /** Deck name to language code. */
     val deckLanguages: Map<String, String>,
     val languages: List<@Serializable(with = LenientLanguageConfigSerializer::class) LanguageConfig>,
-    val defaultCardTypes: List<CardType>,
+    @Serializable(with = LenientCardTypesSerializer::class) val defaultCardTypes: List<CardType>,
     val vocabCardTemplates: VocabCardTemplates,
     val noteTypePrefix: String,
     val ttsEnabled: Boolean,
@@ -101,7 +101,7 @@ data class SettingsPatch(
     val storyLevel: String? = null,
     val deckLanguages: Map<String, String>? = null,
     val languages: List<@Serializable(with = LenientLanguageConfigSerializer::class) LanguageConfig>? = null,
-    val defaultCardTypes: List<CardType>? = null,
+    @Serializable(with = LenientCardTypesSerializer::class) val defaultCardTypes: List<CardType>? = null,
     val vocabCardTemplates: VocabCardTemplates? = null,
     val noteTypePrefix: String? = null,
     val ttsEnabled: Boolean? = null,

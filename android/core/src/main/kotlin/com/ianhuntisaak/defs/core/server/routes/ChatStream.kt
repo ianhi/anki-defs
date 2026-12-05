@@ -1,5 +1,14 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.text.stringOrNull
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.KSerializer
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ai.Ai
 import com.ianhuntisaak.defs.core.ai.healJson
@@ -38,10 +47,22 @@ class ChatStreamRequest(
     val highlightedWords: List<String> = emptyList(),
     val userContext: String? = null,
     /** `english-to-target` asks for the other direction; any other mode is the default. */
-    val mode: ChatMode? = null,
+    @Serializable(with = LenientChatMode::class) val mode: ChatMode? = null,
     /** A registry model for this request only. */
     val model: String? = null,
 )
+
+/** A `mode` this build does not know reads as none, the default (Python passes any string through and treats unknown ones as the default). */
+private object LenientChatMode : KSerializer<ChatMode?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ChatMode", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): ChatMode? {
+        val wire = (decoder as JsonDecoder).decodeJsonElement().stringOrNull()
+        return ChatMode.entries.firstOrNull { it.wire == wire }
+    }
+
+    override fun serialize(encoder: Encoder, value: ChatMode?) = throw SerializationException("requests are only read")
+}
 
 private const val PARSE_FAILURE = "Failed to parse AI response as JSON"
 

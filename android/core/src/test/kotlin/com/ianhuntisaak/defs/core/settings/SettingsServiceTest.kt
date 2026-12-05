@@ -35,6 +35,17 @@ class SettingsServiceTest {
     }
 
     @Test
+    fun anUnknownCardTypeInTheFileDropsOnlyThatEntry() = runBlocking<Unit> {
+        java.nio.file.Files.writeString(file, """{"openRouterModel":"m","defaultCardTypes":["vocab","bogus"],"translationPrefix":"p:"}""")
+
+        val read = service().settings()
+
+        assertEquals(listOf(com.ianhuntisaak.defs.core.anki.CardType.Vocab), read.defaultCardTypes)
+        assertEquals("m", read.openRouterModel)
+        assertEquals("p:", read.translationPrefix)
+    }
+
+    @Test
     fun aMaskedKeyFromTheClientNeverReplacesTheRealOne() = runBlocking<Unit> {
         val svc = service()
         svc.save(SettingsPatch(openRouterApiKey = "sk-or-real-1234"))
