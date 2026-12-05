@@ -1518,9 +1518,16 @@ The acceptance bar for every area:
        unconfirmed build of more than `confirmAboveCalls` calls makes none) needs > 750 uncached
        headwords, too large for a scenario file: it is a `:core` unit test against the real
        gateway with a scripted provider, as in Python (`test_comprehensibility.py`).
-     - **K1** classify, new words, language code (pure; sonnet).
+     - **K1** classify, new words, language code (pure; sonnet): done 2026-12-05 (ecf936e).
      - **K2** lemma index service, `Ai.lemmatizeBatch`, the studied set and index build in
-       `WordCache`, and the route.
+       `WordCache`, and the route: done 2026-12-05 (coordinator). The chunk size and failure
+       backoff moved to `limits.json` (`lemmaIndex`) for both backends. Kotlin reads a language's
+       lemmas and names from SQLite per request (no in-memory copy to go stale; the names route
+       writes the same table). The index build is a `DeckIndexer` only the comprehensibility route
+       passes to `WordCache.refresh` (when `aiDeckLemmatization` is on). `LemmaIndexTest` covers
+       the size gate, backoff, the too-large passage and a malformed reply; the three scenarios
+       pass in Kotlin.
+     - **Emulator** (estimate only, 0 paid calls): see below.
 3. **Photos and Reader page reading.**
    - Goal:
      - the WebView file chooser and camera (`onShowFileChooser`, TakePicture + FileProvider; no

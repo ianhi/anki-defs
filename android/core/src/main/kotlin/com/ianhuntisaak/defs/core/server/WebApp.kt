@@ -6,6 +6,7 @@ import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
 import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.server.routes.ankiRoutes
+import com.ianhuntisaak.defs.core.server.routes.comprehensibilityRoutes
 import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.server.routes.nameRoutes
@@ -49,6 +50,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     routing {
         commonRoutes(deps.platform)
         ankiRoutes(deps.backend)
+        comprehensibilityRoutes(deps.backend)
         settingsRoutes(deps.backend)
         sessionRoutes(deps.backend.sessionCards, deps.backend.usageLog, deps.backend.shared.limits.session)
         usageRoutes(deps.backend)

@@ -15,7 +15,6 @@
     "GET /api/tts/check",
     "GET /api/tts/providers",
     "GET /api/tts/voices",
-    "POST /api/anki/comprehensibility",
     "POST /api/anki/merge-templates",
     "POST /api/pdf/extract",
     "POST /api/pdf/scout",

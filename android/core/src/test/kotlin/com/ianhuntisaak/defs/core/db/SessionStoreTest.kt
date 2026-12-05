@@ -79,11 +79,12 @@ class CachesTest {
             lexicon.addLemmas("bn", mapOf("a" to "b"))
             lexicon.addLemmas("bn", mapOf("a" to "c"))
             lexicon.addLemmas("es", mapOf("a" to "d"))
-            assertEquals(mapOf("bn" to mapOf("a" to "c"), "es" to mapOf("a" to "d")), lexicon.lemmas())
+            assertEquals(mapOf("a" to "c"), lexicon.lemmas("bn"))
+            assertEquals(mapOf("a" to "d"), lexicon.lemmas("es"))
             lexicon.addNames("bn", listOf("n1", "n2"))
             lexicon.addNames("bn", listOf("n1"))
             lexicon.removeName("bn", "n2")
-            assertEquals(mapOf("bn" to setOf("n1")), lexicon.names())
+            assertEquals(setOf("n1"), lexicon.names("bn"))
         }
     }
 }

@@ -33,6 +33,10 @@
   "wordCache": {
     "refreshTtlSeconds": 300
   },
+  "lemmaIndex": {
+    "chunkSurfaces": 150,
+    "failureBackoffSeconds": 1800
+  },
   "session": {
     "historyDefaultLimit": 50,
     "historyMaxLimit": 200

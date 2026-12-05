@@ -2,6 +2,7 @@
   "name": "comprehensibility-deck-index-build",
   "description": "With aiDeckLemmatization on, the first check builds the deck's lemma index (one call for a small deck, no confirmation needed): a studied headword stored inflected (বাজারে) makes its dictionary form known. The build is attempted once per deck; the next check makes no call",
   "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
     "languages": [
       {
         "code": "bn-IN",

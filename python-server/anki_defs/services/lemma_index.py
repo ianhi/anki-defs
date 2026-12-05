@@ -30,6 +30,7 @@ from . import ai, ai_circuit, language_resolver, shared_files
 from ._utils import UsageAccumulator
 from .gateway import AICancelled
 from .headwords import normalize_word
+from .limits import LEMMA_INDEX
 from .session import (
     add_lemmas_to_db_cache,
     add_names,
@@ -43,7 +44,7 @@ from .session import (
 log = logging.getLogger(__name__)
 
 # Surfaces per lemmatize AI call.
-_LEMMATIZE_CHUNK = 150
+_LEMMATIZE_CHUNK = LEMMA_INDEX["chunkSurfaces"]
 
 # Persisted surface→lemma per language code, loaded on first use (not at import: a
 # destructive one-shot migration must not run while a test or a tool merely imports us).
@@ -65,7 +66,7 @@ _pending: dict[str, int] = {}
 # After a failed (or partial) build, the deck is not retried automatically for this long;
 # only an explicit user confirmation (``confirmed=True``) overrides it. Without it a
 # persistent provider error would re-spend up to ~5 calls on every word-cache refresh.
-FAILURE_BACKOFF_S = 30 * 60.0
+FAILURE_BACKOFF_S = float(LEMMA_INDEX["failureBackoffSeconds"])
 _failed_at: dict[str, float] = {}  # deck -> time.monotonic() of the last failed build
 
 

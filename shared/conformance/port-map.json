@@ -22,10 +22,11 @@
         "$core/ai/JsonHeal.kt",
         "$core/ai/Relemmatize.kt",
         "$core/ai/Shorten.kt",
-        "$core/ai/Distractors.kt"
+        "$core/ai/Distractors.kt",
+        "$core/ai/Lemmatize.kt"
       ],
       "status": "partial",
-      "note": "json/text completions (M5); the feature calls that parse replies come with their prompts (M6, M7)"
+      "note": "json/text completions (M5); the feature calls that parse replies come with their prompts (M6, M7); lemmatize_batch and parse_names are Ai.lemmatizeBatch"
     },
     "ai_circuit.py": {
       "kotlin": [
@@ -124,7 +125,7 @@
     },
     "known_check.py": {
       "kotlin": ["$core/reader/KnownCheck.kt"],
-      "status": "partial",
+      "status": "ported",
       "fixtures": [
         "known_check/classify.json",
         "known_check/grapheme_count.json",
@@ -132,7 +133,7 @@
         "known_check/matcher.json",
         "known_check/new_words.json"
       ],
-      "note": "ported: Matcher, grapheme_count, language_suffixes, classify, new_words (the duplicate check uses Matcher; marks and viramas come from the generated python-unicode table); pending: studied_set (comes with the WordCache task)"
+      "note": "Matcher, grapheme_count, language_suffixes, classify, new_words (marks and viramas come from the generated python-unicode table); studied_set is WordCache.studiedWords"
     },
     "language_resolver.py": {
       "kotlin": [
@@ -158,8 +159,8 @@
     },
     "lemma_index.py": {
       "kotlin": ["$core/reader/LemmaIndex.kt"],
-      "status": "partial",
-      "note": "ported: cached_lemma (CachedLemmas, implemented by db/LanguageLexicon); language_code is covered by LanguageDefinition.code (the cache key); pending: every lemmatize path",
+      "status": "ported",
+      "note": "LemmaIndex (passage lemmatize, deck build with its size gate, backoff and status) over db/LanguageLexicon, read per request instead of an in-memory copy; CachedLemmas is the free read; language_code is LanguageDefinition.code. Not ported: the one-shot conversion of the pre-language deck_lemmas table (no Android install has it)",
       "fixtures": ["lemma_index/language_code.json"]
     },
     "limits.py": {
@@ -282,9 +283,9 @@
       "reason": "A typing protocol for the Python routes; Kotlin routes take AnkiEngine directly"
     },
     "routes/anki.py": {
-      "kotlin": ["$core/server/routes/Anki.kt"],
+      "kotlin": ["$core/server/routes/Anki.kt", "$core/server/routes/Comprehensibility.kt"],
       "status": "partial",
-      "note": "every route except comprehensibility (Phase 2) and merge-templates (paid)"
+      "note": "every route except merge-templates (paid)"
     },
     "routes/auth.py": {
       "kotlin": [],
@@ -473,8 +474,8 @@
     },
     "word_cache.py": {
       "kotlin": ["$core/anki/WordCache.kt"],
-      "status": "partial",
-      "note": "the duplicate set (M8); the studied set and the lemma index are Phase 2"
+      "status": "ported",
+      "note": "duplicate set and studied set; the paid index build is a DeckIndexer only the comprehensibility route passes to refresh. The persisted set gains the cached lemmas at its first refresh, not at load"
     }
   }
 }

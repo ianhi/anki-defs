@@ -19,6 +19,7 @@ import com.ianhuntisaak.defs.core.db.UsageLog
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.prompts.PromptBuilder
+import com.ianhuntisaak.defs.core.reader.LemmaIndex
 import com.ianhuntisaak.defs.core.settings.JsonFileSettingsStore
 import com.ianhuntisaak.defs.core.settings.SecretStore
 import com.ianhuntisaak.defs.core.settings.Settings
@@ -79,6 +80,7 @@ class Backend private constructor(
     val sessionCards: SessionCards,
     val texts: TextsStore,
     val lexicon: LanguageLexicon,
+    val lemmaIndex: LemmaIndex,
     val circuit: AiCircuit,
     val prices: ModelPrices,
     val gateway: Gateway,
@@ -124,6 +126,9 @@ class Backend private constructor(
             )
             val languages = LanguageResolver(shared.languages)
             val lexicon = LanguageLexicon(database)
+            val ai = Ai(gateway, limits.ai)
+            val prompts = PromptBuilder(shared)
+            val lemmaIndex = LemmaIndex(lexicon, ai, prompts, circuit, limits.aiBreaker, limits.lemmaIndex, clock)
             val texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock)
             // A process killed between saving a file and writing its row leaves the file; sweep it now.
             texts.removeUnreferencedFiles()
@@ -135,11 +140,12 @@ class Backend private constructor(
                 sessionCards = SessionCards(database),
                 texts = texts,
                 lexicon = lexicon,
+                lemmaIndex = lemmaIndex,
                 circuit = circuit,
                 prices = prices,
                 gateway = gateway,
-                ai = Ai(gateway, limits.ai),
-                prompts = PromptBuilder(shared),
+                ai = ai,
+                prompts = prompts,
                 languages = languages,
                 anki = AnkiEngine(
                     platform.anki,

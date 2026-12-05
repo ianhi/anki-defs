@@ -1,7 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
 import kotlinx.coroutines.runBlocking
-import com.ianhuntisaak.defs.core.reader.CachedLemmas
 import com.ianhuntisaak.defs.core.settings.LanguageConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -110,7 +109,7 @@ class AnkiEngineTest {
             models = mutableMapOf("basic" to wordModel),
             notes = notes,
         )
-        return fake to testEngine(fake, settings, CachedLemmas { _, surface -> cachedLemmas[surface] }).also { it.status() }
+        return fake to testEngine(fake, settings, MapLemmas(cachedLemmas)).also { it.status() }
     }
 
     @Test

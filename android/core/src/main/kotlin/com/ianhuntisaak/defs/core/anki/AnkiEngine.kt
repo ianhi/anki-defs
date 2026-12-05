@@ -62,8 +62,11 @@ class AnkiEngine(
 ) {
     private val noteTypeSync = NoteTypeSync(transport, noteTypes, languages)
 
-    /** The duplicate set; the engine adds each word it makes a card of. */
-    val wordCache = WordCache(wordCacheStore, languages, wordCacheLimits, clock) { rootDeck -> searchNotes(deckScope(rootDeck)) }
+    /** The duplicate set (the engine adds each word it makes a card of) and the studied set. */
+    val wordCache = WordCache(
+        wordCacheStore, languages, wordCacheLimits, lemmas, clock,
+        fetchKnown = { deck -> knownWords(deck, recentFirst = false) },
+    ) { rootDeck -> searchNotes(deckScope(rootDeck)) }
 
     // --- reads ---
 

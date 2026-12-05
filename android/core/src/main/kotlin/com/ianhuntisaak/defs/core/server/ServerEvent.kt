@@ -4,6 +4,7 @@ import com.ianhuntisaak.defs.core.cards.CardPreview
 import com.ianhuntisaak.defs.core.cards.NotFoundNotice
 import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.cost.Usage
+import com.ianhuntisaak.defs.core.reader.StoryNewWord
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -37,9 +38,34 @@ data class TokenUsage(
     }
 }
 
+/** What the cache alone decided, before any lemmatize call (`CacheCheckEvent` in `shared/events.ts`). */
+@Serializable
+data class CacheCheck(
+    val total: Int,
+    val cacheKnown: Int,
+    val needingAi: Int,
+    val lemmaIndexDegraded: Boolean,
+    /** Calls a deck index build waits for the user to confirm; left out when none waits. */
+    val indexBuildCalls: Int? = null,
+)
+
+/** The answer of the comprehensibility check (`ComprehensibilityResponse` in `shared/types.ts`). */
+@Serializable
+data class Comprehensibility(
+    /** Unique forms checked, not counting [nameSurfaces]. */
+    val total: Int,
+    val knownCount: Int,
+    val unknownSurfaces: List<String>,
+    val nameSurfaces: List<String>,
+    val newWords: List<StoryNewWord>,
+    val lemmas: Map<String, String>,
+    /** What the lemmatize calls cost; null when none was made. */
+    val usage: TokenUsage?,
+)
+
 /**
  * One server-sent event of a stream route: `{"type": ..., "data": ...}` on the wire, mirroring
- * `ServerEvent` in `shared/events.ts`. The events of the chat stream.
+ * `ServerEvent` in `shared/events.ts`.
  */
 @Serializable
 sealed interface ServerEvent {
@@ -73,11 +99,16 @@ sealed interface ServerEvent {
     @SerialName("circuit_open")
     data class CircuitOpen(val data: CircuitNotice) : ServerEvent
 
-    /** The job finished (`data` is always null). */
+    /** The comprehensibility check's free first pass. */
+    @Serializable
+    @SerialName("cache_check")
+    data class CacheChecked(val data: CacheCheck) : ServerEvent
+
+    /** The job finished: `data` is null, except for the comprehensibility check, which ends with its answer. */
     @Serializable
     @SerialName("done")
     @OptIn(ExperimentalSerializationApi::class)
-    data class Done(@EncodeDefault val data: Nothing? = null) : ServerEvent
+    data class Done(@EncodeDefault val data: Comprehensibility? = null) : ServerEvent
 }
 
 /**

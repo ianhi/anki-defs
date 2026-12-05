@@ -338,7 +338,7 @@ asks the user to confirm when `n` exceeds `CONFIRM_ABOVE_CALLS` (5). The server 
 degraded) and reports `cache_check.indexBuildCalls`; send `confirmIndexBuild: true` to run it
 (the Reader shows "Deck index not built (N AI calls)" with a "Build index" button that sends it).
 The deck index build runs only from this route (never from `/status`). A failed or partial build
-is not retried for 30 minutes (`lemma_index.FAILURE_BACKOFF_S`) unless the request carries
+is not retried for 30 minutes (`lemmaIndex.failureBackoffSeconds` in `shared/data/limits.json`; lemmatize calls take `lemmaIndex.chunkSurfaces` surfaces each) unless the request carries
 `confirmIndexBuild: true` or `retryIndexBuild: true` (the Reader's explicit Retry click; it lifts
 only this backoff and never the >5-call size gate, which needs `confirmIndexBuild`); the deck stays `lemmaIndexDegraded` meanwhile. `/api/usage/series`
 returns `{range, bucketMs, windowMs, nowMs, series[], breakdown[], totals}`;

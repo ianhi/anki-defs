@@ -7,7 +7,7 @@ import com.ianhuntisaak.defs.core.reader.CachedLemmas
  * What the app has learned per language code, independent of any deck: the surface to lemma map
  * (`language_lemmas`) and the surfaces that are names, not words to learn (`language_names`).
  * Matches `session.load_lemma_cache`, `add_lemmas_to_db_cache`, `load_names`, `add_names` and
- * `remove_name`. Safe to share: calls go through [Database]'s lock.
+ * `remove_name`, read per language. Safe to share: calls go through [Database]'s lock.
  */
 class LanguageLexicon(private val db: Database) : CachedLemmas {
     /** The cached lemma of one surface (keyed by [normalizeWord]); a free read. Matches `lemma_index.cached_lemma`. */
@@ -18,11 +18,11 @@ class LanguageLexicon(private val db: Database) : CachedLemmas {
         ) { it.getText(0) }
     }
 
-    /** Every persisted surface to lemma pair, grouped by language code. */
-    suspend fun lemmas(): Map<String, Map<String, String>> = db.read { conn ->
-        conn.query("SELECT language, surface, lemma FROM language_lemmas") {
-            Triple(it.getText(0), it.getText(1), it.getText(2))
-        }.groupBy({ it.first }, { it.second to it.third }).mapValues { it.value.toMap() }
+    /** Every persisted surface to lemma pair of [languageCode] (surfaces in [normalizeWord] form). */
+    override suspend fun lemmas(languageCode: String): Map<String, String> = db.read { conn ->
+        conn.query("SELECT surface, lemma FROM language_lemmas WHERE language = ?", languageCode) {
+            it.getText(0) to it.getText(1)
+        }.toMap()
     }
 
     /** Inserts or replaces surface to lemma pairs for [language]. */
@@ -38,11 +38,9 @@ class LanguageLexicon(private val db: Database) : CachedLemmas {
         }
     }
 
-    /** Surfaces marked as names, grouped by language code. */
-    suspend fun names(): Map<String, Set<String>> = db.read { conn ->
-        conn.query("SELECT language, surface FROM language_names") { it.getText(0) to it.getText(1) }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { it.value.toSet() }
+    /** The surfaces of [language] marked as names (flagged by the lemmatizer or by the user). */
+    suspend fun names(language: String): Set<String> = db.read { conn ->
+        conn.query("SELECT surface FROM language_names WHERE language = ?", language) { it.getText(0) }.toSet()
     }
 
     /** Marks [surfaces] as names for [language]; ones already marked are kept. */

@@ -2,6 +2,7 @@
   "name": "comprehensibility-lemmatize-once",
   "description": "A word never seen before costs one lemmatize call, whose lemma is kept per language: the same check again is free and gives the same answer",
   "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
     "languages": [
       {
         "code": "bn-IN",

@@ -20,6 +20,7 @@ class Limits(
     val ai: AiLimits,
     val chat: ChatLimits,
     val wordCache: WordCacheLimits,
+    val lemmaIndex: LemmaIndexLimits,
     val session: SessionLimits,
     val stream: StreamLimits,
     val input: InputLimits,
@@ -63,6 +64,19 @@ class WordCacheLimits(val refreshTtlSeconds: Int) {
     val refreshTtl: Duration get() = refreshTtlSeconds.seconds
 }
 
+/**
+ * How lemmatize calls are batched and how long a deck whose index build failed waits before the
+ * next automatic attempt (the `lemmaIndex` section).
+ */
+@Serializable
+class LemmaIndexLimits(
+    /** Surfaces sent in one lemmatize call. */
+    val chunkSurfaces: Int,
+    val failureBackoffSeconds: Int,
+) {
+    val failureBackoff: Duration get() = failureBackoffSeconds.seconds
+}
+
 /** Page size bounds of the session history route (the `session` section). */
 @Serializable
 class SessionLimits(val historyDefaultLimit: Int, val historyMaxLimit: Int)
@@ -84,4 +98,6 @@ class InputLimits(
     val photoBytes: Long,
     val pdfFileBytes: Long,
     val recordingBytes: Long,
+    /** Passage forms one comprehensibility check takes. */
+    val comprehensibilityForms: Int,
 )

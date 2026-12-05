@@ -14,7 +14,10 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** The duplicate set of `test_word_cache.py`: refresh with its TTL, persistence and adding a word. */
+/**
+ * `test_word_cache.py`: the duplicate set (refresh with its TTL, persistence, adding a word), the
+ * studied set, and when a refresh may start the paid index build.
+ */
 class WordCacheTest {
     private val clock = FakeClock()
     private val settings = LanguageSettings(
@@ -34,11 +37,18 @@ class WordCacheTest {
         fields = (listOf("Word" to word) + extra).withIndex().associate { (i, f) -> f.first to NoteField(f.second, i) },
     )
 
+    private val lemmaCache = mutableMapOf<String, String>()
+    private var studiedNotes = KnownWords(emptyList(), emptyList())
+    private val indexed = mutableListOf<Pair<String, Set<String>>>()
+    private val indexer = DeckIndexer { root, headwords, _ -> indexed += root to headwords }
+
     private suspend fun cache(store: WordCacheStore? = null) = WordCache(
         store ?: WordCacheStore(Database.open(":memory:", TestShared.assets, JvmDriverErrors)),
         LanguageResolver(TestShared.files.languages),
         TestShared.files.limits.wordCache,
+        MapLemmas(lemmaCache),
         clock,
+        fetchKnown = { studiedNotes },
     ) { root ->
         if (failing) throw AnkiUnavailable("down")
         fetched += root
@@ -109,5 +119,44 @@ class WordCacheTest {
         cache.addWord("Casa", "Immersion::Chat")
         assertEquals(setOf("casa"), cache.cachedWords("Bangla", settings))
         assertEquals(mapOf("Immersion" to setOf("casa")), store.load())
+    }
+
+    @Test
+    fun `only a refresh given an indexer indexes, and a fresh deck is not read or indexed again`() = runTest {
+        notesByDeck["Bangla"] = listOf(note("বাজারে", "Sentence" to "আমি বাজারে যাই"), note("x", "Sentence" to "আমি বাজারে যাই"))
+        val cache = cache()
+        cache.refresh("Bangla", settings, force = true)
+        assertEquals(emptyList(), indexed)
+
+        // Fresh, but never indexed: the first refresh with an indexer reads and indexes (headwords only).
+        cache.refresh("Bangla", settings, indexer = indexer)
+        // Immersion is the language's other top-level deck: it is indexed too, with no headwords.
+        val once = listOf("Bangla" to setOf("বাজারে", "x"), "Immersion" to emptySet())
+        assertEquals(once, indexed)
+
+        clock.current += 4.minutes
+        cache.refresh("Bangla", settings, indexer = indexer)
+        assertEquals(once, indexed, "within the TTL an indexed deck is left alone")
+    }
+
+    @Test
+    fun `cached dictionary forms of headwords join both sets`() = runTest {
+        lemmaCache["বাজারে"] = "বাজার"
+        notesByDeck["Bangla"] = listOf(note("বাজারে"))
+        studiedNotes = KnownWords(headwords = listOf("বাজারে"), forms = listOf("যাই"))
+        val cache = cache()
+        cache.refresh("Bangla", settings)
+        assertEquals(setOf("বাজারে", "বাজার"), cache.cachedWords("Bangla", settings))
+        assertEquals(setOf("বাজারে", "বাজার", "যাই"), cache.studiedWords("Bangla", settings))
+    }
+
+    @Test
+    fun `the studied set is read once per language within the TTL unless forced`() = runTest {
+        studiedNotes = KnownWords(listOf("বই"), emptyList())
+        val cache = cache()
+        assertEquals(setOf("বই"), cache.studiedWords("Bangla", settings))
+        studiedNotes = KnownWords(listOf("বই", "জল"), emptyList())
+        assertEquals(setOf("বই"), cache.studiedWords("Immersion", settings))
+        assertEquals(setOf("বই", "জল"), cache.studiedWords("Bangla", settings, force = true))
     }
 }

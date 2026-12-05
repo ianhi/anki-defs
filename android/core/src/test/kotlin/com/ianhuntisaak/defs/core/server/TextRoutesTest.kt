@@ -91,8 +91,8 @@ class TextRoutesTest {
 
         assertEquals(HttpStatusCode.OK, mark(true))
         val code = deps.backend.languages.forDeck("Spanish", deps.backend.settings.settings().languageSettings).code
-        assertEquals(setOf("maría"), runBlocking { deps.backend.lexicon.names()[code] })
+        assertEquals(setOf("maría"), runBlocking { deps.backend.lexicon.names(code) })
         assertEquals(HttpStatusCode.OK, mark(false))
-        assertTrue(runBlocking { deps.backend.lexicon.names()[code].orEmpty() }.isEmpty())
+        assertTrue(runBlocking { deps.backend.lexicon.names(code) }.isEmpty())
     }
 }

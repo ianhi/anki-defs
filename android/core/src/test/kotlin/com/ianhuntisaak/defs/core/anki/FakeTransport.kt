@@ -151,7 +151,7 @@ class FakeTransport(
 fun testEngine(
     transport: FakeTransport,
     settings: Settings = TestShared.defaultSettings,
-    lemmas: CachedLemmas = CachedLemmas { _, _ -> null },
+    lemmas: CachedLemmas = MapLemmas(),
     clock: Clock = Clock.System,
 ): AnkiEngine = AnkiEngine(
     transport,
@@ -163,6 +163,13 @@ fun testEngine(
     { settings },
     clock,
 )
+
+/** A lemma cache over [bySurface] (surface in [normalizeWord] form to lemma), the same for every language. */
+class MapLemmas(private val bySurface: Map<String, String> = emptyMap()) : CachedLemmas {
+    override suspend fun lemma(languageCode: String, surface: String): String? = bySurface[normalizeWord(surface)]
+
+    override suspend fun lemmas(languageCode: String): Map<String, String> = bySurface
+}
 
 /** The repo's `shared/` files, loaded once for the Anki tests. */
 object TestShared {
