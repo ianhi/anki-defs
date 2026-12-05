@@ -10,6 +10,7 @@ import com.ianhuntisaak.defs.core.server.routes.comprehensibilityRoutes
 import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.server.routes.nameRoutes
+import com.ianhuntisaak.defs.core.server.routes.pdfRoutes
 import com.ianhuntisaak.defs.core.server.routes.promptRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
@@ -61,6 +62,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         nameRoutes(deps.backend)
         promptRoutes(deps.backend)
         translateRoutes(deps.backend)
+        pdfRoutes(deps.backend)
         spa(deps.assets)
     }
 }

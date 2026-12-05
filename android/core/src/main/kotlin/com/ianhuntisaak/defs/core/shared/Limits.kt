@@ -26,6 +26,7 @@ class Limits(
     val input: InputLimits,
     val reader: ReaderSection,
     val story: StoryLimits,
+    val pdf: PdfLimits,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -94,6 +95,12 @@ class InputLimits(
     val textTitleChars: Int,
     val textPageChars: Int,
     val textPages: Int,
+    /** Sections one PDF scout request takes. */
+    val pdfScoutSections: Int,
+    /** Characters of the sections' JSON outline one PDF scout request takes. */
+    val pdfScoutJsonChars: Int,
+    /** Characters of each text block (primary, supporting) one PDF extract takes. */
+    val pdfExtractChars: Int,
     val translateChars: Int,
     /** Sentences one translate-passage request takes. */
     val translateSentences: Int,
@@ -102,4 +109,14 @@ class InputLimits(
     val recordingBytes: Long,
     /** Passage forms one comprehensibility check takes. */
     val comprehensibilityForms: Int,
+)
+
+/** How PDF extraction is batched and what the scout may answer with (the `pdf` section). */
+@Serializable
+class PdfLimits(
+    /** Lines (vocab pairs or glossary entries) per card call: the card prompts truncate beyond about a dozen words. */
+    val batchLines: Int,
+    val scoutMinOutputTokens: Int,
+    /** Output tokens the scout is given per section, above the minimum. */
+    val scoutOutputTokensPerSection: Int,
 )

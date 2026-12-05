@@ -11,15 +11,12 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.KSerializer
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ai.Ai
-import com.ianhuntisaak.defs.core.ai.healJson
+import com.ianhuntisaak.defs.core.ai.cardsFromReply
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
-import com.ianhuntisaak.defs.core.anki.NoteInfo
+import com.ianhuntisaak.defs.core.anki.searchWords
 import com.ianhuntisaak.defs.core.cards.CardValidation
-import com.ianhuntisaak.defs.core.cards.ModelJson
 import com.ianhuntisaak.defs.core.cards.buildCardPreviews
-import com.ianhuntisaak.defs.core.cards.parseModelJsonHealing
 import com.ianhuntisaak.defs.core.cards.splitNotFound
-import com.ianhuntisaak.defs.core.cards.validateCardResponses
 import com.ianhuntisaak.defs.core.cost.Usage
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.prompts.ChatMode
@@ -29,10 +26,6 @@ import com.ianhuntisaak.defs.core.prompts.selectPrompt
 import com.ianhuntisaak.defs.core.server.ServerEvent
 import com.ianhuntisaak.defs.core.server.TokenUsage
 import com.ianhuntisaak.defs.core.settings.SettingsService
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.emitAll
@@ -65,8 +58,6 @@ internal object LenientChatMode : KSerializer<ChatMode?> {
 }
 
 private const val PARSE_FAILURE = "Failed to parse AI response as JSON"
-
-/** At most this many Anki lookups run at once (`check_words_parallel`'s pool size). */
 
 /**
  * The chat stream: one message in, usage, cards (or a translation) and `done` out. Matches
@@ -124,14 +115,13 @@ class ChatStream(
         }
         emit(usageEvent(reply.usage))
 
-        val healed = when (val result = attempt { parseModelJsonHealing(reply.text, ai::healJson) }) {
+        val parsed = when (val result = attempt { ai.cardsFromReply(reply.text) }) {
             is Attempt.Failed -> return@flow emitFailure(result.message)
             is Attempt.Ok -> result.value
         }
-        healed.healUsage?.let { emit(usageEvent(it)) }
+        parsed.healUsage?.let { emit(usageEvent(it)) }
 
-        val validated = (healed.parsed as? ModelJson.Valid)?.let { validateCardResponses(it.value) }
-        val found = (validated as? CardValidation.Valid)?.cards ?: return@flow emitFailure(PARSE_FAILURE)
+        val found = (parsed.result as? CardValidation.Valid)?.cards ?: return@flow emitFailure(PARSE_FAILURE)
 
         val (cards, notices) = found.splitNotFound(inputs, englishInput = englishToTarget)
         notices.forEach { emit(ServerEvent.NotFound(it)) }
@@ -148,9 +138,3 @@ private suspend fun FlowCollector<ServerEvent>.emitFailure(message: String) {
 }
 
 private fun usageEvent(usage: Usage) = ServerEvent.Usage(TokenUsage.of(usage))
-
-/** The notes already in [deck]'s language for each word, looked up [parallelism] at a time. Free. */
-private suspend fun AnkiEngine.searchWords(words: List<String>, deck: String, parallelism: Int): Map<String, NoteInfo?> = coroutineScope {
-    val lookups = Dispatchers.IO.limitedParallelism(parallelism)
-    words.distinct().map { word -> async(lookups) { word to searchWord(word, deck) } }.awaitAll().toMap()
-}

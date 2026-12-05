@@ -89,6 +89,11 @@ sealed interface ServerEvent {
     @SerialName("not_found")
     data class NotFound(val data: NotFoundNotice) : ServerEvent
 
+    /** The job had nothing to extract from what it was given; [data] says why. Not followed by `done`. */
+    @Serializable
+    @SerialName("skipped")
+    data class Skipped(val data: String) : ServerEvent
+
     /** The stream failed; [data] is for the user. */
     @Serializable
     @SerialName("error")

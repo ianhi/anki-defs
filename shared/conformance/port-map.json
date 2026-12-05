@@ -308,8 +308,13 @@
       "status": "ported"
     },
     "routes/pdf.py": {
-      "kotlin": ["$core/server/routes/Pdf.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/server/routes/Pdf.kt",
+        "$core/pdf/PdfScout.kt",
+        "$core/pdf/PdfExtraction.kt",
+        "$core/pdf/PlannedCalls.kt"
+      ],
+      "status": "ported",
       "fixtures": ["pdf/planned_calls.json"]
     },
     "routes/photo.py": {

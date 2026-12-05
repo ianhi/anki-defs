@@ -114,4 +114,30 @@ object PyStr {
         }
         return s.substring(start, end)
     }
+
+    /**
+     * `str.splitlines()` without `keepends`: breaks at `\n`, `\r`, `\r\n`, `\v`, `\f`, the file, group
+     * and record separators (U+001C to U+001E), NEL (U+0085) and the line and paragraph separators
+     * (U+2028, U+2029). A terminator ends a line, so a final one adds no empty line and `""` has none.
+     * Not `lines()`, which knows only `\n`, `\r` and `\r\n`.
+     */
+    fun splitlines(s: String): List<String> {
+        val lines = mutableListOf<String>()
+        var start = 0
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c !in LINE_BREAKS) {
+                i++
+                continue
+            }
+            lines += s.substring(start, i)
+            i += if (c == '\r' && s.getOrNull(i + 1) == '\n') 2 else 1
+            start = i
+        }
+        if (start < s.length) lines += s.substring(start)
+        return lines
+    }
+
+    private const val LINE_BREAKS = "\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029"
 }
