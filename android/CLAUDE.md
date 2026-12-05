@@ -31,13 +31,13 @@ Two Gradle modules:
   `shared/api-routes.json`, `shared/types.ts` and `client/src/shared/events.ts`. A route
   parity test fails the build on drift; a route not yet ported is listed in
   `android/route-status.json` (`pending`), and porting one removes it from there. Path
-  parameters use the Python names (`{text_id}`).
+  parameters use the names in `shared/api-routes.json` (`{text_id}`).
 - **Enforced by `:core:test`** (`enforcement/SourceRules.kt`): only `Gateway.kt` uses the provider
   packages, `okhttp3` only inside them, no `catch (e: Exception)`/`Throwable`/`runCatching`,
   `AiCircuitTripped` handled only in `Sse.kt` and `WebApp.kt`, Anki search syntax only in
   `Headwords.kt`, no `SQLiteException` in `:core` (a JVM class but an Android alias: `:core` catches
-  `StorageError`, made by the host's `DriverErrors`), no regex shorthand (`\s`, `\d`, `\w`, `\b`): Android's ICU engine differs from
-  the JVM, so classes are spelled out (`text/PySpace.kt`).
+  `StorageError`, made by the host's `DriverErrors`), no regex shorthand (`\s`, `\d`, `\w`, `\b`): Android's ICU engine reads
+  them unlike the JVM the tests run on, so classes are spelled out (`text/PySpace.kt`).
 - **Shared data is bundled as-is.** Prompts, languages, defaults, the model registry and
   text-kind rules come from `shared/` at build time. Never copy or hand-edit them under `android/`.
 - **Conformance fixtures.** Pure logic shared with `python-server` (tokenizing, known/new
@@ -54,10 +54,11 @@ Two Gradle modules:
 - **AnkiDroid I/O stays thin.** Reading and writing go through AnkiDroid's ContentProvider in
   one small class; decisions (duplicate query, known words, delete guard, card building) live
   in the backend logic (the Anki engine; reference `anki_engine.py`).
-- **Python string semantics.** Where Python calls `casefold()`, `strip()` or `isspace()`, Kotlin
-  calls `text/PyStr` (generated from Python's Unicode data), never `lowercase()`/`trim()`: they
-  differ on `ß`, final sigma, dotless i and several spaces. Code-point counts (`len()`) and
-  code-point ordering (`sorted()`) need the same care (`shared/DOCS/conformance.md` hazards).
+- **One behavior, not Python's behavior** (Ian, 2026-12-05). The goal is that both backends act
+  the same, not that Kotlin reproduces Python. Text handling (case folding, whitespace, trimming,
+  lengths, ordering) follows the rule the fixtures state; where Python's rule is arbitrary,
+  simplify it in Python and the fixture together rather than rebuilding it in Kotlin. The
+  differences that bite are listed in `shared/DOCS/conformance.md` ("Porting hazards").
 - **Secrets** live in the Android Keystore, never in files or SharedPreferences in plain text.
 
 ## Build
@@ -68,7 +69,6 @@ Machine-specific paths live in `android/local.properties` (gitignored): `sdk.dir
 cd android
 ./gradlew :core:test             # all backend logic, JVM only
 ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/app-debug.apk
-./gradlew --stop                 # stop daemons when done (shared 16 GB machine)
 ADB=~/Android/Sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
 $ADB shell am start -n com.ianhuntisaak.defs/.MainActivity
