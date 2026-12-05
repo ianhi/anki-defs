@@ -22,6 +22,7 @@ from typing import Any
 from ..config import CONFIG_DIR
 from . import gateway, languages, tts_providers
 from .ai_circuit import AICircuitTripped
+from .limits import TTS
 from .settings import get_settings
 from .tts_providers import TtsProvider
 
@@ -31,7 +32,7 @@ log = logging.getLogger(__name__)
 # Longest text one clip may carry (code points, after ``spoken_text``). Enforced inside
 # ``synthesize_cached`` so every caller (chat preview, card creation)
 # gets it; the hourly character budget lives in ``ai_circuit``.
-MAX_SPEAK_CHARS = 500
+MAX_SPEAK_CHARS: int = TTS["maxSpeakChars"]
 
 
 class TtsTextTooLong(ValueError):

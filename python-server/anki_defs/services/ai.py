@@ -15,12 +15,12 @@ from typing import Any
 
 from . import ai_circuit, gateway, models, prompt_builder, tts_providers
 from ._utils import UsageAccumulator, parse_json_response, parse_json_with_healing
-from .limits import AI, READER
+from .limits import AI, READER, STORY
 
 log = logging.getLogger(__name__)
 
 # A 300-word story in a script-heavy language (Bangla, Tamil) is thousands of tokens.
-STORY_MAX_OUTPUT_TOKENS = 8192
+STORY_MAX_OUTPUT_TOKENS: int = STORY["maxOutputTokens"]
 
 
 # --- Provider dispatch (all paid calls go through services/gateway.py) ---

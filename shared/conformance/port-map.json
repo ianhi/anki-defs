@@ -86,7 +86,7 @@
     },
     "graded_story.py": {
       "kotlin": ["$core/reader/GradedStory.kt"],
-      "status": "pending",
+      "status": "ported",
       "fixtures": [
         "graded_story/clean_story.json",
         "graded_story/prompt_words.json",
@@ -336,8 +336,8 @@
       "note": "TTS routes (check, providers, voices, speak) are Phase 2"
     },
     "routes/story.py": {
-      "kotlin": ["$core/server/routes/Story.kt"],
-      "status": "pending"
+      "kotlin": ["$core/server/routes/Story.kt", "$core/ai/GradedStory.kt"],
+      "status": "ported"
     },
     "routes/texts.py": {
       "kotlin": ["$core/server/routes/Texts.kt", "$core/server/routes/TextInputs.kt"],
