@@ -75,7 +75,7 @@ export interface ShortenSentenceResponse {
 }
 
 // Reader passage translation
-export const MAX_TRANSLATE_BATCH_SENTENCES = 50;
+export const MAX_TRANSLATE_BATCH_SENTENCES: number = limits.input.translateSentences;
 
 export interface TranslatePassageRequest {
   sentences: string[];

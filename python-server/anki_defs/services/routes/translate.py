@@ -12,12 +12,9 @@ from bottle import request, response
 from .. import ai, language_resolver, prompt_builder
 from .._utils import UsageAccumulator
 from ._helpers import format_http_error, parse_json_with_healing
-from ._limits import MAX_TRANSLATE_CHARS, too_large
+from ._limits import MAX_TRANSLATE_CHARS, MAX_TRANSLATE_SENTENCES, too_large
 
 log = logging.getLogger(__name__)
-
-# Mirrors shared/types.ts MAX_TRANSLATE_BATCH_SENTENCES. Keep in sync.
-MAX_BATCH = 50
 
 
 def register(app: Any) -> None:
@@ -35,9 +32,11 @@ def register(app: Any) -> None:
         ):
             response.status = 400
             return {"error": "sentences must be a non-empty list of strings"}
-        if len(sentences) > MAX_BATCH:
+        if len(sentences) > MAX_TRANSLATE_SENTENCES:
             response.status = 400
-            return {"error": f"too many sentences (got {len(sentences)}, max {MAX_BATCH})"}
+            return {
+                "error": f"too many sentences (got {len(sentences)}, max {MAX_TRANSLATE_SENTENCES})"
+            }
 
         total_chars = len(passage) + sum(len(s) for s in sentences)
         if total_chars > MAX_TRANSLATE_CHARS:

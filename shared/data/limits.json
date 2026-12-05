@@ -48,6 +48,7 @@
   "input": {
     "chatMessageChars": 20000,
     "translateChars": 40000,
+    "translateSentences": 50,
     "templateChars": 50000,
     "photoBytes": 10000000,
     "transcriptionChars": 20000,
@@ -73,6 +74,7 @@
   "reader": {
     "readJobMaxPages": 50,
     "pagesPerAddMax": 30,
+    "suggestedTitleChars": 60,
     "recordingLabelMaxChars": 80
   },
   "story": {

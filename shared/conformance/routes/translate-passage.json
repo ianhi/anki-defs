@@ -1,0 +1,210 @@
+{
+  "name": "translate-passage",
+  "description": "One paid call per page: missing translations are padded so the client can index by sentence; a reply without a translations list is a 502 (paid, not retried); bad input is a 400 before any call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000"
+  },
+  "ai": [
+    {
+      "text": "{\"translations\": [\"I go.\"]}",
+      "usage": {
+        "inputTokens": 800,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    },
+    {
+      "text": "{\"result\": []}",
+      "usage": {
+        "inputTokens": 800,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "two sentences, one translation",
+      "request": {
+        "method": "POST",
+        "path": "/api/translate/passage",
+        "json": {
+          "sentences": ["আমি যাই।", "তুমি এসো।"],
+          "passage": "আমি যাই। তুমি এসো।",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "translations": ["I go.", ""],
+          "usage": {
+            "inputTokens": 800,
+            "outputTokens": 40,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0002,
+            "cachedInputTokens": {
+              "$ignore": true
+            },
+            "priced": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a reply without translations",
+      "request": {
+        "method": "POST",
+        "path": "/api/translate/passage",
+        "json": {
+          "sentences": ["আমি যাই।", "তুমি এসো।"],
+          "passage": "আমি যাই। তুমি এসো।",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 502,
+        "body": {
+          "error": "AI response missing translations list"
+        }
+      }
+    },
+    {
+      "name": "a sentence that is not a string",
+      "request": {
+        "method": "POST",
+        "path": "/api/translate/passage",
+        "json": {
+          "sentences": ["আমি যাই।", 3]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "sentences must be a non-empty list of strings"
+        }
+      }
+    },
+    {
+      "name": "too many sentences",
+      "request": {
+        "method": "POST",
+        "path": "/api/translate/passage",
+        "json": {
+          "sentences": [
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x"
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "too many sentences (got 51, max 50)"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "translate-passage",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_translate_passage_prompt.json#two sentences",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_translate_passage_prompt.json#two sentences",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "translate-passage",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/get_translate_passage_prompt.json#two sentences",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/get_translate_passage_prompt.json#two sentences",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 800,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0002,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 800,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0002,
+      "priced": true
+    }
+  ]
+}

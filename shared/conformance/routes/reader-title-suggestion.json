@@ -1,0 +1,168 @@
+{
+  "name": "reader-title-suggestion",
+  "description": "A title suggestion is one paid call on the cheap model from the Text's first page; quotes are stripped and nothing is saved; an empty suggestion is a 422 (still paid); an unknown Text is a 404 before any call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000"
+  },
+  "ai": [
+    {
+      "text": "  «আমার বাড়ি»\n",
+      "usage": {
+        "inputTokens": 800,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    },
+    {
+      "text": "\"**\"",
+      "usage": {
+        "inputTokens": 800,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0002
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "create a Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "json": {
+          "kind": "notes",
+          "language": "bn-IN",
+          "title": "Mine",
+          "content": "আমার বাড়ি"
+        }
+      },
+      "capture": {
+        "t": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "text": {
+            "title": "Mine"
+          }
+        }
+      }
+    },
+    {
+      "name": "suggest",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/title-suggestion"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "title": "আমার বাড়ি",
+          "usage": {
+            "inputTokens": 800,
+            "outputTokens": 40,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0002,
+            "cachedInputTokens": {
+              "$ignore": true
+            },
+            "priced": true
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing was saved",
+      "request": {
+        "method": "GET",
+        "path": "/api/reader/texts/{{t}}"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "text": {
+            "title": "Mine"
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty suggestion",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/title-suggestion"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "error": "No title suggested"
+        }
+      }
+    },
+    {
+      "name": "an unknown Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/nope/title-suggestion"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "text-title",
+      "capability": "text",
+      "system": {
+        "$fixture": "prompt_builder/build_text_title_prompt.json#short text",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_text_title_prompt.json#short text",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "text-title",
+      "capability": "text",
+      "system": {
+        "$fixture": "prompt_builder/build_text_title_prompt.json#short text",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_text_title_prompt.json#short text",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 800,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0002,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 800,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0002,
+      "priced": true
+    }
+  ]
+}

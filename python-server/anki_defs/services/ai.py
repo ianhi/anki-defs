@@ -15,7 +15,7 @@ from typing import Any
 
 from . import ai_circuit, gateway, models, prompt_builder, tts_providers
 from ._utils import UsageAccumulator, parse_json_response, parse_json_with_healing
-from .limits import AI
+from .limits import AI, READER
 
 log = logging.getLogger(__name__)
 
@@ -185,7 +185,7 @@ def transcribe_reader_page(
 
 
 _TITLE_PREFIX = "title:"
-_MAX_TITLE_CHARS = 60
+_MAX_TITLE_CHARS = READER["suggestedTitleChars"]
 
 
 def split_title_line(reply: str) -> tuple[str | None, str]:

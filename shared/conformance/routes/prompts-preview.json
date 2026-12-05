@@ -1,0 +1,61 @@
+{
+  "name": "prompts-preview",
+  "description": "The preview renders the prompt a Chat message would send, without calling the AI; a message is required",
+  "steps": [
+    {
+      "name": "one word",
+      "request": {
+        "method": "POST",
+        "path": "/api/prompts/preview",
+        "json": {
+          "newMessage": "বাড়ি"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mode": "single-word",
+          "systemPrompt": {
+            "$any": "string"
+          },
+          "userMessage": "বাড়ি"
+        }
+      }
+    },
+    {
+      "name": "focused words",
+      "request": {
+        "method": "POST",
+        "path": "/api/prompts/preview",
+        "json": {
+          "newMessage": "আমি বাড়ি যাই",
+          "highlightedWords": ["বাড়ি", "যাই"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "mode": "focused-words",
+          "systemPrompt": {
+            "$any": "string"
+          },
+          "userMessage": "Sentence: আমি বাড়ি যাই\n\nFocus words: বাড়ি, যাই"
+        }
+      }
+    },
+    {
+      "name": "no message",
+      "request": {
+        "method": "POST",
+        "path": "/api/prompts/preview",
+        "json": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "newMessage is required"
+        }
+      }
+    }
+  ]
+}

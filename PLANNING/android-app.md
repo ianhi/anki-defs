@@ -24,7 +24,7 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. **Phase 2 area 2 and the other free areas** (outline below); 17 routes still `pending` in
+3. **Phase 2 area 2 and the other free areas** (outline below); 16 routes still `pending` in
    `android/route-status.json`. A quality pass after each area (Ian's rule).
 4. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
 5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
@@ -1556,6 +1556,12 @@ The acceptance bar for every area:
    - Budget: ≤ 2 paid calls (1 + at most 1 heal).
 7. **The rest of the routes**: translate passage, title suggestion, prompts preview.
    - Budget: 0 paid calls (scenarios).
+   - Tasks:
+     - **Spec**: done 2026-12-05. The translate sentence cap and the 60-char title cap moved to
+       `limits.json` (`input.translateSentences`, `reader.suggestedTitleChars`); Python's
+       "keep in sync" copy is gone. Scenarios `prompts-preview`, `translate-passage`,
+       `reader-title-suggestion` (Python harness; skipped in Kotlin until the routes exist).
+     - **K7**: the three routes and `Ai.suggestTextTitle` in Kotlin.
 8. **Recording**: `RECORD_AUDIO` + `onPermissionRequest` for `getUserMedia`.
    - Acceptance: the Reader AudioBar records 3 s. A denied permission shows the client's own error.
 9. **Background work.**

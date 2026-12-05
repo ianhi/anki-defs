@@ -16,6 +16,7 @@ from ..limits import INPUT, READER
 MAX_CHAT_MESSAGE_CHARS = INPUT["chatMessageChars"]  # POST /api/chat/stream newMessage
 # POST /api/translate/passage: passage + all sentences together
 MAX_TRANSLATE_CHARS = INPUT["translateChars"]
+MAX_TRANSLATE_SENTENCES = INPUT["translateSentences"]  # POST /api/translate/passage sentences
 # POST /api/anki/merge-templates: each of current / proposed
 MAX_TEMPLATE_CHARS = INPUT["templateChars"]
 MAX_PHOTO_BYTES = INPUT["photoBytes"]  # every photo upload (photo cards, Reader pages, retakes)
