@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import com.ianhuntisaak.defs.core.db.Database
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
@@ -159,7 +160,7 @@ fun testEngine(
     transport,
     NoteTypeCatalog.parse(TestShared.files.data(DataFile.NoteTypes)),
     LanguageResolver(TestShared.files.languages),
-    WordCacheStore(runBlocking { Database.open(":memory:", TestShared.assets) }),
+    WordCacheStore(runBlocking { Database.open(":memory:", TestShared.assets, JvmDriverErrors) }),
     TestShared.files.limits.wordCache,
     { settings },
     clock,

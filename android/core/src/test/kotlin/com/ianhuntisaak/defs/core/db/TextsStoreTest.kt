@@ -39,7 +39,7 @@ private suspend fun withStore(block: suspend World.() -> Unit) {
     val root = File(System.getProperty("defs.sharedDir")).parentFile
     val dir = Files.createTempDirectory("texts-store")
     try {
-        Database.open(":memory:", DirectoryAssetSource(root)).use { db ->
+        Database.open(":memory:", DirectoryAssetSource(root), JvmDriverErrors).use { db ->
             val filesDir = dir.resolve("files")
             World(TextsStore(db, TextFiles(filesDir), StepClock()), db, filesDir).block()
         }
@@ -76,7 +76,7 @@ class TextsStoreFilesTest {
             // Both pages get the id "page": the second insert fails after both photos are saved.
             val ids = listOf("text", "page", "page").iterator()
             val clashing = TextsStore(db, TextFiles(filesDir), StepClock()) { ids.next() }
-            assertFailsWith<androidx.sqlite.SQLiteException> {
+            assertFailsWith<StorageError> {
                 clashing.createText(notes(), listOf(photo(jpeg(1)), photo(jpeg(2))))
             }
             assertTrue(storedFiles().isEmpty())

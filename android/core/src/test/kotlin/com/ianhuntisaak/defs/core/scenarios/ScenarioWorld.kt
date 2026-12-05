@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.scenarios
 
+import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
@@ -125,6 +126,7 @@ class ScenarioWorld private constructor(
                 dataDir = dataDir,
                 secrets = secrets,
                 anki = transport,
+                driverErrors = JvmDriverErrors,
                 clock = FakeClock(),
             )
             val backend = Backend.open(platform) { parts ->

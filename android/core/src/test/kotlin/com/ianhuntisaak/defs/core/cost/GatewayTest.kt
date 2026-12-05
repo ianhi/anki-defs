@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.cost
 
+import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
@@ -38,7 +39,7 @@ class GatewayTest {
     private suspend fun <T> withGateway(
         provider: ScriptedProvider,
         block: suspend (Gateway, UsageLog) -> T,
-    ): T = Database.open(":memory:", DirectoryAssetSource(repoRoot)).use { db ->
+    ): T = Database.open(":memory:", DirectoryAssetSource(repoRoot), JvmDriverErrors).use { db ->
         val log = UsageLog(db, clock)
         block(Gateway(provider, config, shared.models, prices, circuit, log, realLimits(), sharedLimits().ai, clock), log)
     }

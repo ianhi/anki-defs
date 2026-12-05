@@ -22,16 +22,17 @@ import kotlinx.coroutines.withContext
 class Database private constructor(
     private val connection: SQLiteConnection,
     private val dispatcher: CoroutineDispatcher,
+    private val driverErrors: DriverErrors,
 ) : AutoCloseable {
     private val lock = Mutex()
 
-    /** Runs [block] with the connection while holding the lock; it must not write. */
+    /** Runs [block] with the connection while holding the lock; it must not write. A driver failure is a [StorageError]. */
     suspend fun <T> read(block: (SQLiteConnection) -> T): T =
-        lock.withLock { withContext(dispatcher) { block(connection) } }
+        lock.withLock { withContext(dispatcher) { driverErrors.translate { block(connection) } } }
 
-    /** Runs [block] in one transaction while holding the lock; an exception rolls it back. */
+    /** Runs [block] in one transaction while holding the lock; an exception rolls it back. A driver failure is a [StorageError]. */
     suspend fun <T> write(block: (SQLiteConnection) -> T): T =
-        lock.withLock { withContext(dispatcher) { connection.inTransaction(block) } }
+        lock.withLock { withContext(dispatcher) { driverErrors.translate { connection.inTransaction(block) } } }
 
     override fun close() = connection.close()
 
@@ -41,13 +42,18 @@ class Database private constructor(
 
         /**
          * Opens (creating if needed) the database at [path] (`":memory:"` for a private one) and
-         * brings it to the shared schema read from [assets].
+         * brings it to the shared schema read from [assets]. [driverErrors] turns the driver's
+         * exceptions into [StorageError], here and in every later read and write.
          */
         suspend fun open(
             path: String,
             assets: AssetSource,
+            driverErrors: DriverErrors,
             dispatcher: CoroutineDispatcher = Dispatchers.IO,
-        ): Database = withContext(dispatcher) {
+        ): Database = withContext(dispatcher) { driverErrors.translate { openConnection(path, assets) } }
+            .let { Database(it, dispatcher, driverErrors) }
+
+        private fun openConnection(path: String, assets: AssetSource): SQLiteConnection {
             val connection = BundledSQLiteDriver().open(path)
             connection.execute("PRAGMA foreign_keys = ON")
             connection.query("PRAGMA journal_mode = WAL") { }
@@ -55,7 +61,7 @@ class Database private constructor(
                 val script = assets.read(file)?.decodeToString() ?: error("missing bundled schema $file")
                 connection.inTransaction { conn -> sqlStatements(script).forEach { conn.execute(it) } }
             }
-            Database(connection, dispatcher)
+            return connection
         }
     }
 }

@@ -21,7 +21,7 @@ private class MutableClock(var instant: Instant) : Clock {
 
 private suspend fun withDb(block: suspend (Database) -> Unit) {
     val root = File(System.getProperty("defs.sharedDir")).parentFile
-    Database.open(":memory:", DirectoryAssetSource(root)).use { block(it) }
+    Database.open(":memory:", DirectoryAssetSource(root), JvmDriverErrors).use { block(it) }
 }
 
 class SessionCardsTest {

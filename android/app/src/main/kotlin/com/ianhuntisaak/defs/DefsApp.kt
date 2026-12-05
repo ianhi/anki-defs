@@ -2,7 +2,9 @@ package com.ianhuntisaak.defs
 
 import android.app.Application
 import android.util.Log
-import androidx.sqlite.SQLiteException
+import android.database.SQLException
+import com.ianhuntisaak.defs.core.db.DriverErrors
+import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
 import com.ianhuntisaak.defs.core.server.ApiToken
@@ -45,6 +47,7 @@ class DefsApp : Application() {
             dataDir = filesDir.toPath().resolve(DATA_DIR),
             secrets = KeystoreSecretStore(this),
             anki = AnkiDroidTransport(this),
+            driverErrors = AndroidDriverErrors,
             onStorageError = { Log.e(TAG, "A usage row or breaker seed could not be stored: ${it.message}") },
         )
         val services = try {
@@ -52,7 +55,7 @@ class DefsApp : Application() {
         } catch (e: SharedDataException) {
             fail("The app's bundled data is broken (${e.message}). Reinstall Defs.")
             return
-        } catch (e: SQLiteException) {
+        } catch (e: StorageError) {
             fail("The app's database could not be opened (${e.message}).")
             return
         }
@@ -108,4 +111,14 @@ class DefsApp : Application() {
         /** Under `filesDir`: `settings.json` and `session.db`. */
         const val DATA_DIR = "anki-defs"
     }
+}
+
+/** The bundled SQLite driver raises `android.database.SQLException` on Android (see [DriverErrors]). */
+private object AndroidDriverErrors : DriverErrors {
+    override fun <T> translate(block: () -> T): T =
+        try {
+            block()
+        } catch (e: SQLException) {
+            throw StorageError(e)
+        }
 }

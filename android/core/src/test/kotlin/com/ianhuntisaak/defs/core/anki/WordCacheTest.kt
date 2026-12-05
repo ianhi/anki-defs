@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.anki
 
+import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import com.ianhuntisaak.defs.core.cost.FakeClock
 import com.ianhuntisaak.defs.core.db.Database
 import com.ianhuntisaak.defs.core.db.WordCacheStore
@@ -34,7 +35,7 @@ class WordCacheTest {
     )
 
     private suspend fun cache(store: WordCacheStore? = null) = WordCache(
-        store ?: WordCacheStore(Database.open(":memory:", TestShared.assets)),
+        store ?: WordCacheStore(Database.open(":memory:", TestShared.assets, JvmDriverErrors)),
         LanguageResolver(TestShared.files.languages),
         TestShared.files.limits.wordCache,
         clock,
@@ -92,7 +93,7 @@ class WordCacheTest {
 
     @Test
     fun `a refresh replaces what the deck had, and the set survives a restart`() = runTest {
-        val store = WordCacheStore(Database.open(":memory:", TestShared.assets))
+        val store = WordCacheStore(Database.open(":memory:", TestShared.assets, JvmDriverErrors))
         notesByDeck["Bangla"] = listOf(note("পুরনো"))
         val first = cache(store)
         first.refresh("Bangla", settings)
@@ -103,7 +104,7 @@ class WordCacheTest {
 
     @Test
     fun `an added word is a duplicate at once and is kept`() = runTest {
-        val store = WordCacheStore(Database.open(":memory:", TestShared.assets))
+        val store = WordCacheStore(Database.open(":memory:", TestShared.assets, JvmDriverErrors))
         val cache = cache(store)
         cache.addWord("Casa", "Immersion::Chat")
         assertEquals(setOf("casa"), cache.cachedWords("Bangla", settings))

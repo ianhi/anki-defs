@@ -24,7 +24,7 @@ class SchemaDumpTest {
     @Test
     fun freshDatabaseMatchesThePythonDump() = runTest {
         val expected = Json.parseToJsonElement(File(shared, "conformance/schema/fresh-db.json").readText())
-        Database.open(":memory:", DirectoryAssetSource(shared.parentFile)).use { db ->
+        Database.open(":memory:", DirectoryAssetSource(shared.parentFile), JvmDriverErrors).use { db ->
             assertEquals(expected, db.read(::dump))
         }
     }
@@ -33,8 +33,8 @@ class SchemaDumpTest {
     fun openingTwiceKeepsData() = runTest {
         val file = File.createTempFile("session", ".db").apply { deleteOnExit() }
         val assets = DirectoryAssetSource(shared.parentFile)
-        Database.open(file.path, assets).use { SessionCards(it).addPending(pending("p1")) }
-        Database.open(file.path, assets).use { assertEquals(listOf("p1"), SessionCards(it).state().pendingQueue.map { c -> c.id }) }
+        Database.open(file.path, assets, JvmDriverErrors).use { SessionCards(it).addPending(pending("p1")) }
+        Database.open(file.path, assets, JvmDriverErrors).use { assertEquals(listOf("p1"), SessionCards(it).state().pendingQueue.map { c -> c.id }) }
     }
 
     private fun dump(db: SQLiteConnection): JsonObject = buildJsonObject {

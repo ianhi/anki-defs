@@ -82,4 +82,12 @@ class SourceRulesTest {
         assertEquals(listOf(6), lines(SourceRules.broadCatch(s)))
         assertEquals(listOf(3), s.strings.map { it.line })
     }
+
+    @Test
+    fun coreNeverNamesTheJvmOnlySqliteException() {
+        val code = "import androidx.sqlite.SQLiteException\n"
+        assertEquals(listOf(1), lines(SourceRules.sqliteException(src(routes, code))))
+        assertTrue(SourceRules.sqliteException(src("app/src/main/kotlin/com/ianhuntisaak/defs/DefsApp.kt", code)).isEmpty())
+        assertTrue(SourceRules.sqliteException(src(routes, "/** not SQLiteException */\nval x = 1")).isEmpty())
+    }
 }

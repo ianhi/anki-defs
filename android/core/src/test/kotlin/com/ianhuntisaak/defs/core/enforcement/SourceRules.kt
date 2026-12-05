@@ -15,6 +15,7 @@ object SourceRules {
     private const val CORE = "com.ianhuntisaak.defs.core"
     private val PROVIDER_PACKAGE = Regex("""\b${Regex.escape(CORE)}\.(ai|tts)\.providers\b""")
     private val OKHTTP = Regex("""\bokhttp3\b""")
+    private val SQLITE_EXCEPTION = Regex("""\bSQLiteException\b""")
     private val BROAD_CATCH = Regex(
         """catch\s*\(\s*\w+\s*:\s*(?:kotlin\.|java\.lang\.)?(?:Exception|Throwable|RuntimeException|Error)\s*\)""" +
             """|\brunCatching\b|exception\s*<\s*(?:Exception|Throwable|RuntimeException)\s*>""",
@@ -69,6 +70,15 @@ object SourceRules {
         source.strings.filter { (if (it.raw) RAW_SHORTHAND else ESCAPED_SHORTHAND).containsMatchIn(it.text) }
             .map { Violation(source.path, it.line, "no \\s \\d \\w \\b in a regex: spell the class out (PySpace.kt)") }
 
+    /**
+     * `androidx.sqlite.SQLiteException` is a class on the JVM but an alias of
+     * `android.database.SQLException` on Android, so `:core` naming it compiles and tests green yet
+     * fails to load on the phone. `:core` catches `StorageError` (made by the host's `DriverErrors`).
+     */
+    fun sqliteException(source: KotlinSource): List<Violation> =
+        if (!source.path.startsWith("core/")) emptyList()
+        else scan(source, SQLITE_EXCEPTION, "no SQLiteException in :core: catch StorageError (DriverErrors)")
+
     val ALL: List<(KotlinSource) -> List<Violation>> =
-        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax, ::regexShorthand)
+        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax, ::regexShorthand, ::sqliteException)
 }

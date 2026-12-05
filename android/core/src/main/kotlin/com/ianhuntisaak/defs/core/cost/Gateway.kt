@@ -1,10 +1,10 @@
 package com.ianhuntisaak.defs.core.cost
 
-import androidx.sqlite.SQLiteException
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionProvider
 import com.ianhuntisaak.defs.core.ai.providers.CompletionRequest
 import com.ianhuntisaak.defs.core.ai.providers.OpenRouterProvider
+import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.db.RecentUsage
 import com.ianhuntisaak.defs.core.db.UsageEntry
 import com.ianhuntisaak.defs.core.db.UsageLog
@@ -54,7 +54,7 @@ class Gateway(
     limits: AiBreakerLimits,
     private val ai: AiLimits,
     private val clock: Clock,
-    private val onStorageError: (SQLiteException) -> Unit = {},
+    private val onStorageError: (StorageError) -> Unit = {},
 ) {
     private val seedWindow = (limits.aiWindows + limits.ttsWindows).maxOf { it.seconds }.seconds
     private val seedLock = Mutex()
@@ -112,7 +112,7 @@ class Gateway(
         // The call already happened: losing the row is bad, but must not lose its result too.
         try {
             usageLog.record(entry)
-        } catch (e: SQLiteException) {
+        } catch (e: StorageError) {
             onStorageError(e)
         }
     }
@@ -123,7 +123,7 @@ class Gateway(
             if (!circuit.needsSeed) return
             try {
                 circuit.seed(usageLog.recentForBreaker(seedWindow).map { it.toSeedRow() })
-            } catch (e: SQLiteException) {
+            } catch (e: StorageError) {
                 onStorageError(e)
             }
         }
@@ -188,7 +188,7 @@ class Gateway(
             limits: AiBreakerLimits,
             ai: AiLimits,
             clock: Clock,
-            onStorageError: (SQLiteException) -> Unit = {},
+            onStorageError: (StorageError) -> Unit = {},
         ) = Gateway(OpenRouterProvider(ai), config, models, prices, circuit, usageLog, limits, ai, clock, onStorageError)
     }
 }

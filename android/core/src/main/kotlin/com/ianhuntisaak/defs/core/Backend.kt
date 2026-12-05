@@ -1,6 +1,5 @@
 package com.ianhuntisaak.defs.core
 
-import androidx.sqlite.SQLiteException
 import com.ianhuntisaak.defs.core.ai.Ai
 import com.ianhuntisaak.defs.core.anki.AnkiEngine
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
@@ -10,6 +9,8 @@ import com.ianhuntisaak.defs.core.cost.AiCircuit
 import com.ianhuntisaak.defs.core.cost.AiConfig
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.db.Database
+import com.ianhuntisaak.defs.core.db.DriverErrors
+import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.db.LanguageLexicon
 import com.ianhuntisaak.defs.core.db.SessionCards
 import com.ianhuntisaak.defs.core.db.TextFiles
@@ -46,8 +47,10 @@ class Platform(
     val secrets: SecretStore,
     val anki: AnkiTransport,
     val clock: Clock = Clock.System,
+    /** Turns the SQLite driver's exceptions into [StorageError] (see [DriverErrors]). */
+    val driverErrors: DriverErrors,
     /** Hears about a usage row or breaker seed that could not be stored; the host logs it. */
-    val onStorageError: (SQLiteException) -> Unit = {},
+    val onStorageError: (StorageError) -> Unit = {},
 )
 
 /** The pieces a [Gateway] is built from; a test swaps the real provider for a scripted one here. */
@@ -60,7 +63,7 @@ class GatewayParts(
     val limits: AiBreakerLimits,
     val ai: AiLimits,
     val clock: Clock,
-    val onStorageError: (SQLiteException) -> Unit,
+    val onStorageError: (StorageError) -> Unit,
 )
 
 /**
@@ -112,7 +115,7 @@ class Backend private constructor(
                 limits.story,
                 ttsModels,
             )
-            val database = Database.open(platform.dataDir.resolve(DATABASE_FILE).toString(), platform.assets)
+            val database = Database.open(platform.dataDir.resolve(DATABASE_FILE).toString(), platform.assets, platform.driverErrors)
             val usageLog = UsageLog(database, clock)
             val circuit = AiCircuit(limits.aiBreaker, ttsModels.maxPricePerChar, clock)
             val prices = ModelPrices(shared.models, clock)

@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server
 
+import com.ianhuntisaak.defs.core.db.JvmDriverErrors
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
@@ -33,6 +34,7 @@ fun testBackend(
         dataDir = dataDir,
         secrets = InMemorySecretStore(),
         anki = transport,
+        driverErrors = JvmDriverErrors,
     )
     Backend.open(platform) { parts ->
         with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock) }
