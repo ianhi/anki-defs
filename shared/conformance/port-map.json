@@ -409,11 +409,18 @@
     },
     "text_files.py": {
       "kotlin": ["$core/db/TextFiles.kt"],
-      "status": "pending"
+      "status": "ported"
     },
     "texts_store.py": {
-      "kotlin": ["$core/db/TextsStore.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/db/TextsStore.kt",
+        "$core/db/TextRows.kt",
+        "$core/reader/Text.kt",
+        "$core/reader/AutoTitle.kt",
+        "$core/reader/TextKindRules.kt"
+      ],
+      "status": "ported",
+      "note": "every operation except the legacy-layout migrations (_migrate_*, _convert_*, _add_columns, the pre-texts backup), which Android has no old data for",
       "fixtures": ["texts_store/auto_title.json"]
     },
     "tts.py": {

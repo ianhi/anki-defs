@@ -11,6 +11,8 @@ import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.parseAiBreakerLimits
 import com.ianhuntisaak.defs.core.db.Database
 import com.ianhuntisaak.defs.core.db.SessionCards
+import com.ianhuntisaak.defs.core.db.TextFiles
+import com.ianhuntisaak.defs.core.db.TextsStore
 import com.ianhuntisaak.defs.core.db.UsageLog
 import com.ianhuntisaak.defs.core.db.WordCacheStore
 import com.ianhuntisaak.defs.core.language.LanguageResolver
@@ -66,6 +68,7 @@ class Backend private constructor(
     val database: Database,
     val usageLog: UsageLog,
     val sessionCards: SessionCards,
+    val texts: TextsStore,
     val circuit: AiCircuit,
     val prices: ModelPrices,
     val gateway: Gateway,
@@ -79,6 +82,7 @@ class Backend private constructor(
     companion object {
         const val SETTINGS_FILE = "settings.json"
         const val DATABASE_FILE = "session.db"
+        const val FILES_DIR = "files"
         private const val DEFAULT_SETTINGS = "shared/defaults/settings.json"
 
         /** Loads the bundled files, opens the database and wires every service. */
@@ -116,6 +120,7 @@ class Backend private constructor(
                 database = database,
                 usageLog = usageLog,
                 sessionCards = SessionCards(database),
+                texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock),
                 circuit = circuit,
                 prices = prices,
                 gateway = gateway,

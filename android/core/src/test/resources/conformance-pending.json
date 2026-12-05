@@ -19,7 +19,6 @@
     "request_guard.is_loopback_ip",
     "request_guard.is_origin_allowed",
     "request_guard.is_tailscale_ip",
-    "texts_store.auto_title",
     "tts.language_entry",
     "tts.pick_voice",
     "tts.resolve_locale",
