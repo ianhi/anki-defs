@@ -117,6 +117,14 @@ class InputLimits(
     val storyTargetWordChars: Int,
 )
 
+/** What one clip may be and how much of them the disk cache keeps (the `tts` section). */
+@Serializable
+class TtsLimits(
+    /** Longest text, in code points, one clip may carry; a story's paragraphs are cut to it. */
+    val maxSpeakChars: Int,
+    val cacheMaxBytes: Long,
+)
+
 /** How PDF extraction is batched and what the scout may answer with (the `pdf` section). */
 @Serializable
 class PdfLimits(
@@ -125,11 +133,4 @@ class PdfLimits(
     val scoutMinOutputTokens: Int,
     /** Output tokens the scout is given per section, above the minimum. */
     val scoutOutputTokensPerSection: Int,
-)
-
-/** What one speech clip may carry (the `tts` section). */
-@Serializable
-class TtsLimits(
-    /** Longest text, in code points, one clip may carry; a story's paragraphs are cut to it. */
-    val maxSpeakChars: Int,
 )

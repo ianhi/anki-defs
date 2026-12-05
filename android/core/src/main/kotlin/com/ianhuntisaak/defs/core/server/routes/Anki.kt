@@ -169,8 +169,8 @@ private fun CreateNoteRequest.validated(): CardType {
 
 /**
  * Adds the card, in Python's order: a cloze sentence with nothing to blank is refused first, then
- * a multiple-choice cloze makes its one paid distractor call, then the note is written. The note
- * has no audio.
+ * a multiple-choice cloze makes its one paid distractor call, then the note is written, with
+ * audio when TTS is on (the engine's decision).
  */
 private suspend fun addCard(backend: Backend, request: CreateNoteRequest, type: CardType): CreatedCard {
     try {

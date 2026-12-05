@@ -22,7 +22,7 @@ from typing import Any
 from ..config import CONFIG_DIR
 from . import gateway, languages, tts_providers
 from .ai_circuit import AICircuitTripped
-from .limits import TTS
+from .limits import TTS as TTS_LIMITS
 from .settings import get_settings
 from .tts_providers import TtsProvider
 
@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 # Longest text one clip may carry (code points, after ``spoken_text``). Enforced inside
 # ``synthesize_cached`` so every caller (chat preview, card creation)
 # gets it; the hourly character budget lives in ``ai_circuit``.
-MAX_SPEAK_CHARS: int = TTS["maxSpeakChars"]
+MAX_SPEAK_CHARS: int = TTS_LIMITS["maxSpeakChars"]
 
 
 class TtsTextTooLong(ValueError):
@@ -138,7 +138,7 @@ def _resolve_provider_id(provider_id: str) -> TtsProvider:
     try:
         return tts_providers.get_provider(provider_id)
     except KeyError as exc:
-        raise ValueError(f"Unknown TTS provider: {provider_id!r}") from exc
+        raise ValueError(f"Unknown TTS provider: '{provider_id}'") from exc
 
 
 def get_voices(settings: dict[str, Any], language_code: str) -> list[str]:
@@ -189,7 +189,8 @@ def note_voice(settings: dict[str, Any], language_code: str, first_text: str) ->
 
 # --- Disk cache: the same files card creation stores in Anki's media folder ---
 
-CACHE_MAX_BYTES = 200 * 1024 * 1024  # ~thousands of short clips; oldest-first eviction
+# ~thousands of short clips; oldest-first eviction
+CACHE_MAX_BYTES: int = TTS_LIMITS["cacheMaxBytes"]
 _cache_lock = threading.Lock()  # guards _inflight and eviction
 _inflight: dict[str, tuple[threading.Lock, int]] = {}  # filename -> (lock, waiters)
 
@@ -289,10 +290,8 @@ def check_available(
         settings = get_settings()
     pid = provider_id or select_provider_id(settings, language_code)
     if pid is None:
-        return {
-            "available": False,
-            "error": f"No TTS provider configured for language {language_code!r}",
-        }
+        for_language = f" for language '{language_code}'" if language_code else ""
+        return {"available": False, "error": f"No TTS provider configured{for_language}"}
     try:
         provider = _resolve_provider_id(pid)
     except ValueError as exc:

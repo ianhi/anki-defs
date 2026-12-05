@@ -82,10 +82,14 @@ class AnkiEngineTest {
     @Test
     fun `audio clips are made in the language's speech locale and saved as media`() = runTest {
         val spoken = mutableListOf<Pair<String, String>>()
-        val card = engine.createCard("Bangla::Chat", CardType.Vocab, content) { text, _, locale, saveMedia ->
-            spoken += text to locale
-            "[sound:${saveMedia("clip${spoken.size}.mp3", byteArrayOf())}]"
+        val speaking = settings.copy(ttsEnabled = true)
+        val clips = AudioClips { _, _, locale, saveMedia ->
+            NoteAudio { text ->
+                spoken += text to locale
+                "[sound:${saveMedia("clip${spoken.size}.mp3", byteArrayOf())}]"
+            }
         }
+        val card = testEngine(transport, speaking, audio = clips).createCard("Bangla::Chat", CardType.Vocab, content)
         assertEquals(listOf("পানি" to "bn-IN", content.example to "bn-IN"), spoken)
         assertEquals(listOf("clip1.mp3", "clip2.mp3"), transport.media)
         assertEquals("[sound:clip1.mp3]", transport.notes.getValue(card.noteId).fields["WordAudio"])

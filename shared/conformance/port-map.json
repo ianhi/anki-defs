@@ -192,7 +192,7 @@
         "$core/anki/SpeechLocale.kt"
       ],
       "status": "ported",
-      "note": "card preparation (prepare_card) is in AnkiEngine.createCard; tts.resolve_locale is SpeechLocale.kt until the TTS port"
+      "note": "card preparation (prepare_card) is in AnkiEngine.createCard; tts.resolve_locale is SpeechLocale.kt"
     },
     "note_types.py": {
       "kotlin": ["$core/anki/NoteTypes.kt", "$core/anki/CardFields.kt"],
@@ -444,37 +444,50 @@
       "fixtures": ["texts_store/auto_title.json"]
     },
     "tts.py": {
-      "kotlin": ["$core/tts/Tts.kt"],
-      "status": "pending",
+      "kotlin": [
+        "$core/tts/Tts.kt",
+        "$core/tts/Speech.kt",
+        "$core/tts/SpeechCache.kt",
+        "$core/anki/SpeechLocale.kt",
+        "$core/server/routes/Tts.kt"
+      ],
+      "status": "ported",
       "fixtures": [
         "tts/language_entry.json",
         "tts/pick_voice.json",
         "tts/resolve_locale.json",
         "tts/select_provider_id.json",
         "tts/spoken_text.json"
-      ]
+      ],
+      "note": "the dispatcher, the clip cache, the speak/check/voices routes and card audio (an AudioClips the engine takes); every paid clip goes through Gateway.synthesizeSpeech"
     },
     "tts_providers/base.py": {
-      "kotlin": ["$core/tts/providers/TtsProvider.kt"],
-      "status": "pending"
+      "kotlin": [
+        "$core/tts/providers/SpeechTransport.kt",
+        "$core/tts/TtsProviderId.kt",
+        "$core/tts/SpeechRequest.kt",
+        "$core/tts/ProviderCatalog.kt"
+      ],
+      "status": "ported",
+      "note": "the static metadata (names, languages, config schemas) is shared/data/tts-providers.json, which a Python test checks the provider classes against"
     },
     "tts_providers/google.py": {
-      "kotlin": ["$core/tts/providers/GoogleTts.kt"],
-      "status": "pending"
+      "kotlin": ["$core/tts/providers/HttpSpeech.kt", "$core/tts/GoogleVoices.kt"],
+      "status": "ported"
     },
     "tts_providers/kurdishtts.py": {
       "kotlin": ["$core/tts/providers/KurdishTts.kt"],
       "status": "pending",
-      "note": "Ian: not now (question 8)"
+      "note": "Ian: not now (question 8); listed in the catalog but unavailable on Android, so a language set to it speaks with the browser voice"
     },
     "tts_providers/openrouter.py": {
-      "kotlin": ["$core/tts/providers/OpenRouterTts.kt"],
-      "status": "pending"
+      "kotlin": ["$core/tts/providers/HttpSpeech.kt"],
+      "status": "ported"
     },
     "tts_providers/stubs.py": {
-      "kotlin": ["$core/tts/providers/Stubs.kt"],
-      "status": "pending",
-      "note": "the provider slots the settings UI lists"
+      "kotlin": ["$core/tts/ProviderCatalog.kt"],
+      "status": "ported",
+      "note": "the provider slots the settings UI lists come from shared/data/tts-providers.json"
     },
     "web_app.py": {
       "kotlin": ["$core/server/WebApp.kt", "$core/Backend.kt"],

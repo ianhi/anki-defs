@@ -35,7 +35,8 @@
             {
               "code": "es",
               "tts": {
-                "provider": "x"
+                "provider": "x",
+                "voices": []
               }
             }
           ]
@@ -45,7 +46,8 @@
       "expected": {
         "code": "es",
         "tts": {
-          "provider": "x"
+          "provider": "x",
+          "voices": []
         }
       }
     },
@@ -56,11 +58,11 @@
           "languages": [
             {
               "code": "kmr",
-              "n": 1
+              "chatDeck": "first"
             },
             {
               "code": "kmr",
-              "n": 2
+              "chatDeck": "second"
             }
           ]
         },
@@ -68,7 +70,7 @@
       },
       "expected": {
         "code": "kmr",
-        "n": 1
+        "chatDeck": "first"
       }
     },
     {
@@ -88,7 +90,7 @@
           "languages": [
             {
               "code": "",
-              "n": 1
+              "chatDeck": "first"
             }
           ]
         },
@@ -135,7 +137,7 @@
           "languages": [
             {
               "code": "es",
-              "variant": "base"
+              "chatDeck": "base"
             }
           ]
         },
@@ -143,7 +145,7 @@
       },
       "expected": {
         "code": "es",
-        "variant": "base"
+        "chatDeck": "base"
       }
     }
   ]

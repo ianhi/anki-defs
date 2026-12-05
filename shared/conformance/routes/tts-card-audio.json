@@ -1,0 +1,429 @@
+{
+  "name": "tts-card-audio",
+  "description": "A card with TTS on gets audio, best effort: the word then the example (one voice for the note), a failed or over-length clip leaves its field empty without failing the card, a card with TTS off makes no call; the reference names the file as the collection stored it",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "ttsEnabled": true,
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": ["george", "adam"]
+        }
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "tts": [
+    {
+      "audioBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+    },
+    {
+      "audioBase64": "SUQzc2Vjb25kLWNsaXA="
+    },
+    {
+      "audioBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+    },
+    {
+      "error": "http_500"
+    },
+    {
+      "audioBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+    },
+    {
+      "audioBase64": "SUQzc2Vjb25kLWNsaXA="
+    }
+  ],
+  "steps": [
+    {
+      "name": "TTS off: no audio, no call",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": {
+          "ttsEnabled": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "ttsEnabled": false
+        }
+      }
+    },
+    {
+      "name": "a card with TTS off",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "চা",
+          "definition": "d",
+          "nativeDefinition": "n",
+          "example": "আমি **চা** খাই",
+          "translation": "t"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1001,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "has no audio",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1001"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1001,
+            "fields": {
+              "WordAudio": {
+                "value": "",
+                "order": {
+                  "$any": "number"
+                }
+              },
+              "ExampleAudio": {
+                "value": "",
+                "order": {
+                  "$any": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "TTS on",
+      "request": {
+        "method": "PUT",
+        "path": "/api/settings",
+        "json": {
+          "ttsEnabled": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "ttsEnabled": true
+        }
+      }
+    },
+    {
+      "name": "a vocab card speaks its word, then its example, in one voice",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "বই",
+          "definition": "d",
+          "nativeDefinition": "n",
+          "example": "আমার **বই** নতুন",
+          "translation": "t"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1002,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "both clips are referenced by their stored names",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1002"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1002,
+            "fields": {
+              "WordAudio": {
+                "value": "[sound:anki-defs-37715b47aeded171f0295d26fd7b0c23.mp3]",
+                "order": {
+                  "$any": "number"
+                }
+              },
+              "ExampleAudio": {
+                "value": "[sound:anki-defs-72f71be49ce9f1f6bae5c0f728eeb204.mp3]",
+                "order": {
+                  "$any": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a clip that fails leaves its field empty; the card is still made",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "জল",
+          "definition": "d",
+          "nativeDefinition": "n",
+          "example": "আমি **জল** খাই",
+          "translation": "t"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1003,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "the word has audio, the example does not",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1003"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1003,
+            "fields": {
+              "WordAudio": {
+                "value": "[sound:anki-defs-5da9479fcc7d314d9648ab4dd678873e.mp3]",
+                "order": {
+                  "$any": "number"
+                }
+              },
+              "ExampleAudio": {
+                "value": "",
+                "order": {
+                  "$any": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "text over the cap is skipped without a call",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "vocab",
+          "word": "ভাত",
+          "definition": "d",
+          "nativeDefinition": "n",
+          "example": "ককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককক",
+          "translation": "t"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1004,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "only the word has audio",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1004"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1004,
+            "fields": {
+              "WordAudio": {
+                "value": "[sound:anki-defs-f517909e001240bfc2bbe52c30a34da7.mp3]",
+                "order": {
+                  "$any": "number"
+                }
+              },
+              "ExampleAudio": {
+                "value": "",
+                "order": {
+                  "$any": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a cloze card speaks its full sentence once",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/notes",
+        "json": {
+          "deck": "Bangla::Chat",
+          "cardType": "cloze",
+          "word": "মাছ",
+          "definition": "d",
+          "nativeDefinition": "n",
+          "example": "আমি **মাছ** খাই",
+          "translation": "t"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "noteId": 1005,
+          "modelName": {
+            "$any": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "the sentence has audio",
+      "request": {
+        "method": "GET",
+        "path": "/api/anki/notes/1005"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "note": {
+            "noteId": 1005,
+            "fields": {
+              "FullSentenceAudio": {
+                "value": "[sound:anki-defs-6526107343170ebbbb6330462d9d0e9d.mp3]",
+                "order": {
+                  "$any": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expectTtsRequests": [
+    {
+      "provider": "openrouter",
+      "text": "বই",
+      "locale": "bn-IN",
+      "voice": "adam"
+    },
+    {
+      "provider": "openrouter",
+      "text": "আমার বই নতুন",
+      "locale": "bn-IN",
+      "voice": "adam"
+    },
+    {
+      "provider": "openrouter",
+      "text": "জল",
+      "locale": "bn-IN",
+      "voice": "adam"
+    },
+    {
+      "provider": "openrouter",
+      "text": "আমি জল খাই",
+      "locale": "bn-IN",
+      "voice": "adam"
+    },
+    {
+      "provider": "openrouter",
+      "text": "ভাত",
+      "locale": "bn-IN",
+      "voice": "george"
+    },
+    {
+      "provider": "openrouter",
+      "text": "আমি মাছ খাই",
+      "locale": "bn-IN",
+      "voice": "george"
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 4e-5,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 0.00024000000000000003,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 4e-5,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 6.000000000000001e-5,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 0.00022,
+      "priced": true
+    }
+  ]
+}

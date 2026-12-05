@@ -43,6 +43,11 @@ fun runScenario(scenario: Scenario): List<String> {
                 "AI requests",
             )
             diffs += mismatches(
+                Expected.Items(scenario.expectTtsRequests.map { it.asExpected() }),
+                JsonArray(world.speechRequests()),
+                "TTS requests",
+            )
+            diffs += mismatches(
                 Expected.Items(scenario.expectUsage.map { it.asExpected() }),
                 JsonArray(world.usageRows()),
                 "usage rows",
@@ -161,3 +166,6 @@ private fun ExpectedUsageRow.asExpected() = Expected.Fields(
         "cachedInputTokens" to cachedInputTokens, "outputTokens" to outputTokens, "cost" to cost, "priced" to priced,
     ),
 )
+
+private fun ExpectedSpeechRequest.asExpected() =
+    Expected.Fields(mapOf("provider" to provider, "text" to text, "locale" to locale, "voice" to voice))

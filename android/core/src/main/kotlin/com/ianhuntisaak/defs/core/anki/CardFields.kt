@@ -106,7 +106,7 @@ fun clozeText(word: String, example: String, singleCard: Boolean = false): Strin
 }
 
 /** The sentence as read aloud: blanks filled in, bold markers dropped. */
-private fun String.plainSentence(): String =
+internal fun String.plainSentence(): String =
     BOLD.replace(CLOZE.replace(this) { it.groupValues[1] }) { it.groupValues[1] }
 
 /** Anki renders fields as HTML. */

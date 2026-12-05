@@ -21,6 +21,8 @@ class AiSettings(
     private val visionModel: String?,
     /** The OpenRouter key, or null when none is configured. */
     val openRouterKey: ApiKey?,
+    /** The Google Cloud Text-to-Speech key, or null when none is configured. */
+    val googleTtsKey: ApiKey? = null,
 ) {
     /** The model the user chose for [kind]; null or empty when unset. */
     fun chosenModel(kind: DefaultModelKind): String? = when (kind) {
@@ -37,5 +39,5 @@ fun interface AiConfig {
     suspend fun read(): AiSettings
 }
 
-/** No OpenRouter key is configured; raised before the breaker is touched or anything is sent. */
-class MissingApiKeyError : IllegalStateException("OpenRouter API key not configured")
+/** No key is configured for the provider (OpenRouter unless named); raised before the breaker is touched or anything is sent. */
+class MissingApiKeyError(provider: String = "OpenRouter") : IllegalStateException("$provider API key not configured")

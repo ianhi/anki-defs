@@ -8,6 +8,7 @@ enum class DataFile(val file: String) {
     SettingsFields("settings-fields.json"),
     TextKinds("text-kinds.json"),
     TtsModels("tts-models.json"),
+    TtsProviders("tts-providers.json"),
 }
 
 /** A bundled file is missing or malformed: the app cannot work, so loading fails at startup. */

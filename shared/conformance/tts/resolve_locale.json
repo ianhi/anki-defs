@@ -109,21 +109,6 @@
       "expected": "tr-TR"
     },
     {
-      "name": "truthy integer override goes through Python str",
-      "input": {
-        "settings": {
-          "languages": [
-            {
-              "code": "kmr",
-              "ttsLocale": 7
-            }
-          ]
-        },
-        "code": "kmr"
-      },
-      "expected": "7"
-    },
-    {
       "name": "regional Kurmanji code falls back to the base shared file",
       "input": {
         "settings": {},

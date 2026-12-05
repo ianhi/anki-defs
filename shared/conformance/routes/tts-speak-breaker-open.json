@@ -1,0 +1,46 @@
+{
+  "name": "tts-speak-breaker-open",
+  "description": "With the tts breaker open a speak request is 429 {error, notice} and nothing is sent or recorded",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "ttsEnabled": true,
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": []
+        }
+      }
+    ]
+  },
+  "breaker": {
+    "trip": "short",
+    "meter": "tts"
+  },
+  "steps": [
+    {
+      "name": "speak while tripped",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 429,
+        "bodySubset": {
+          "error": {
+            "$any": "string"
+          },
+          "notice": {
+            "$ignore": true
+          }
+        }
+      }
+    }
+  ]
+}

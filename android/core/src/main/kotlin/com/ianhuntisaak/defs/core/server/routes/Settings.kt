@@ -7,6 +7,7 @@ import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.settings.SettingsFields
 import com.ianhuntisaak.defs.core.shared.DataFile
+import com.ianhuntisaak.defs.core.tts.EffectiveProvider
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -26,19 +27,18 @@ import java.io.IOException
 
 /**
  * The read-only fields `GET`/`PUT /api/settings` add to the settings. The Keystore is always
- * there, so keys never need a plain-text consent. There is no TTS routing: `_ttsEffective`
- * is empty and the client falls back to the browser voice.
+ * there, so keys never need a plain-text consent. [ttsEffective] is what TTS will do for each language.
  */
 @Serializable
 private data class SettingsMeta(
     @SerialName("_keyringAvailable") val keyringAvailable: Boolean = true,
     @SerialName("_insecureStorageConsent") val insecureStorageConsent: Boolean = false,
-    @SerialName("_ttsEffective") val ttsEffective: JsonObject = JsonObject(emptyMap()),
+    @SerialName("_ttsEffective") val ttsEffective: Map<String, EffectiveProvider>,
 )
 
 /** The settings a client sees, flat, with the server-owned fields left out, plus [SettingsMeta]. */
 @Serializable(with = SettingsViewSerializer::class)
-private class SettingsView(val masked: Settings, val serverOwned: Set<String>)
+private class SettingsView(val masked: Settings, val serverOwned: Set<String>, val ttsEffective: Map<String, EffectiveProvider>)
 
 private object SettingsViewSerializer : KSerializer<SettingsView> {
     override val descriptor: SerialDescriptor = SettingsMeta.serializer().descriptor
@@ -46,7 +46,7 @@ private object SettingsViewSerializer : KSerializer<SettingsView> {
     override fun serialize(encoder: Encoder, value: SettingsView) {
         val json = (encoder as? JsonEncoder ?: throw SerializationException("settings encode as JSON only")).json
         val settings = json.encodeToJsonElement(Settings.serializer(), value.masked).jsonObject
-        val meta = json.encodeToJsonElement(SettingsMeta.serializer(), SettingsMeta()).jsonObject
+        val meta = json.encodeToJsonElement(SettingsMeta.serializer(), SettingsMeta(ttsEffective = value.ttsEffective)).jsonObject
         encoder.encodeJsonElement(JsonObject(settings.filterKeys { it !in value.serverOwned } + meta))
     }
 
@@ -55,13 +55,13 @@ private object SettingsViewSerializer : KSerializer<SettingsView> {
 
 /**
  * `GET`/`PUT /api/settings`: API keys masked, the API token never in or out, a `null` in an
- * update meaning unchanged. Matches `routes/settings.py` (without that module's TTS routes).
+ * update meaning unchanged. Matches `routes/settings.py` (its TTS routes are in `Tts.kt`).
  */
 fun Route.settingsRoutes(backend: Backend) {
     val fields = SettingsFields.parse(backend.shared.data(DataFile.SettingsFields))
     val store = backend.settings
 
-    fun view(settings: Settings) = SettingsView(fields.masked(settings), fields.serverOwnedFields)
+    fun view(settings: Settings) = SettingsView(fields.masked(settings), fields.serverOwnedFields, backend.speech.effective(settings))
 
     get("/api/settings") {
         call.respondJson(view(store.settings()))

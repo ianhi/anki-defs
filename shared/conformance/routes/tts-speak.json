@@ -1,0 +1,150 @@
+{
+  "name": "tts-speak",
+  "description": "A speak request is one paid synthesis on the tts meter, priced by character count; the same clip asked again is served from the cache without a call; the voice follows the seed text and an explicit voice replaces it",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "ttsEnabled": true,
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat",
+        "tts": {
+          "provider": "openrouter",
+          "voices": ["george", "adam"]
+        }
+      }
+    ]
+  },
+  "tts": [
+    {
+      "audioBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+    },
+    {
+      "audioBase64": "SUQzc2Vjb25kLWNsaXA="
+    },
+    {
+      "audioBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+    }
+  ],
+  "steps": [
+    {
+      "name": "first request is synthesized",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "**বই**",
+          "language": "bn-IN",
+          "seedText": "বই"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "audio/mpeg",
+        "bodyBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+      }
+    },
+    {
+      "name": "the same clip again is cached",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN",
+          "seedText": "বই"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "audio/mpeg",
+        "bodyBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+      }
+    },
+    {
+      "name": "cloze blanks are read as the answer",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "আমি {{c1::জল}} খাই",
+          "language": "bn-IN"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "audio/mpeg",
+        "bodyBase64": "SUQzc2Vjb25kLWNsaXA="
+      }
+    },
+    {
+      "name": "an explicit voice is its own clip",
+      "request": {
+        "method": "POST",
+        "path": "/api/tts/speak",
+        "json": {
+          "text": "বই",
+          "language": "bn-IN",
+          "voice": "sarah"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "audio/mpeg",
+        "bodyBase64": "SUQzc2NlbmFyaW8tY2xpcA=="
+      }
+    }
+  ],
+  "expectTtsRequests": [
+    {
+      "provider": "openrouter",
+      "text": "বই",
+      "locale": "bn-IN",
+      "voice": "adam"
+    },
+    {
+      "provider": "openrouter",
+      "text": "আমি জল খাই",
+      "locale": "bn-IN",
+      "voice": "george"
+    },
+    {
+      "provider": "openrouter",
+      "text": "বই",
+      "locale": "bn-IN",
+      "voice": "sarah"
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 4e-5,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 0.0002,
+      "priced": true
+    },
+    {
+      "meter": "tts",
+      "provider": "openrouter",
+      "model": "elevenlabs/eleven-v4-turbo",
+      "inputTokens": 0,
+      "cachedInputTokens": 0,
+      "outputTokens": 0,
+      "cost": 4e-5,
+      "priced": true
+    }
+  ]
+}

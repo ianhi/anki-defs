@@ -19,7 +19,13 @@ class TtsVoiceCatalog(
     val models: List<Model>,
 ) {
     @Serializable
-    class Model(val id: String, val voices: List<String>, val pricePerChar: Double)
+    class Model(
+        val id: String,
+        val name: String,
+        val voices: List<String>,
+        val defaultVoice: String,
+        val pricePerChar: Double,
+    )
 
     /** The highest price per character of any model: it sizes the breaker's character budget. */
     val maxPricePerChar: Double get() = models.maxOf { it.pricePerChar }

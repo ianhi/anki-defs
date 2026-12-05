@@ -29,10 +29,14 @@ data class Scenario(
     val settings: JsonObject? = null,
     val anki: AnkiSpec = AnkiSpec(),
     val ai: List<ScriptedReply> = emptyList(),
+    /** What the scripted speech provider does on each synthesis, in order. */
+    val tts: List<ScriptedSpeechReply> = emptyList(),
     val breaker: BreakerSpec? = null,
     val steps: List<Step>,
     /** Absent means none: a scenario that lists no AI requests asserts there were zero. */
     val expectAiRequests: List<ExpectedAiRequest> = emptyList(),
+    /** Absent means none, as for [expectAiRequests]. */
+    val expectTtsRequests: List<ExpectedSpeechRequest> = emptyList(),
     val expectUsage: List<ExpectedUsageRow> = emptyList(),
 ) {
     init {
@@ -103,9 +107,33 @@ object ScriptedReplySerializer : JsonContentPolymorphicSerializer<ScriptedReply>
         if ("error" in element.jsonObject) ScriptedReply.Failure.serializer() else ScriptedReply.Text.serializer()
 }
 
-/** `{"trip": "short"}`: opens the breaker before the first step. */
+/** `{"trip": "short", "meter": "tts"}`: opens that meter's breaker (default `ai`) before the first step. */
 @Serializable
-data class BreakerSpec(val trip: TripWindow)
+data class BreakerSpec(val trip: TripWindow, val meter: BreakerMeter = BreakerMeter.Ai)
+
+enum class BreakerMeter {
+    @SerialName("ai") Ai,
+    @SerialName("tts") Tts,
+}
+
+/** What the scripted speech provider does on its next synthesis. */
+@Serializable(with = ScriptedSpeechReplySerializer::class)
+sealed interface ScriptedSpeechReply {
+    @Serializable
+    data class Audio(val audioBase64: String) : ScriptedSpeechReply
+
+    @Serializable
+    data class Failure(val error: ProviderFailure) : ScriptedSpeechReply
+}
+
+object ScriptedSpeechReplySerializer : JsonContentPolymorphicSerializer<ScriptedSpeechReply>(ScriptedSpeechReply::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ScriptedSpeechReply> =
+        if ("error" in element.jsonObject) ScriptedSpeechReply.Failure.serializer() else ScriptedSpeechReply.Audio.serializer()
+}
+
+/** One synthesis as the provider's seam sees it; [voice] is null when the model's default is meant. */
+@Serializable
+data class ExpectedSpeechRequest(val provider: Expected, val text: Expected, val locale: Expected, val voice: Expected)
 
 enum class TripWindow {
     @SerialName("short") Short;

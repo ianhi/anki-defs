@@ -17,13 +17,13 @@ from typing import Any
 import pytest
 from webtest import TestApp
 
-from anki_defs.services import ai_circuit, gateway, session
+from anki_defs.services import ai_circuit, gateway, session, tts, tts_providers
 from anki_defs.services.anki_engine import AnkiEngine
 from anki_defs.services.settings import get_settings, save_settings
 from anki_defs.services.web_app import build_app
 
 from .conformance.runner import FIXTURES_DIR, json_equal
-from .scenario_fakes import FakeTransport, ScriptedProvider, trip_breaker
+from .scenario_fakes import FakeTransport, ScriptedProvider, ScriptedSpeech, trip_breaker
 
 ROUTES_DIR = FIXTURES_DIR / "routes"
 
@@ -78,7 +78,17 @@ def load_scenario(path: Path) -> dict[str, Json]:
     s = _keys(
         json.loads(path.read_text(encoding="utf-8")),
         {"name", "description", "steps"},
-        {"settings", "anki", "ai", "breaker", "expectAiRequests", "expectUsage", "comment"},
+        {
+            "settings",
+            "anki",
+            "ai",
+            "tts",
+            "breaker",
+            "expectAiRequests",
+            "expectTtsRequests",
+            "expectUsage",
+            "comment",
+        },
         where,
     )
     if s["name"] != path.stem:
@@ -104,10 +114,22 @@ def load_scenario(path: Path) -> dict[str, Json]:
                 raise ScenarioFormatError(f"{where}.ai[{i}]: unknown error {reply['error']!r}")
         else:
             _keys(reply, {"text", "usage"}, set(), f"{where}.ai[{i}]")
+    for i, reply in enumerate(s.get("tts", [])):
+        if isinstance(reply, dict) and "error" in reply:
+            _keys(reply, {"error"}, set(), f"{where}.tts[{i}]")
+            if reply["error"] != "http_500":
+                raise ScenarioFormatError(f"{where}.tts[{i}]: unknown error {reply['error']!r}")
+        else:
+            _keys(reply, {"audioBase64"}, set(), f"{where}.tts[{i}]")
+    for i, req in enumerate(s.get("expectTtsRequests", [])):
+        at = f"{where}.expectTtsRequests[{i}]"
+        _keys(req, {"provider", "text", "locale", "voice"}, set(), at)
     if "breaker" in s:
-        _keys(s["breaker"], {"trip"}, set(), f"{where}.breaker")
+        _keys(s["breaker"], {"trip"}, {"meter"}, f"{where}.breaker")
         if s["breaker"]["trip"] != "short":
             raise ScenarioFormatError(f"{where}.breaker.trip: only 'short' is supported")
+        if s["breaker"].get("meter", "ai") not in ("ai", "tts"):
+            raise ScenarioFormatError(f"{where}.breaker.meter: 'ai' or 'tts'")
     for i, step in enumerate(s["steps"]):
         _check_step(step, f"{where}.steps[{i}]")
     for i, req in enumerate(s.get("expectAiRequests", [])):
@@ -395,7 +417,9 @@ def run_step(client: TestApp, step: dict[str, Json], variables: dict[str, str]) 
     return diffs
 
 
-def run_scenario(s: dict[str, Json], monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def run_scenario(
+    s: dict[str, Json], monkeypatch: pytest.MonkeyPatch, config_dir: Path
+) -> list[str]:
     ai_circuit.reset()
     save_settings(s.get("settings", {}))
     transport = FakeTransport(s.get("anki", {}))
@@ -403,8 +427,11 @@ def run_scenario(s: dict[str, Json], monkeypatch: pytest.MonkeyPatch) -> list[st
     app = build_app(engine, engine.word_cache, "web", None)
     provider = ScriptedProvider(s.get("ai", []))
     monkeypatch.setattr(gateway, "_invoke", provider)
+    speech = ScriptedSpeech(s.get("tts", []))
+    speech.patch(monkeypatch, tts_providers.ALL_PROVIDERS)
+    monkeypatch.setattr(tts, "CONFIG_DIR", config_dir)
     if "breaker" in s:
-        trip_breaker(s["breaker"]["trip"])
+        trip_breaker(s["breaker"]["trip"], s["breaker"].get("meter", "ai"))
 
     client = TestApp(app, extra_environ={"REMOTE_ADDR": "127.0.0.1"})
     diffs: list[str] = []
@@ -426,6 +453,14 @@ def run_scenario(s: dict[str, Json], monkeypatch: pytest.MonkeyPatch) -> list[st
         for r in provider.requests
     ]
     diffs += match(wanted, got, "AI requests")
+    diffs += match(
+        s.get("expectTtsRequests", []),
+        [
+            {"provider": r.provider, "text": r.text, "locale": r.locale, "voice": r.voice}
+            for r in speech.requests
+        ],
+        "TTS requests",
+    )
     diffs += match(s.get("expectUsage", []), usage_rows(), "usage rows")
     return diffs
 
@@ -437,8 +472,8 @@ def _breaker_closed_after() -> Iterator[None]:
 
 
 @pytest.mark.parametrize("path", scenario_paths(), ids=lambda p: p.stem)
-def test_scenario(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    diffs = run_scenario(load_scenario(path), monkeypatch)
+def test_scenario(path: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    diffs = run_scenario(load_scenario(path), monkeypatch, tmp_path / "tts-config")
     assert not diffs, "\n".join(diffs)
 
 

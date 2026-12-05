@@ -7,6 +7,7 @@ import com.ianhuntisaak.defs.core.anki.AnkiTransport
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.ScriptedProvider
+import com.ianhuntisaak.defs.core.cost.ScriptedSpeech
 import com.ianhuntisaak.defs.core.settings.InMemorySecretStore
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
@@ -28,6 +29,7 @@ fun testBackend(
     transport: AnkiTransport = FakeTransport(),
     provider: ScriptedProvider = ScriptedProvider { error("unexpected paid call: ${it.user.take(40)}") },
     dataDir: Path = Files.createTempDirectory("backend"),
+    speech: ScriptedSpeech = ScriptedSpeech { error("unexpected speech call") },
 ): Backend = runBlocking {
     val platform = Platform(
         assets = DirectoryAssetSource(File(System.getProperty("defs.repoRoot"))),
@@ -37,7 +39,7 @@ fun testBackend(
         driverErrors = JvmDriverErrors,
     )
     Backend.open(platform) { parts ->
-        with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock) }
+        with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock, speech = speech) }
     }
 }
 

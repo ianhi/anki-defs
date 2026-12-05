@@ -7,14 +7,17 @@ recording, prompt building and every route stay real.
 
 from __future__ import annotations
 
+import base64
 import re
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+import pytest
 
 from anki_defs.services import ai_circuit, gateway
 from anki_defs.services.note_type_sync import ModelSnapshot, TemplateTexts
+from anki_defs.services.tts_providers import TtsProvider
 
 # The first note added to the fake collection gets max(this, highest seeded id) + 1.
 FIRST_NOTE_ID_AFTER = 1000
@@ -211,17 +214,60 @@ def _provider_error(kind: str) -> httpx.HTTPStatusError:
     )
 
 
-def trip_breaker(window: str) -> None:
-    """Drive the real ``ai`` breaker past ``window`` so it is open for the next request.
+@dataclass(frozen=True)
+class RecordedSpeech:
+    provider: str
+    text: str
+    locale: str
+    voice: str | None
+
+
+class ScriptedSpeech:
+    """Stands in for the TTS providers' one paid call (``TtsProvider.synthesize``).
+
+    Replies come from the scenario's ``tts`` list in order. Everything above the provider runs
+    for real: ``gateway.synthesize_speech`` (breaker, costing, usage recording), the dispatcher
+    and its clip cache. A request is recorded before its reply is chosen, so a call beyond the
+    script still shows up in ``requests`` (and fails the scenario).
+    """
+
+    def __init__(self, replies: list[dict[str, Any]]) -> None:
+        self._replies = list(replies)
+        self.requests: list[RecordedSpeech] = []
+
+    def patch(self, monkeypatch: pytest.MonkeyPatch, providers: list[TtsProvider]) -> None:
+        for provider in providers:
+            monkeypatch.setattr(provider, "synthesize", self._synthesize_for(provider))
+
+    def _synthesize_for(self, provider: TtsProvider) -> Any:
+        def synthesize(
+            text: str, locale: str, settings: dict[str, Any], voice: str | None = None
+        ) -> bytes:
+            self.requests.append(RecordedSpeech(provider.PROVIDER_ID, text, locale, voice))
+            if not self._replies:
+                raise ScriptExhausted(f"no scripted TTS reply left for {text!r}")
+            reply = self._replies.pop(0)
+            if "error" in reply:
+                raise _provider_error(reply["error"])
+            return base64.b64decode(reply["audioBase64"])
+
+        return synthesize
+
+
+def trip_breaker(window: str, meter: str = "ai") -> None:
+    """Drive the real breaker of ``meter`` past ``window`` so it is open for the next request.
 
     Records accepted calls until the trip happens (so the window's limit and cooldown come
-    from ``shared/data/limits.json``, never from this file). No provider is involved.
+    from ``shared/data/limits.json``, never from this file). No provider is involved. The
+    window is named as in the ``ai`` meter (``short``); the ``tts`` meter's is ``tts_short``.
     """
-    limit = next(w.limit for w in ai_circuit.WINDOWS if w.name == window)
+    windows = ai_circuit.TTS_WINDOWS if meter == "tts" else ai_circuit.WINDOWS
+    name = f"tts_{window}" if meter == "tts" else window
+    limit = next(w.limit for w in windows if w.name == name)
     for _ in range(limit + 1):
         try:
-            ai_circuit.record_and_check()
+            ai_circuit.record_and_check(meter=meter)
         except ai_circuit.AICircuitTripped as tripped:
-            assert tripped.window == window, f"breaker tripped on {tripped.window}, not {window}"
+            assert tripped.window == name, f"breaker tripped on {tripped.window}, not {name}"
             return
-    raise AssertionError(f"the {window} window did not trip after {limit + 1} calls")
+    raise AssertionError(f"the {name} window did not trip after {limit + 1} calls")

@@ -156,7 +156,7 @@ def register(app: Any) -> None:
             allowed = provider.allowed_voices(settings)
             if allowed is not None and voice not in allowed:
                 response.status = 400
-                return {"error": f"Voice {voice!r} is not offered by the configured model"}
+                return {"error": f"Voice '{voice}' is not offered by the configured model"}
         else:
             voice = tts.note_voice(settings, language["code"], seed)
         try:

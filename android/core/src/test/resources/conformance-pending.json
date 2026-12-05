@@ -8,11 +8,6 @@
     "request_guard.is_host_allowed",
     "request_guard.is_loopback_ip",
     "request_guard.is_origin_allowed",
-    "request_guard.is_tailscale_ip",
-    "tts.language_entry",
-    "tts.pick_voice",
-    "tts.resolve_locale",
-    "tts.select_provider_id",
-    "tts.spoken_text"
+    "request_guard.is_tailscale_ip"
   ]
 }

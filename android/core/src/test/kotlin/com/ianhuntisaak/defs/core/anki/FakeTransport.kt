@@ -153,6 +153,7 @@ fun testEngine(
     settings: Settings = TestShared.defaultSettings,
     lemmas: CachedLemmas = MapLemmas(),
     clock: Clock = Clock.System,
+    audio: AudioClips? = null,
 ): AnkiEngine = AnkiEngine(
     transport,
     NoteTypeCatalog.parse(TestShared.files.data(DataFile.NoteTypes)),
@@ -162,6 +163,7 @@ fun testEngine(
     lemmas,
     { settings },
     clock,
+    audio,
 )
 
 /** A lemma cache over [bySurface] (surface in [normalizeWord] form to lemma), the same for every language. */

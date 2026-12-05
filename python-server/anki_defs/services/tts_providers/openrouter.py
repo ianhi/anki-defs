@@ -99,7 +99,7 @@ class OpenRouterTtsProvider(TtsProvider):
         model_id = cfg.get("model") or DEFAULT_MODEL
         model = TTS_MODELS.get(model_id)
         if model is None:
-            raise ValueError(f"Unknown OpenRouter TTS model: {model_id!r}")
+            raise ValueError(f"Unknown OpenRouter TTS model: '{model_id}'")
         return model
 
     def config_schema(self) -> list[ConfigField]:
