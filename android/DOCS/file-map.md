@@ -38,6 +38,8 @@
 | `core/.../core/server/routes/{Chat,ChatStream}.kt` | `/api/chat/{stream,shorten,distractors,relemmatize}`; `ChatStream` is the stream's pipeline (duplicate check, one call, one repair at most) |
 | `core/.../core/server/routes/AiFailures.kt` | `attempt` (a paid call's failure as a value, for the stream) and `aiCall` (the same as a `ClientError` with the route's status; a missing key is a 500) |
 | `core/.../core/ai/{JsonHeal,Relemmatize,Shorten,Distractors,Lemmatize,AiErrorText}.kt` | The feature calls over `Ai` (typed outcomes; `lemmatizeBatch` raises `MalformedLemmaReply` rather than guess), the one JSON repair call, and `AiRequestException.userMessage()` |
+| `core/.../core/ai/{TextTitle,TranslatePassage}.kt` | `suggestTextTitle` (cheap model, `cleanTitle`) and `translatePassage` (one call, one repair at most, `TranslationOutcome`) |
+| `core/.../core/server/routes/{Prompts,Translate}.kt` | `/api/prompts/preview` (free) and `/api/translate/passage`; `/api/reader/texts/{text_id}/title-suggestion` is in `Texts.kt` |
 | `core/.../core/server/routes/Common.kt` | `/api/health`, `/api/platform` |
 | `core/.../core/server/routes/Anki.kt` | every `/api/anki/*` route except `comprehensibility` (`Comprehensibility.kt`) and `merge-templates` (paid, pending); `POST /notes` makes a multiple-choice cloze's one paid distractor call before writing the note (502 on failure) and adds no audio |
 | `core/.../core/server/RequestBody.kt` | `receiveJson<T>()`: a request body decoded once into a typed model (empty body is `{}`, malformed is a 400) |

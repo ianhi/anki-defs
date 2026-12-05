@@ -50,4 +50,4 @@ class ReaderLimits(
 
 /** The `reader` section of `limits.json`. */
 @Serializable
-class ReaderSection(val pagesPerAddMax: Int, val recordingLabelMaxChars: Int)
+class ReaderSection(val pagesPerAddMax: Int, val suggestedTitleChars: Int, val recordingLabelMaxChars: Int)

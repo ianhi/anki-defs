@@ -95,6 +95,8 @@ class InputLimits(
     val textPageChars: Int,
     val textPages: Int,
     val translateChars: Int,
+    /** Sentences one translate-passage request takes. */
+    val translateSentences: Int,
     val photoBytes: Long,
     val pdfFileBytes: Long,
     val recordingBytes: Long,

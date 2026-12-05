@@ -10,9 +10,11 @@ import com.ianhuntisaak.defs.core.server.routes.comprehensibilityRoutes
 import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.server.routes.nameRoutes
+import com.ianhuntisaak.defs.core.server.routes.promptRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
 import com.ianhuntisaak.defs.core.server.routes.textRoutes
+import com.ianhuntisaak.defs.core.server.routes.translateRoutes
 import com.ianhuntisaak.defs.core.server.routes.usageRoutes
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import io.ktor.http.ContentType
@@ -57,6 +59,8 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         chatRoutes(deps.backend)
         textRoutes(deps.backend)
         nameRoutes(deps.backend)
+        promptRoutes(deps.backend)
+        translateRoutes(deps.backend)
         spa(deps.assets)
     }
 }

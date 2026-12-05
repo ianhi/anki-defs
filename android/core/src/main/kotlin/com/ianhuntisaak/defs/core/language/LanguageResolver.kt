@@ -50,6 +50,14 @@ class LanguageResolver(private val files: Map<String, LanguageDefinition>) {
         resolve(settings.codeForDeck(deck) ?: settings.primaryCode, settings)
 
     /**
+     * The language for [code] when it names one, else the primary language: what a request or a
+     * Text with no (or an unknown) language is rendered in. Matches `get_language_by_code(code) or
+     * get_default_language()`.
+     */
+    fun knownOrPrimary(code: String?, settings: LanguageSettings): LanguageDefinition =
+        code?.takeIf { it.isNotEmpty() }?.let { known(it, settings) } ?: resolve(settings.primaryCode, settings)
+
+    /**
      * The deck a request targets and its language: the [requested] deck, or the chat deck when the
      * request names none (null or empty).
      */
