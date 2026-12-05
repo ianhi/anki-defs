@@ -1527,7 +1527,11 @@ The acceptance bar for every area:
        passes to `WordCache.refresh` (when `aiDeckLemmatization` is on). `LemmaIndexTest` covers
        the size gate, backoff, the too-large passage and a malformed reply; the three scenarios
        pass in Kotlin.
-     - **Emulator** (estimate only, 0 paid calls): see below.
+     - **Emulator** (0 paid calls): passed 2026-12-05. On AnkiDroid's collection a Text with a
+       studied word, an unstudied deck word and a word marked as a name: Highlight unknown showed
+       50%, the name unmarked, the new word underlined; the route answered `cache_check`
+       {3,3,0} and `done` with usage null, and 400 for empty `forms`. Usage stayed at 2 requests.
+       **Area 2 done.**
 3. **Photos and Reader page reading.**
    - Goal:
      - the WebView file chooser and camera (`onShowFileChooser`, TakePicture + FileProvider; no
