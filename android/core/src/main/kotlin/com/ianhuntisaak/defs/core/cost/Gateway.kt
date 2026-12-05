@@ -10,6 +10,7 @@ import com.ianhuntisaak.defs.core.db.UsageEntry
 import com.ianhuntisaak.defs.core.db.UsageLog
 import com.ianhuntisaak.defs.core.shared.DefaultModelKind
 import com.ianhuntisaak.defs.core.shared.ModelCapabilityError
+import com.ianhuntisaak.defs.core.shared.AiLimits
 import com.ianhuntisaak.defs.core.shared.ModelPrices
 import com.ianhuntisaak.defs.core.shared.ModelRegistry
 import kotlinx.coroutines.NonCancellable
@@ -19,7 +20,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -52,6 +52,7 @@ class Gateway(
     private val circuit: AiCircuit,
     private val usageLog: UsageLog,
     limits: AiBreakerLimits,
+    private val ai: AiLimits,
     private val clock: Clock,
     private val onStorageError: (SQLiteException) -> Unit = {},
 ) {
@@ -147,7 +148,7 @@ class Gateway(
     }
 
     private fun maxTokens(spec: CallSpec, model: String): Int {
-        val wanted = spec.maxTokens ?: if (spec.capability.isVision) DEFAULT_VISION_MAX_TOKENS else DEFAULT_TEXT_MAX_TOKENS
+        val wanted = spec.maxTokens ?: if (spec.capability.isVision) ai.defaultVisionMaxTokens else ai.defaultTextMaxTokens
         return models[model]?.let { minOf(wanted, it.maxOutputTokens) } ?: wanted
     }
 
@@ -159,10 +160,10 @@ class Gateway(
      */
     suspend fun refreshModelPricesIfStale() {
         val now = clock.now()
-        prices.updatedAt?.let { if (now - it < PRICES_MAX_AGE) return }
+        prices.updatedAt?.let { if (now - it < ai.pricesMaxAge) return }
         if (!priceRefreshLock.tryLock()) return
         try {
-            lastPriceRefresh?.let { if (now - it < PRICES_RETRY_AFTER) return }
+            lastPriceRefresh?.let { if (now - it < ai.pricesRetryAfter) return }
             lastPriceRefresh = now
             try {
                 prices.update(provider.modelPrices())
@@ -177,11 +178,6 @@ class Gateway(
     }
 
     companion object {
-        private const val DEFAULT_TEXT_MAX_TOKENS = 4096
-        private const val DEFAULT_VISION_MAX_TOKENS = 16384
-        private val PRICES_MAX_AGE = 60.minutes
-        private val PRICES_RETRY_AFTER = 5.minutes
-
         /** A gateway over the real OpenRouter transport. */
         fun openRouter(
             config: AiConfig,
@@ -190,8 +186,9 @@ class Gateway(
             circuit: AiCircuit,
             usageLog: UsageLog,
             limits: AiBreakerLimits,
+            ai: AiLimits,
             clock: Clock,
             onStorageError: (SQLiteException) -> Unit = {},
-        ) = Gateway(OpenRouterProvider(), config, models, prices, circuit, usageLog, limits, clock, onStorageError)
+        ) = Gateway(OpenRouterProvider(ai), config, models, prices, circuit, usageLog, limits, ai, clock, onStorageError)
     }
 }

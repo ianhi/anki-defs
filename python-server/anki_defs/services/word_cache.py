@@ -34,12 +34,13 @@ from .headwords import (
     sentence_forms,
 )
 from .known_check import studied_set
+from .limits import WORD_CACHE
 from .session import add_word_to_db_cache, load_word_cache, replace_deck_cache
 from .settings import get_settings
 
 log = logging.getLogger(__name__)
 
-_CACHE_TTL_MS = 5 * 60 * 1000  # 5 minutes
+_CACHE_TTL_MS = WORD_CACHE["refreshTtlSeconds"] * 1000
 
 
 class WordCache:

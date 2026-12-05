@@ -1,6 +1,7 @@
 package com.ianhuntisaak.defs.core.cost
 
 import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
+import com.ianhuntisaak.defs.core.shared.Limits
 import java.io.File
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -14,7 +15,9 @@ class FakeClock(var current: Instant = Instant.fromEpochSeconds(1_000)) : Clock 
 private val sharedDir = File(System.getProperty("defs.sharedDir"))
 
 /** The real `shared/data/limits.json`, so no test restates a threshold. */
-fun realLimits(): AiBreakerLimits = parseAiBreakerLimits(File(sharedDir, "data/limits.json").readText())
+fun sharedLimits(): Limits = Limits.parse(File(sharedDir, "data/limits.json").readText())
+
+fun realLimits(): AiBreakerLimits = sharedLimits().aiBreaker
 
 /** The registry's highest TTS price per character, from the real `shared/data/tts-models.json`. */
 fun realMaxTtsPricePerChar(): Double =

@@ -10,6 +10,7 @@ from bottle import request
 
 from .. import session as session_service
 from ..http_errors import ClientError
+from ..limits import SESSION
 
 
 def _card_body() -> dict[str, Any]:
@@ -17,6 +18,11 @@ def _card_body() -> dict[str, Any]:
     if not card.get("id") or not card.get("word"):
         raise ClientError(400, "id and word are required")
     return card
+
+
+# Page size bounds of GET /api/session/history (shared/data/limits.json, "session").
+DEFAULT_LIMIT = SESSION["historyDefaultLimit"]
+MAX_LIMIT = SESSION["historyMaxLimit"]
 
 
 def register(app: Any) -> None:
@@ -70,9 +76,12 @@ def register(app: Any) -> None:
     def search_history() -> dict:
         q = request.query.get("q")  # type: ignore[attr-defined]
         try:
-            limit = min(max(int(request.query.get("limit", "50")), 1), 200)  # type: ignore[attr-defined]
+            limit = min(
+                max(int(request.query.get("limit", str(DEFAULT_LIMIT))), 1),  # type: ignore[attr-defined]
+                MAX_LIMIT,
+            )
             offset = max(int(request.query.get("offset", "0")), 0)  # type: ignore[attr-defined]
         except ValueError:
-            limit = 50
+            limit = DEFAULT_LIMIT
             offset = 0
         return session_service.search_history(q, limit, offset)

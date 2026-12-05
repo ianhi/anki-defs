@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -23,20 +22,10 @@ import kotlin.time.Duration.Companion.seconds
  * How long a stream may stay open and how often it writes a heartbeat; the `stream` section of
  * `shared/data/limits.json`. Matches `_helpers.STREAM_MAX_SECONDS` and `STREAM_HEARTBEAT_SECONDS`.
  */
-class StreamLimits(val maxLifetime: Duration, val heartbeat: Duration) {
-    @Serializable
-    private class Seconds(val maxSeconds: Int, val heartbeatSeconds: Int)
-
-    @Serializable
-    private class File(val stream: Seconds)
-
-    companion object {
-        private val json = Json { ignoreUnknownKeys = true }
-
-        /** Parses `shared/data/limits.json`. */
-        fun parse(limitsJson: String): StreamLimits =
-            json.decodeFromString<File>(limitsJson).stream.let { StreamLimits(it.maxSeconds.seconds, it.heartbeatSeconds.seconds) }
-    }
+@Serializable
+class StreamLimits(val maxSeconds: Int, val heartbeatSeconds: Int) {
+    val maxLifetime: Duration get() = maxSeconds.seconds
+    val heartbeat: Duration get() = heartbeatSeconds.seconds
 }
 
 /** An SSE comment line; clients ignore it, but writing it makes a closed connection fail the write. */

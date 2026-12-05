@@ -9,7 +9,6 @@ import com.ianhuntisaak.defs.core.cost.AiBreakerLimits
 import com.ianhuntisaak.defs.core.cost.AiCircuit
 import com.ianhuntisaak.defs.core.cost.AiConfig
 import com.ianhuntisaak.defs.core.cost.Gateway
-import com.ianhuntisaak.defs.core.cost.parseAiBreakerLimits
 import com.ianhuntisaak.defs.core.db.Database
 import com.ianhuntisaak.defs.core.db.LanguageLexicon
 import com.ianhuntisaak.defs.core.db.SessionCards
@@ -29,6 +28,7 @@ import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
 import com.ianhuntisaak.defs.core.shared.AssetSource
 import com.ianhuntisaak.defs.core.shared.DataFile
 import com.ianhuntisaak.defs.core.shared.ModelPrices
+import com.ianhuntisaak.defs.core.shared.AiLimits
 import com.ianhuntisaak.defs.core.shared.ModelRegistry
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import com.ianhuntisaak.defs.core.shared.SharedFiles
@@ -58,6 +58,7 @@ class GatewayParts(
     val circuit: AiCircuit,
     val usageLog: UsageLog,
     val limits: AiBreakerLimits,
+    val ai: AiLimits,
     val clock: Clock,
     val onStorageError: (SQLiteException) -> Unit,
 )
@@ -98,7 +99,7 @@ class Backend private constructor(
         ): Backend {
             val clock = platform.clock
             val shared = SharedFiles.load(platform.assets)
-            val limitsText = shared.data(DataFile.Limits)
+            val limits = shared.limits
             val ttsModels = TtsVoiceCatalog.parse(shared.data(DataFile.TtsModels))
             val defaults = platform.assets.readText(DEFAULT_SETTINGS)
                 ?: throw SharedDataException("Bundled file missing: $DEFAULT_SETTINGS")
@@ -108,16 +109,15 @@ class Backend private constructor(
                 JsonFileSettingsStore(platform.dataDir.resolve(SETTINGS_FILE)),
                 platform.secrets,
                 Settings.parseDefaults(defaults),
-                StoryLimits.parse(limitsText),
+                limits.story,
                 ttsModels,
             )
             val database = Database.open(platform.dataDir.resolve(DATABASE_FILE).toString(), platform.assets)
             val usageLog = UsageLog(database, clock)
-            val limits = parseAiBreakerLimits(limitsText)
-            val circuit = AiCircuit(limits, ttsModels.maxPricePerChar, clock)
+            val circuit = AiCircuit(limits.aiBreaker, ttsModels.maxPricePerChar, clock)
             val prices = ModelPrices(shared.models, clock)
             val gateway = newGateway(
-                GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits, clock, platform.onStorageError),
+                GatewayParts(SettingsAiConfig(settings), shared.models, prices, circuit, usageLog, limits.aiBreaker, limits.ai, clock, platform.onStorageError),
             )
             val languages = LanguageResolver(shared.languages)
             val texts = TextsStore(database, TextFiles(platform.dataDir.resolve(FILES_DIR)), clock)
@@ -134,7 +134,7 @@ class Backend private constructor(
                 circuit = circuit,
                 prices = prices,
                 gateway = gateway,
-                ai = Ai(gateway),
+                ai = Ai(gateway, limits.ai),
                 prompts = PromptBuilder(shared),
                 languages = languages,
                 anki = AnkiEngine(
@@ -142,6 +142,7 @@ class Backend private constructor(
                     NoteTypeCatalog.parse(shared.data(DataFile.NoteTypes)),
                     languages,
                     WordCacheStore(database),
+                    limits.wordCache,
                     settings::settings,
                     clock,
                 ),
@@ -149,6 +150,6 @@ class Backend private constructor(
         }
 
         private fun GatewayParts.openRouterGateway() =
-            Gateway.openRouter(config, models, prices, circuit, usageLog, limits, clock, onStorageError)
+            Gateway.openRouter(config, models, prices, circuit, usageLog, limits, ai, clock, onStorageError)
     }
 }

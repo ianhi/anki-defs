@@ -1,13 +1,12 @@
 package com.ianhuntisaak.defs.core.cost
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * The `aiBreaker` object of `shared/data/limits.json`: the breaker's thresholds. Python reads the
- * same object (`limits.AI_BREAKER`).
+ * same object (`limits.AI_BREAKER`), a section of [com.ianhuntisaak.defs.core.shared.Limits].
  */
 @Serializable
 data class AiBreakerLimits(
@@ -54,12 +53,3 @@ sealed interface Cooldown {
     /** Stays open until an explicit reset. */
     data object UntilReset : Cooldown
 }
-
-@Serializable
-private class LimitsFile(val aiBreaker: AiBreakerLimits)
-
-private val limitsJson = Json { ignoreUnknownKeys = true }
-
-/** Reads the `aiBreaker` limits out of the text of `shared/data/limits.json`. */
-fun parseAiBreakerLimits(limitsJsonText: String): AiBreakerLimits =
-    limitsJson.decodeFromString<LimitsFile>(limitsJsonText).aiBreaker

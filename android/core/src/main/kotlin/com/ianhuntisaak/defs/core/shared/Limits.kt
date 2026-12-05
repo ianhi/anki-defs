@@ -1,0 +1,87 @@
+package com.ianhuntisaak.defs.core.shared
+
+import com.ianhuntisaak.defs.core.cost.AiBreakerLimits
+import com.ianhuntisaak.defs.core.reader.ReaderSection
+import com.ianhuntisaak.defs.core.server.StreamLimits
+import com.ianhuntisaak.defs.core.settings.StoryLimits
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * `shared/data/limits.json` as one typed value, parsed once at startup ([SharedFiles.limits]); the
+ * Python backend reads the same file through `services/limits.py`. Each section goes to the code
+ * that needs it.
+ */
+@Serializable
+class Limits(
+    val aiBreaker: AiBreakerLimits,
+    val ai: AiLimits,
+    val chat: ChatLimits,
+    val wordCache: WordCacheLimits,
+    val session: SessionLimits,
+    val stream: StreamLimits,
+    val input: InputLimits,
+    val reader: ReaderSection,
+    val story: StoryLimits,
+) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** Parses the text of `limits.json`; malformed content is an `IllegalArgumentException`. */
+        fun parse(text: String): Limits = json.decodeFromString(text)
+    }
+}
+
+/** The provider calls' defaults, timeouts and live-price refresh intervals (the `ai` section). */
+@Serializable
+class AiLimits(
+    val defaultTextMaxTokens: Int,
+    val defaultVisionMaxTokens: Int,
+    val pricesMaxAgeSeconds: Int,
+    val pricesRetryAfterSeconds: Int,
+    val textTimeoutSeconds: Int,
+    val visionTimeoutSeconds: Int,
+    val modelListTimeoutSeconds: Int,
+) {
+    val pricesMaxAge: Duration get() = pricesMaxAgeSeconds.seconds
+    val pricesRetryAfter: Duration get() = pricesRetryAfterSeconds.seconds
+}
+
+/** The chat route's classification and fan-out limits (the `chat` section). */
+@Serializable
+class ChatLimits(
+    /** A message of this many code points or more, or with a space, is a sentence rather than a word. */
+    val singleWordChars: Int,
+    val maxParallelLookups: Int,
+)
+
+/** How long a deck's word set counts as fresh (the `wordCache` section). */
+@Serializable
+class WordCacheLimits(val refreshTtlSeconds: Int) {
+    val refreshTtl: Duration get() = refreshTtlSeconds.seconds
+}
+
+/** Page size bounds of the session history route (the `session` section). */
+@Serializable
+class SessionLimits(val historyDefaultLimit: Int, val historyMaxLimit: Int)
+
+/** The input caps of the routes that take user text or files (the `input` section); each is a 400 before any AI call. */
+@Serializable
+class InputLimits(
+    val chatMessageChars: Int,
+    val shortenSentenceChars: Int,
+    val shortenNoteChars: Int,
+    val languageCodeChars: Int,
+    val deckNameChars: Int,
+    val nameSurfaceChars: Int,
+    val markSurfaceChars: Int,
+    val textTitleChars: Int,
+    val textPageChars: Int,
+    val textPages: Int,
+    val translateChars: Int,
+    val photoBytes: Long,
+    val pdfFileBytes: Long,
+    val recordingBytes: Long,
+)

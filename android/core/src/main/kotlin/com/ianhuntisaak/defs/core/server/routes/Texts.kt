@@ -84,7 +84,7 @@ private const val MISSING_TEXT = "Text not found"
 fun Route.textRoutes(backend: Backend) {
     val texts = backend.texts
     val rules = TextKindRules.parseAll(backend.shared.data(DataFile.TextKinds))
-    val limits = ReaderLimits.parse(backend.shared.data(DataFile.Limits))
+    val limits = ReaderLimits.of(backend.shared.limits)
     val inputs = TextInputs(limits) { code -> backend.languages.known(code, backend.settings.settings().languageSettings) }
     val uploadLimits = mapOf("image" to limits.photoBytes, "file" to limits.pdfFileBytes, "audio" to limits.recordingBytes)
 

@@ -157,8 +157,8 @@
     },
     "limits.py": {
       "kotlin": ["$core/shared/Limits.kt"],
-      "status": "pending",
-      "note": "Kotlin reads shared/data/limits.json and settings-fields.json"
+      "status": "ported",
+      "note": "Kotlin parses shared/data/limits.json once into Limits (SharedFiles.limits); settings-fields.json is SettingsFields.kt"
     },
     "log_redaction.py": {
       "kotlin": ["$core/server/LogRedaction.kt"],

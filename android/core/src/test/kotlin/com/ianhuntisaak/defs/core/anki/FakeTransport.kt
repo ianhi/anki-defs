@@ -160,6 +160,7 @@ fun testEngine(
     NoteTypeCatalog.parse(TestShared.files.data(DataFile.NoteTypes)),
     LanguageResolver(TestShared.files.languages),
     WordCacheStore(runBlocking { Database.open(":memory:", TestShared.assets) }),
+    TestShared.files.limits.wordCache,
     { settings },
     clock,
 )

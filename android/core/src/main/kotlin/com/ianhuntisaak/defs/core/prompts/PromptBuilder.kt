@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.prompts
 
+import com.ianhuntisaak.defs.core.shared.ChatLimits
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.shared.PromptKey
 import com.ianhuntisaak.defs.core.shared.PromptTemplate
@@ -17,8 +18,9 @@ const val TITLE_SOURCE_CHARS = 1_500
 class PromptBuilder(
     private val templates: Map<PromptKey, PromptTemplate>,
     private val variables: PromptVariables,
+    internal val chat: ChatLimits,
 ) {
-    constructor(files: SharedFiles) : this(files.prompts, files.variables)
+    constructor(files: SharedFiles) : this(files.prompts, files.variables, files.limits.chat)
 
     internal fun template(key: PromptKey): PromptTemplate = templates.getValue(key)
 

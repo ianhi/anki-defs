@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.ai.providers
 
+import com.ianhuntisaak.defs.core.shared.AiLimits
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.cost.ApiKey
@@ -28,7 +29,7 @@ import java.util.concurrent.TimeUnit
  *
  * Safe to share across coroutines. [baseUrl] is the API root, replaceable for a local test server.
  */
-class OpenRouterProvider(private val baseUrl: String = API_BASE) : CompletionProvider {
+class OpenRouterProvider(private val limits: AiLimits, private val baseUrl: String = API_BASE) : CompletionProvider {
     private val client = OkHttpClient.Builder()
         .retryOnConnectionFailure(false)
         .followRedirects(false)
@@ -36,7 +37,7 @@ class OpenRouterProvider(private val baseUrl: String = API_BASE) : CompletionPro
         .build()
 
     override suspend fun complete(request: CompletionRequest, key: ApiKey): CompletionReply {
-        val timeout = if (request.image != null) VISION_TIMEOUT_SECONDS else TEXT_TIMEOUT_SECONDS
+        val timeout = if (request.image != null) limits.visionTimeoutSeconds else limits.textTimeoutSeconds
         val http = Request.Builder()
             .url("$baseUrl/chat/completions")
             .header("Authorization", "Bearer ${key.reveal()}")
@@ -46,15 +47,15 @@ class OpenRouterProvider(private val baseUrl: String = API_BASE) : CompletionPro
     }
 
     override suspend fun modelPrices(): Map<String, PricePerMillion> =
-        send(Request.Builder().url("$baseUrl/models").build(), MODEL_LIST_TIMEOUT_SECONDS, ::parseModelPrices)
+        send(Request.Builder().url("$baseUrl/models").build(), limits.modelListTimeoutSeconds, ::parseModelPrices)
 
     /** Runs [http] once and parses a successful body with [parse]; any other outcome is an [AiRequestException]. */
-    private suspend fun <T> send(http: Request, timeoutSeconds: Long, parse: (String) -> T): T {
+    private suspend fun <T> send(http: Request, timeoutSeconds: Int, parse: (String) -> T): T {
         // Like httpx's timeout, it bounds connecting, writing and each wait for a read.
         val call = client.newBuilder()
-            .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
-            .writeTimeout(timeoutSeconds, TimeUnit.SECONDS)
-            .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+            .connectTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+            .writeTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+            .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
             .build()
             .newCall(http)
         try {
@@ -73,9 +74,6 @@ class OpenRouterProvider(private val baseUrl: String = API_BASE) : CompletionPro
 
     private companion object {
         const val API_BASE = "https://openrouter.ai/api/v1"
-        const val TEXT_TIMEOUT_SECONDS = 60L
-        const val VISION_TIMEOUT_SECONDS = 120L
-        const val MODEL_LIST_TIMEOUT_SECONDS = 15L
         val JSON = "application/json".toMediaType()
     }
 }

@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from ..config import CONFIG_DIR, DB_FILE, SCHEMA_DIR
+from .limits import SESSION
 
 log = logging.getLogger(__name__)
 
@@ -332,7 +333,7 @@ def clear_usage() -> None:
 
 def search_history(
     query: str | None = None,
-    limit: int = 50,
+    limit: int = SESSION["historyDefaultLimit"],
     offset: int = 0,
 ) -> dict[str, Any]:
     db = _get_db()

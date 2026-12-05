@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs.core.ai.providers
 
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.cost.ApiKey
+import com.ianhuntisaak.defs.core.cost.sharedLimits
 import com.ianhuntisaak.defs.core.shared.PricePerMillion
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
@@ -29,7 +30,7 @@ class OpenRouterProviderTest {
         }
         start()
     }
-    private val provider = OpenRouterProvider("http://127.0.0.1:${server.address.port}")
+    private val provider = OpenRouterProvider(sharedLimits().ai, "http://127.0.0.1:${server.address.port}")
     private val request = CompletionRequest("m/x", "system", "user", 100, jsonMode = false, image = null, reasoning = null)
 
     @AfterTest

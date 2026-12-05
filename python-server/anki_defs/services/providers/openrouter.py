@@ -25,14 +25,16 @@ from typing import Any
 
 import httpx
 
+from ..limits import AI
 from ..settings import get_settings
 
 log = logging.getLogger(__name__)
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODELS_URL = "https://openrouter.ai/api/v1/models"  # public, free, no key needed
-TEXT_TIMEOUT = 60.0
-VISION_TIMEOUT = 120.0
+TEXT_TIMEOUT = float(AI["textTimeoutSeconds"])
+VISION_TIMEOUT = float(AI["visionTimeoutSeconds"])
+MODEL_LIST_TIMEOUT = float(AI["modelListTimeoutSeconds"])
 
 
 class _Slot:
@@ -211,7 +213,7 @@ def fetch_model_prices() -> dict[str, tuple[float, float]]:
     gives prices per token as decimal strings; models without both are left out. Raises
     ``httpx.HTTPError`` or ``ValueError`` when the list can't be read.
     """
-    with httpx.Client(timeout=15.0) as client:
+    with httpx.Client(timeout=MODEL_LIST_TIMEOUT) as client:
         resp = client.get(MODELS_URL)
         resp.raise_for_status()
         data = resp.json().get("data")

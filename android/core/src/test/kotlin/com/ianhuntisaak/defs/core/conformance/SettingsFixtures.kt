@@ -5,7 +5,7 @@ import com.ianhuntisaak.defs.core.settings.LenientLanguageConfigSerializer
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.settings.SettingsFields
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
-import com.ianhuntisaak.defs.core.settings.StoryLimits
+import com.ianhuntisaak.defs.core.shared.Limits
 import com.ianhuntisaak.defs.core.settings.TtsVoiceCatalog
 import com.ianhuntisaak.defs.core.text.numberOrNull
 import com.ianhuntisaak.defs.core.settings.mapLanguageDecks
@@ -27,7 +27,7 @@ object SettingsFixtures {
     private fun sharedText(path: String) = File(shared, path).readText()
 
     val fields = SettingsFields.parse(sharedText("data/settings-fields.json"))
-    val story = StoryLimits.parse(sharedText("data/limits.json"))
+    val story = Limits.parse(sharedText("data/limits.json")).story
     val ttsVoices = TtsVoiceCatalog.parse(sharedText("data/tts-models.json"))
     val defaultsText = sharedText("defaults/settings.json")
     val defaults = Settings.parseDefaults(defaultsText)

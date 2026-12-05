@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.server.routes
 
+import com.ianhuntisaak.defs.core.shared.SessionLimits
 import com.ianhuntisaak.defs.core.server.Success
 import com.ianhuntisaak.defs.core.db.PendingCard
 import com.ianhuntisaak.defs.core.db.SessionCard
@@ -23,15 +24,11 @@ private data class Promoted(val card: SessionCard, val success: Boolean = true)
 @Serializable
 private data class PromoteRequest(val noteId: Long = 0)
 
-/** Page size bounds of `GET /api/session/history`. */
-private const val DEFAULT_LIMIT = 50
-private const val MAX_LIMIT = 200
-
 /**
  * The session routes: cards added in this session, the pending queue, history and the usage
  * totals. Matches `routes/session.py`.
  */
-fun Route.sessionRoutes(cards: SessionCards, usage: UsageLog) {
+fun Route.sessionRoutes(cards: SessionCards, usage: UsageLog, limits: SessionLimits) {
     get("/api/session") { call.respondJson(cards.state()) }
 
     post("/api/session/cards") {
@@ -71,17 +68,17 @@ fun Route.sessionRoutes(cards: SessionCards, usage: UsageLog) {
     get("/api/session/history") {
         val query = call.request.queryParameters
         // Python falls back to the defaults when either number is malformed.
-        val (limit, offset) = pageOf(query["limit"], query["offset"])
+        val (limit, offset) = pageOf(query["limit"], query["offset"], limits)
         call.respondJson(cards.searchHistory(query["q"], limit, offset))
     }
 }
 
 /** The page asked for; a malformed number sends the whole request back to the first default page, as in Python. */
-private fun pageOf(limit: String?, offset: String?): Pair<Int, Int> {
-    val first = DEFAULT_LIMIT to 0
+private fun pageOf(limit: String?, offset: String?, limits: SessionLimits): Pair<Int, Int> {
+    val first = limits.historyDefaultLimit to 0
     val size = limit?.let { it.toIntOrNull() ?: return first }
     val skip = offset?.let { it.toIntOrNull() ?: return first }
-    return (size ?: DEFAULT_LIMIT).coerceIn(1, MAX_LIMIT) to (skip ?: 0).coerceAtLeast(0)
+    return (size ?: limits.historyDefaultLimit).coerceIn(1, limits.historyMaxLimit) to (skip ?: 0).coerceAtLeast(0)
 }
 
 private fun ApplicationCall.pathId(): String =

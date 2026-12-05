@@ -128,7 +128,7 @@ class ScenarioWorld private constructor(
                 clock = FakeClock(),
             )
             val backend = Backend.open(platform) { parts ->
-                with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, clock) }
+                with(parts) { Gateway(provider, config, models, prices, circuit, usageLog, limits, ai, clock) }
             }
             return ScenarioWorld(scenario, dataDir, secrets, replies, transport, provider, backend)
         }

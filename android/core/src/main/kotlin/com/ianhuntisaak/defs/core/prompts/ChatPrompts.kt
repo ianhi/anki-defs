@@ -6,9 +6,6 @@ import com.ianhuntisaak.defs.core.text.PyStr
 /** A sentence longer than this many words gets a shortened version on each card. */
 const val SHORTEN_MIN_WORDS = 12
 
-/** A message of this many code points or more, or with a space, is a sentence rather than a word. */
-private const val SINGLE_WORD_LIMIT = 30
-
 /** The placeholders a user template can fill; the rest of the placeholders are language ones. */
 private data class UserFields(
     val word: String = "",
@@ -56,7 +53,7 @@ fun PromptBuilder.selectPrompt(
                 UserFields(sentence = message, highlightedWords = highlights, shortenRequest = shortenRequest(message)),
             ) ?: focusedFallback,
         )
-        ' ' !in trimmed && trimmed.codePointCount(0, trimmed.length) < SINGLE_WORD_LIMIT -> PromptSelection(
+        ' ' !in trimmed && trimmed.codePointCount(0, trimmed.length) < chat.singleWordChars -> PromptSelection(
             ChatMode.SingleWord,
             prompts.word,
             userMessage(PromptKey.Word, focused = false, UserFields(word = message, userContext = note)) ?: message,

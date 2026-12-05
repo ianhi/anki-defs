@@ -5,6 +5,7 @@ import com.ianhuntisaak.defs.core.cost.Capability
 import com.ianhuntisaak.defs.core.cost.Completion
 import com.ianhuntisaak.defs.core.cost.Gateway
 import com.ianhuntisaak.defs.core.cost.Plan
+import com.ianhuntisaak.defs.core.shared.AiLimits
 
 /**
  * The paid AI calls the features make, each one metered completion through the [Gateway]. Prompts
@@ -18,12 +19,12 @@ import com.ianhuntisaak.defs.core.cost.Plan
  *
  * [model] overrides the model setting for one call (registry models only).
  */
-class Ai(private val gateway: Gateway) {
+class Ai(private val gateway: Gateway, private val limits: AiLimits) {
     /** A completion in JSON mode, for replies the caller parses. */
     suspend fun jsonCompletion(
         system: String,
         user: String,
-        maxOutputTokens: Int = DEFAULT_JSON_MAX_TOKENS,
+        maxOutputTokens: Int = limits.defaultTextMaxTokens,
         plan: Plan? = null,
         model: String? = null,
     ): Completion = gateway.call(CallSpec(Capability.Json, system, user, maxOutputTokens, model = model), plan)
@@ -35,8 +36,4 @@ class Ai(private val gateway: Gateway) {
         plan: Plan? = null,
         model: String? = null,
     ): Completion = gateway.call(CallSpec(Capability.Text, system, user, model = model), plan)
-
-    private companion object {
-        const val DEFAULT_JSON_MAX_TOKENS = 4096
-    }
 }

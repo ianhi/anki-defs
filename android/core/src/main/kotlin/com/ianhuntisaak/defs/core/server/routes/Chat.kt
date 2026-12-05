@@ -17,7 +17,6 @@ import com.ianhuntisaak.defs.core.server.respondEventStream
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.tooLargeMessage
-import com.ianhuntisaak.defs.core.shared.DataFile
 import com.ianhuntisaak.defs.core.text.PyStr
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -26,22 +25,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-/** The input caps of the chat routes (`input` section of `limits.json`), checked before any AI call. */
-private class ChatLimits(val chatMessageChars: Int, val shortenSentenceChars: Int, val shortenNoteChars: Int) {
-    @Serializable
-    private class Input(val chatMessageChars: Int, val shortenSentenceChars: Int, val shortenNoteChars: Int)
-
-    @Serializable
-    private class File(val input: Input)
-
-    companion object {
-        fun parse(limitsJson: String): ChatLimits =
-            Json { ignoreUnknownKeys = true }.decodeFromString<File>(limitsJson).input.let {
-                ChatLimits(it.chatMessageChars, it.shortenSentenceChars, it.shortenNoteChars)
-            }
-    }
-}
 
 @Serializable
 private class ShortenRequest(
@@ -85,9 +68,8 @@ private const val SHORTEN_FAILED_STATUS = 502
  * a breaker trip is the 429 handler's (`WebApp.kt`) and the stream's (`Sse.kt`).
  */
 fun Route.chatRoutes(backend: Backend) {
-    val limitsJson = backend.shared.data(DataFile.Limits)
-    val limits = ChatLimits.parse(limitsJson)
-    val streamLimits = StreamLimits.parse(limitsJson)
+    val limits = backend.shared.limits.input
+    val streamLimits = backend.shared.limits.stream
     val chat = ChatStream(backend)
 
     suspend fun deckLanguage(requested: String?) =
