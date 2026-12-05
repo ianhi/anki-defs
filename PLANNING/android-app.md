@@ -1,14 +1,41 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 in progress.** See "Start here".
+Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 done but R3 (WebView check).** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-01 (end of session).** Branch `android/phase-d`; local `main` points at the same
-commit. **Nothing is pushed.** No worker is in flight. Tree clean. Checks green:
-`npm run check:py` (pytest 1103, conformance **742/742** agree, schema dump, unicode table),
-`npm run check:android` (`:core:test`), `./gradlew :app:lintDebug`. The emulator may still be
-running (`scripts/android-emulator.sh --status`).
+**Handoff 2026-12-05 (end of session).** Branch `android/phase-d`; local `main` points at the
+same commit. **Nothing is pushed** (the unpushed history was rewritten on 2026-12-05 to drop
+`Co-Authored-By` trailers; the tag `backup/pre-cosign-rewrite` keeps the old head, delete it once
+pushed). No worker is in flight. Tree clean. Checks green: `npm run check`, `npm run check:py`,
+`npm run check:android` (includes `:app:compileDebugKotlin`), add-on ruff + pytest. The emulator
+runs the current build with AnkiDroid and Ian's low-limit key (`scripts/android-emulator.sh
+--status`); its collection holds the M16 test note `জল` (the app cannot delete notes).
+
+Done this session (2026-12-04/05): Phase 2 area 1 (R1, R2, Q1 quality pass, Q2 one typed limits
+file), the startup crash fix (`StorageError`/`DriverErrors`), **M16 passed** (see "MVP results"),
+note deletion removed from every backend (Ian), the vocab card CSS v2 (light + dark), and client
+fixes Ian asked for: a word tapped in a card sentence gets the focus; a duplicate shows "Same
+spelling in Anki" with both meanings and "Add as another meaning". The duplicate check also finds
+inflected forms (cached lemma, or an inflectional suffix off a deck headword; never derived
+words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.py`,
+`lemma_index.py` now `partial` in the port map).
+
+**Next, in order:**
+
+1. **R3** (coordinator, free): the Reader in the WebView on the emulator (library, pages, marks,
+   recordings), then mark area 1 done.
+2. Ask Ian about pushing `android/phase-d` / merging to `main` (nothing is pushed yet).
+3. **Phase 2 area 2 and the other free areas** (outline below); 17 routes still `pending` in
+   `android/route-status.json`. A quality pass after each area (Ian's rule).
+4. M15 on Ian's Pixel 7a when he has it at hand.
+5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
+   call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
+   lemma index.
+
+Rules learned this session: never add commit attribution trailers (tell workers too); install on
+the emulator before merging anything that touches startup or error handling; check exit codes,
+never `| tail` a check.
 
 ### State in one screen
 
