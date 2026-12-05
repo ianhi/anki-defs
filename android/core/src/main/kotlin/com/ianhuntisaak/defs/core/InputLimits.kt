@@ -1,6 +1,5 @@
-package com.ianhuntisaak.defs.core.server
+package com.ianhuntisaak.defs.core
 
-import com.ianhuntisaak.defs.core.ClientError
 import java.util.Locale
 
 /**

@@ -16,7 +16,7 @@ import com.ianhuntisaak.defs.core.reader.TextPage
 import com.ianhuntisaak.defs.core.reader.TextSummary
 import com.ianhuntisaak.defs.core.reader.WordMark
 import com.ianhuntisaak.defs.core.ClientError
-import com.ianhuntisaak.defs.core.server.tooLarge
+import com.ianhuntisaak.defs.core.tooLarge
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

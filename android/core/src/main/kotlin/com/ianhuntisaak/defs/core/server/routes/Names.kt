@@ -8,7 +8,7 @@ import com.ianhuntisaak.defs.core.text.booleanOrNull
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.text.stringOrNull
-import com.ianhuntisaak.defs.core.server.tooLarge
+import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.DataFile
 import com.ianhuntisaak.defs.core.text.PyStr
 import io.ktor.server.routing.Route

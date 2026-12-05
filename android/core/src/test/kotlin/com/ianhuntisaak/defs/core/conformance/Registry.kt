@@ -4,7 +4,7 @@ import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.reader.autoTitle
-import com.ianhuntisaak.defs.core.server.tooLarge
+import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
 import com.ianhuntisaak.defs.core.shared.ModelCapability
 import com.ianhuntisaak.defs.core.shared.ModelCapabilityError

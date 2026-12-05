@@ -1,5 +1,6 @@
 package com.ianhuntisaak.defs.core.reader
 
+import com.ianhuntisaak.defs.core.serialName
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -27,7 +28,7 @@ enum class TextKind {
     ;
 
     /** The wire name, which is also what the `kind` column holds. */
-    val wire: String get() = name.lowercase()
+    val wire: String get() = serialName()
 
     companion object {
         fun fromWire(name: String): TextKind? = entries.find { it.wire == name }
@@ -43,7 +44,7 @@ enum class PageOrigin {
     @SerialName("story") Story,
     ;
 
-    val wire: String get() = name.lowercase()
+    val wire: String get() = serialName()
 
     companion object {
         fun fromWire(name: String): PageOrigin? = entries.find { it.wire == name }
@@ -57,7 +58,7 @@ enum class MarkState {
     @SerialName("added") Added,
     ;
 
-    val wire: String get() = name.replaceFirstChar { it.lowercase() }
+    val wire: String get() = serialName()
 
     companion object {
         fun fromWire(name: String): MarkState? = entries.find { it.wire == name }
@@ -73,7 +74,7 @@ enum class RecordingKind {
     @SerialName("tts") Tts,
     ;
 
-    val wire: String get() = name.lowercase()
+    val wire: String get() = serialName()
 
     companion object {
         fun fromWire(name: String): RecordingKind? = entries.find { it.wire == name }

@@ -78,6 +78,13 @@ Open, in order:
    swapped per platform (e.g. the store registered at startup).
 6. **Books**, then **link/PDF import** — decided, see the plan §2–3.
 
+### Recording `durationMs` accepts non-ASCII digits (low)
+
+`routes/texts.py` checks a recording's `durationMs` with `str.isdigit()`, which accepts digits
+such as `²` that `int()` then rejects (a 500 instead of a 400). Kotlin accepts ASCII digits only.
+Fix in Python (`isdecimal()` or ASCII check) with a scenario step, both backends (found by R2,
+2026-12-04).
+
 ### Finish the architecture overhaul smoke test
 
 - The overhaul (phases 0–4) is merged to `main` as of 2026-10-15, not yet pushed

@@ -265,7 +265,7 @@
       "fixtures": ["_helpers/strip_article.json"]
     },
     "routes/_limits.py": {
-      "kotlin": ["$core/server/InputLimits.kt"],
+      "kotlin": ["$core/InputLimits.kt"],
       "status": "ported",
       "fixtures": ["_limits/too_large.json"]
     },

@@ -14,7 +14,7 @@ import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.server.MultipartForm
 import com.ianhuntisaak.defs.core.text.longOrNull
 import com.ianhuntisaak.defs.core.text.stringOrNull
-import com.ianhuntisaak.defs.core.server.tooLarge
+import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.text.PyStr
 import kotlinx.serialization.SerializationException
