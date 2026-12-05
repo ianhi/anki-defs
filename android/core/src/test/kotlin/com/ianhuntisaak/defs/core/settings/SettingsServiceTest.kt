@@ -138,6 +138,17 @@ class SettingsServiceTest {
     }
 
     @Test
+    fun aSaveKeepsAnUnreadableFileAsideInsteadOfReplacingIt() = runBlocking<Unit> {
+        val unreadable = """{"openRouterModel": 42}"""
+        Files.writeString(file, unreadable)
+        Files.writeString(file.resolveSibling("settings.json.unreadable-1"), "older")
+        service().save(SettingsPatch(ttsEnabled = true))
+        assertEquals(unreadable, Files.readString(file.resolveSibling("settings.json.unreadable-2")))
+        assertEquals("older", Files.readString(file.resolveSibling("settings.json.unreadable-1")))
+        assertEquals(true, JsonFileSettingsStore(file).read().ttsEnabled)
+    }
+
+    @Test
     fun theUpdateShapeHasEverySettingExceptServerOwnedOnes() = runBlocking<Unit> {
         fun names(d: kotlinx.serialization.descriptors.SerialDescriptor) = (0 until d.elementsCount).map(d::getElementName).toSet()
         val settings = names(Settings.serializer().descriptor)

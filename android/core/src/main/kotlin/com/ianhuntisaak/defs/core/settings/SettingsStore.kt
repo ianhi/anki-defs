@@ -26,7 +26,9 @@ interface SecretStore {
 /**
  * [SettingsStore] over one JSON file. A missing or unparseable file reads as empty; a write goes to
  * a temporary file beside it that is then moved into place, so a reader or a crash never meets a
- * half-written file. Matches `settings._FileStore`.
+ * half-written file. A write first moves an unparseable file aside to the first free
+ * `<name>.unreadable-<n>`, so a save never replaces settings it could not read. Matches
+ * `settings._FileStore`.
  */
 class JsonFileSettingsStore(private val file: Path) : SettingsStore {
     override fun read(): SettingsPatch =
@@ -42,7 +44,23 @@ class JsonFileSettingsStore(private val file: Path) : SettingsStore {
     override fun write(stored: SettingsPatch) {
         val tmp = file.resolveSibling("${file.fileName}.tmp")
         Files.createDirectories(file.toAbsolutePath().parent)
+        setAsideIfUnreadable()
         Files.writeString(tmp, settingsJson.encodeToString(SettingsPatch.serializer(), stored))
         Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    private fun setAsideIfUnreadable() {
+        try {
+            settingsJson.decodeFromString<SettingsPatch>(Files.readString(file))
+            return
+        } catch (_: NoSuchFileException) {
+            return
+        } catch (_: SerializationException) {
+            // unreadable: kept below
+        }
+        val aside = generateSequence(1) { it + 1 }
+            .map { file.resolveSibling("${file.fileName}.unreadable-$it") }
+            .first { Files.notExists(it) }
+        Files.move(file, aside)
     }
 }

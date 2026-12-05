@@ -161,3 +161,13 @@ def test_saving_a_new_secret_drops_the_older_store_copy():
     service.save_settings({"kurdishttsApiKey": "new"})
     assert keyring.get_password(KEYRING_SERVICE, "kurdishttsApiKey") == "new"
     assert "kurdishttsApiKey" not in store.data
+
+
+def test_a_save_keeps_an_unreadable_file_aside_instead_of_replacing_it():
+    from anki_defs import config
+
+    config.SETTINGS_FILE.write_text("{ not json", encoding="utf-8")
+    save_settings({"ttsEnabled": True})
+    aside = config.SETTINGS_FILE.with_name("settings.json.unreadable-1")
+    assert aside.read_text(encoding="utf-8") == "{ not json"
+    assert json.loads(config.SETTINGS_FILE.read_text(encoding="utf-8"))["ttsEnabled"] is True

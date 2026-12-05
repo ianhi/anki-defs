@@ -61,12 +61,32 @@ class _FileStore:
         # Whole or not at all: written beside the file, made owner-only, then swapped in, so
         # a reader (or a crash) never meets a half-written file.
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        self._set_aside_if_unreadable()
         tmp = SETTINGS_FILE.with_name(f"{SETTINGS_FILE.name}.{os.getpid()}.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
         os.replace(tmp, SETTINGS_FILE)
         self.reset()
+
+    @staticmethod
+    def _set_aside_if_unreadable() -> None:
+        """An unreadable settings file reads as empty, so a write would replace the user's
+        settings with only the saved change: move it aside first, to the first free
+        ``.unreadable-<n>`` name."""
+        try:
+            with open(SETTINGS_FILE, encoding="utf-8") as f:
+                if isinstance(json.load(f), dict):
+                    return
+        except FileNotFoundError:
+            return
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+        n = 1
+        while (aside := SETTINGS_FILE.with_name(f"{SETTINGS_FILE.name}.unreadable-{n}")).exists():
+            n += 1
+        os.replace(SETTINGS_FILE, aside)
+        log.error("Unreadable settings file kept as %s", aside)
 
 
 _store = _FileStore()
