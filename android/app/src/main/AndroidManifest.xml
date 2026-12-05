@@ -36,7 +36,7 @@
         <!-- Lends AnkiDroid read access to media files staged in the cache (AnkiDroidTransport.storeMedia). -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.mediafiles"
+            android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
@@ -45,14 +45,5 @@
         </provider>
 
         <!-- Lends the camera app a cache file to write a photo to (MainActivity's file chooser). -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.photos"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/camera_paths" />
-        </provider>
     </application>
 </manifest>

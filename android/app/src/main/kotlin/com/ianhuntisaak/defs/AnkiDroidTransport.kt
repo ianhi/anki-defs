@@ -7,7 +7,6 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
-import androidx.core.content.FileProvider
 import com.ianhuntisaak.defs.core.anki.AnkiTransport
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardTemplate
@@ -208,7 +207,7 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
             val file = dir.resolve(filename)
             dir.mkdirs()
             file.writeBytes(data)
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.mediafiles", file)
+            val uri = context.cacheFileUri(file)
             context.grantUriPermission(AnkiDroidContract.PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             try {
                 val values = ContentValues().apply {

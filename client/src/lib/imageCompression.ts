@@ -2,7 +2,9 @@ import imageCompression from 'browser-image-compression';
 
 const COMPRESSION_OPTIONS = {
   maxWidthOrHeight: 1500,
-  useWebWorker: true,
+  // The library's worker loads its own copy from a CDN, which the app's CSP blocks (and the app
+  // never fetches third-party code); in the Android WebView the worker then never answers.
+  useWebWorker: false,
   fileType: 'image/jpeg' as const,
 };
 

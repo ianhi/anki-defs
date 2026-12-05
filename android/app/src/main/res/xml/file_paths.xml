@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The cache folders the app's one FileProvider lends out (CacheFiles.kt). -->
 <paths>
     <cache-path name="media-out" path="media-out/" />
+    <cache-path name="camera" path="camera/" />
 </paths>

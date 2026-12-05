@@ -1556,9 +1556,14 @@ The acceptance bar for every area:
      `PageReading` (claims pages so another job's page is skipped), `PhotoCalls.kt`,
      `Particles.kt` (`strip_article`, fixture now run), `readPhotos` shared with the Reader's
      uploads. `:app`: `onShowFileChooser` (system picker, or the camera for `capture`, one chooser
-     at a time, always answered once) with a cache-only FileProvider (`<id>.photos`). It uses
+     at a time, always answered once) with a cache file lent through the app's one FileProvider (`<id>.files`). It uses
      `startActivityForResult` because `MainActivity` is a plain `Activity`
-     (`ActivityResultContracts` needs a `ComponentActivity`). **Remaining for Ian:** the emulator
+     (`ActivityResultContracts` needs a `ComponentActivity`). Emulator 2026-12-05 (free): the picker
+     opens, cancels and reopens; the camera's photo reaches the crop step. Two bugs found on the way:
+     two FileProviders of the same class made the camera crash on save (`SecurityException`; one
+     provider now, `CacheFiles.kt`), and the client's image compression ran in a worker that loads
+     its library from a CDN, which the CSP blocks, so in the WebView the photo never arrived
+     (`useWebWorker: false`; no third-party fetch on any backend). **Remaining for Ian:** the emulator
      check with at most 3 real calls (extract one photo, read one page, one generate), and the
      camera on the Pixel.
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).

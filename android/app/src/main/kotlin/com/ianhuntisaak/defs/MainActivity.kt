@@ -32,7 +32,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
-import androidx.core.content.FileProvider
 import com.ianhuntisaak.defs.core.server.ApiToken
 import java.io.File
 import java.io.IOException
@@ -265,7 +264,7 @@ class MainActivity : Activity() {
         directory.listFiles()?.forEach(File::delete) // photos of earlier choosers are no longer needed
         val file = File(directory, "photo-${SystemClock.elapsedRealtime()}.jpg")
         cameraFile = file
-        val uri = FileProvider.getUriForFile(this, "$packageName.photos", file)
+        val uri = cacheFileUri(file)
         return Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
             putExtra(MediaStore.EXTRA_OUTPUT, uri)
             clipData = ClipData.newRawUri("", uri)
@@ -279,7 +278,7 @@ class MainActivity : Activity() {
         if (requestCode != CHOOSER_REQUEST) return
         val photo = cameraFile
         val chosen = if (photo != null) {
-            photo.takeIf { resultCode == RESULT_OK && it.length() > 0 }?.let { arrayOf(FileProvider.getUriForFile(this, "$packageName.photos", it)) }
+            photo.takeIf { resultCode == RESULT_OK && it.length() > 0 }?.let { arrayOf(cacheFileUri(it)) }
         } else {
             WebChromeClient.FileChooserParams.parseResult(resultCode, data)
         }
