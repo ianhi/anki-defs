@@ -130,6 +130,9 @@
     "scoutMinOutputTokens": 4096,
     "scoutOutputTokensPerSection": 120
   },
+  "photo": {
+    "generateChunkSize": 5
+  },
   "tts": {
     "maxSpeakChars": 500
   }

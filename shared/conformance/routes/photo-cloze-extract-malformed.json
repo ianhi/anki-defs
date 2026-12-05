@@ -1,0 +1,100 @@
+{
+  "name": "photo-cloze-extract-malformed",
+  "description": "Cloze extract with a reply that is not JSON is the call plus one repair, then a 500 with a fixed message",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [
+    {
+      "text": "not json",
+      "usage": {
+        "inputTokens": 900,
+        "cachedInputTokens": 0,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "text": "still not json",
+      "usage": {
+        "inputTokens": 100,
+        "cachedInputTokens": 0,
+        "outputTokens": 10,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "extract items",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-extract",
+        "json": {
+          "transcription": "১. আমি ___ যাই।"
+        }
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "error": "Failed to extract cloze items: the reply was not valid JSON"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "cloze-extract",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_cloze_extract_prompt.json#transliteration off",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_cloze_extract_prompt.json#transliteration off",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "json-heal",
+      "capability": "json",
+      "system": "Fix the following malformed JSON. Return ONLY valid JSON, nothing else.",
+      "user": "not json"
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 100,
+      "cachedInputTokens": 0,
+      "outputTokens": 10,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

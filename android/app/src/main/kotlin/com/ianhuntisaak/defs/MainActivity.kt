@@ -4,6 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
@@ -11,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -20,6 +24,7 @@ import android.webkit.CookieManager
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -27,7 +32,9 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import androidx.core.content.FileProvider
 import com.ianhuntisaak.defs.core.server.ApiToken
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -45,6 +52,12 @@ class MainActivity : Activity() {
     /** The page's microphone request while Android's own permission dialog is open. */
     private var pendingAudio: PermissionRequest? = null
 
+    /** The page's file chooser while the system picker or camera is open: answered exactly once. */
+    private var pendingChooser: ValueCallback<Array<Uri>>? = null
+
+    /** The cache file the camera is writing to; set only with [pendingChooser]. */
+    private var cameraFile: File? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(DefsApp.TAG, "Defs started")
@@ -60,6 +73,7 @@ class MainActivity : Activity() {
         main.removeCallbacksAndMessages(null)
         pendingAudio?.deny()
         pendingAudio = null
+        finishChooser(null)
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -193,6 +207,8 @@ class MainActivity : Activity() {
      * Grants the microphone, and nothing else, to our own origin for the Reader's recordings,
      * asking Android for `RECORD_AUDIO` the first time. A refusal reaches the page as a failed
      * `getUserMedia`, which the client reports itself.
+     *
+     * Opens the system picker, or the camera when the page asks to capture, for a file input.
      */
     private inner class HostChromeClient : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
@@ -212,6 +228,22 @@ class MainActivity : Activity() {
             if (pendingAudio === request) pendingAudio = null
         }
 
+        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            // One chooser at a time: a second request is answered with "nothing chosen" at once.
+            if (pendingChooser != null || isFinishing || isDestroyed) {
+                callback.onReceiveValue(null)
+                return true
+            }
+            pendingChooser = callback
+            val intent = if (params.isCaptureEnabled) cameraIntent() else params.createIntent()
+            try {
+                startActivityForResult(intent, CHOOSER_REQUEST)
+            } catch (_: ActivityNotFoundException) {
+                finishChooser(null)
+            }
+            return true
+        }
+
         override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
             if (isFinishing || isDestroyed) {
                 result.cancel()
@@ -225,6 +257,42 @@ class MainActivity : Activity() {
                 .show()
             return true
         }
+    }
+
+    /** An intent for the camera to write one photo to a fresh cache file that only our FileProvider shares. */
+    private fun cameraIntent(): Intent {
+        val directory = File(cacheDir, CAMERA_DIR).apply { mkdirs() }
+        directory.listFiles()?.forEach(File::delete) // photos of earlier choosers are no longer needed
+        val file = File(directory, "photo-${SystemClock.elapsedRealtime()}.jpg")
+        cameraFile = file
+        val uri = FileProvider.getUriForFile(this, "$packageName.photos", file)
+        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    @Deprecated("The Activity result API needs a ComponentActivity; this Activity answers the file chooser with CHOOSER_REQUEST")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != CHOOSER_REQUEST) return
+        val photo = cameraFile
+        val chosen = if (photo != null) {
+            photo.takeIf { resultCode == RESULT_OK && it.length() > 0 }?.let { arrayOf(FileProvider.getUriForFile(this, "$packageName.photos", it)) }
+        } else {
+            WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+        }
+        finishChooser(chosen)
+    }
+
+    /** Answers the pending file chooser, if any, with [chosen] (null: nothing chosen); every chooser is answered once. */
+    private fun finishChooser(chosen: Array<Uri>?) {
+        val callback = pendingChooser ?: return
+        pendingChooser = null
+        if (chosen == null) cameraFile?.delete()
+        cameraFile = null
+        callback.onReceiveValue(chosen)
     }
 
     private inner class HostClient : WebViewClient() {
@@ -271,6 +339,8 @@ class MainActivity : Activity() {
     private companion object {
         const val ANKI_PERMISSION_REQUEST = 1
         const val AUDIO_PERMISSION_REQUEST = 2
+        const val CHOOSER_REQUEST = 3
+        const val CAMERA_DIR = "camera"
         val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L

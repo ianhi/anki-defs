@@ -42,6 +42,10 @@ import com.ianhuntisaak.defs.core.server.respondError
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.shared.DataFile
+import com.ianhuntisaak.defs.core.reader.PageReading
+import com.ianhuntisaak.defs.core.reader.ReadJob
+import com.ianhuntisaak.defs.core.server.respondEventStream
+import com.ianhuntisaak.defs.core.text.booleanOrNull
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -55,6 +59,7 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import java.io.IOException
 
@@ -87,8 +92,9 @@ private const val MISSING_TEXT = "Text not found"
 
 /**
  * The Reader's Texts: the library, pages, word marks, recordings and the files they keep. Matches
- * `routes/texts.py` except `POST …/read`. Everything here is free except the title suggestion,
- * one paid call on the cheap model per tap, never retried.
+ * `routes/texts.py`. Everything here is free except the title suggestion (one paid call on the cheap
+ * model per tap) and `POST …/read` (one vision call per unread photo page, estimated and confirmed
+ * first); neither is ever retried.
  */
 fun Route.textRoutes(backend: Backend) {
     val texts = backend.texts
@@ -96,6 +102,8 @@ fun Route.textRoutes(backend: Backend) {
     val limits = ReaderLimits.of(backend.shared.limits)
     val inputs = TextInputs(limits) { code -> backend.languages.known(code, backend.settings.settings().languageSettings) }
     val uploadLimits = mapOf("image" to limits.photoBytes, "file" to limits.pdfFileBytes, "audio" to limits.recordingBytes)
+
+    val pageReading = PageReading(texts, backend.ai, backend.prompts, backend.circuit, backend.shared.limits.reader.suggestedTitleChars)
 
     suspend fun ApplicationCall.textHead(): TextHead = texts.head(textId()) ?: throw ClientError(404, MISSING_TEXT)
 
@@ -232,6 +240,30 @@ fun Route.textRoutes(backend: Backend) {
     }
 
     // --- Title suggestion (paid) ---
+
+    // --- Reading photo pages (the one paid route of the Reader) ---
+
+    post("/api/reader/texts/{text_id}/read") {
+        val head = call.textHead()
+        val body = call.receiveJsonObject()
+        val wanted = when (val raw = body["pageIds"]) {
+            null, is JsonNull -> null
+            is JsonArray -> raw.map { it.stringOrNull() ?: throw ClientError(400, "pageIds must be a list of page ids") }.toSet()
+            else -> throw ClientError(400, "pageIds must be a list of page ids")
+        }
+        val pages = texts.unreadImagePages(head.id).filter { wanted == null || it.pageId in wanted }
+        // Count only: lets the client ask the user to confirm before any AI call.
+        if (body["estimateOnly"].booleanOrNull() == true) return@post call.respondJson(PlannedCallsResponse(pages.size))
+        val maxPages = backend.shared.limits.reader.readJobMaxPages
+        if (pages.size > maxPages) {
+            throw ClientError(400, "too many pages for one job (got ${pages.size}, max $maxPages); send pageIds")
+        }
+        requireConfirmation(body["confirmedCalls"], pages.size, backend.shared.limits.aiBreaker.confirmAboveCalls)?.let {
+            return@post call.respondJson(it, HttpStatusCode.Conflict)
+        }
+        val language = backend.languages.knownOrPrimary(head.language, backend.settings.settings().languageSettings)
+        call.respondEventStream(backend.shared.limits.stream, pageReading.events(ReadJob(head.id, language, pages)))
+    }
 
     post("/api/reader/texts/{text_id}/title-suggestion") {
         val text = texts.text(call.textId()) ?: throw ClientError(404, MISSING_TEXT)

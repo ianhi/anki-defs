@@ -84,24 +84,12 @@ internal class TextInputs(
         photos(form, maxCount).map { NewPage(null, PageOrigin.Photo, it) }
 
     /** Every photo of the form's `image` field: each a JPEG, PNG or WebP within the size limit; one bad one refuses all. */
-    fun photos(form: MultipartForm, maxCount: Int): List<Upload> {
-        val uploads = form.files(IMAGE_FIELD)
-        if (uploads.isEmpty()) throw ClientError(400, "$IMAGE_FIELD file is required")
-        if (uploads.size > maxCount) throw tooLarge("photos", uploads.size, maxCount, "photos")
-        return uploads.map { upload(it, limits.photoBytes, "photo", ::sniffImage, "each photo must be a JPEG, PNG or WebP image") }
-    }
+    fun photos(form: MultipartForm, maxCount: Int): List<Upload> = readPhotos(form, maxCount, limits.photoBytes)
 
-    fun pdf(bytes: ByteArray?): Upload = upload(bytes, limits.pdfFileBytes, "PDF", ::sniffPdf, "file is not a PDF")
+    fun pdf(bytes: ByteArray?): Upload = checkedUpload(bytes, limits.pdfFileBytes, "PDF", ::sniffPdf, "file is not a PDF")
 
     fun audio(bytes: ByteArray?): Upload =
-        upload(bytes, limits.recordingBytes, "audio", ::sniffAudio, "not an audio file this app can store")
-
-    /** The file's type is sniffed from its bytes, never taken from the client. */
-    private fun upload(bytes: ByteArray?, limit: Long, what: String, sniff: (ByteArray) -> FileType?, bad: String): Upload {
-        if (bytes == null) throw ClientError(400, "$what file is required")
-        if (bytes.size > limit) throw tooLarge(what, bytes.size, limit.toInt(), "bytes")
-        return Upload(bytes, sniff(bytes) ?: throw ClientError(400, bad))
-    }
+        checkedUpload(bytes, limits.recordingBytes, "audio", ::sniffAudio, "not an audio file this app can store")
 
     /** A recording's label (`""` is none). */
     fun label(raw: String?): String {
@@ -194,7 +182,25 @@ internal class TextInputs(
         if (map { it.pageId }.toSet().size != size) throw ClientError(400, "a page appears twice in segments")
     }
 
-    private companion object {
-        const val IMAGE_FIELD = "image"
-    }
+}
+
+private const val IMAGE_FIELD = "image"
+
+/**
+ * Every photo of the form's `image` field, in order: at most [maxCount], each a JPEG, PNG or WebP of
+ * at most [maxBytes]. All are checked before any is used, so one bad photo refuses the request (a
+ * 400, before any AI call or storage). Matches `_helpers.read_photos`.
+ */
+internal fun readPhotos(form: MultipartForm, maxCount: Int, maxBytes: Long): List<Upload> {
+    val uploads = form.files(IMAGE_FIELD)
+    if (uploads.isEmpty()) throw ClientError(400, "$IMAGE_FIELD file is required")
+    if (uploads.size > maxCount) throw tooLarge("photos", uploads.size, maxCount, "photos")
+    return uploads.map { checkedUpload(it, maxBytes, "photo", ::sniffImage, "each photo must be a JPEG, PNG or WebP image") }
+}
+
+/** The file's type is sniffed from its bytes, never taken from the client. */
+internal fun checkedUpload(bytes: ByteArray?, limit: Long, what: String, sniff: (ByteArray) -> FileType?, bad: String): Upload {
+    if (bytes == null) throw ClientError(400, "$what file is required")
+    if (bytes.size > limit) throw tooLarge(what, bytes.size, limit.toInt(), "bytes")
+    return Upload(bytes, sniff(bytes) ?: throw ClientError(400, bad))
 }

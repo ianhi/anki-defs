@@ -1,0 +1,122 @@
+{
+  "name": "photo-extract-malformed",
+  "description": "A reply that is not JSON is one call, no repair, and a 500 with a fixed message; a provider failure is its status and message",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [
+    {
+      "text": "sorry, I cannot read this",
+      "usage": {
+        "inputTokens": 1000,
+        "cachedInputTokens": 0,
+        "outputTokens": 50,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "error": "http_500"
+    }
+  ],
+  "steps": [
+    {
+      "name": "not JSON",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {
+            "deck": "Bangla::Chat"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "error": "Failed to extract vocab from image: the reply was not valid JSON"
+        }
+      }
+    },
+    {
+      "name": "the provider fails",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {
+            "deck": "Bangla::Chat"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "error": "AI provider returned HTTP 500\n\nupstream failure"
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "photo-extract",
+      "capability": "vision_json",
+      "system": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#no instructions",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#no instructions",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "photo-extract",
+      "capability": "vision_json",
+      "system": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#no instructions",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#no instructions",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1000,
+      "cachedInputTokens": 0,
+      "outputTokens": 50,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

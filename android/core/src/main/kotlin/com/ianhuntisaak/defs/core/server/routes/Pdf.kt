@@ -38,7 +38,7 @@ private class ScoutResponse(val sections: List<JsonObject>, val usage: TokenUsag
 
 /** What `POST /api/pdf/extract` answers when asked only for the call count. */
 @Serializable
-private class PlannedCallsResponse(val plannedCalls: Int)
+internal class PlannedCallsResponse(val plannedCalls: Int)
 
 /** One section of an extract request: the client's `PdfSection` fields the server reads. */
 @Serializable

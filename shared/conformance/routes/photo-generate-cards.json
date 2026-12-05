@@ -1,0 +1,138 @@
+{
+  "name": "photo-generate-cards",
+  "description": "Pairs become cards in chunks of five, one call per chunk under one plan: the card's definition is the textbook definition, a word already in the deck is flagged, and the stream carries usage, previews and done",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ],
+    "showTransliteration": true
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": [],
+        "fields": {
+          "Front": "বই",
+          "Back": "book"
+        }
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "[{\"word\": \"বই\", \"definition\": \"a written work\", \"nativeDefinition\": \"পুস্তক\", \"exampleSentence\": \"আমার **বই** নতুন\", \"sentenceTranslation\": \"My **book** is new\"}]",
+      "usage": {
+        "inputTokens": 1200,
+        "cachedInputTokens": 0,
+        "outputTokens": 90,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0004
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "generate",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "deck": "Bangla::Chat",
+          "pairs": [
+            {
+              "word": "বই",
+              "definition": "book"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1200,
+              "cachedInputTokens": 0,
+              "outputTokens": 90,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0004,
+              "priced": true
+            }
+          },
+          {
+            "type": "card_preview",
+            "data": {
+              "word": "বই",
+              "definition": "book",
+              "nativeDefinition": "পুস্তক",
+              "exampleSentence": "আমার **বই** নতুন",
+              "sentenceTranslation": "My **book** is new",
+              "alreadyExists": true,
+              "existingCard": {
+                "word": "বই",
+                "definition": "",
+                "nativeDefinition": "",
+                "exampleSentence": "",
+                "sentenceTranslation": ""
+              }
+            }
+          },
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "photo-generate",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_photo_generate_prompt.json#transliteration on",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_photo_generate_prompt.json#transliteration on",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1200,
+      "cachedInputTokens": 0,
+      "outputTokens": 90,
+      "cost": 0.0004,
+      "priced": true
+    }
+  ]
+}

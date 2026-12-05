@@ -1,0 +1,95 @@
+{
+  "name": "reader-read-refused",
+  "description": "A read job is refused before any call for an unknown Text or a malformed pageIds, and a vision model that cannot read images ends the stream with an error and no call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "es-MX",
+        "chatDeck": "Spanish::Chat"
+      }
+    ],
+    "openRouterVisionModel": "deepseek/deepseek-v3.2"
+  },
+  "ai": [],
+  "steps": [
+    {
+      "name": "an unknown Text",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/nope/read",
+        "json": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": "Text not found"
+        }
+      }
+    },
+    {
+      "name": "one photo page",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "t": "text.id"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "text": {
+            "kind": "notes"
+          }
+        }
+      }
+    },
+    {
+      "name": "pageIds must be a list of ids",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "pageIds": [1]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "pageIds must be a list of page ids"
+        }
+      }
+    },
+    {
+      "name": "a model that cannot read images",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {}
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "error",
+            "data": "The model 'deepseek/deepseek-v3.2' (setting openRouterVisionModel) does not support vision. Choose a vision-capable model in Settings, e.g. anthropic/claude-haiku-5.5, google/gemini-2.5-flash, google/gemini-2.5-flash-lite."
+          }
+        ]
+      }
+    }
+  ]
+}

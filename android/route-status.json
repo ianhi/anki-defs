@@ -16,11 +16,6 @@
     "GET /api/tts/providers",
     "GET /api/tts/voices",
     "POST /api/anki/merge-templates",
-    "POST /api/photo/cloze-extract",
-    "POST /api/photo/cloze-transcribe",
-    "POST /api/photo/extract",
-    "POST /api/photo/generate",
-    "POST /api/reader/texts/:text_id/read",
     "POST /api/tts/speak"
   ]
 }

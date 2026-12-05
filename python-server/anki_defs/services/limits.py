@@ -29,6 +29,7 @@ STREAM: dict[str, Any] = LIMITS["stream"]
 INPUT: dict[str, int] = LIMITS["input"]
 READER: dict[str, int] = LIMITS["reader"]
 PDF: dict[str, int] = LIMITS["pdf"]
+PHOTO: dict[str, int] = LIMITS["photo"]
 STORY: dict[str, Any] = LIMITS["story"]
 TTS: dict[str, int] = LIMITS["tts"]
 

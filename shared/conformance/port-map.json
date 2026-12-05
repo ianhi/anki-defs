@@ -25,7 +25,8 @@
         "$core/ai/Distractors.kt",
         "$core/ai/Lemmatize.kt",
         "$core/ai/TextTitle.kt",
-        "$core/ai/TranslatePassage.kt"
+        "$core/ai/TranslatePassage.kt",
+        "$core/ai/PhotoCalls.kt"
       ],
       "status": "partial",
       "note": "json/text completions (M5); the feature calls that parse replies come with their prompts (M6, M7); lemmatize_batch and parse_names are Ai.lemmatizeBatch"
@@ -269,10 +270,12 @@
         "$core/server/ServerEvent.kt",
         "$core/server/RouteHelpers.kt",
         "$core/server/Multipart.kt",
-        "$core/server/ByteRange.kt"
+        "$core/server/ByteRange.kt",
+        "$core/language/Particles.kt",
+        "$core/server/routes/TextInputs.kt"
       ],
       "status": "partial",
-      "note": "SSE framing, heartbeat, cap and the breaker mapping (Sse.kt, ServerEvent.kt); multipart reading (Multipart.kt) and the byte ranges of stored files (ByteRange.kt); the upload size/sniff checks are TextInputs.kt (routes/texts.py); the other helpers come with their routes",
+      "note": "SSE framing, heartbeat, cap and the breaker mapping (Sse.kt, ServerEvent.kt); multipart reading (Multipart.kt) and the byte ranges of stored files (ByteRange.kt); read_photos and the upload size/sniff checks (TextInputs.kt); strip_article (language/Particles.kt); the other helpers come with their routes",
       "fixtures": ["_helpers/strip_article.json"]
     },
     "routes/_limits.py": {
@@ -319,8 +322,13 @@
       "fixtures": ["pdf/planned_calls.json"]
     },
     "routes/photo.py": {
-      "kotlin": ["$core/server/routes/Photo.kt"],
-      "status": "pending"
+      "kotlin": [
+        "$core/server/routes/Photo.kt",
+        "$core/cards/PhotoCards.kt",
+        "$core/cards/CardStream.kt",
+        "$core/ai/PhotoCalls.kt"
+      ],
+      "status": "ported"
     },
     "routes/prompts.py": {
       "kotlin": ["$core/server/routes/Prompts.kt"],
@@ -340,9 +348,13 @@
       "status": "ported"
     },
     "routes/texts.py": {
-      "kotlin": ["$core/server/routes/Texts.kt", "$core/server/routes/TextInputs.kt"],
-      "status": "partial",
-      "note": "only POST .../read (the paid page reader) is pending; title-suggestion is ported (Texts.kt, ai/TextTitle.kt)"
+      "kotlin": [
+        "$core/server/routes/Texts.kt",
+        "$core/server/routes/TextInputs.kt",
+        "$core/reader/PageReading.kt"
+      ],
+      "status": "ported",
+      "note": "title-suggestion is ai/TextTitle.kt; POST .../read is reader/PageReading.kt"
     },
     "routes/translate.py": {
       "kotlin": ["$core/server/routes/Translate.kt", "$core/ai/TranslatePassage.kt"],

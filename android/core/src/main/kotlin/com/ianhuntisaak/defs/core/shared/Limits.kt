@@ -27,6 +27,7 @@ class Limits(
     val reader: ReaderSection,
     val story: StoryLimits,
     val pdf: PdfLimits,
+    val photo: PhotoLimits,
     val tts: TtsLimits,
 ) {
     companion object {
@@ -115,6 +116,8 @@ class InputLimits(
     /** Required words one story request takes. */
     val storyTargetWords: Int,
     val storyTargetWordChars: Int,
+    /** Characters of the transcription one cloze extract takes. */
+    val transcriptionChars: Int,
 )
 
 /** How PDF extraction is batched and what the scout may answer with (the `pdf` section). */
@@ -125,6 +128,13 @@ class PdfLimits(
     val scoutMinOutputTokens: Int,
     /** Output tokens the scout is given per section, above the minimum. */
     val scoutOutputTokensPerSection: Int,
+)
+
+/** How photo card generation is batched (the `photo` section). */
+@Serializable
+class PhotoLimits(
+    /** Pairs per card call. */
+    val generateChunkSize: Int,
 )
 
 /** What one speech clip may carry (the `tts` section). */

@@ -1,0 +1,298 @@
+{
+  "name": "reader-read-pages",
+  "description": "Reading photo pages: estimateOnly makes no call; a job above the confirm threshold is a 409 until confirmed; a two-page read is exactly two calls, each page filled with its own text and the title line split off; a page already read is not read again",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "es-MX",
+        "chatDeck": "Spanish::Chat"
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "Title: Mi día\nHola mundo.\n\nSegunda línea.",
+      "usage": {
+        "inputTokens": 1500,
+        "cachedInputTokens": 0,
+        "outputTokens": 80,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "text": "Otra página.",
+      "usage": {
+        "inputTokens": 1500,
+        "cachedInputTokens": 0,
+        "outputTokens": 20,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "six photo pages",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts",
+        "multipart": {
+          "fields": {
+            "kind": "notes",
+            "language": "es-MX",
+            "title": "Fotos"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            },
+            {
+              "field": "image",
+              "filename": "p2.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p3.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            },
+            {
+              "field": "image",
+              "filename": "p4.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p5.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            }
+          ]
+        }
+      },
+      "capture": {
+        "t": "text.id",
+        "p0": "text.pages.0.id",
+        "p1": "text.pages.1.id",
+        "p2": "text.pages.2.id",
+        "p3": "text.pages.3.id",
+        "p4": "text.pages.4.id",
+        "p5": "text.pages.5.id"
+      },
+      "expect": {
+        "status": 200,
+        "bodySubset": {
+          "text": {
+            "kind": "notes"
+          }
+        }
+      }
+    },
+    {
+      "name": "estimate the whole job",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "estimateOnly": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "plannedCalls": 6
+        }
+      }
+    },
+    {
+      "name": "six pages need a confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {}
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": "This job will make about 6 AI calls and needs confirmation before it starts.",
+          "estimatedCalls": 6
+        }
+      }
+    },
+    {
+      "name": "a count below the estimate does not confirm",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "confirmedCalls": 5
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": "This job will make about 6 AI calls and needs confirmation before it starts.",
+          "estimatedCalls": 6
+        }
+      }
+    },
+    {
+      "name": "read two chosen pages",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "pageIds": ["{{p1}}", "{{p0}}"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1500,
+              "cachedInputTokens": 0,
+              "outputTokens": 80,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0003,
+              "priced": true
+            }
+          },
+          {
+            "type": "page_read",
+            "data": {
+              "id": "{{p0}}",
+              "content": "Hola mundo.\n\nSegunda línea.",
+              "origin": "photo",
+              "revision": 2,
+              "hasImage": true,
+              "translation": null
+            }
+          },
+          {
+            "type": "usage",
+            "data": {
+              "inputTokens": 1500,
+              "cachedInputTokens": 0,
+              "outputTokens": 20,
+              "provider": "openrouter",
+              "model": "google/gemini-3.8-flash",
+              "cost": 0.0003,
+              "priced": true
+            }
+          },
+          {
+            "type": "page_read",
+            "data": {
+              "id": "{{p1}}",
+              "content": "Otra página.",
+              "origin": "photo",
+              "revision": 2,
+              "hasImage": true,
+              "translation": null
+            }
+          },
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "four pages are left",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "estimateOnly": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "plannedCalls": 4
+        }
+      }
+    },
+    {
+      "name": "asking for a page that is read costs nothing",
+      "request": {
+        "method": "POST",
+        "path": "/api/reader/texts/{{t}}/read",
+        "json": {
+          "pageIds": ["{{p0}}", "{{p1}}"]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "done",
+            "data": null
+          }
+        ]
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "reader-transcribe",
+      "capability": "vision_text",
+      "system": {
+        "$fixture": "prompt_builder/build_reader_transcribe_prompt.json#es-MX",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_reader_transcribe_prompt.json#es-MX",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "reader-transcribe",
+      "capability": "vision_text",
+      "system": {
+        "$fixture": "prompt_builder/build_reader_transcribe_prompt.json#es-MX",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_reader_transcribe_prompt.json#es-MX",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1500,
+      "cachedInputTokens": 0,
+      "outputTokens": 80,
+      "cost": 0.0003,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1500,
+      "cachedInputTokens": 0,
+      "outputTokens": 20,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

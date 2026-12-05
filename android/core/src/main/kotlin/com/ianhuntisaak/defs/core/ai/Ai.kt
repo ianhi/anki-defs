@@ -4,6 +4,7 @@ import com.ianhuntisaak.defs.core.cost.CallSpec
 import com.ianhuntisaak.defs.core.cost.Capability
 import com.ianhuntisaak.defs.core.cost.Completion
 import com.ianhuntisaak.defs.core.cost.Gateway
+import com.ianhuntisaak.defs.core.cost.ImageInput
 import com.ianhuntisaak.defs.core.cost.Plan
 import com.ianhuntisaak.defs.core.shared.AiLimits
 
@@ -28,6 +29,16 @@ class Ai(private val gateway: Gateway, private val limits: AiLimits) {
         plan: Plan? = null,
         model: String? = null,
     ): Completion = gateway.call(CallSpec(Capability.Json, system, user, maxOutputTokens, model = model), plan)
+
+    /** A vision completion that reads [image]; its reply is JSON when [json] is set, else text. */
+    suspend fun visionCompletion(
+        system: String,
+        user: String,
+        image: ImageInput,
+        json: Boolean,
+        plan: Plan? = null,
+    ): Completion =
+        gateway.call(CallSpec(if (json) Capability.VisionJson else Capability.VisionText, system, user, image = image), plan)
 
     /** A plain-text completion. */
     suspend fun textCompletion(

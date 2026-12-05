@@ -1541,6 +1541,26 @@ The acceptance bar for every area:
      - `POST /api/reader/texts/:id/read` (`estimateOnly`, `require_confirmation`, `work_plan`,
        ≤ 50 pages, skip pages another job is reading).
    - Budget: ≤ 3 paid calls in total, each confirmed by Ian in the UI.
+   - **K3 done 2026-12-05 (code and 0 paid calls).** Spec first: scenarios `photo-extract-pairs`,
+     `photo-extract-malformed`, `photo-refused-before-call` (missing, surplus and non-image upload,
+     non-vision model, empty transcription and pairs), `photo-cloze-pipeline`,
+     `photo-cloze-extract-malformed`, `photo-generate-cards`, `reader-read-pages` (estimateOnly,
+     the 409 gate, a two-page read = two calls, a read page is not read again) and
+     `reader-read-refused`. Fixed in Python and the spec together: a reply that is not JSON is a
+     500 with a fixed message (was the parser's text); pairs are cleaned by one rule (a non-blank
+     string `word`, a string `definition` else empty; null used to become `"None"`); cloze items
+     are lists or none; `split_title_line` shares `_clean_title` with the title suggestion; the
+     photo `deck`/`instructions` fields are stripped; a generate pair without a word is a 400
+     (was a `KeyError` 500); the chunk size is `limits.json` `photo.generateChunkSize`.
+     Kotlin: `Photo.kt`, `PhotoCards`/`CardStream` (the card steps PDF extraction shares),
+     `PageReading` (claims pages so another job's page is skipped), `PhotoCalls.kt`,
+     `Particles.kt` (`strip_article`, fixture now run), `readPhotos` shared with the Reader's
+     uploads. `:app`: `onShowFileChooser` (system picker, or the camera for `capture`, one chooser
+     at a time, always answered once) with a cache-only FileProvider (`<id>.photos`). It uses
+     `startActivityForResult` because `MainActivity` is a plain `Activity`
+     (`ActivityResultContracts` needs a `ComponentActivity`). **Remaining for Ian:** the emulator
+     check with at most 3 real calls (extract one photo, read one page, one generate), and the
+     camera on the Pixel.
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
    - Budget: 0 paid calls (`estimateOnly` + scenarios).
    - Tasks:
