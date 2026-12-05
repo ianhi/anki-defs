@@ -1,6 +1,6 @@
 {
   "name": "pdf-extract-gate",
-  "description": "A PDF extract is estimated without any AI call; above the confirm threshold the job is refused (409) until the client confirms; an exercise or a section without text is a 400 before any call",
+  "description": "A PDF extract is estimated without any AI call; above the confirm threshold the job is refused (409) until the client confirms; a prose section is skipped (and the stream still ends with done); an exercise or a section without text is a 400 before any call",
   "settings": {
     "openRouterApiKey": "sk-or-v1-scenario0000",
     "languages": [
@@ -125,6 +125,32 @@
             "data": {
               "$any": "string"
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a prose section",
+      "request": {
+        "method": "POST",
+        "path": "/api/pdf/extract",
+        "json": {
+          "primary": {
+            "contentType": "prose",
+            "text": "x"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "skipped",
+            "data": "Skipped: contentType 'prose' not extractable"
+          },
+          {
+            "type": "done",
+            "data": null
           }
         ]
       }

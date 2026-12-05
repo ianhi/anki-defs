@@ -1561,10 +1561,11 @@ The acceptance bar for every area:
          several malformed replies runs past its declared plan (the extra calls are storm-metered,
          not refused). Decide: declare `2 × planned`, or stop the job at the first repair beyond
          the padding.
-       - A non-extractable type (`prose`) streams `skipped` and then ends without `done`.
-       - A short glossary goes to the prompt raw, a batched one as stripped non-blank lines.
-       - A card reply that fails validation reaches the PDF client as the validator's message;
-         Chat says "Failed to parse AI response as JSON".
+       - Done: a non-extractable type (`prose`) streams `skipped` and then `done` (scenario step);
+         every passage batch, a short glossary included, gets its glossary as non-blank lines.
+       - Kept: a card reply that fails validation reaches the PDF client as the validator's
+         message, while Chat says "Failed to parse AI response as JSON". Wording only; the
+         validator's message is the more accurate one.
 5. **TTS and card audio.**
    - Goal: TTS (reference `tts.py`), the OpenRouter and Google providers (KurdishTTS not now, question 8),
      `/api/tts/*`, `Gateway.synthesizeSpeech`, `embed_audio_fields`, `store_media` (mp3), and

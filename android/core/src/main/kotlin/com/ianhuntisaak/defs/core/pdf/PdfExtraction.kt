@@ -106,6 +106,7 @@ class PdfExtraction(
         val type = ExtractableType.fromWire(job.contentType)
         if (type == null) {
             emit(ServerEvent.Skipped("Skipped: contentType '${job.contentType}' not extractable"))
+            emit(ServerEvent.Done())
             return
         }
         // Declared up front: admitted whole or refused before any call.
@@ -142,12 +143,12 @@ class PdfExtraction(
     }
 
     /**
-     * Cards from [passageText] and its glossary: one call, or one per batch of glossary lines when
-     * the glossary is longer than a batch. Without a glossary the prompt picks its own words.
+     * Cards from [passageText] and its glossary: one call per batch of glossary lines, each given
+     * the whole passage and its batch as non-blank lines. Without a glossary the prompt picks its
+     * own words (one call).
      */
     private suspend fun FlowCollector<ServerEvent>.passage(run: Run, passageText: String, glossaryText: String): Boolean {
-        val lines = contentLines(glossaryText)
-        val glossaries = if (lines.size <= limits.batchLines) listOf(glossaryText) else lines.chunked(limits.batchLines).map { it.joinToString("\n") }
+        val glossaries = contentLines(glossaryText).chunked(limits.batchLines).map { it.joinToString("\n") }.ifEmpty { listOf("") }
         for (glossary in glossaries) {
             val prompt = prompts.pdfPassageExtract(passageText, glossary, run.language, run.transliteration)
             val cards = cardsFrom(run, jsonCall(run, prompt.system, prompt.user)) ?: return false

@@ -206,6 +206,7 @@ def register(app: Any, anki: AnkiBackend) -> None:
                             }
                         )
                     )
+                    q.put(sse_event({"type": "done", "data": None}))
                     return
 
                 # Declared up front: admitted whole or refused before any call.
@@ -323,20 +324,16 @@ def _run_vocab(ctx: _ExtractCtx, section_text: str) -> None:
 
 
 def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> None:
-    """Passage + glossary → cards.  Batches glossary entries if large.
+    """Passage + glossary → cards: one call per ``_BATCH_LINES`` glossary lines.
 
-    The passage text is the same for every batch; only the glossary
-    slice changes.  Without a glossary the prompt picks its own words
-    from the passage (single call).
+    Every batch gets the whole passage and its glossary slice as non-blank lines.
+    Without a glossary the prompt picks its own words from the passage (one call).
     """
-    glossary_lines = (
-        [ln for ln in glossary_text.splitlines() if ln.strip()] if glossary_text else []
-    )
-
-    if len(glossary_lines) <= _BATCH_LINES:
-        # Small enough for one call
+    lines = [ln for ln in glossary_text.splitlines() if ln.strip()]
+    batches = [lines[i : i + _BATCH_LINES] for i in range(0, len(lines), _BATCH_LINES)] or [[]]
+    for batch in batches:
         sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
-            passage_text, glossary_text, ctx.language, ctx.transliteration
+            passage_text, "\n".join(batch), ctx.language, ctx.transliteration
         )
         cards = parse_cards_with_healing(
             _ai_json(ctx, sys1, usr1),
@@ -345,16 +342,3 @@ def _run_passage(ctx: _ExtractCtx, passage_text: str, glossary_text: str) -> Non
             plan=ctx.plan,
         )
         _stream_previews(ctx, cards)
-    else:
-        for i in range(0, len(glossary_lines), _BATCH_LINES):
-            batch_text = "\n".join(glossary_lines[i : i + _BATCH_LINES])
-            sys1, usr1 = prompt_builder.build_pdf_passage_extract_prompt(
-                passage_text, batch_text, ctx.language, ctx.transliteration
-            )
-            cards = parse_cards_with_healing(
-                _ai_json(ctx, sys1, usr1),
-                lambda u: _emit_usage(ctx, u),
-                cancel=ctx.cancel,
-                plan=ctx.plan,
-            )
-            _stream_previews(ctx, cards)
