@@ -10,18 +10,24 @@ import kotlinx.serialization.json.JsonPrimitive
  * `": "` after keys, non-ASCII left as is, only the characters Python escapes escaped (kotlinx's
  * printer also escapes DEL). Numbers keep the text they were parsed from.
  */
-internal fun JsonElement.toPythonJson(): String = buildString { appendJson(this@toPythonJson, depth = 0) }
+internal fun JsonElement.toPythonJson(): String = buildString { appendJson(this@toPythonJson, depth = 0, indented = true) }
+
+/**
+ * Writes like Python's `json.dumps(value, ensure_ascii=False)` with no indent: `", "` between items
+ * and `": "` after keys, so its length is the `len()` of Python's text.
+ */
+internal fun JsonElement.toCompactPythonJson(): String = buildString { appendJson(this@toCompactPythonJson, depth = 0, indented = false) }
 
 private const val INDENT = "  "
 
-private fun StringBuilder.appendJson(element: JsonElement, depth: Int) {
+private fun StringBuilder.appendJson(element: JsonElement, depth: Int, indented: Boolean) {
     when (element) {
         is JsonPrimitive -> if (element.isString) appendQuoted(element.content) else append(element.content)
-        is JsonArray -> appendContainer('[', ']', element, depth) { appendJson(it, depth + 1) }
-        is JsonObject -> appendContainer('{', '}', element.entries, depth) { (key, value) ->
+        is JsonArray -> appendContainer('[', ']', element, depth, indented) { appendJson(it, depth + 1, indented) }
+        is JsonObject -> appendContainer('{', '}', element.entries, depth, indented) { (key, value) ->
             appendQuoted(key)
             append(": ")
-            appendJson(value, depth + 1)
+            appendJson(value, depth + 1, indented)
         }
     }
 }
@@ -31,17 +37,24 @@ private fun <T> StringBuilder.appendContainer(
     close: Char,
     items: Collection<T>,
     depth: Int,
+    indented: Boolean,
     appendItem: (T) -> Unit,
 ) {
     append(open)
     if (items.isNotEmpty()) {
         items.forEachIndexed { index, item ->
-            append(if (index == 0) "\n" else ",\n")
-            repeat(depth + 1) { append(INDENT) }
+            if (indented) {
+                append(if (index == 0) "\n" else ",\n")
+                repeat(depth + 1) { append(INDENT) }
+            } else if (index > 0) {
+                append(", ")
+            }
             appendItem(item)
         }
-        append('\n')
-        repeat(depth) { append(INDENT) }
+        if (indented) {
+            append('\n')
+            repeat(depth) { append(INDENT) }
+        }
     }
     append(close)
 }

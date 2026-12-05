@@ -3,6 +3,7 @@ package com.ianhuntisaak.defs.core.conformance
 import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.ClientError
+import com.ianhuntisaak.defs.core.pdf.plannedCalls
 import com.ianhuntisaak.defs.core.reader.autoTitle
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
@@ -36,6 +37,9 @@ import kotlin.time.Clock
 object Registry {
     val functions: Map<String, (JsonElement) -> JsonElement> = mapOf<String, (JsonElement) -> JsonElement>(
         "texts_store.auto_title" to { i -> JsonPrimitive(autoTitle(i.str("content"))) },
+        "pdf.planned_calls" to { i ->
+            JsonPrimitive(plannedCalls(i.str("contentType"), i.str("primaryText"), i.str("glossaryText"), shared.limits.pdf.batchLines))
+        },
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
         // shared/ (models.py)
         "models.check_capability" to { i ->

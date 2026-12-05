@@ -23,14 +23,12 @@ import com.ianhuntisaak.defs.core.server.CacheCheck
 import com.ianhuntisaak.defs.core.server.Comprehensibility
 import com.ianhuntisaak.defs.core.server.ServerEvent
 import com.ianhuntisaak.defs.core.server.TokenUsage
-import com.ianhuntisaak.defs.core.server.frame
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondEventStream
+import com.ianhuntisaak.defs.core.server.respondSseRefusal
 import com.ianhuntisaak.defs.core.settings.SettingsService
 import com.ianhuntisaak.defs.core.text.stringOrNull
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
@@ -203,7 +201,7 @@ fun Route.comprehensibilityRoutes(backend: Backend) {
             else -> null
         }
         if (refusal != null) {
-            call.respondText(ServerEvent.Error(refusal).frame(), ContentType.Text.EventStream, HttpStatusCode.BadRequest)
+            call.respondSseRefusal(HttpStatusCode.BadRequest, refusal)
         } else {
             call.respondEventStream(streamLimits, check.events(request))
         }

@@ -8,19 +8,16 @@ import com.ianhuntisaak.defs.core.ai.ShortenOutcome
 import com.ianhuntisaak.defs.core.ai.distractors
 import com.ianhuntisaak.defs.core.ai.relemmatize
 import com.ianhuntisaak.defs.core.ai.shorten
-import com.ianhuntisaak.defs.core.server.ServerEvent
 import com.ianhuntisaak.defs.core.server.StreamLimits
 import com.ianhuntisaak.defs.core.server.TokenUsage
-import com.ianhuntisaak.defs.core.server.frame
 import com.ianhuntisaak.defs.core.server.receiveJson
 import com.ianhuntisaak.defs.core.server.respondEventStream
+import com.ianhuntisaak.defs.core.server.respondSseRefusal
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.tooLargeMessage
 import com.ianhuntisaak.defs.core.text.PyStr
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
@@ -85,7 +82,7 @@ fun Route.chatRoutes(backend: Backend) {
             else -> null
         }
         if (refusal != null) {
-            call.respondText(ServerEvent.Error(refusal).frame(), ContentType.Text.EventStream, HttpStatusCode.BadRequest)
+            call.respondSseRefusal(HttpStatusCode.BadRequest, refusal)
         } else {
             call.respondEventStream(streamLimits, chat.events(request))
         }

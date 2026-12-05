@@ -4,9 +4,11 @@ import com.ianhuntisaak.defs.core.cost.AiCircuitTripped
 import com.ianhuntisaak.defs.core.shared.ModelCapabilityError
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytesWriter
+import io.ktor.server.response.respondText
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
@@ -47,6 +49,14 @@ suspend fun ApplicationCall.respondEventStream(limits: StreamLimits, events: Flo
             flush()
         }
     }
+}
+
+/**
+ * Answers a request an SSE route refuses before any work: [status] and one `error` event, served
+ * as an event stream like the route's other answers. Matches `_helpers.sse_refusal`.
+ */
+suspend fun ApplicationCall.respondSseRefusal(status: HttpStatusCode, message: String) {
+    respondText(ServerEvent.Error(message).frame(), ContentType.Text.EventStream, status)
 }
 
 /**

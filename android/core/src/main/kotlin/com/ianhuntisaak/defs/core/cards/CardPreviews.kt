@@ -31,6 +31,8 @@ data class CardPreview(
     val spellingCorrection: String? = null,
     val shortenedSentence: String? = null,
     val shortenedTranslation: String? = null,
+    /** Tags applied when the user adds the card (the PDF flow's); left out when none. */
+    val tags: List<String>? = null,
 )
 
 /**
