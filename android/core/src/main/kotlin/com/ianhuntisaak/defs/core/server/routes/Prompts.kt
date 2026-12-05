@@ -30,7 +30,7 @@ fun Route.promptRoutes(backend: Backend) {
         val request = call.receiveJson<PromptPreviewRequest>()
         if (request.newMessage.isEmpty()) throw ClientError(400, "newMessage is required")
         val settings = backend.settings.settings()
-        val language = backend.languages.knownOrPrimary(null, settings.languageSettings)
+        val language = backend.languages.resolve(settings.languageSettings.primaryCode, settings.languageSettings)
         val selection = backend.prompts.selectPrompt(
             backend.prompts.systemPrompts(language, settings.showTransliteration),
             request.newMessage,
