@@ -354,6 +354,18 @@ def build_text_title_prompt(text: str, language: dict[str, Any] | None = None) -
     return render_prompt(template["system"], False, lang), user
 
 
+def build_template_merge_prompt(current: str, proposed: str) -> tuple[str, str]:
+    """The prompt merging a user's customized card template (A) with the latest official one (B).
+
+    ``(system, user)``. It names no language, so nothing is rendered into the system text.
+    """
+    template = _templates()["templateMerge"]
+    user = (
+        template["user_template"].replace("{{current}}", current).replace("{{proposed}}", proposed)
+    )
+    return template["system"], user
+
+
 def get_translate_passage_prompt(
     sentences: list[str],
     passage: str,

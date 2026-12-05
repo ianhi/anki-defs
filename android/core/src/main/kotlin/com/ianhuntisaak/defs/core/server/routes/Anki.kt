@@ -6,6 +6,15 @@ import com.ianhuntisaak.defs.core.ai.distractors
 import com.ianhuntisaak.defs.core.ai.DistractorOutcome
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.server.receiveJson
+import com.ianhuntisaak.defs.core.server.receiveJsonObject
+import com.ianhuntisaak.defs.core.ai.mergeTemplates
+import com.ianhuntisaak.defs.core.text.codePointLength
+import com.ianhuntisaak.defs.core.tooLarge
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonElement
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardType
 import com.ianhuntisaak.defs.core.anki.CreatedCard
@@ -84,6 +93,20 @@ private data class UpdateTemplatesRequest(
     val css: String? = null,
 )
 
+@Serializable
+private class MergedTemplate(val merged: String)
+
+/** The status of a failed provider call on `/api/anki/merge-templates`. */
+private const val MERGE_FAILED_STATUS = 500
+
+/** True for a value Python's `not value` reads as missing: absent, null, empty, zero or false. */
+private fun JsonElement?.isBlankValue(): Boolean = when (this) {
+    null, JsonNull -> true
+    is JsonPrimitive -> if (isString) content.isEmpty() else content == "false" || content.toDoubleOrNull() == 0.0
+    is JsonArray -> isEmpty()
+    is JsonObject -> isEmpty()
+}
+
 /** Runs Anki work off the request thread; an unreachable collection is a 500 with its message, as in Python. */
 private suspend fun <T> onAnki(block: suspend () -> T): T = withContext(Dispatchers.IO) {
     try {
@@ -96,8 +119,9 @@ private suspend fun <T> onAnki(block: suspend () -> T): T = withContext(Dispatch
 private fun ApplicationCall.noteId(): Long = parameters["id"]?.toLongOrNull() ?: throw ClientError(404, "Not Found")
 
 /**
- * The Anki routes; matches `routes/anki.py` except `comprehensibility` and `merge-templates`
- * (both paid; see `android/route-status.json`).
+ * The Anki routes; matches `routes/anki.py` except `comprehensibility` (`Comprehensibility.kt`).
+ * `merge-templates` makes one paid call per request, never retried; a breaker trip is the 429
+ * handler's (`WebApp.kt`).
  */
 fun Route.ankiRoutes(backend: Backend) {
     val anki = backend.anki
@@ -144,6 +168,22 @@ fun Route.ankiRoutes(backend: Backend) {
     get("/api/anki/languages") { call.respondJson(LanguagesResponse(languages.available())) }
 
     get("/api/anki/health-check") { call.respondJson(IssuesResponse(onAnki { anki.templateIssues() })) }
+
+    post("/api/anki/merge-templates") {
+        val body = call.receiveJsonObject(emptyIsObject = true)
+        val current = body["current"]
+        val proposed = body["proposed"]
+        if (current.isBlankValue() || proposed.isBlankValue()) throw ClientError(400, "current and proposed are required")
+        val templates = (current as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { c ->
+            (proposed as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { c to it }
+        } ?: throw ClientError(400, "current and proposed must be strings")
+        val limit = backend.shared.limits.input.templateChars
+        listOf("current" to templates.first, "proposed" to templates.second).forEach { (name, value) ->
+            if (value.codePointLength() > limit) throw tooLarge(name, value.codePointLength(), limit)
+        }
+        val prompt = backend.prompts.templateMerge(templates.first, templates.second)
+        call.respondJson(MergedTemplate(aiCall(MERGE_FAILED_STATUS) { backend.ai.mergeTemplates(prompt) }))
+    }
 
     post("/api/anki/update-templates") {
         val request = call.receiveJson<UpdateTemplatesRequest>()

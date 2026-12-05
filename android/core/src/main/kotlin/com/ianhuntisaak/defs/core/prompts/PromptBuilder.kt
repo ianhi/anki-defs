@@ -140,6 +140,16 @@ class PromptBuilder(
         )
     }
 
+    /**
+     * Merging the user's customized card template ([current], A) with the latest official one
+     * ([proposed], B). Names no language, so nothing is rendered into the system text. Matches
+     * `build_template_merge_prompt`.
+     */
+    fun templateMerge(current: String, proposed: String): PromptPair {
+        val template = template(PromptKey.TemplateMerge)
+        return PromptPair(template.system, template.user.fill("current" to current, "proposed" to proposed))
+    }
+
     /** Passage translation with the sentences numbered from 1. Matches `get_translate_passage_prompt`. */
     fun translatePassage(sentences: List<String>, passage: String, language: LanguageDefinition): PromptPair {
         val template = template(PromptKey.TranslatePassage)

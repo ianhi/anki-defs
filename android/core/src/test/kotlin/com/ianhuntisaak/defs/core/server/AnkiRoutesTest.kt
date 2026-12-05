@@ -3,6 +3,7 @@ package com.ianhuntisaak.defs.core.server
 import kotlinx.coroutines.runBlocking
 import com.ianhuntisaak.defs.core.settings.SettingsPatch
 import com.ianhuntisaak.defs.core.cost.ScriptedProvider
+import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.providers.CompletionReply
 import com.ianhuntisaak.defs.core.anki.FakeTransport
 import com.ianhuntisaak.defs.core.anki.FakeModel
@@ -118,5 +119,17 @@ class AnkiRoutesTest {
         assertEquals("""{"error":"Query is required"}""", client.postJson("/api/anki/search", "").bodyAsText())
         assertEquals("""{"error":"modelName is required"}""", client.postJson("/api/anki/update-templates", "{}").bodyAsText())
         assertEquals(HttpStatusCode.NotFound, client.get("/api/anki/notes/abc").status)
+    }
+
+    @Test
+    fun aFailingProviderIsCalledOnceForAMergeAndItsMessageIsTheAnswer() = testApplication {
+        val provider = ScriptedProvider { throw AiRequestException.Rejected(500, "upstream failure") }
+        val deps = testDeps(transport, provider = provider)
+        runBlocking { deps.backend.settings.save(SettingsPatch(openRouterApiKey = "sk-or-v1-test0000")) }
+        application(buildServer(deps))
+        val response = authorizedClient().postJson("/api/anki/merge-templates", """{"current":"<b>one</b>","proposed":"<i>two</i>"}""")
+        assertEquals(HttpStatusCode.InternalServerError, response.status)
+        assertTrue("upstream failure" in response.bodyAsText())
+        assertEquals(1, provider.requests.size)
     }
 }

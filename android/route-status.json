@@ -11,7 +11,5 @@
       "reason": "On Android the host owns the token; rotating it from the WebView is not offered."
     }
   ],
-  "pending": [
-    "POST /api/anki/merge-templates"
-  ]
+  "pending": []
 }

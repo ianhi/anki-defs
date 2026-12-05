@@ -1,0 +1,39 @@
+{
+  "function": "prompt_builder.build_template_merge_prompt",
+  "description": "The merge prompt: the user's template as A and the official one as B, each in a code fence; names no language",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "current": "<div>Front</div>\n<!-- tts voice Google -->\n<!-- v3 -->",
+        "proposed": "<div>Front</div>\n<div>Example</div>\n<!-- v4 -->"
+      },
+      "expected": {
+        "system": "Merge these two Anki card templates. Template A is the user's current version with their customizations (e.g. specific TTS voices, extra fields). Template B is the latest official version with new features.\n\nProduce a single merged template that:\n1. Preserves ALL user customizations from Template A\n2. Incorporates ALL new features from Template B\n3. Keeps the version comment from Template B\n\nReturn ONLY the merged template text, nothing else.",
+        "user": "Template A (user's current):\n```\n<div>Front</div>\n<!-- tts voice Google -->\n<!-- v3 -->\n```\n\nTemplate B (latest official):\n```\n<div>Front</div>\n<div>Example</div>\n<!-- v4 -->\n```"
+      }
+    },
+    {
+      "name": "short",
+      "input": {
+        "current": "<b>one</b>",
+        "proposed": "<i>two</i>"
+      },
+      "expected": {
+        "system": "Merge these two Anki card templates. Template A is the user's current version with their customizations (e.g. specific TTS voices, extra fields). Template B is the latest official version with new features.\n\nProduce a single merged template that:\n1. Preserves ALL user customizations from Template A\n2. Incorporates ALL new features from Template B\n3. Keeps the version comment from Template B\n\nReturn ONLY the merged template text, nothing else.",
+        "user": "Template A (user's current):\n```\n<b>one</b>\n```\n\nTemplate B (latest official):\n```\n<i>two</i>\n```"
+      }
+    },
+    {
+      "name": "Anki field syntax is kept as written",
+      "input": {
+        "current": "{{Word}} {{tts bn_IN voices=Google:{{Audio}}}}",
+        "proposed": "{{Front}}"
+      },
+      "expected": {
+        "system": "Merge these two Anki card templates. Template A is the user's current version with their customizations (e.g. specific TTS voices, extra fields). Template B is the latest official version with new features.\n\nProduce a single merged template that:\n1. Preserves ALL user customizations from Template A\n2. Incorporates ALL new features from Template B\n3. Keeps the version comment from Template B\n\nReturn ONLY the merged template text, nothing else.",
+        "user": "Template A (user's current):\n```\n{{Word}} {{tts bn_IN voices=Google:{{Audio}}}}\n```\n\nTemplate B (latest official):\n```\n{{Front}}\n```"
+      }
+    }
+  ]
+}

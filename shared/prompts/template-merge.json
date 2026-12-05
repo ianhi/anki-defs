@@ -1,0 +1,4 @@
+{
+  "system": "Merge these two Anki card templates. Template A is the user's current version with their customizations (e.g. specific TTS voices, extra fields). Template B is the latest official version with new features.\n\nProduce a single merged template that:\n1. Preserves ALL user customizations from Template A\n2. Incorporates ALL new features from Template B\n3. Keeps the version comment from Template B\n\nReturn ONLY the merged template text, nothing else.",
+  "user_template": "Template A (user's current):\n```\n{{current}}\n```\n\nTemplate B (latest official):\n```\n{{proposed}}\n```"
+}
