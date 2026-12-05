@@ -2,9 +2,6 @@ package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ClientError
-import com.ianhuntisaak.defs.core.ai.AiRequestException
-import com.ianhuntisaak.defs.core.ai.userMessage
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.pdf.ExtractJob
 import com.ianhuntisaak.defs.core.pdf.PdfExtraction
 import com.ianhuntisaak.defs.core.pdf.PdfScout
@@ -17,9 +14,9 @@ import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondEventStream
 import com.ianhuntisaak.defs.core.server.respondJson
 import com.ianhuntisaak.defs.core.server.respondSseRefusal
-import com.ianhuntisaak.defs.core.text.trimSpace
 import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.text.stringOrNull
+import com.ianhuntisaak.defs.core.text.trimSpace
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.tooLargeMessage
 import io.ktor.http.HttpStatusCode
@@ -74,15 +71,7 @@ fun Route.pdfRoutes(backend: Backend) {
         val body = call.receiveJsonObject(emptyIsObject = true)
         val sections = scoutSections(body["sections"], input.pdfScoutSections, input.pdfScoutJsonChars)
         val (_, language) = backend.languages.forRequestDeck(body["deck"].stringOrNull(), backend.settings.settings().languageSettings)
-        val outcome = try {
-            scout.classify(sections, language)
-        } catch (e: AiRequestException.Rejected) {
-            throw ClientError(e.status, e.userMessage())
-        } catch (e: AiRequestException.Unreachable) {
-            throw ClientError(HttpStatusCode.InternalServerError.value, "Scout failed: ${e.message}")
-        } catch (e: MissingApiKeyError) {
-            throw ClientError(HttpStatusCode.InternalServerError.value, e.message.orEmpty())
-        }
+        val outcome = paidCall("Scout failed") { scout.classify(sections, language) }
         when (outcome) {
             is ScoutOutcome.Classified -> call.respondJson(ScoutResponse(outcome.sections, TokenUsage.of(outcome.usage)))
             is ScoutOutcome.Unreadable -> throw ClientError(HttpStatusCode.InternalServerError.value, "Scout failed: ${outcome.reason}")

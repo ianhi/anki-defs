@@ -4,6 +4,7 @@ import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
+import io.ktor.http.HttpStatusCode
 
 /**
  * The result of a paid call whose failure is reported to the client rather than thrown: the value,
@@ -44,3 +45,19 @@ internal inline fun <T> aiCall(
         else -> throw ClientError(failedStatus, result.message)
     }
 }
+
+/**
+ * Runs one paid call of a plain route: a provider failure is a [ClientError] with its status and
+ * message (a network failure a 500 saying [failure]), a missing key a 500. A breaker trip is neither;
+ * it propagates to the 429 handler.
+ */
+internal inline fun <T> paidCall(failure: String, call: () -> T): T =
+    try {
+        call()
+    } catch (e: AiRequestException.Rejected) {
+        throw ClientError(e.status, e.userMessage())
+    } catch (e: AiRequestException.Unreachable) {
+        throw ClientError(HttpStatusCode.InternalServerError.value, "$failure: ${e.message}")
+    } catch (e: MissingApiKeyError) {
+        throw ClientError(MISSING_KEY_STATUS, e.message.orEmpty())
+    }

@@ -3,11 +3,11 @@ package com.ianhuntisaak.defs.core.cards
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.cost.AiCircuit
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.prompts.WordDefinition
 import com.ianhuntisaak.defs.core.server.ServerEvent
+import com.ianhuntisaak.defs.core.server.reportingFailures
 import com.ianhuntisaak.defs.core.settings.SettingsService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -42,7 +42,7 @@ class PhotoCards(
 
     /** The events of generating cards for [pairs] into [deck] (the chat deck when null or empty); cold, so each collection is one run. */
     fun events(deck: String?, pairs: List<WordDefinition>): Flow<ServerEvent> = flow {
-        try {
+        reportingFailures {
             val current = settings.settings()
             val (targetDeck, language) = languages.forRequestDeck(deck, current.languageSettings)
             val chunks = pairs.chunked(chunkSize)
@@ -58,8 +58,6 @@ class PhotoCards(
                 }
             }
             emit(ServerEvent.Done())
-        } catch (e: MissingApiKeyError) {
-            emit(ServerEvent.Error(e.message.orEmpty()))
         }
     }
 }

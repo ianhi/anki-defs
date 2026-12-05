@@ -33,11 +33,12 @@
 | `core/.../core/ClientError.kt` | `ClientError(status, message)`: an error answer thrown from any layer (no HTTP types, so `shared/` can subclass it) |
 | `core/.../core/WireNames.kt` | `serialName()`: an enum constant's `@SerialName`, the one spelling behind each `wire` property |
 | `core/.../core/server/Errors.kt` | `respondJson`, `respondError`, the `Success` body |
+| `core/.../core/server/FailureEvents.kt` | `reportingFailures`: a stream job's provider, missing-key or storage failure as one `error` event (PDF extract, story, page reading, photo cards); a breaker trip propagates |
 | `core/.../core/server/Sse.kt` | `respondEventStream`/`toFrames`, `respondSseRefusal` (a refusal before any work as a one-event stream): a `Flow<ServerEvent>` as SSE (heartbeat, lifetime cap from `limits.json` `stream`, the breaker trip as `circuit_open`; one of the two places `AiCircuitTripped` is handled); the 429 handler is in `WebApp.kt` |
 | `core/.../core/server/ServerEvent.kt` | `ServerEvent` sealed interface (the stream events of `shared/events.ts` the ported routes send; `done` carries the comprehensibility answer or null), `TokenUsage`, `CacheCheck`, `Comprehensibility`, `frame()` |
 | `core/.../core/InputLimits.kt` | `tooLarge`/`tooLargeMessage`: the 400 for an input over its limit, before any AI call (reference `_limits.too_large`) |
 | `core/.../core/server/routes/{Chat,ChatStream}.kt` | `/api/chat/{stream,shorten,distractors,relemmatize}`; `ChatStream` is the stream's pipeline (duplicate check, one call, one repair at most) |
-| `core/.../core/server/routes/AiFailures.kt` | `attempt` (a paid call's failure as a value, for the stream) and `aiCall` (the same as a `ClientError` with the route's status; a missing key is a 500) |
+| `core/.../core/server/routes/AiFailures.kt` | `attempt` (a paid call's failure as a value, for the stream), `aiCall` (the same as a `ClientError` with the route's status; a missing key is a 500) and `paidCall` (the provider's own status, a network failure a 500 with the route's wording; photo, title suggestion, PDF scout) |
 | `core/.../core/ai/{JsonHeal,Relemmatize,Shorten,Distractors,Lemmatize,AiErrorText}.kt` | The feature calls over `Ai` (typed outcomes; `lemmatizeBatch` raises `MalformedLemmaReply` rather than guess), the one JSON repair call, and `AiRequestException.userMessage()` |
 | `core/.../core/ai/CardReplies.kt` | `Ai.cardsFromReply`: a card reply parsed, repaired once (with the job's plan when it has one) and validated; shared by `ChatStream` and `PdfExtraction` (reference `parse_cards_with_healing`) |
 | `core/.../core/anki/WordLookups.kt` | `AnkiEngine.searchWords`: the free parallel duplicate check, shared by `ChatStream` and `PdfExtraction` (reference `check_words_parallel`) |

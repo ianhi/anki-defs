@@ -1,12 +1,8 @@
 package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
-import com.ianhuntisaak.defs.core.ai.AiRequestException
+import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.ai.suggestTextTitle
-import com.ianhuntisaak.defs.core.ai.userMessage
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
-import com.ianhuntisaak.defs.core.server.TokenUsage
-import com.ianhuntisaak.defs.core.shared.DefaultModelKind
 import com.ianhuntisaak.defs.core.db.FileRef
 import com.ianhuntisaak.defs.core.db.FileType
 import com.ianhuntisaak.defs.core.db.LastPageChange
@@ -18,7 +14,9 @@ import com.ianhuntisaak.defs.core.db.TextsStore
 import com.ianhuntisaak.defs.core.reader.DEFAULT_PDF_TITLE
 import com.ianhuntisaak.defs.core.reader.MarkState
 import com.ianhuntisaak.defs.core.reader.PageOrigin
+import com.ianhuntisaak.defs.core.reader.PageReading
 import com.ianhuntisaak.defs.core.reader.PageTranslation
+import com.ianhuntisaak.defs.core.reader.ReadJob
 import com.ianhuntisaak.defs.core.reader.ReaderLimits
 import com.ianhuntisaak.defs.core.reader.Recording
 import com.ianhuntisaak.defs.core.reader.RecordingKind
@@ -31,21 +29,20 @@ import com.ianhuntisaak.defs.core.reader.TextSummary
 import com.ianhuntisaak.defs.core.reader.UNTITLED
 import com.ianhuntisaak.defs.core.reader.WordMark
 import com.ianhuntisaak.defs.core.server.ByteRange
-import com.ianhuntisaak.defs.core.ClientError
 import com.ianhuntisaak.defs.core.server.MultipartForm
 import com.ianhuntisaak.defs.core.server.Success
+import com.ianhuntisaak.defs.core.server.TokenUsage
 import com.ianhuntisaak.defs.core.server.isMultipart
-import com.ianhuntisaak.defs.core.text.longOrNull
 import com.ianhuntisaak.defs.core.server.receiveForm
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.server.respondError
-import com.ianhuntisaak.defs.core.server.respondJson
-import com.ianhuntisaak.defs.core.text.stringOrNull
-import com.ianhuntisaak.defs.core.shared.DataFile
-import com.ianhuntisaak.defs.core.reader.PageReading
-import com.ianhuntisaak.defs.core.reader.ReadJob
 import com.ianhuntisaak.defs.core.server.respondEventStream
+import com.ianhuntisaak.defs.core.server.respondJson
+import com.ianhuntisaak.defs.core.shared.DataFile
+import com.ianhuntisaak.defs.core.shared.DefaultModelKind
 import com.ianhuntisaak.defs.core.text.booleanOrNull
+import com.ianhuntisaak.defs.core.text.longOrNull
+import com.ianhuntisaak.defs.core.text.stringOrNull
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -272,14 +269,8 @@ fun Route.textRoutes(backend: Backend) {
         val language = backend.languages.knownOrPrimary(text.head.language, backend.settings.settings().languageSettings)
         val prompt = backend.prompts.textTitle(first, language)
         val cheap = backend.shared.models.defaultModel(DefaultModelKind.Cheap)
-        val suggestion = try {
+        val suggestion = paidCall("Could not suggest a title") {
             backend.ai.suggestTextTitle(prompt, cheap, backend.shared.limits.reader.suggestedTitleChars)
-        } catch (e: AiRequestException.Rejected) {
-            throw ClientError(e.status, e.userMessage())
-        } catch (e: AiRequestException.Unreachable) {
-            throw ClientError(500, "Could not suggest a title: ${e.message}")
-        } catch (e: MissingApiKeyError) {
-            throw ClientError(MISSING_KEY_STATUS, e.message.orEmpty())
         }
         val title = suggestion.title ?: throw ClientError(422, "No title suggested")
         call.respondJson(TitleSuggestionBody(title, TokenUsage.of(suggestion.usage)))

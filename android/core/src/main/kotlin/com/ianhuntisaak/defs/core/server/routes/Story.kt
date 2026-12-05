@@ -1,15 +1,11 @@
 package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
-import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.gradedStory
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.studiedWords
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.db.NewPage
 import com.ianhuntisaak.defs.core.db.NewText
-import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.prompts.PromptPair
 import com.ianhuntisaak.defs.core.prompts.StoryRequest
 import com.ianhuntisaak.defs.core.reader.Matcher
@@ -24,13 +20,14 @@ import com.ianhuntisaak.defs.core.reader.lemmasOf
 import com.ianhuntisaak.defs.core.reader.promptWords
 import com.ianhuntisaak.defs.core.server.ServerEvent
 import com.ianhuntisaak.defs.core.server.TokenUsage
+import com.ianhuntisaak.defs.core.server.reportingFailures
 import com.ianhuntisaak.defs.core.server.requestJson
 import com.ianhuntisaak.defs.core.server.respondEventStream
 import com.ianhuntisaak.defs.core.server.respondSseRefusal
-import com.ianhuntisaak.defs.core.shared.InputLimits
-import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.settings.Settings
 import com.ianhuntisaak.defs.core.settings.StoryLimits
+import com.ianhuntisaak.defs.core.shared.InputLimits
+import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.text.longOrNull
 import com.ianhuntisaak.defs.core.text.stringOrNull
@@ -171,7 +168,7 @@ fun Route.storyRoutes(backend: Backend) {
 
 private fun storyEvents(backend: Backend, job: StoryJob): Flow<ServerEvent> = flow {
     val limits = backend.shared.limits
-    try {
+    reportingFailures {
         val completion = backend.ai.gradedStory(job.prompt, limits.story.maxOutputTokens)
         val usage = ServerEvent.Usage(TokenUsage.of(completion.usage))
         val story = when (val reading = cleanStory(completion.parsed, limits.story, limits.tts.maxSpeakChars)) {
@@ -206,11 +203,5 @@ private fun storyEvents(backend: Backend, job: StoryJob): Flow<ServerEvent> = fl
         emit(ServerEvent.Story(saved))
         emit(usage)
         emit(ServerEvent.Done())
-    } catch (e: AiRequestException) {
-        emit(ServerEvent.Error(e.userMessage()))
-    } catch (e: MissingApiKeyError) {
-        emit(ServerEvent.Error(e.message.orEmpty()))
-    } catch (e: StorageError) {
-        emit(ServerEvent.Error(e.message.orEmpty()))
     }
 }.flowOn(Dispatchers.IO)

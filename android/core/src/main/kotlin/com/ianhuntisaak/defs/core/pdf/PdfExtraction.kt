@@ -1,15 +1,12 @@
 package com.ianhuntisaak.defs.core.pdf
 
 import com.ianhuntisaak.defs.core.Backend
-import com.ianhuntisaak.defs.core.ai.AiRequestException
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.cards.CardRun
 import com.ianhuntisaak.defs.core.cards.CardStream
 import com.ianhuntisaak.defs.core.cards.CardValidation
 import com.ianhuntisaak.defs.core.cards.ModelJson
 import com.ianhuntisaak.defs.core.cards.parseModelJson
 import com.ianhuntisaak.defs.core.cost.AiCircuit
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.language.LanguageResolver
 import com.ianhuntisaak.defs.core.prompts.PromptBuilder
@@ -17,6 +14,7 @@ import com.ianhuntisaak.defs.core.prompts.WordDefinition
 import com.ianhuntisaak.defs.core.prompts.pdfPassageExtract
 import com.ianhuntisaak.defs.core.prompts.pdfVocabExtract
 import com.ianhuntisaak.defs.core.server.ServerEvent
+import com.ianhuntisaak.defs.core.server.reportingFailures
 import com.ianhuntisaak.defs.core.settings.SettingsService
 import com.ianhuntisaak.defs.core.shared.PdfLimits
 import com.ianhuntisaak.defs.core.text.stringOrNull
@@ -67,13 +65,7 @@ class PdfExtraction(
 
     /** The events of [job]; cold, so each collection is one run. */
     fun events(job: ExtractJob): Flow<ServerEvent> = flow {
-        try {
-            extract(job)
-        } catch (e: AiRequestException) {
-            emit(ServerEvent.Error(e.userMessage()))
-        } catch (e: MissingApiKeyError) {
-            emit(ServerEvent.Error(e.message.orEmpty()))
-        }
+        reportingFailures { extract(job) }
     }
 
     private suspend fun FlowCollector<ServerEvent>.extract(job: ExtractJob) {

@@ -2,24 +2,22 @@ package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.ClientError
-import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.ClozeOutcome
 import com.ianhuntisaak.defs.core.ai.ExtractedPair
 import com.ianhuntisaak.defs.core.ai.PairsOutcome
 import com.ianhuntisaak.defs.core.ai.clozeItems
 import com.ianhuntisaak.defs.core.ai.extractPairs
 import com.ianhuntisaak.defs.core.ai.transcribeCloze
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.cards.PhotoCards
 import com.ianhuntisaak.defs.core.cards.generateCalls
 import com.ianhuntisaak.defs.core.cost.ImageInput
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
 import com.ianhuntisaak.defs.core.db.Upload
 import com.ianhuntisaak.defs.core.language.withoutLeadingParticle
 import com.ianhuntisaak.defs.core.prompts.WordDefinition
 import com.ianhuntisaak.defs.core.prompts.clozeExtract
 import com.ianhuntisaak.defs.core.prompts.clozeTranscribe
 import com.ianhuntisaak.defs.core.prompts.photoExtract
+import com.ianhuntisaak.defs.core.server.MultipartForm
 import com.ianhuntisaak.defs.core.server.TokenUsage
 import com.ianhuntisaak.defs.core.server.receiveForm
 import com.ianhuntisaak.defs.core.server.receiveJsonObject
@@ -31,7 +29,6 @@ import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.text.stringOrNull
 import com.ianhuntisaak.defs.core.text.trimSpace
 import com.ianhuntisaak.defs.core.tooLarge
-import com.ianhuntisaak.defs.core.server.MultipartForm
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.routing.Route
@@ -155,18 +152,3 @@ private fun ExtractedPair.toJson(existingDefinition: String?): JsonObject = buil
     }
 }
 
-/**
- * Runs one paid call of a plain route: a provider failure is a [ClientError] with its status and
- * message (a network failure a 500 saying [failure]), a missing key a 500. A breaker trip is neither;
- * it propagates to the 429 handler.
- */
-private inline fun <T> paidCall(failure: String, call: () -> T): T =
-    try {
-        call()
-    } catch (e: AiRequestException.Rejected) {
-        throw ClientError(e.status, e.userMessage())
-    } catch (e: AiRequestException.Unreachable) {
-        throw ClientError(500, "$failure: ${e.message}")
-    } catch (e: MissingApiKeyError) {
-        throw ClientError(MISSING_KEY_STATUS, e.message.orEmpty())
-    }

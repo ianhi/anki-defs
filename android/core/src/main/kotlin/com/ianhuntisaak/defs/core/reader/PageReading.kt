@@ -1,21 +1,19 @@
 package com.ianhuntisaak.defs.core.reader
 
 import com.ianhuntisaak.defs.core.ai.Ai
-import com.ianhuntisaak.defs.core.ai.AiRequestException
 import com.ianhuntisaak.defs.core.ai.transcribePage
-import com.ianhuntisaak.defs.core.ai.userMessage
 import com.ianhuntisaak.defs.core.cost.AiCircuit
 import com.ianhuntisaak.defs.core.cost.ImageInput
-import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
-import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.db.TextsStore
 import com.ianhuntisaak.defs.core.db.UnreadImagePage
 import com.ianhuntisaak.defs.core.prompts.PromptBuilder
 import com.ianhuntisaak.defs.core.server.ServerEvent
 import com.ianhuntisaak.defs.core.server.TokenUsage
+import com.ianhuntisaak.defs.core.server.reportingFailures
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.text.trimSpace
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import java.nio.file.NoSuchFileException
 import java.util.Base64
@@ -47,37 +45,35 @@ class PageReading(
     fun events(job: ReadJob): Flow<ServerEvent> = flow {
         val mine = job.pages.filter { reading.add(it.pageId) }
         try {
-            if (mine.isNotEmpty()) {
-                val prompt = prompts.readerTranscribe(job.language)
-                // Declared up front: admitted whole or refused before any call.
-                circuit.workPlan(mine.size, "Reading pages") { plan ->
-                    for (page in mine) {
-                        // Retaken or deleted since the job began: nothing spent.
-                        val photo = try {
-                            texts.readFile(page.image)
-                        } catch (_: NoSuchFileException) {
-                            continue
-                        }
-                        val image = ImageInput(Base64.getEncoder().encodeToString(photo), page.image.type.mime)
-                        val read = ai.transcribePage(prompt, image, plan, titleChars)
-                        emit(ServerEvent.Usage(TokenUsage.of(read.usage)))
-                        if (read.text.trimSpace().isNotEmpty()) {
-                            texts.saveReadContent(job.textId, page.pageId, page.image, read.text.trimSpace(), read.title)
-                        }
-                        // Null: the page was deleted while it was read.
-                        texts.page(job.textId, page.pageId)?.let { emit(ServerEvent.PageRead(it)) }
-                    }
-                }
-            }
-            emit(ServerEvent.Done())
-        } catch (e: AiRequestException) {
-            emit(ServerEvent.Error(e.userMessage()))
-        } catch (e: MissingApiKeyError) {
-            emit(ServerEvent.Error(e.message.orEmpty()))
-        } catch (e: StorageError) {
-            emit(ServerEvent.Error(e.message.orEmpty()))
+            reportingFailures { read(job, mine) }
         } finally {
             reading.removeAll(mine.map { it.pageId }.toSet())
         }
+    }
+
+    /** Reads [mine], the pages this job claimed, under one plan, then ends with `done`. */
+    private suspend fun FlowCollector<ServerEvent>.read(job: ReadJob, mine: List<UnreadImagePage>) {
+        if (mine.isNotEmpty()) {
+            val prompt = prompts.readerTranscribe(job.language)
+            // Declared up front: admitted whole or refused before any call.
+            circuit.workPlan(mine.size, "Reading pages") { plan ->
+                for (page in mine) {
+                    // Retaken or deleted since the job began: nothing spent.
+                    val photo = try {
+                        texts.readFile(page.image)
+                    } catch (_: NoSuchFileException) {
+                        continue
+                    }
+                    val image = ImageInput(Base64.getEncoder().encodeToString(photo), page.image.type.mime)
+                    val read = ai.transcribePage(prompt, image, plan, titleChars)
+                    emit(ServerEvent.Usage(TokenUsage.of(read.usage)))
+                    val text = read.text.trimSpace()
+                    if (text.isNotEmpty()) texts.saveReadContent(job.textId, page.pageId, page.image, text, read.title)
+                    // Null: the page was deleted while it was read.
+                    texts.page(job.textId, page.pageId)?.let { emit(ServerEvent.PageRead(it)) }
+                }
+            }
+        }
+        emit(ServerEvent.Done())
     }
 }
