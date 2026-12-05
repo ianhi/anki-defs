@@ -53,7 +53,7 @@ class ChatStreamRequest(
 )
 
 /** A `mode` this build does not know reads as none, the default (Python passes any string through and treats unknown ones as the default). */
-private object LenientChatMode : KSerializer<ChatMode?> {
+internal object LenientChatMode : KSerializer<ChatMode?> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ChatMode", PrimitiveKind.STRING)
 
     override fun deserialize(decoder: Decoder): ChatMode? {

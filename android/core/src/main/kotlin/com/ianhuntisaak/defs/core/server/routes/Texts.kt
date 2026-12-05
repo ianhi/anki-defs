@@ -1,6 +1,12 @@
 package com.ianhuntisaak.defs.core.server.routes
 
 import com.ianhuntisaak.defs.core.Backend
+import com.ianhuntisaak.defs.core.ai.AiRequestException
+import com.ianhuntisaak.defs.core.ai.suggestTextTitle
+import com.ianhuntisaak.defs.core.ai.userMessage
+import com.ianhuntisaak.defs.core.cost.MissingApiKeyError
+import com.ianhuntisaak.defs.core.server.TokenUsage
+import com.ianhuntisaak.defs.core.shared.DefaultModelKind
 import com.ianhuntisaak.defs.core.db.FileRef
 import com.ianhuntisaak.defs.core.db.FileType
 import com.ianhuntisaak.defs.core.db.LastPageChange
@@ -71,6 +77,9 @@ private class PageBody(val page: TextPage)
 private class MarkBody(val mark: WordMark)
 
 @Serializable
+private class TitleSuggestionBody(val title: String, val usage: TokenUsage)
+
+@Serializable
 private class RecordingBody(val recording: Recording)
 
 
@@ -78,8 +87,8 @@ private const val MISSING_TEXT = "Text not found"
 
 /**
  * The Reader's Texts: the library, pages, word marks, recordings and the files they keep. Matches
- * `routes/texts.py` except `POST …/read` and `POST …/title-suggestion`, the two paid routes.
- * Everything here is free and makes no AI call.
+ * `routes/texts.py` except `POST …/read`. Everything here is free except the title suggestion,
+ * one paid call on the cheap model per tap, never retried.
  */
 fun Route.textRoutes(backend: Backend) {
     val texts = backend.texts
@@ -220,6 +229,28 @@ fun Route.textRoutes(backend: Backend) {
         val page = texts.setPageImage(head.id, call.pageId(), photo, clearContent = kindRules.retakePhotos, requireUnread = !kindRules.retakePhotos)
             ?: throw ClientError(404, "Page not found")
         call.respondJson(PageBody(page))
+    }
+
+    // --- Title suggestion (paid) ---
+
+    post("/api/reader/texts/{text_id}/title-suggestion") {
+        val text = texts.text(call.textId()) ?: throw ClientError(404, MISSING_TEXT)
+        val first = text.pages.firstNotNullOfOrNull { it.content?.takeIf(String::isNotEmpty) }
+            ?: throw ClientError(400, "Nothing to name yet: no page has been read")
+        val language = backend.languages.knownOrPrimary(text.head.language, backend.settings.settings().languageSettings)
+        val prompt = backend.prompts.textTitle(first, language)
+        val cheap = backend.shared.models.defaultModel(DefaultModelKind.Cheap)
+        val suggestion = try {
+            backend.ai.suggestTextTitle(prompt, cheap, backend.shared.limits.reader.suggestedTitleChars)
+        } catch (e: AiRequestException.Rejected) {
+            throw ClientError(e.status, e.userMessage())
+        } catch (e: AiRequestException.Unreachable) {
+            throw ClientError(500, "Could not suggest a title: ${e.message}")
+        } catch (e: MissingApiKeyError) {
+            throw ClientError(MISSING_KEY_STATUS, e.message.orEmpty())
+        }
+        val title = suggestion.title ?: throw ClientError(422, "No title suggested")
+        call.respondJson(TitleSuggestionBody(title, TokenUsage.of(suggestion.usage)))
     }
 
     // --- Word marks ---
