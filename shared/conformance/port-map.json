@@ -172,8 +172,9 @@
     },
     "log_redaction.py": {
       "kotlin": ["$core/server/LogRedaction.kt"],
-      "status": "pending",
-      "fixtures": ["log_redaction/redact.json"]
+      "status": "ported",
+      "fixtures": ["log_redaction/redact.json"],
+      "note": "redact is redactSecrets; the :app log lines that interpolate exception text pass through it. The file handler and logging filter have no Android counterpart (logcat only, no request logging)"
     },
     "models.py": {
       "kotlin": ["$core/shared/Models.kt", "$core/shared/ModelPrices.kt"],

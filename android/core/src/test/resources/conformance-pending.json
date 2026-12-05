@@ -5,7 +5,6 @@
     "graded_story.clean_story",
     "graded_story.prompt_words",
     "graded_story.split_paragraph",
-    "log_redaction.redact",
     "request_guard.check_request",
     "request_guard.cors_headers",
     "request_guard.effective_peer",

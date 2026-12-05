@@ -14,6 +14,7 @@ import com.ianhuntisaak.defs.core.shared.ModelRegistry
 import com.ianhuntisaak.defs.core.shared.PricePerMillion
 import com.ianhuntisaak.defs.core.shared.ReasoningConfig
 import com.ianhuntisaak.defs.core.shared.SharedFiles
+import com.ianhuntisaak.defs.core.server.redactSecrets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -41,6 +42,7 @@ object Registry {
             JsonPrimitive(plannedCalls(i.str("contentType"), i.str("primaryText"), i.str("glossaryText"), shared.limits.pdf.batchLines))
         },
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
+        "log_redaction.redact" to { i -> JsonPrimitive(redactSecrets(i.str("text"))) },
         // shared/ (models.py)
         "models.check_capability" to { i ->
             val capability = ModelCapability.entries.first { it.wire == i.str("capability") }

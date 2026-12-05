@@ -11,6 +11,7 @@ import com.ianhuntisaak.defs.core.server.ApiToken
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import com.ianhuntisaak.defs.core.server.buildServer
+import com.ianhuntisaak.defs.core.server.redactSecrets
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
@@ -48,7 +49,7 @@ class DefsApp : Application() {
             secrets = KeystoreSecretStore(this),
             anki = AnkiDroidTransport(this),
             driverErrors = AndroidDriverErrors,
-            onStorageError = { Log.e(TAG, "A usage row or breaker seed could not be stored: ${it.message}") },
+            onStorageError = { Log.e(TAG, redactSecrets("A usage row or breaker seed could not be stored: ${it.message}")) },
         )
         val services = try {
             runBlocking { Backend.open(platform) }
@@ -97,7 +98,7 @@ class DefsApp : Application() {
 
     private fun fail(message: String) {
         serverState = ServerState.Failed(message)
-        Log.e(TAG, "Server failed to start: $message")
+        Log.e(TAG, redactSecrets("Server failed to start: $message"))
     }
 
     companion object {

@@ -6,8 +6,15 @@ import java.util.regex.Pattern
 // rejects `Pattern.UNICODE_CHARACTER_CLASS` and reads `\s`, `\d`, `\w`, `\b` differently from
 // the JVM. So Python's Unicode classes are spelled out: no shorthand class in a ported pattern.
 
+/**
+ * The characters Python's `\s` matches in a `str` pattern (`str.isspace()`), without brackets, so
+ * a negated class can list them (`[^…$PY_SPACE_CHARS]`: nesting a bracket class inside a negation
+ * means different things to the JVM and to ICU).
+ */
+internal const val PY_SPACE_CHARS = """\t\n\x0B\f\r\x1C-\x1F \x85\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000"""
+
 /** One character Python's `\s` matches in a `str` pattern (`str.isspace()`), spelled out. */
-internal const val PY_SPACE = """[\t\n\x0B\f\r\x1C-\x1F \x85\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"""
+internal const val PY_SPACE = "[$PY_SPACE_CHARS]"
 
 /** One character Python's `\d` matches in a `str` pattern: any Unicode decimal digit. */
 internal const val PY_DIGIT = """\p{Nd}"""
