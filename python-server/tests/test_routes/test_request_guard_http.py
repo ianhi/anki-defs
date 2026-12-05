@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
 from webtest import TestApp
 
@@ -49,8 +51,10 @@ def test_csrf_foreign_origin_refused():
 
 
 def test_remote_non_tailscale_without_token_refused():
+    # The machine's own name passes the Host check, so the token check decides.
+    host = socket.gethostname().lower()
     resp = client("203.0.113.9").get(
-        "/api/health", headers={"Host": "pop-os:3001"}, expect_errors=True
+        "/api/health", headers={"Host": f"{host}:3001"}, expect_errors=True
     )
     assert resp.status_code == 401
 
