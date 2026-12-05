@@ -1,6 +1,6 @@
 {
   "description": "Routes of shared/api-routes.json the Kotlin backend does not register. 'excluded' is permanent (with a reason); 'pending' is not yet ported and only shrinks; 'frozen': true at parity makes any pending entry fail. Checked by android/core RouteParityTest.",
-  "frozen": false,
+  "frozen": true,
   "excluded": [
     {
       "route": "GET /api/auth/token",

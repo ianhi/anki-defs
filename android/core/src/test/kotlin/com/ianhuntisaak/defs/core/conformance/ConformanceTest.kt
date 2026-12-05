@@ -18,7 +18,7 @@ class ConformanceTest {
         fixture.cases.map { case ->
             DynamicTest.dynamicTest("${fixture.file.parentFile.name}/${fixture.file.nameWithoutExtension} :: ${case.name}") {
                 val fn = Registry.functions[case.function]
-                Assumptions.assumeTrue(fn != null || case.function !in pending.functions, "pending: ${case.function}")
+                Assumptions.assumeTrue(fn != null || case.function !in pending.skipped, "pending or excluded: ${case.function}")
                 checkNotNull(fn) { "${case.function} is neither registered nor pending" }
                 mismatch(case, Registry.run(fn, case.input))?.let { fail("${fixture.file.name} / ${case.name}: $it") }
             }
@@ -27,19 +27,19 @@ class ConformanceTest {
 
     @Test
     fun everyFixtureFunctionIsRegisteredOrPending() {
-        val unknown = fixtureFunctions - Registry.functions.keys - pending.functions
+        val unknown = fixtureFunctions - Registry.functions.keys - pending.skipped
         assertTrue(unknown.isEmpty(), "fixtures name functions neither registered nor pending: ${unknown.sorted()}")
     }
 
     @Test
     fun noFunctionIsBothRegisteredAndPending() {
-        val both = Registry.functions.keys intersect pending.functions
+        val both = Registry.functions.keys intersect pending.skipped
         assertTrue(both.isEmpty(), "registered and still pending (remove from conformance-pending.json): ${both.sorted()}")
     }
 
     @Test
     fun everyRegisteredOrPendingFunctionHasAFixture() {
-        val orphans = (Registry.functions.keys + pending.functions) - fixtureFunctions
+        val orphans = (Registry.functions.keys + pending.skipped) - fixtureFunctions
         assertTrue(orphans.isEmpty(), "registry or pending entries without a fixture file: ${orphans.sorted()}")
     }
 

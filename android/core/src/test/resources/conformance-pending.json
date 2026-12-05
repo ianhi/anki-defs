@@ -1,12 +1,34 @@
 {
-  "frozen": false,
-  "pending": [
-    "request_guard.check_request",
-    "request_guard.cors_headers",
-    "request_guard.effective_peer",
-    "request_guard.is_host_allowed",
-    "request_guard.is_loopback_ip",
-    "request_guard.is_origin_allowed",
-    "request_guard.is_tailscale_ip"
+  "frozen": true,
+  "pending": [],
+  "excluded": [
+    {
+      "function": "request_guard.check_request",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.cors_headers",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.effective_peer",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.is_host_allowed",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.is_loopback_ip",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.is_origin_allowed",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    },
+    {
+      "function": "request_guard.is_tailscale_ip",
+      "reason": "The phone requires the token on every request (loopback is untrusted), so the Tailscale, token-free loopback and X-Forwarded-For rules these cases check never apply (android/CLAUDE.md)."
+    }
   ]
 }
