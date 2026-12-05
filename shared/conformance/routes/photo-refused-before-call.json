@@ -1,0 +1,196 @@
+{
+  "name": "photo-refused-before-call",
+  "description": "A photo route refuses a missing, wrong-type or surplus upload, and a vision model that cannot read images, with a 400 before any AI call",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ],
+    "openRouterVisionModel": "deepseek/deepseek-v3.2"
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [],
+  "steps": [
+    {
+      "name": "extract without a file",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {
+            "deck": "Bangla::Chat"
+          },
+          "files": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "image file is required"
+        }
+      }
+    },
+    {
+      "name": "extract with two photos",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {},
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            },
+            {
+              "field": "image",
+              "filename": "p1.jpg",
+              "contentBase64": "/9j/4G90aGVyLWpwZWc="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "photos is too large (2 photos; the limit is 1)"
+        }
+      }
+    },
+    {
+      "name": "cloze-transcribe with a file that is not an image",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-transcribe",
+        "multipart": {
+          "fields": {},
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "each photo must be a JPEG, PNG or WebP image"
+        }
+      }
+    },
+    {
+      "name": "extract with a model that cannot read images",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {
+            "deck": "Bangla::Chat"
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "The model 'deepseek/deepseek-v3.2' (setting openRouterVisionModel) does not support vision. Choose a vision-capable model in Settings, e.g. anthropic/claude-haiku-5.5, google/gemini-2.5-flash, google/gemini-2.5-flash-lite."
+        }
+      }
+    },
+    {
+      "name": "cloze-transcribe with a model that cannot read images",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-transcribe",
+        "multipart": {
+          "fields": {},
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "The model 'deepseek/deepseek-v3.2' (setting openRouterVisionModel) does not support vision. Choose a vision-capable model in Settings, e.g. anthropic/claude-haiku-5.5, google/gemini-2.5-flash, google/gemini-2.5-flash-lite."
+        }
+      }
+    },
+    {
+      "name": "cloze-extract without a transcription",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-extract",
+        "json": {
+          "transcription": "   "
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "transcription is required"
+        }
+      }
+    },
+    {
+      "name": "generate with a pair that has no word",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "pairs": [
+            {
+              "definition": "book"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "each pair needs a word"
+          }
+        ]
+      }
+    },
+    {
+      "name": "generate without pairs",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/generate",
+        "json": {
+          "pairs": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "events": [
+          {
+            "type": "error",
+            "data": "pairs is required"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import com.ianhuntisaak.defs.core.server.routes.chatRoutes
 import com.ianhuntisaak.defs.core.server.routes.commonRoutes
 import com.ianhuntisaak.defs.core.server.routes.nameRoutes
 import com.ianhuntisaak.defs.core.server.routes.pdfRoutes
+import com.ianhuntisaak.defs.core.server.routes.photoRoutes
 import com.ianhuntisaak.defs.core.server.routes.promptRoutes
 import com.ianhuntisaak.defs.core.server.routes.sessionRoutes
 import com.ianhuntisaak.defs.core.server.routes.settingsRoutes
@@ -67,6 +68,7 @@ fun buildServer(deps: ServerDeps): Application.() -> Unit = {
         storyRoutes(deps.backend)
         ttsRoutes(deps.backend)
         pdfRoutes(deps.backend)
+        photoRoutes(deps.backend)
         spa(deps.assets)
     }
 }

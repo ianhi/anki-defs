@@ -3,7 +3,9 @@ package com.ianhuntisaak.defs.core.conformance
 import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.cost.padded
 import com.ianhuntisaak.defs.core.ClientError
+import com.ianhuntisaak.defs.core.language.withoutLeadingParticle
 import com.ianhuntisaak.defs.core.pdf.plannedCalls
+import com.ianhuntisaak.defs.core.shared.SentenceAnalysis
 import com.ianhuntisaak.defs.core.reader.autoTitle
 import com.ianhuntisaak.defs.core.tooLarge
 import com.ianhuntisaak.defs.core.shared.DirectoryAssetSource
@@ -40,6 +42,12 @@ object Registry {
         "texts_store.auto_title" to { i -> JsonPrimitive(autoTitle(i.str("content"))) },
         "pdf.planned_calls" to { i ->
             JsonPrimitive(plannedCalls(i.str("contentType"), i.str("primaryText"), i.str("glossaryText"), shared.limits.pdf.batchLines))
+        },
+        "_helpers.strip_article" to { i ->
+            val language = shared.languages.getValue(i.str("language")).let { found ->
+                i.jsonObject["skipParticles"]?.let { found.copy(sentenceAnalysis = SentenceAnalysis(it.jsonPrimitive.content)) } ?: found
+            }
+            language.withoutLeadingParticle(i.str("word"))?.let(::JsonPrimitive) ?: JsonNull
         },
         "headwords.normalize_word" to { i -> JsonPrimitive(normalizeWord(i.str("text"))) },
         "log_redaction.redact" to { i -> JsonPrimitive(redactSecrets(i.str("text"))) },

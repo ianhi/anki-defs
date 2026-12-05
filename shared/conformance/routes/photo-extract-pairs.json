@@ -1,0 +1,132 @@
+{
+  "name": "photo-extract-pairs",
+  "description": "One photo is one vision call: pairs are cleaned (blank words dropped, a leading English article removed from the definition, a missing definition empty), and a pair whose word, or its form without a leading particle, is already in the deck carries alreadyExists and the existing definition",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ]
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"],
+    "models": [
+      {
+        "name": "Basic",
+        "fields": ["Front", "Back"],
+        "templates": [
+          {
+            "name": "Card 1",
+            "front": "{{Front}}",
+            "back": "{{Back}}"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "noteId": 500,
+        "deck": "Bangla::Chat",
+        "model": "Basic",
+        "tags": [],
+        "fields": {
+          "Front": "বই",
+          "Back": "book"
+        }
+      }
+    ]
+  },
+  "ai": [
+    {
+      "text": "```json\n{\"pairs\": [{\"word\": \"এই বই\", \"definition\": \"The book\"}, {\"word\": \"  কলম \", \"definition\": null}, {\"definition\": \"no word\"}, {\"word\": \"  \", \"definition\": \"blank word\"}, {\"word\": \"ঘর\", \"definition\": \" an house \"}]}\n```",
+      "usage": {
+        "inputTokens": 1000,
+        "cachedInputTokens": 0,
+        "outputTokens": 50,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "extract",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/extract",
+        "multipart": {
+          "fields": {
+            "deck": "Bangla::Chat",
+            "instructions": "Only the left column."
+          },
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "pairs": [
+            {
+              "word": "এই বই",
+              "definition": "book",
+              "alreadyExists": true,
+              "existingDefinition": "book"
+            },
+            {
+              "word": "কলম",
+              "definition": ""
+            },
+            {
+              "word": "ঘর",
+              "definition": "house"
+            }
+          ],
+          "usage": {
+            "inputTokens": 1000,
+            "cachedInputTokens": 0,
+            "outputTokens": 50,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0003,
+            "priced": true
+          }
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "photo-extract",
+      "capability": "vision_json",
+      "system": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#extra instructions",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_photo_extract_prompt.json#extra instructions",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 1000,
+      "cachedInputTokens": 0,
+      "outputTokens": 50,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

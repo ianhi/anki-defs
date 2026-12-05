@@ -1,7 +1,6 @@
 {
   "frozen": false,
   "pending": [
-    "_helpers.strip_article",
     "request_guard.check_request",
     "request_guard.cors_headers",
     "request_guard.effective_peer",

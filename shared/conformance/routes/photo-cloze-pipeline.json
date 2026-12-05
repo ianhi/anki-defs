@@ -1,0 +1,155 @@
+{
+  "name": "photo-cloze-pipeline",
+  "description": "Cloze photo: the transcription call is trimmed text from one vision call, and the extract call turns it into items; the transcription is sent as the user's text and unknown parts of the reply are dropped",
+  "settings": {
+    "openRouterApiKey": "sk-or-v1-scenario0000",
+    "languages": [
+      {
+        "code": "bn-IN",
+        "chatDeck": "Bangla::Chat"
+      }
+    ],
+    "showTransliteration": false
+  },
+  "anki": {
+    "decks": ["Bangla::Chat"]
+  },
+  "ai": [
+    {
+      "text": "\n১. আমি ___ যাই।\n",
+      "usage": {
+        "inputTokens": 800,
+        "cachedInputTokens": 0,
+        "outputTokens": 40,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    },
+    {
+      "text": "{\"items\": [{\"sentence\": \"আমি ___ যাই।\", \"answer\": \"বাড়ি\"}], \"unsupported\": [\"matching exercise\"], \"extra\": 1}",
+      "usage": {
+        "inputTokens": 900,
+        "cachedInputTokens": 0,
+        "outputTokens": 60,
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash",
+        "cost": 0.0003
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "transcribe",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-transcribe",
+        "multipart": {
+          "fields": {},
+          "files": [
+            {
+              "field": "image",
+              "filename": "p0.jpg",
+              "contentBase64": "/9j/4GZha2UtanBlZw=="
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "transcription": "১. আমি ___ যাই।",
+          "usage": {
+            "inputTokens": 800,
+            "cachedInputTokens": 0,
+            "outputTokens": 40,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0003,
+            "priced": true
+          }
+        }
+      }
+    },
+    {
+      "name": "extract items",
+      "request": {
+        "method": "POST",
+        "path": "/api/photo/cloze-extract",
+        "json": {
+          "transcription": "১. আমি ___ যাই।",
+          "deck": "Bangla::Chat"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "sentence": "আমি ___ যাই।",
+              "answer": "বাড়ি"
+            }
+          ],
+          "unsupported": ["matching exercise"],
+          "usage": {
+            "inputTokens": 900,
+            "cachedInputTokens": 0,
+            "outputTokens": 60,
+            "provider": "openrouter",
+            "model": "google/gemini-3.8-flash",
+            "cost": 0.0003,
+            "priced": true
+          }
+        }
+      }
+    }
+  ],
+  "expectAiRequests": [
+    {
+      "purpose": "cloze-transcribe",
+      "capability": "vision_text",
+      "system": {
+        "$fixture": "prompt_builder/build_cloze_transcribe_prompt.json#the prompt",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_cloze_transcribe_prompt.json#the prompt",
+        "$path": "user"
+      }
+    },
+    {
+      "purpose": "cloze-extract",
+      "capability": "json",
+      "system": {
+        "$fixture": "prompt_builder/build_cloze_extract_prompt.json#transliteration off",
+        "$path": "system"
+      },
+      "user": {
+        "$fixture": "prompt_builder/build_cloze_extract_prompt.json#transliteration off",
+        "$path": "user"
+      }
+    }
+  ],
+  "expectUsage": [
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 800,
+      "cachedInputTokens": 0,
+      "outputTokens": 40,
+      "cost": 0.0003,
+      "priced": true
+    },
+    {
+      "meter": "ai",
+      "provider": "openrouter",
+      "model": "google/gemini-3.8-flash",
+      "inputTokens": 900,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "cost": 0.0003,
+      "priced": true
+    }
+  ]
+}

@@ -186,6 +186,14 @@ def transcribe_reader_page(
 
 _TITLE_PREFIX = "title:"
 _MAX_TITLE_CHARS = READER["suggestedTitleChars"]
+_TITLE_QUOTES = "\"'`*«»“”"
+
+
+def _clean_title(raw: str) -> str | None:
+    """A model's title with whitespace and quote or emphasis marks trimmed from both ends,
+    cut to the title limit; ``None`` when nothing is left."""
+    title = raw.strip().strip(_TITLE_QUOTES).strip()
+    return title[:_MAX_TITLE_CHARS].strip() or None
 
 
 def split_title_line(reply: str) -> tuple[str | None, str]:
@@ -194,8 +202,7 @@ def split_title_line(reply: str) -> tuple[str | None, str]:
     first, _, rest = reply.partition("\n")
     if not first.lower().startswith(_TITLE_PREFIX):
         return None, reply
-    title = first[len(_TITLE_PREFIX) :].strip().strip("\"'`*")[:_MAX_TITLE_CHARS].strip()
-    return title or None, rest.strip()
+    return _clean_title(first[len(_TITLE_PREFIX) :]), rest.strip()
 
 
 def suggest_text_title(text: str, language: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -205,8 +212,7 @@ def suggest_text_title(text: str, language: dict[str, Any] | None = None) -> dic
     result = get_text_completion(
         system_prompt, user_message, purpose="text-title", model=models.default_model("cheap")
     )
-    title = result.get("text", "").strip().strip("\"'`*«»“”").strip()
-    return {"title": title[:_MAX_TITLE_CHARS].strip() or None, "usage": result.get("usage")}
+    return {"title": _clean_title(result.get("text", "")), "usage": result.get("usage")}
 
 
 DISTRACTOR_COUNT = 3
@@ -293,21 +299,20 @@ def get_vision_extraction(
         pairs = [parsed]
 
     validated: list[dict[str, str]] = []
-    for item in pairs:
-        if isinstance(item, dict) and item.get("word"):
-            definition = str(item.get("definition", "")).strip()
-            # Strip English articles from definitions
-            lower_def = definition.lower()
-            for article in ("the ", "a ", "an "):
-                if lower_def.startswith(article):
-                    definition = definition[len(article) :]
-                    break
-            validated.append(
-                {
-                    "word": str(item["word"]).strip(),
-                    "definition": definition,
-                }
-            )
+    for item in pairs if isinstance(pairs, list) else []:
+        if not isinstance(item, dict):
+            continue
+        word = item.get("word")
+        if not isinstance(word, str) or not word.strip():
+            continue
+        definition = item.get("definition")
+        definition = definition.strip() if isinstance(definition, str) else ""
+        # Strip a leading English article from definitions
+        for article in ("the ", "a ", "an "):
+            if definition.lower().startswith(article):
+                definition = definition[len(article) :]
+                break
+        validated.append({"word": word.strip(), "definition": definition})
 
     return {"pairs": validated, "usage": result.get("usage")}
 

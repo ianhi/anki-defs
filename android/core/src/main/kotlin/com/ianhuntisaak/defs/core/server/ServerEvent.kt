@@ -5,6 +5,7 @@ import com.ianhuntisaak.defs.core.cards.NotFoundNotice
 import com.ianhuntisaak.defs.core.cost.CircuitNotice
 import com.ianhuntisaak.defs.core.cost.Usage
 import com.ianhuntisaak.defs.core.reader.StoryNewWord
+import com.ianhuntisaak.defs.core.reader.TextPage
 import com.ianhuntisaak.defs.core.reader.Text as SavedText
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -109,6 +110,11 @@ sealed interface ServerEvent {
     @Serializable
     @SerialName("cache_check")
     data class CacheChecked(val data: CacheCheck) : ServerEvent
+
+    /** One page of a Text finished reading, as saved; its content is null when the photo had no text. */
+    @Serializable
+    @SerialName("page_read")
+    data class PageRead(val data: TextPage) : ServerEvent
 
     /** The story the graded reader generated, saved as a Text. */
     @Serializable

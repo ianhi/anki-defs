@@ -23,6 +23,7 @@ from .. import (
     shared_files,
 )
 from .._utils import UsageAccumulator
+from ..limits import PHOTO
 from ..settings import get_settings
 from ._helpers import (
     check_words_parallel,
@@ -45,8 +46,8 @@ log = logging.getLogger(__name__)
 def register(app: Any, anki: AnkiBackend) -> None:
     @app.post("/api/photo/extract")
     def extract() -> dict:
-        deck: str = request.forms.get("deck", "")  # type: ignore[attr-defined]
-        instructions: str = request.forms.get("instructions", "")  # type: ignore[attr-defined]
+        deck = str(request.forms.get("deck", "")).strip()  # type: ignore[attr-defined]
+        instructions = str(request.forms.get("instructions", "")).strip()  # type: ignore[attr-defined]
         ((data, mime_type),) = read_photos()
         image_base64 = base64.b64encode(data).decode()
 
@@ -90,6 +91,10 @@ def register(app: Any, anki: AnkiBackend) -> None:
             log.error("Photo extract HTTP error: %s", e)
             response.status = e.response.status_code
             return {"error": format_http_error(e)}
+        except json.JSONDecodeError as e:
+            log.error("Photo extract: reply was not JSON: %s", e)
+            response.status = 500
+            return {"error": "Failed to extract vocab from image: the reply was not valid JSON"}
         except (httpx.HTTPError, ValueError, OSError) as e:
             log.error("Photo extract error: %s", e, exc_info=True)
             response.status = 500
@@ -144,10 +149,14 @@ def register(app: Any, anki: AnkiBackend) -> None:
             acc.add(result.get("usage"))
 
             parsed = parse_json_with_healing(raw, acc.add)
-            if not isinstance(parsed, dict):
-                parsed = {"items": parsed if isinstance(parsed, list) else []}
-            items = parsed.get("items", []) or []
-            unsupported = parsed.get("unsupported", []) or []
+            if isinstance(parsed, list):
+                parsed = {"items": parsed}
+            elif not isinstance(parsed, dict):
+                parsed = {}
+            items = parsed["items"] if isinstance(parsed.get("items"), list) else []
+            unsupported = (
+                parsed["unsupported"] if isinstance(parsed.get("unsupported"), list) else []
+            )
 
             return {
                 "items": items,
@@ -158,12 +167,11 @@ def register(app: Any, anki: AnkiBackend) -> None:
             log.error("Cloze extract HTTP error: %s", e)
             response.status = e.response.status_code
             return {"error": format_http_error(e)}
-        except (
-            httpx.HTTPError,
-            json.JSONDecodeError,
-            ValueError,
-            OSError,
-        ) as e:
+        except json.JSONDecodeError as e:
+            log.error("Cloze extract: reply was not JSON: %s", e)
+            response.status = 500
+            return {"error": "Failed to extract cloze items: the reply was not valid JSON"}
+        except (httpx.HTTPError, ValueError, OSError) as e:
             log.error("Cloze extract error: %s", e, exc_info=True)
             response.status = 500
             return {"error": f"Failed to extract cloze items: {e}"}
@@ -174,10 +182,12 @@ def register(app: Any, anki: AnkiBackend) -> None:
         pairs: list[dict[str, str]] = body.get("pairs", [])
         deck: str | None = body.get("deck")
 
-        if not pairs:
+        if not isinstance(pairs, list) or not pairs:
             return sse_refusal(response, 400, "pairs is required")
+        if not all(isinstance(p, dict) and isinstance(p.get("word"), str) for p in pairs):
+            return sse_refusal(response, 400, "each pair needs a word")
 
-        CHUNK_SIZE = 5
+        CHUNK_SIZE = PHOTO["generateChunkSize"]
         n_chunks = math.ceil(len(pairs) / CHUNK_SIZE)
 
         if body.get("estimateOnly") is True:
