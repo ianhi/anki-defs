@@ -1611,6 +1611,9 @@ The acceptance bar for every area:
 11. **Release and CI.**
     - Goal: a signed release build (keystore outside the repo, R8 keep rules for Ktor and
       serialization, versionCode from git) and `assembleDebug` in CI.
+    - CI (2026-12-05): the `android-app` job builds the debug APK. CI runs on pushes to `main`
+      and `android/**`, so the port branch is checked without pushing `main` (which also
+      deploys the docs site).
 12. **Dev loop**: the Vite dev server proxies to the phone (`adb forward` + a bearer header from
     env), so Android-first frontend work has hot reload.
 13. **Parity close-out**: `route-status.json` and the Kotlin pending list are empty except for

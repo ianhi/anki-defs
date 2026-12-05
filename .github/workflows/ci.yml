@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'android/**']
   pull_request:
     branches: [main]
 
@@ -72,3 +72,27 @@ jobs:
       - name: Run :core tests
         working-directory: android
         run: ./gradlew :core:test --console=plain
+
+  android-app:
+    # The debug APK builds (Android SDK from the runner image; the client is built by :app).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --console=plain
