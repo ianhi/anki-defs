@@ -3,6 +3,7 @@ import {
   parseHighlightedWords,
   getCleanText,
   parseWordTokens,
+  focusOnlyToken,
   toggleTokenInText,
   getTokenAtCursor,
 } from './focus';
@@ -214,5 +215,24 @@ describe('getTokenAtCursor', () => {
     const tokens = parseWordTokens(text);
     const token = getTokenAtCursor(tokens, 5, text);
     expect(token).toMatchObject({ word: 'hello' });
+  });
+});
+
+describe('focusOnlyToken', () => {
+  it('moves the focus from the card word to the tapped word', () => {
+    expect(focusOnlyToken('আমি **বই** পড়ি', 2)).toBe('আমি বই **পড়ি**');
+  });
+
+  it('can focus the word that already had it', () => {
+    expect(focusOnlyToken('আমি **বই** পড়ি', 1)).toBe('আমি **বই** পড়ি');
+  });
+
+  it('keeps punctuation outside the markers', () => {
+    expect(focusOnlyToken('"Hola," dijo **ella**.', 0)).toBe('"**Hola**," dijo ella.');
+    expect(focusOnlyToken('আমি বই পড়ি।', 2)).toBe('আমি বই **পড়ি**।');
+  });
+
+  it('leaves a punctuation-only token unfocused', () => {
+    expect(focusOnlyToken('a — b', 1)).toBe('a — b');
   });
 });

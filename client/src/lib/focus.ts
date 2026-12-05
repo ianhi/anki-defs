@@ -63,6 +63,28 @@ export function toggleTokenInText(text: string, token: WordToken): string {
   }
 }
 
+/**
+ * The text with the focus on one token only: every other ** marker is removed, and the token at
+ * [index] of parseWordTokens(text) is wrapped in ** without its leading or trailing punctuation
+ * ("বই," focuses "বই"). Used when a word of a card's sentence is tapped.
+ */
+export function focusOnlyToken(text: string, index: number): string {
+  const tokens = parseWordTokens(text);
+  let out = '';
+  let pos = 0;
+  tokens.forEach((token, i) => {
+    out += text.slice(pos, token.start);
+    if (i === index) {
+      const [, lead, core, trail] = token.word.match(/^(\p{P}*)(.*?)(\p{P}*)$/su) ?? [];
+      out += core ? `${lead}**${core}**${trail}` : token.word;
+    } else {
+      out += token.word;
+    }
+    pos = token.end;
+  });
+  return out + text.slice(pos);
+}
+
 /** Find the word token at cursor, falling back to preceding token on whitespace
  *  (handles mobile auto-space after typing). */
 export function getTokenAtCursor(

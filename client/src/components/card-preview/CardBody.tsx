@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CardPreview as CardPreviewType } from 'shared';
 import { cn, stripHtml } from '@/lib/utils';
+import { focusOnlyToken, parseWordTokens } from '@/lib/focus';
 import { Check, ChevronDown, ChevronUp, Loader2, Scissors } from 'lucide-react';
 import { CardContent } from '../ui/Card';
 import { SpeakButton } from '../SpeakButton';
@@ -61,19 +62,39 @@ interface SentenceProps {
   audioSeed: string;
 }
 
+/**
+ * A card sentence whose words are each a tap target: a tap puts the sentence in the chat input
+ * with the focus on that word (not on the card's word). It only fills the input; nothing is sent.
+ */
+function TappableSentence({ sentence }: { sentence: string }) {
+  const tokens = parseWordTokens(sentence);
+  const parts: ReactNode[] = [];
+  let pos = 0;
+  tokens.forEach((token, i) => {
+    if (token.start > pos) parts.push(sentence.slice(pos, token.start));
+    parts.push(
+      <button
+        key={token.start}
+        type="button"
+        className="cursor-pointer rounded hover:text-primary transition-colors"
+        onClick={() => setInput(focusOnlyToken(sentence, i))}
+        title={`Look up "${token.word}" in this sentence`}
+      >
+        {token.highlighted ? highlightBoldMarkers(token.raw) : token.word}
+      </button>
+    );
+    pos = token.end;
+  });
+  if (pos < sentence.length) parts.push(sentence.slice(pos));
+  return <p className="text-sm sm:text-base text-left">{parts}</p>;
+}
+
 /** One example sentence with its listen button and translation. */
 function SentenceLine({ sentence, translation, cardLanguage, audioSeed }: SentenceProps) {
   return (
     <div>
       <div className="flex items-start gap-1">
-        <button
-          type="button"
-          className="text-sm sm:text-base text-left cursor-pointer hover:text-primary transition-colors"
-          onClick={() => setInput(sentence)}
-          title="Use sentence as input"
-        >
-          {highlightBoldMarkers(sentence)}
-        </button>
+        <TappableSentence sentence={sentence} />
         <SpeakButton
           text={sentence}
           language={cardLanguage}
