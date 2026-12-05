@@ -10,7 +10,6 @@ import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
 import com.ianhuntisaak.defs.core.anki.CardType
 import com.ianhuntisaak.defs.core.anki.CreatedCard
 import com.ianhuntisaak.defs.core.anki.NoteContent
-import com.ianhuntisaak.defs.core.anki.NoteDeletion
 import com.ianhuntisaak.defs.core.anki.NoteInfo
 import com.ianhuntisaak.defs.core.anki.NoteTypeIssue
 import com.ianhuntisaak.defs.core.anki.PendingMigration
@@ -24,7 +23,6 @@ import com.ianhuntisaak.defs.core.server.respondJson
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.routing.Route
-import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
@@ -134,15 +132,6 @@ fun Route.ankiRoutes(backend: Backend) {
         val id = call.noteId()
         val note = onAnki { anki.note(id) } ?: throw ClientError(404, "Note not found")
         call.respondJson(NoteResponse(note))
-    }
-
-    delete("/api/anki/notes/{id}") {
-        val id = call.noteId()
-        when (onAnki { anki.deleteNote(id) }) {
-            NoteDeletion.Deleted -> call.respondJson(Success())
-            NoteDeletion.NotFound -> throw ClientError(404, "Note not found")
-            NoteDeletion.NotDeletable -> throw ClientError(403, "Cannot delete notes not created by this app")
-        }
     }
 
     post("/api/anki/sync") {

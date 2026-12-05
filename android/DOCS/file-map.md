@@ -51,7 +51,7 @@
 | `core/.../core/db/UsageDashboard.kt` | `UsageRange`, `UsageDashboard` and `UsageLog.dashboard(range)` (the series, breakdown and totals of one range) |
 | `core/.../core/anki/AnkiTransport.kt` | `AnkiTransport` interface (matches the Python protocol), typed `NoteInfo`/`NoteField`, `AnkiUnavailable` |
 | `core/.../core/anki/NoteTypeStore.kt` | `NoteTypeStore`, `ModelSnapshot`, `CardTemplate` |
-| `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), `deleteNote` (sealed `NoteDeletion`), note-type checks. Blocking: call on `Dispatchers.IO` |
+| `core/.../core/anki/AnkiEngine.kt` | `AnkiEngine` (reference `anki_engine.py`): reads, `searchWord` (duplicate check, offline fallback), `knownWords`, `status` (free word-cache refresh), `createCard` (ensures the note type, builds fields, optional `AudioClips`), note-type checks. Blocking: call on `Dispatchers.IO` |
 | `core/.../core/anki/NoteTypeSync.kt` | `NoteTypeSync` (reference `note_type_sync.py`): `ensure`, `pendingMigrations`, `templateIssues`, `updateTemplates` (sealed `TemplateUpdate`) and their typed results |
 | `core/.../core/anki/SpeechLocale.kt` | `LanguageSettings.ttsLocale` (reference `tts.resolve_locale`) |
 | `core/.../core/anki/WordCache.kt` | `WordCache`: the duplicate set per top-level deck, 5-minute refresh, persisted in `WordCacheStore` (studied set and lemma index are Phase 2) |
@@ -102,6 +102,6 @@
 | `app/src/main/kotlin/com/ianhuntisaak/defs/MainActivity.kt` | WebView host: splash until `/api/health` (≤15 s), insets, Back (`goBack`/`moveTaskToBack`), renderer recovery ≤1/min |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AndroidAssetSource.kt` | `AssetSource` over APK assets |
 | `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidContract.kt` | AnkiDroid provider authority, permission, URIs, columns |
-| `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt` | `AnkiTransport` over the provider: reads (`findNotes`, `notesInfo`, note types and templates) and `deckNames`/`isConnected`, notes and media writes (`addNote`, `deleteNotes`, `storeMedia` via the FileProvider), note types (`createModel`, `addFields`, `writeTemplatesAndCss`) and `sync` |
+| `app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt` | `AnkiTransport` over the provider: reads (`findNotes`, `notesInfo`, note types and templates) and `deckNames`/`isConnected`, notes and media writes (`addNote`, `storeMedia` via the FileProvider), note types (`createModel`, `addFields`, `writeTemplatesAndCss`) and `sync` |
 | `app/src/main/res/xml/network_security_config.xml` | Cleartext only to `127.0.0.1` |
 | `app/src/main/res/xml/file_paths.xml` | FileProvider paths: `cache/media-out/`, the staging area for `storeMedia` |

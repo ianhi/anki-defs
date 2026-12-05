@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Clock, Loader2, Plus, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Loader2, Plus, X } from 'lucide-react';
 import type { CardType, VocabCardTemplates } from 'shared';
 import type { MigrationInfo } from '@/lib/api/anki';
 import { cn } from '@/lib/utils';
@@ -13,10 +13,7 @@ interface AddControlsProps {
   isAdded: boolean;
   isQueued: boolean;
   addedToDeck: string | null;
-  addedNoteId: number | null;
   unverified: boolean;
-  undoPending: boolean;
-  onUndo: () => void;
   onRemoveFromQueue: () => void;
   // Add state machine (see useAddCard)
   confirmDuplicate: boolean;
@@ -41,10 +38,7 @@ export function AddControls({
   isAdded,
   isQueued,
   addedToDeck,
-  addedNoteId,
   unverified,
-  undoPending,
-  onUndo,
   onRemoveFromQueue,
   confirmDuplicate,
   migrationInfo,
@@ -67,24 +61,6 @@ export function AddControls({
     >
       {isAdded ? (
         <>
-          {addedNoteId && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onUndo}
-              disabled={undoPending}
-              className="h-6 text-xs"
-            >
-              {undoPending ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <>
-                  <Undo2 className="h-3 w-3 mr-1" />
-                  Undo
-                </>
-              )}
-            </Button>
-          )}
           <Badge
             variant="default"
             className={cn('mr-auto', unverified ? 'bg-amber-600' : 'bg-green-600')}

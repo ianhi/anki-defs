@@ -103,6 +103,13 @@ def _install_errors(app: Bottle) -> None:
         response.content_type = "application/json"
         return json.dumps({"error": "Not Found"})
 
+    @app.error(405)
+    def error_405(err: Exception) -> str:
+        # A method no route answers (the API has no DELETE) is answered like any unknown route.
+        response.status = 404
+        response.content_type = "application/json"
+        return json.dumps({"error": "Not Found"})
+
     @app.error(500)
     def error_500(err: Exception) -> str:
         response.content_type = "application/json"

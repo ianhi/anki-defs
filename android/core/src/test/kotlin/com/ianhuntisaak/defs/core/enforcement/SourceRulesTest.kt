@@ -52,6 +52,18 @@ class SourceRulesTest {
     }
 
     @Test
+    fun theAppNeverDeletesANote() {
+        val transport = "app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt"
+        assertEquals(1, SourceRules.noteDeletion(src(transport, "for (id in ids) resolver.delete(uri, null, null)")).size)
+        assertEquals(1, SourceRules.noteDeletion(src(routes, "context.contentResolver.let { resolver .delete (u) }")).size)
+        val iface = "core/src/main/kotlin/com/ianhuntisaak/defs/core/anki/AnkiTransport.kt"
+        assertEquals(1, SourceRules.noteDeletion(src(iface, "interface AnkiTransport {\n    fun deleteNotes(ids: List<Long>)\n}")).size)
+        assertEquals(1, SourceRules.noteDeletion(src(iface, "    fun removeNote(id: Long)")).size)
+        assertTrue(SourceRules.noteDeletion(src(iface, "    fun addNote(deck: String): Long")).isEmpty())
+        assertTrue(SourceRules.noteDeletion(src(transport, "// resolver.delete( is never called\nresolver.query(uri)")).isEmpty())
+    }
+
+    @Test
     fun searchSyntaxOnlyInHeadwords() {
         val transport = "app/src/main/kotlin/com/ianhuntisaak/defs/AnkiDroidTransport.kt"
         listOf("\"deck:\\\"\$name\\\"\"", "\"-is:new\"", "\"tag:auto-generated\"", "\"\"\"note:\"x\"\"\"\"").forEach {

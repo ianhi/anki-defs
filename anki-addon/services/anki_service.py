@@ -6,7 +6,6 @@ call it from any thread (Bottle's request threads, daemon threads) and slow work
 calls (TTS synthesis in ``create_card``) never blocks Qt's main thread.
 """
 
-from anki.errors import NotFoundError
 from anki_defs._services.anki_engine import AnkiEngine
 from anki_defs._services.note_type_sync import ModelSnapshot
 from anki_defs.server.bridge import main_thread
@@ -102,16 +101,6 @@ class _Transport:
             raise ValueError("First field is empty")
         col.add_note(note, target["id"])
         return note.id
-
-    @main_thread
-    def delete_notes(self, note_ids):
-        col = _col()
-        for nid in note_ids:
-            try:
-                col.get_note(nid)
-            except NotFoundError:
-                raise ValueError("Note not found: {}".format(nid))
-        col.remove_notes(list(note_ids))
 
     @main_thread
     def store_media(self, filename, data):

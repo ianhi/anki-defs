@@ -35,8 +35,6 @@ interface AnkiTransport : NoteTypeStore {
     /** Add a note (duplicates allowed: the user already confirmed) and return its id. */
     fun addNote(deck: String, modelName: String, fields: Map<String, String>, tags: List<String>): Long
 
-    fun deleteNotes(noteIds: List<Long>)
-
     /** Save a media file and return the name it was stored under (AnkiDroid renames every file). */
     fun storeMedia(filename: String, data: ByteArray): String
 

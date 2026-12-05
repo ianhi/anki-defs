@@ -94,7 +94,8 @@ files outside your stated scope.
 - CORS echoes an allowlisted Origin only; never `*`.
 - The settings API never returns or accepts `apiToken` (`SERVER_OWNED_FIELDS`).
 - Vite dev server also binds to all interfaces (`host: true`) with `allowedHosts` check.
-- Note deletion requires the `auto-generated` tag -- prevents deleting hand-crafted cards.
+- The app never deletes notes: no route, engine or transport can (tests enforce it). New notes
+  carry the `auto-generated` tag so the user can find them.
 - On Android, loopback is untrusted (every app on the phone can reach `127.0.0.1`): every
   `/api/*` request needs the token (cookie set by the WebView host, or bearer).
 - See `PLANNING/security-audit.md` for the full audit and findings.

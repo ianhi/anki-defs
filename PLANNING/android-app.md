@@ -316,7 +316,7 @@ lock, so no request's commit ends another's transaction. That is ample for one u
   - Authority: `com.ichi2.anki.flashcards`.
   - `notes` query: the `selection` is an **Anki search string**, run through `col.findNotes` with
     no limit and no sort. `notes_v2`: the selection is raw SQL on the notes table.
-  - `notes/<id>` delete is supported (`col.removeNotes`). The bulk `notes` delete throws.
+  - `notes/<id>` delete is supported by the provider (`col.removeNotes`); the app never calls it.
   - `models` insert needs `name`, `field_names` and `num_cards`, and reads `css` and `type`
     (`1` = cloze). **Templates are auto-generated**, so write the real ones afterwards with the
     `models/<id>/templates/<ord>` update (name, question_format, answer_format) or the
@@ -476,7 +476,7 @@ emulator):**
 | Fixtures (pure logic)                                                                                                                                                                                      | Route scenarios (glue)                                                 | I/O only / not ported                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `headwords` (all), `known_check` (all), `prompt_builder` (every builder × 4 languages × translit), `card_extraction`, `note_types` (render, fields, cloze, template version, audio embed)                  | chat stream / relemmatize / shorten / distractors                      | `anki_connect` (desktop only)                                             |
-| `_utils` (price_tokens, UsageAccumulator, parse_json_response), `gateway.normalize_usage`, `models` (registry parse, capability check), `ai.parse_names`/`split_title_line`                                | anki notes add/get/delete/search, duplicate check                      | `settings_migration` (legacy desktop settings: excluded)                  |
+| `_utils` (price_tokens, UsageAccumulator, parse_json_response), `gateway.normalize_usage`, `models` (registry parse, capability check), `ai.parse_names`/`split_title_line`                                | anki notes add/get/search, duplicate check                             | `settings_migration` (legacy desktop settings: excluded)                  |
 | `ai_circuit` (timelines: storm windows, the 400/h latch, `work_plan` admit/refuse, TTS char budget, seed, status)                                                                                          | settings get/put (masking, server-owned stripped)                      | `secure_files` (app-private storage: excluded)                            |
 | `request_guard` (host, origin and fetch-site decisions for loopback names; `effective_peer`); the Android token rule is Kotlin-only                                                                        | session cards/pending/usage, `/api/ai/circuit`, usage series           | `log_redaction`: patterns get fixtures; the handler is per platform       |
 | `settings_base`/`settings_core` (merge order without env, mask, `normalize_languages`/`normalize_updates`/`strip_masked`/clamp), `language_resolver`                                                       | texts CRUD/pages/marks/recordings                                      | `shared_files` (loader; Android assets are immutable: one snapshot)       |
@@ -1016,8 +1016,7 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
   1. chat stream, one word → `card_preview`, `usage` and `done`, with 1 AI request;
   2. chat stream with a tripped breaker → a `circuit_open` event and 0 provider calls;
   3. a plain route with a tripped breaker → 429 `{error, notice}`;
-  4. add a note, then GET and DELETE it (the `auto-generated` guard: deleting a hand-made note is
-     refused);
+  4. add a note, then GET it; DELETE is not a route (404) and the other notes stay;
   5. settings PUT then GET: a masked key, and `apiToken` stripped;
   6. a photo extract with `estimateOnly` → an estimate and 0 provider calls.
 - Accept: `npm run check:py`.
@@ -1083,32 +1082,32 @@ python-unicode.json` (every code point whose `casefold()` differs, every `isspac
 2. look up a word in Chat;
 3. add the card (the note type is auto-created);
 4. see the note in AnkiDroid;
-5. delete it from the app;
+5. delete it in AnkiDroid by hand (the app cannot delete);
 6. see the usage on the dashboard and the breaker banner state.
 
-| id  | Task                                                                                  | Model  | Deps                | ∥             |
-| --- | ------------------------------------------------------------------------------------- | ------ | ------------------- | ------------- |
-| M1  | Shared data snapshot, model registry, typed language files                            | sonnet | K0.3, D2            | ∥ M2a, M3, M4 |
-| M2a | Settings: typed model, merge, settings-only language rules, secret-store interface    | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
-| M2c | Language resolution: deck or code → language definition                               | sonnet | M1, M2a             | ∥ M5, M7, M8  |
-| M2b | `KeystoreSecretStore` (app)                                                           | sonnet | K0.2                | ∥ everything  |
-| M3  | Database (bundled SQLite, shared DDL) + session store                                 | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
-| M4  | AI circuit breaker                                                                    | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
-| M5  | Gateway, OpenRouter provider, usage, chat AI calls                                    | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
-| M6  | Prompt building (all builders)                                                        | sonnet | M2c, D3b            | ∥ M5, M7      |
-| M7  | Card extraction, note types, JSON healing                                             | sonnet | M1, D3c             | ∥ M5, M6      |
-| M8  | Headwords, Anki engine, note-type sync, word cache (dup set)                          | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
-| M9a | `AnkiDroidTransport` reads                                                            | sonnet | K0.6                | ∥ M9b, M9c    |
-| M9b | `AnkiDroidTransport` note + media writes                                              | sonnet | K0.6                | ∥ M9a, M9c    |
-| M9c | `AnkiDroidTransport` note types + sync                                                | sonnet | K0.6                | ∥ M9a, M9b    |
-| M10 | Kotlin route-scenario harness (runs `shared/conformance/routes/`)                     | sonnet | D6, K0.4            | ∥ M5–M9       |
-| M11 | Routes: settings, session, usage series, `/api/ai/circuit`, models/prices             | sonnet | M2a, M3, M4, M10    | ∥ M12         |
-| M12 | Routes: anki (notes add/get/delete, search, health-check, languages, templates, sync) | sonnet | M8, M10             | ∥ M11         |
-| M13 | `Sse.kt` + 429 handler + chat routes (stream, relemmatize, shorten, distractors)      | sonnet | M5, M6, M7, M8, M10 | –             |
-| M14 | Android guard: token always, cookie, Host/Origin/fetch-site                           | sonnet | M2b, K0.5           | ∥ M11–M13     |
-| M15 | Install script + phone run                                                            | haiku  | M14                 | ∥ M16         |
-| M16 | End-to-end card on the emulator                                                       | sonnet | M9\*, M11–M14       | –             |
-| M17 | Docs: `android/CLAUDE.md`, file maps, INDEX, api-contract, security-audit             | haiku  | M16                 | –             |
+| id  | Task                                                                               | Model  | Deps                | ∥             |
+| --- | ---------------------------------------------------------------------------------- | ------ | ------------------- | ------------- |
+| M1  | Shared data snapshot, model registry, typed language files                         | sonnet | K0.3, D2            | ∥ M2a, M3, M4 |
+| M2a | Settings: typed model, merge, settings-only language rules, secret-store interface | sonnet | D2, D3e, D4         | ∥ M1, M3, M4  |
+| M2c | Language resolution: deck or code → language definition                            | sonnet | M1, M2a             | ∥ M5, M7, M8  |
+| M2b | `KeystoreSecretStore` (app)                                                        | sonnet | K0.2                | ∥ everything  |
+| M3  | Database (bundled SQLite, shared DDL) + session store                              | sonnet | D5, K0.2            | ∥ M1, M2a, M4 |
+| M4  | AI circuit breaker                                                                 | sonnet | D3d, D4             | ∥ M1, M2a, M3 |
+| M5  | Gateway, OpenRouter provider, usage, chat AI calls                                 | sonnet | M1, M3, M4, D3g     | ∥ M6, M7      |
+| M6  | Prompt building (all builders)                                                     | sonnet | M2c, D3b            | ∥ M5, M7      |
+| M7  | Card extraction, note types, JSON healing                                          | sonnet | M1, D3c             | ∥ M5, M6      |
+| M8  | Headwords, Anki engine, note-type sync, word cache (dup set)                       | sonnet | K0.6, D3a, M3       | ∥ M5–M7, M9\* |
+| M9a | `AnkiDroidTransport` reads                                                         | sonnet | K0.6                | ∥ M9b, M9c    |
+| M9b | `AnkiDroidTransport` note + media writes                                           | sonnet | K0.6                | ∥ M9a, M9c    |
+| M9c | `AnkiDroidTransport` note types + sync                                             | sonnet | K0.6                | ∥ M9a, M9b    |
+| M10 | Kotlin route-scenario harness (runs `shared/conformance/routes/`)                  | sonnet | D6, K0.4            | ∥ M5–M9       |
+| M11 | Routes: settings, session, usage series, `/api/ai/circuit`, models/prices          | sonnet | M2a, M3, M4, M10    | ∥ M12         |
+| M12 | Routes: anki (notes add/get, search, health-check, languages, templates, sync)     | sonnet | M8, M10             | ∥ M11         |
+| M13 | `Sse.kt` + 429 handler + chat routes (stream, relemmatize, shorten, distractors)   | sonnet | M5, M6, M7, M8, M10 | –             |
+| M14 | Android guard: token always, cookie, Host/Origin/fetch-site                        | sonnet | M2b, K0.5           | ∥ M11–M13     |
+| M15 | Install script + phone run                                                         | haiku  | M14                 | ∥ M16         |
+| M16 | End-to-end card on the emulator                                                    | sonnet | M9\*, M11–M14       | –             |
+| M17 | Docs: `android/CLAUDE.md`, file maps, INDEX, api-contract, security-audit          | haiku  | M16                 | –             |
 
 Shared acceptance for every `:core` port task:
 
@@ -1282,15 +1281,14 @@ models. Accept: fixtures.
 - Achieve:
   - Headword and deck-scope rules, the duplicate-check and known queries, and all Anki search
     syntax live in one place (`Headwords.kt` while the enforcement rule names it).
-  - The engine makes every decision (card creation, the delete guard on the `auto-generated`
-    tag, word search, known words, language note-type creation, template versions) over the
+  - The engine makes every decision (card creation, word search, known words, language note-type creation, template versions) over the
     transport and note-type store interfaces; transports only read and write.
   - Note-type create, migrate and template-check logic is shared by the engine through the
     note-type store interface.
   - The word cache keeps the whole-deck duplicate set with its TTL refresh and adding a word.
     (The studied set and the paid index build come in Phase 2.)
 - Natural shape: a transport interface with typed `NoteInfo`/`CardTemplate` (already in
-  place), `sealed` results for guarded deletes, `Clock` for the TTL.
+  place), `Clock` for the TTL.
 - Accept: fixtures, plus Kotlin engine tests for the behavior that `test_note_type_sync.py` and
   the duplicate-set parts of `test_word_cache.py` check (the behavior, written as Kotlin tests).
 
@@ -1308,7 +1306,6 @@ models. Accept: fixtures.
     - `model_names`, `field_names` (split on `\x1f`), `read_model` (templates + CSS).
   - **M9b writes**:
     - `add_note` (deck name → id, fields ordered by the model's field order);
-    - `delete_notes` (`notes/<id>`);
     - `store_media`: write to `cacheDir/media-out/`, grant read to `com.ichi2.anki`, insert
       `file_uri` + `preferred_name` without the extension, **fail on a rename**, delete the temp
       file.
@@ -1316,7 +1313,7 @@ models. Accept: fixtures.
     `write_templates_and_css`, and `sync` (`DO_SYNC` Activity, `FLAG_ACTIVITY_NEW_TASK`).
 - Accept (each): a debug-only instrumented smoke or curl, once M12 lands.
   - M9a: `/api/anki/search` returns notes after M9b adds one.
-  - M9b: add and delete one note in "Default".
+  - M9b: add one note in "Default".
   - M9c: the card add creates `<prefix>-<lang>-vocab`, and the template check reports it current.
 
 **M10 Kotlin scenario harness** (sonnet)
@@ -1393,7 +1390,7 @@ usage routes and `/api/models/prices` (request and response shapes of `shared/ap
   2. In Chat, look up one word: **exactly 1 paid call**.
   3. Add the vocab card.
   4. Check: `/api/anki/search` shows the note, and a screenshot of AnkiDroid's Browse shows it.
-  5. Delete it from the app, and confirm it is gone.
+  5. Delete it in AnkiDroid by hand (the app cannot delete).
   6. The Usage dashboard and `/api/session/usage` show exactly 1 call with a cost.
 - Cost: **≤ 3 paid calls in total** (1 + at most 1 heal + 1 spare). On any failure, stop and
   report; never re-run a paid step.
@@ -1611,6 +1608,7 @@ Append new entries at the bottom: date, decision, why. Changes to "guidance" go 
 | 2026-12-01 | No regex shorthand classes in Kotlin main sources; Python's classes spelled out in `text/PySpace.kt` (guidance, enforced)                                                                                                     | Android's ICU regex rejects `UNICODE_CHARACTER_CLASS` and reads `\s`/`\d`/`\w`/`\b` unlike the JVM the tests run on, so a JVM-green pattern can fail or drift on the phone                                                                                                                             |
 | 2026-12-05 | `:core` never names `SQLiteException`; `Database` turns driver errors into `StorageError` through the host's `DriverErrors` (enforced)                                                                                        | Q1's storage-error handler crashed the app at start: `androidx.sqlite.SQLiteException` is a class on the JVM (tests green) but only an alias of `android.database.SQLException` on Android. Lesson: a change to startup or error handling is installed on the emulator before merge (review checklist) |
 | 2026-12-04 | A settings save moves an unparseable settings file aside (`settings.json.unreadable-<n>`) before writing, both backends                                                                                                       | Kotlin's typed parse reads a file with one wrong-typed field as empty, and the next save would have replaced the user's settings with only the change                                                                                                                                                  |
+| 2026-12-05 | **The app never deletes notes** (Ian): `DELETE /api/anki/notes/<id>`, `deleteNote`, the transport's `deleteNotes` and the client's Undo are removed on both backends; tests and `SourceRules.noteDeletion` keep them out      | A delete that reaches a user's collection cannot be undone; the app only adds.                                                                                                                                                                                                                         |
 
 ## Questions for Ian
 

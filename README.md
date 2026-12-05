@@ -16,7 +16,7 @@ anki-defs uses AI to generate definitions, example sentences, and translations f
 - **Smart lemmatization** -- normalizes inflected forms (e.g. "gechhe" to "jaoa") to their dictionary entry, and flags mismatches so you can fix them
 - **Editable previews** -- edit the word, definition, or example before committing to Anki; re-lemmatize with one click if the AI got it wrong
 - **Offline queue** -- queue cards when Anki is not running, sync them later
-- **Session tracking** -- see all cards added this session in the sidebar, with undo support
+- **Session tracking** -- see all cards added this session in the sidebar
 - **OpenRouter for AI** -- one OpenRouter API key; choose a text model and a vision model (bring your own key)
 - **Left-handed mode** -- moves action buttons to the left side of card previews
 - **Anki sync button** -- trigger an AnkiConnect sync from the header so cards appear on your phone
@@ -74,7 +74,7 @@ A blue "mismatch" badge appears when the extraction lemma differs from the analy
 
 ### Session cards
 
-Click the cards icon in the header to open the session sidebar. It shows every card you have added (or queued) this session. You can undo any added card or remove queued cards.
+Click the cards icon in the header to open the session sidebar. It shows every card you have added (or queued) this session. You can remove queued cards.
 
 ### Left-handed mode
 

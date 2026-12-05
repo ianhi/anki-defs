@@ -32,17 +32,8 @@ from .word_cache import WordCache
 
 log = logging.getLogger(__name__)
 
-# Notes this tool created carry this tag; only they may be deleted through the API.
+# Notes this tool created carry this tag, so the user can find them in the browser.
 AUTO_GENERATED_TAG = "auto-generated"
-
-
-class NoteNotFound(ValueError):
-    """No note has that id."""
-
-
-class NoteNotDeletable(ValueError):
-    """The note is not one this app made (``auto-generated`` tag on an app note type), so the
-    API must not delete it."""
 
 
 class AnkiTransport(NoteTypeStore, Protocol):
@@ -65,8 +56,6 @@ class AnkiTransport(NoteTypeStore, Protocol):
     def add_note(self, deck: str, model_name: str, fields: dict[str, str], tags: list[str]) -> int:
         """Add a note (duplicates allowed: the user already confirmed) and return its id."""
         ...
-
-    def delete_notes(self, note_ids: list[int]) -> None: ...
 
     def store_media(self, filename: str, data: bytes) -> str:
         """Save a media file and return the name it was stored under (Anki or AnkiDroid may
@@ -209,21 +198,6 @@ class AnkiEngine:
         if word:
             self.word_cache.add_word(word, deck)  # visible to the next comprehensibility check
         return note_id, prepared.model_name
-
-    def delete_note(self, note_id: int) -> None:
-        """Delete a note this tool created: it has the ``auto-generated`` tag AND uses one of the
-        app's own note types (``<noteTypePrefix>-…``). The tag alone is not enough, since other
-        tools use the same tag on notes of their own."""
-        note = self.get_note(note_id)
-        if note is None:
-            raise NoteNotFound(f"Note not found: {note_id}")
-        own_model = f"{self._get_settings().get('noteTypePrefix') or ''}-"
-        tagged = AUTO_GENERATED_TAG in note.get("tags", [])
-        if not (
-            tagged and own_model != "-" and str(note.get("modelName", "")).startswith(own_model)
-        ):
-            raise NoteNotDeletable("Cannot delete notes not created by this app")
-        self._t.delete_notes([note_id])
 
     def sync(self) -> None:
         self._t.sync()

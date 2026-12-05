@@ -131,3 +131,40 @@ def test_settings_adapters_define_only_a_private_store() -> None:
         assert len(defs) == 1 and defs[0].startswith("_") and defs[0].endswith("Store"), (
             f"{path.name}: settings rules belong in settings_core.py, found {defs}"
         )
+
+
+# --- the app never deletes a note ---
+
+_DESTRUCTIVE = ("delete", "remove")
+
+
+def _destructive_names(path: Path) -> list[str]:
+    """Defined functions, called attributes and string constants naming a delete or remove
+    (``col.remove_notes``, ``_invoke("deleteNotes")``) in one source file."""
+    found: list[str] = []
+    for node in ast.walk(_tree(path)):
+        name = None
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            name = node.name
+        elif isinstance(node, ast.Attribute):
+            name = node.attr
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            name = node.value if len(node.value) < 40 else None
+        if name and any(word in name.lower() for word in _DESTRUCTIVE):
+            found.append(f"{path.name}:{getattr(node, 'lineno', 0)} {name}")
+    return found
+
+
+def test_no_transport_engine_or_backend_can_delete() -> None:
+    from anki_defs.services.routes._protocol import AnkiBackend
+
+    for cls in (anki_engine.AnkiTransport, note_type_sync.NoteTypeStore, anki_engine.AnkiEngine):
+        bad = [n for n in dir(cls) if any(word in n.lower() for word in _DESTRUCTIVE)]
+        assert not bad, f"{cls.__name__} has {bad}; the app never deletes notes"
+    bad = [n for n in dir(AnkiBackend) if any(word in n.lower() for word in _DESTRUCTIVE)]
+    assert not bad, f"AnkiBackend has {bad}; the app never deletes notes"
+
+
+def test_transports_never_send_a_delete_or_remove() -> None:
+    for path in ENGINES:
+        assert _destructive_names(path) == []

@@ -70,10 +70,18 @@ app (`android/`, `PLANNING/android-app.md`) runs a Ktor server bound to `127.0.0
 - **CORS** echoes only an allowlisted (loopback) Origin, never `*`.
 - **WebView** loads only the app's own origin (other URLs are refused in
   `shouldOverrideUrlLoading`), with file and content access off.
-- **Deletion** keeps the `auto-generated` tag guard (`AnkiEngine.deleteNote`).
+- **Deletion**: the app cannot delete a note (see the 2026-12-05 update).
 - Same cost safety as the desktop: one gateway, the same breaker (ported with fixtures).
 
 H4's and M2's Android parts below are historical.
+
+**Update 2026-12-05 (no note deletion)**: Ian's decision: the app has no mechanism that can delete a
+note from the user's collection, on any platform. `DELETE /api/anki/notes/<id>` is gone (it answers
+404 `{error}` like any unknown route), as are `delete_note`, the `delete_notes` transport method
+and the Undo button. Guards: `test_thin_adapters.py` (no delete/remove on any transport, engine or
+`AnkiBackend`, and no `delete*`/`remove*` call in the AnkiConnect or add-on transport), the add-on's
+`test_never_deletes.py`, and the Kotlin `SourceRules.noteDeletion`. The H4/M2 findings and the
+"AnkiConnect Destructive Operations" table below describe the removed path and are historical.
 
 ---
 

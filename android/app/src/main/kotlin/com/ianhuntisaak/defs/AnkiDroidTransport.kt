@@ -197,11 +197,6 @@ class AnkiDroidTransport(context: Context) : AnkiTransport {
             }
     } ?: throw AnkiUnavailable("AnkiDroid has no deck \"$deck\"")
 
-    override fun deleteNotes(noteIds: List<Long>) = provider("delete notes") {
-        for (noteId in noteIds) resolver.delete(AnkiDroidContract.noteUri(noteId), null, null)
-        Unit
-    }
-
     /**
      * AnkiDroid reads the bytes itself, so they go through a [FileProvider] URI it may read. It
      * stores the file as `<name>_<random>.<ext>` (2.25.3; see `android/DOCS/emulator.md`), and

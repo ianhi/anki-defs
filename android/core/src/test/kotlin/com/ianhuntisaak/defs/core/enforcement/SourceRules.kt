@@ -15,6 +15,8 @@ object SourceRules {
     private const val CORE = "com.ianhuntisaak.defs.core"
     private val PROVIDER_PACKAGE = Regex("""\b${Regex.escape(CORE)}\.(ai|tts)\.providers\b""")
     private val OKHTTP = Regex("""\bokhttp3\b""")
+    private val RESOLVER_DELETE = Regex("""\bresolver\s*\.\s*delete\s*\(""")
+    private val TRANSPORT_REMOVER = Regex("""\bfun\s+(?:delete|remove)\w*\s*\(""")
     private val SQLITE_EXCEPTION = Regex("""\bSQLiteException\b""")
     private val BROAD_CATCH = Regex(
         """catch\s*\(\s*\w+\s*:\s*(?:kotlin\.|java\.lang\.)?(?:Exception|Throwable|RuntimeException|Error)\s*\)""" +
@@ -79,6 +81,15 @@ object SourceRules {
         if (!source.path.startsWith("core/")) emptyList()
         else scan(source, SQLITE_EXCEPTION, "no SQLiteException in :core: catch StorageError (DriverErrors)")
 
+    /**
+     * The app never deletes a note (root CLAUDE.md): no `resolver.delete(` in `:core` or `:app`, and
+     * the transport (`AnkiTransport.kt`) declares no `fun delete…`/`fun remove…`.
+     */
+    fun noteDeletion(source: KotlinSource): List<Violation> =
+        scan(source, RESOLVER_DELETE, "the app never deletes from AnkiDroid: no resolver.delete(") +
+            if (fileName(source.path) == "AnkiTransport.kt") scan(source, TRANSPORT_REMOVER, "AnkiTransport declares no delete or remove")
+            else emptyList()
+
     val ALL: List<(KotlinSource) -> List<Violation>> =
-        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax, ::regexShorthand, ::sqliteException)
+        listOf(::providerImports, ::okhttp, ::broadCatch, ::circuitCaught, ::searchSyntax, ::regexShorthand, ::sqliteException, ::noteDeletion)
 }

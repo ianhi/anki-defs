@@ -87,9 +87,6 @@ class _Transport:
             )
         return note_id
 
-    def delete_notes(self, note_ids: list[int]) -> None:
-        _invoke("deleteNotes", notes=note_ids)
-
     def store_media(self, filename: str, data: bytes) -> str:
         return str(
             _invoke("storeMediaFile", filename=filename, data=base64.b64encode(data).decode())

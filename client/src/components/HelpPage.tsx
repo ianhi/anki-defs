@@ -143,7 +143,6 @@ export function HelpPage({ onClose }: HelpPageProps) {
                 <li>Ask the AI to re-check the dictionary form (lemmatize)</li>
                 <li>Add context and re-generate if the definition is wrong</li>
                 <li>Add to Anki immediately, or queue for later if Anki is offline</li>
-                <li>Undo (delete from Anki) if you change your mind</li>
               </ul>
             </div>
           </section>
