@@ -12,7 +12,7 @@
       },
       "expected": {
         "modelName": "anki-defs-bn-IN",
-        "version": 1,
+        "version": 2,
         "fields": [
           "Word",
           "Definition",
@@ -26,23 +26,23 @@
           "EnableProduction",
           "EnableListening"
         ],
-        "css": ".card {\n    font-family: arial;\n    font-size: 50px;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n\n.main-term {\n    font-size: 36px;\n    font-weight: bold;\n    color: gray;\n}\n.sentence {\n    font-size: 22px;\n    color: lightgray;\n}\n\n.example-sentence {\n    font-size: 25px;\n    color: light-gray;\n    margin-top: 10px;\n}\n\n.native-def {\n    font-size: 22px;\n    color: gray;\n    margin-top: 10px;\n}\n\nb { color: #5586cd }\n",
+        "css": ".card {\n    --text: #1f2328;\n    --muted: #57606a;\n    --accent: #1a5fb4;\n    font-family: \"Noto Sans\", \"Noto Sans Bengali\", Arial, sans-serif;\n    font-size: 40px;\n    line-height: 1.35;\n    text-align: center;\n    color: var(--text);\n    background-color: #ffffff;\n}\n\n.card.nightMode,\n.night_mode .card {\n    --text: #e6e6e6;\n    --muted: #a8b0b8;\n    --accent: #7fb0ff;\n    background-color: #1e1e1e;\n}\n\n.main-term {\n    font-size: 36px;\n    font-weight: bold;\n    color: var(--muted);\n}\n\n.sentence,\n.example-sentence {\n    font-size: 24px;\n    color: var(--muted);\n    margin-top: 10px;\n}\n\n.native-def {\n    font-size: 24px;\n    color: var(--muted);\n    margin-top: 10px;\n}\n\nb { color: var(--accent); }\n\na.hint {\n    color: var(--accent);\n    font-size: 18px;\n    text-decoration: none;\n    border-bottom: 1px dotted var(--accent);\n}\n\nhr#answer {\n    border: none;\n    border-top: 1px solid var(--muted);\n    opacity: 0.4;\n}\n",
         "isCloze": false,
         "templates": [
           {
             "Name": "Recognition",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableRecognition}}{{Word}}\n\n{{#Example}}\n<div class=\"sentence\">{{Example}}</div>\n{{/Example}}\n{{/EnableRecognition}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n<hr id=answer>\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n\n</br>\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n\n{{Image}}\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableRecognition}}{{Word}}\n\n{{#Example}}\n<div class=\"sentence\">{{Example}}</div>\n{{/Example}}\n{{/EnableRecognition}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n<hr id=answer>\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n\n</br>\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n\n{{Image}}\n"
           },
           {
             "Name": "Production",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableProduction}}{{Definition}}\n\n{{Image}}\n{{#Translation}}\n<div class=\"sentence\">{{Translation}}</div>\n{{/Translation}}\n{{/EnableProduction}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{Word}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n<div class=\"example-sentence\">{{Example}}</div>\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableProduction}}{{Definition}}\n\n{{Image}}\n{{#Translation}}\n<div class=\"sentence\">{{Translation}}</div>\n{{/Translation}}\n{{/EnableProduction}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{Word}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n<div class=\"example-sentence\">{{Example}}</div>\n"
           },
           {
             "Name": "Listening",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableListening}}{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{/EnableListening}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n{{Word}} <br>\n\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n\n{{Image}}\n\n<div class=\"example-sentence\">{{Example}}</div>\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableListening}}{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts bn_IN:Word}}{{/WordAudio}}\n\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts bn_IN:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{/EnableListening}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n{{Word}} <br>\n\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n\n{{Image}}\n\n<div class=\"example-sentence\">{{Example}}</div>\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n"
           }
         ]
       }
@@ -132,7 +132,7 @@
       },
       "expected": {
         "modelName": "my-cards-es-MX",
-        "version": 1,
+        "version": 2,
         "fields": [
           "Word",
           "Definition",
@@ -146,23 +146,23 @@
           "EnableProduction",
           "EnableListening"
         ],
-        "css": ".card {\n    font-family: arial;\n    font-size: 50px;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n\n.main-term {\n    font-size: 36px;\n    font-weight: bold;\n    color: gray;\n}\n.sentence {\n    font-size: 22px;\n    color: lightgray;\n}\n\n.example-sentence {\n    font-size: 25px;\n    color: light-gray;\n    margin-top: 10px;\n}\n\n.native-def {\n    font-size: 22px;\n    color: gray;\n    margin-top: 10px;\n}\n\nb { color: #5586cd }\n",
+        "css": ".card {\n    --text: #1f2328;\n    --muted: #57606a;\n    --accent: #1a5fb4;\n    font-family: \"Noto Sans\", \"Noto Sans Bengali\", Arial, sans-serif;\n    font-size: 40px;\n    line-height: 1.35;\n    text-align: center;\n    color: var(--text);\n    background-color: #ffffff;\n}\n\n.card.nightMode,\n.night_mode .card {\n    --text: #e6e6e6;\n    --muted: #a8b0b8;\n    --accent: #7fb0ff;\n    background-color: #1e1e1e;\n}\n\n.main-term {\n    font-size: 36px;\n    font-weight: bold;\n    color: var(--muted);\n}\n\n.sentence,\n.example-sentence {\n    font-size: 24px;\n    color: var(--muted);\n    margin-top: 10px;\n}\n\n.native-def {\n    font-size: 24px;\n    color: var(--muted);\n    margin-top: 10px;\n}\n\nb { color: var(--accent); }\n\na.hint {\n    color: var(--accent);\n    font-size: 18px;\n    text-decoration: none;\n    border-bottom: 1px dotted var(--accent);\n}\n\nhr#answer {\n    border: none;\n    border-top: 1px solid var(--muted);\n    opacity: 0.4;\n}\n",
         "isCloze": false,
         "templates": [
           {
             "Name": "Recognition",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableRecognition}}{{Word}}\n\n{{#Example}}\n<div class=\"sentence\">{{Example}}</div>\n{{/Example}}\n{{/EnableRecognition}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n<hr id=answer>\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n\n</br>\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n\n{{Image}}\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableRecognition}}{{Word}}\n\n{{#Example}}\n<div class=\"sentence\">{{Example}}</div>\n{{/Example}}\n{{/EnableRecognition}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n<hr id=answer>\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n\n</br>\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n\n{{Image}}\n"
           },
           {
             "Name": "Production",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableProduction}}{{Definition}}\n\n{{Image}}\n{{#Translation}}\n<div class=\"sentence\">{{Translation}}</div>\n{{/Translation}}\n{{/EnableProduction}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{Word}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n<div class=\"example-sentence\">{{Example}}</div>\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableProduction}}{{Definition}}\n\n{{Image}}\n{{#Translation}}\n<div class=\"sentence\">{{Translation}}</div>\n{{/Translation}}\n{{/EnableProduction}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n\n{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{Word}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n<div class=\"example-sentence\">{{Example}}</div>\n"
           },
           {
             "Name": "Listening",
-            "Front": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{#EnableListening}}{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{/EnableListening}}",
-            "Back": "<!-- card-template:v1 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n{{Word}} <br>\n\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n\n{{Image}}\n\n<div class=\"example-sentence\">{{Example}}</div>\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n"
+            "Front": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{#EnableListening}}{{#WordAudio}}{{WordAudio}}{{/WordAudio}}{{^WordAudio}}{{tts es_US:Word}}{{/WordAudio}}\n\n{{#Example}}\n{{#ExampleAudio}}{{ExampleAudio}}{{/ExampleAudio}}{{^ExampleAudio}}{{tts es_US:Example}}{{/ExampleAudio}}\n{{/Example}}\n{{/EnableListening}}",
+            "Back": "<!-- card-template:v2 — do not delete, used for auto-updating -->\n{{FrontSide}}\n\n<hr id=answer>\n{{Word}} <br>\n\n{{Definition}}\n{{#NativeDefinition}}\n<div class=\"native-def\">{{NativeDefinition}}</div>\n{{/NativeDefinition}}\n\n{{Image}}\n\n<div class=\"example-sentence\">{{Example}}</div>\n{{#Translation}}\n<div class=\"sentence\">{{hint::Translation}}</div>\n{{/Translation}}\n"
           }
         ]
       }

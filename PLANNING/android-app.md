@@ -1,6 +1,6 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 done except M16 (waits on Ian's test key) and M15's Pixel run; Phase 2 area 1 in progress (2026-12-04).** See "Start here".
+Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 in progress.** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
@@ -1569,6 +1569,23 @@ commit the cleanup as its own `refactor:`/`chore:` commit with both checks green
     already guards for it);
   - backup/restore of `session.db` and Texts;
   - desktop ↔ phone data sync (a long-term want, not a need; question 10).
+
+## MVP results
+
+**M16, 2026-12-05, emulator (API 36, x86_64) with AnkiDroid and Ian's low-limit test key.**
+Commit `cd3c379` plus the vocab CSS v2.
+
+- One lookup (`জল`, chat deck Default) over `/api/chat/stream`: **1 paid call**,
+  `google/gemini-3.8-flash`, 1448 in / 67 out tokens, **$0.00134**, priced. `/api/session/usage`
+  went from 1 request to 2 (the first was Ian's own lookup), no retry.
+- Add card: `anki-defs-bn-IN` created on first use, note tagged `auto-generated`, fields as sent
+  (`**জল**` stored as `<b>জল</b>`); read back through `/api/anki/notes/{id}` and
+  `/api/anki/search`; visible in AnkiDroid's browser (Recognition + Listening cards, Production
+  off by default).
+- Card preview in AnkiDroid, light and dark: the v1 CSS was unreadable in light mode (light-gray
+  sentence on white, a default blue-link "Translation" hint). v2 uses theme variables for both
+  modes; `update-templates` rewrote the note type in place.
+- The test note stays in the emulator's collection; the app cannot delete it (by design).
 
 ## Size estimate
 
