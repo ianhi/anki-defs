@@ -6,6 +6,7 @@ import com.ianhuntisaak.defs.core.shared.PromptKey
 import com.ianhuntisaak.defs.core.shared.PromptTemplate
 import com.ianhuntisaak.defs.core.shared.PromptVariables
 import com.ianhuntisaak.defs.core.shared.SharedFiles
+import com.ianhuntisaak.defs.core.text.pyLength
 
 /** The Reader's title prompt shows the model only this many code points of a Text. */
 const val TITLE_SOURCE_CHARS = 1_500
@@ -132,7 +133,7 @@ class PromptBuilder(
     /** The title suggestion for a Text from its first [TITLE_SOURCE_CHARS] code points. Matches `build_text_title_prompt`. */
     fun textTitle(text: String, language: LanguageDefinition): PromptPair {
         val template = template(PromptKey.TextTitle)
-        val start = text.offsetByCodePoints(0, minOf(TITLE_SOURCE_CHARS, text.codePointCount(0, text.length)))
+        val start = text.offsetByCodePoints(0, minOf(TITLE_SOURCE_CHARS, text.pyLength()))
         return PromptPair(
             system = render(template.system, language, transliteration = false),
             user = template.user.fill("text" to text.substring(0, start)),

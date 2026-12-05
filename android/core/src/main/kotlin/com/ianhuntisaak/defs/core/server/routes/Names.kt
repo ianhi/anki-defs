@@ -13,6 +13,7 @@ import com.ianhuntisaak.defs.core.text.PyStr
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.put
 import kotlinx.serialization.Serializable
+import com.ianhuntisaak.defs.core.text.pyLength
 
 /** The answer of `PUT /api/reader/names`: the surface as stored (trimmed) and whether it is a name now. */
 @Serializable

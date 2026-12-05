@@ -23,9 +23,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-
-/** Characters as Python's `len` counts them. */
-internal fun String.pyLength(): Int = codePointCount(0, length)
+import com.ianhuntisaak.defs.core.text.pyLength
 
 /**
  * Turns what the Reader routes receive (JSON values and form fields) into typed values, or the 400

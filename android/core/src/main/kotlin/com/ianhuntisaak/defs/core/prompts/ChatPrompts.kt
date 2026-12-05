@@ -2,6 +2,7 @@ package com.ianhuntisaak.defs.core.prompts
 
 import com.ianhuntisaak.defs.core.shared.PromptKey
 import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.pyLength
 
 /** A sentence longer than this many words gets a shortened version on each card. */
 const val SHORTEN_MIN_WORDS = 12
@@ -53,7 +54,7 @@ fun PromptBuilder.selectPrompt(
                 UserFields(sentence = message, highlightedWords = highlights, shortenRequest = shortenRequest(message)),
             ) ?: focusedFallback,
         )
-        ' ' !in trimmed && trimmed.codePointCount(0, trimmed.length) < chat.singleWordChars -> PromptSelection(
+        ' ' !in trimmed && trimmed.pyLength() < chat.singleWordChars -> PromptSelection(
             ChatMode.SingleWord,
             prompts.word,
             userMessage(PromptKey.Word, focused = false, UserFields(word = message, userContext = note)) ?: message,

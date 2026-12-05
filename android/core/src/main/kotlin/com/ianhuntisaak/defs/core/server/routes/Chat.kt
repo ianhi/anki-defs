@@ -25,6 +25,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.ianhuntisaak.defs.core.text.pyLength
 
 @Serializable
 private class ShortenRequest(
@@ -77,7 +78,7 @@ fun Route.chatRoutes(backend: Backend) {
 
     post("/api/chat/stream") {
         val request = call.receiveJson<ChatStreamRequest>()
-        val size = request.newMessage.codePointCount(0, request.newMessage.length)
+        val size = request.newMessage.pyLength()
         val refusal = when {
             request.newMessage.isEmpty() -> "newMessage is required"
             size > limits.chatMessageChars -> tooLargeMessage("newMessage", size, limits.chatMessageChars)
@@ -138,6 +139,6 @@ fun Route.chatRoutes(backend: Backend) {
 
 /** Refuses a [value] of more than [limit] code points with a 400. */
 private fun requireWithin(name: String, value: String, limit: Int) {
-    val size = value.codePointCount(0, value.length)
+    val size = value.pyLength()
     if (size > limit) throw tooLarge(name, size, limit)
 }

@@ -4,10 +4,11 @@ import com.ianhuntisaak.defs.core.anki.normalizeWord
 import com.ianhuntisaak.defs.core.shared.LanguageDefinition
 import com.ianhuntisaak.defs.core.text.CodePointOrder
 import com.ianhuntisaak.defs.core.text.PyStr
+import com.ianhuntisaak.defs.core.text.pyLength
 
 // Matches `services/known_check.py`: is a word one the learner has studied, by exact match or by a
-// language's inflectional and derivational suffixes. Free and deterministic (no AI): `Matcher`, `graphemeCount` and the suffix lists,
-// `classify` (known / new / pending / name) and `newWords`. The studied set comes from the word cache.
+// language's inflectional and derivational suffixes ([Matcher]), and which passage words are known,
+// new, names or still need a lemma ([classify], [newWords]). Free and deterministic (no AI).
 
 /** A stem left after cutting a suffix must have at least this many grapheme clusters. */
 const val MIN_STEM_GRAPHEMES = 2
@@ -75,7 +76,7 @@ class Matcher(
     /** Every suffix tried by [match], longest first, then by code point. */
     val suffixOrder: List<String> =
         (suffixes.filter { it.isNotEmpty() }.map(::normalizeWord) + derived).toSet()
-            .sortedWith(compareByDescending<String> { it.codePointCount(0, it.length) }.then(CodePointOrder))
+            .sortedWith(compareByDescending<String> { it.pyLength() }.then(CodePointOrder))
 
     /** Stem to a studied word equal to stem + derived suffix (the token is the shorter form). */
     private val longerByStem: Map<String, String> = buildMap {
@@ -173,13 +174,11 @@ fun classify(
 /** Two words may differ by at most this many code points for one to be a gloss stem of the other. */
 private const val GLOSS_STEM_SLACK = 4
 
-private fun codePoints(text: String): Int = text.codePointCount(0, text.length)
-
 /** Whether the shorter of [a] and [b] is a stem of the other (see [GLOSS_STEM_SLACK]). */
 private fun related(a: String, b: String): Boolean {
-    val (short, long) = if (codePoints(b) < codePoints(a)) b to a else a to b
+    val (short, long) = if (b.pyLength() < a.pyLength()) b to a else a to b
     return long.startsWith(short) &&
-        codePoints(long) - codePoints(short) <= GLOSS_STEM_SLACK &&
+        long.pyLength() - short.pyLength() <= GLOSS_STEM_SLACK &&
         graphemeCount(short) >= MIN_STEM_GRAPHEMES
 }
 

@@ -14,6 +14,9 @@ internal val pythonTable: JsonObject by lazy {
     Json.parseToJsonElement(text).jsonObject
 }
 
+/** Characters as Python's `len` counts them (code points, not UTF-16 units). */
+fun String.pyLength(): Int = codePointCount(0, length)
+
 /**
  * Python `str` semantics the JVM lacks or differs on, from a table generated from python-server's
  * Python (`scripts/python-unicode-table.py`, resource `defs/python-unicode.json`). Results agree
