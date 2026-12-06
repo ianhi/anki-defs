@@ -4,35 +4,52 @@ Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP r
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-05 (end of session).** Branch `android/phase-d`, **pushed** to
-`origin/android/phase-d` (Ian: push regularly, after every merge); local `main` points at the same
-commit and is not pushed (`origin/main` is an ancestor; ask Ian before pushing `main`). No worker is in flight. Tree clean. Checks green: `npm run check`, `npm run check:py`,
-`npm run check:android` (includes `:app:compileDebugKotlin`), add-on ruff + pytest. The emulator
-runs the current build with AnkiDroid and Ian's low-limit key (`scripts/android-emulator.sh
---status`); its collection holds the M16 test note `জল` (the app cannot delete notes).
+**Handoff 2026-12-05, evening (end of session).** Branch `android/phase-d`, **pushed** to
+`origin/android/phase-d` (Ian: push after every merge); local `main` points at the same commit and
+is not pushed (ask Ian before pushing `main`). No worker in flight, no agent worktrees left, tree
+clean. Checks green at the last merge: `npm run check`, `npm run check:py`, `npm run check:android`,
+`:app:lintDebug`. **The emulator is stopped** (Ian asked to free resources); start it with
+`scripts/android-emulator.sh`. Its data survives: the debug app with Ian's low-limit key,
+AnkiDroid with ~33 test notes in `Default` (32 marked studied via Set due date, for the story
+check; the app cannot delete notes) and several test Texts ("Background test", "FGS test 1–3").
 
-Done this session (2026-12-04/05): Phase 2 area 1 (R1, R2, Q1 quality pass, Q2 one typed limits
-file), the startup crash fix (`StorageError`/`DriverErrors`), **M16 passed** (see "MVP results"),
-note deletion removed from every backend (Ian), the vocab card CSS v2 (light + dark), and client
-fixes Ian asked for: a word tapped in a card sentence gets the focus; a duplicate shows "Same
-spelling in Anki" with both meanings and "Add as another meaning". The duplicate check also finds
-inflected forms (cached lemma, or an inflectional suffix off a deck headword; never derived
-words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.py`,
-`lemma_index.py` now `partial` in the port map).
+**State: every Phase 2 area is done; route parity is frozen.** This session (2026-12-05 evening):
+the paid emulator checks for photos, TTS and story passed (areas 3, 5, 6); area 9 (a foreground
+service keeps SSE jobs alive in the background; verified with the freezer); area 11 (signed,
+minified release build, `releaseCheck` side-by-side test build); area 12 (`npm run dev:android`);
+a quality pass (`merge-templates` input rule); client fix: every paid request refreshes the header
+spend total; app fix: granting the AnkiDroid permission reloads the page (fresh installs showed no
+decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
 
 **Next, in order:**
 
-1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
-2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. Every Phase 2 area is done (2026-12-05); route parity is frozen. Left before the Pixel: Ian
-   creates the release key (`android/DOCS/release.md`) and decides which build the Pixel gets
-   (area 11 note).
-4. The paid emulator checks for areas 3, 5, 6 and the area 9 measurement: done 2026-12-05
-   (Ian: "its ok to proceed through paid checks"). 11 requests, $0.0133 in all on the emulator key.
-5. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
-6. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
+1. **Ian's decision: which build goes on the Pixel first.** Android ties an installed app to the
+   key that signed it; an update must carry the same key. The debug build is signed with this
+   machine's throwaway debug key; the release build with Ian's own key. Moving the Pixel from one
+   to the other later needs an uninstall, which deletes the app's data (Texts, recordings,
+   settings, the API key; never the AnkiDroid collection). **Recommended, for the long term:**
+   release from the start. Ian runs the one-time `keytool` command in `android/DOCS/release.md`
+   (the key lives outside the repo, e.g. `~/.config/anki-defs/release.jks`), backs the file and
+   its passwords up (losing them means no more updates without an uninstall), and sets the four
+   `defs.release.*` properties in `~/.gradle/gradle.properties`. Then every Pixel install is
+   `scripts/android-install.sh --release -s <serial>`. The emulator keeps the debug build for
+   development; `--release-check` tests the minified build there.
+2. **M15 on the Pixel 7a**, only through the phone checklist below, with the build Ian chose.
+   Expect the AnkiDroid permission prompt (the page reloads after Allow) and, on the first long
+   job, the notification permission prompt (asked once).
+3. Small follow-ups, not started: story new words the model did not gloss (inflected forms like
+   `আমার`) show without a gloss (spec behavior; maybe gloss them or treat inflections as known);
+   the notification permission is asked only once, even if the dialog was dismissed; a card's
+   audio playing inside AnkiDroid's reviewer was not looked at.
+4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.
+5. Push after every merge; regular quality passes (Ian's rule).
+
+Rules learned: OpenCode workers started in the same second race (stagger by ~20 s); the app is
+frozen by Android shortly after it leaves the screen unless a job runs, so curl from the host hangs
+then (open the app first); Android protects the "previous app" from freezing for about a minute,
+so a freeze test switches to another app first.
 
 **Before anything goes on Ian's phone (M15 and every later install): be extremely careful.**
 The Pixel holds Ian's real AnkiDroid collection and his real key. The emulator is the place to find
