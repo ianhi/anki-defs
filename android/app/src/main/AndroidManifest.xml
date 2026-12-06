@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps an active server-sent-event job's process alive in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Asked for only when the first visible job starts; the service also runs if denied. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
     <!-- The Reader's recordings (getUserMedia); asked for on the first recording, not at start. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -32,6 +37,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ActiveWorkService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Lends AnkiDroid read access to media files staged in the cache (AnkiDroidTransport.storeMedia). -->
         <provider

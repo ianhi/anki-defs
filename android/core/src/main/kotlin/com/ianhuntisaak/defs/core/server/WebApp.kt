@@ -44,6 +44,8 @@ class ServerDeps(
     val backend: Backend,
     /** What every request under `/api` must present. */
     val apiToken: ApiToken,
+    /** The lifetime of every event stream, for the host's process keep-alive. */
+    val jobTracker: JobTracker,
 )
 
 /**
@@ -51,6 +53,7 @@ class ServerDeps(
  * The Android host and every test call it; nothing else installs routes or plugins.
  */
 fun buildServer(deps: ServerDeps): Application.() -> Unit = {
+    attributes.put(JobTrackerKey, deps.jobTracker)
     installErrors()
     install(requestGuardPlugin(deps.apiToken))
     routing {

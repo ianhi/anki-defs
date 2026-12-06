@@ -50,7 +50,7 @@ fun testDeps(
     provider: ScriptedProvider? = null,
 ): ServerDeps {
     val backend = if (provider == null) testBackend(transport) else testBackend(transport, provider)
-    return ServerDeps("android", assets, backend, TEST_TOKEN)
+    return ServerDeps("android", assets, backend, TEST_TOKEN, JobTracker.None)
 }
 
 /** The token the guard expects in tests. */

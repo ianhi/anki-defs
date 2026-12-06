@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -44,10 +45,20 @@ internal const val HEARTBEAT_FRAME = ": ping\n\n"
 suspend fun ApplicationCall.respondEventStream(limits: StreamLimits, events: Flow<ServerEvent>) {
     response.header(HttpHeaders.CacheControl, "no-cache")
     respondBytesWriter(ContentType.Text.EventStream) {
-        events.toFrames(limits).collect { frame ->
+        events.toFrames(limits).trackJob(application.attributes[JobTrackerKey]).collect { frame ->
             writeStringUtf8(frame)
             flush()
         }
+    }
+}
+
+/** Enters one host job for this collection, including when its writer fails or is canceled. */
+internal fun <T> Flow<T>.trackJob(jobs: JobTracker): Flow<T> = flow {
+    jobs.enter()
+    try {
+        collect { emit(it) }
+    } finally {
+        jobs.exit()
     }
 }
 

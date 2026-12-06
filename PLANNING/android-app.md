@@ -1664,14 +1664,34 @@ The acceptance bar for every area:
      ("Could not start audio source"; logcat `cr_media: Requires MODIFY_AUDIO_SETTINGS`).
 9. **Background work.**
    - Goal: measure whether a 1–2-page read survives 60 s in the background. If Android kills it,
-     add a foreground service while any SSE or paid route is open (question 5). Usage is still
+     add a foreground service for the duration of every SSE job (question 5). Usage is still
      recorded for every call that ran.
-   - Budget: ≤ 2 paid calls.
+   - **Code done 2026-12-05 (0 paid calls):** every `respondEventStream` is one job, entered before
+     its first event and left on completion, failure or client cancellation; refusals are not jobs.
+     `ActiveJobs` is thread-safe and reports only 0 → 1 and 1 → 0 to the app. Those transitions start
+     and stop a `dataSync` foreground service with a low-importance, ongoing "Defs is working…"
+     notification; tapping it opens `MainActivity`. Android 13+ asks for `POST_NOTIFICATIONS` once,
+     on the first job that starts while the activity is visible; denial hides the drawer notification
+     but does not stop the service. A background start refusal is caught and logged with `AnkiDefs`,
+     and the job continues. The API 35 `dataSync` timeout stops only the service, never the job.
+     The service starts no work and calls no routes. It stops itself only after `startForeground`
+     (Android kills an app whose foreground-service start is stopped first, and a stream can end in
+     milliseconds): `stop()` reaches only a service already foreground, and a later-starting one
+     finds no jobs and stops in `onStartCommand`.
+   - Budget: ≤ 2 paid calls (used 2 to measure, 3 to verify; Ian allowed the paid checks).
    - **Measured 2026-12-05 (cf3d328, 2 calls):** "Read all" on a two-page Text, then Home at once:
      both reads finished within 16 s in the background, but about 70 s after Home Android froze
      the process (`ActivityManager: freezing … com.ianhuntisaak.defs`) and the server stopped
      answering until the app was reopened (it recovered). A job longer than about a minute
      would stall, so the foreground service is needed.
+   - **Verified 2026-12-05 (emulator, 3 calls + 2 by-design lemmatize):** five back-to-back free
+     comprehensibility streams of a few ms each: no crash, the service left nothing running. With
+     the freezer debounce set to 2 s and the app made an ordinary cached app (Home, open Settings,
+     Home), a two-page read kept the service foreground for its 8 s, finished both pages, and the
+     process froze about 3 s after the service stopped (the control). Android defers a foreground
+     service's notification up to 10 s, so a short job shows none; a long one does. **Area 9 done.**
+     Note: the notification permission is asked once; if that dialog is dismissed (or the app is
+     closed while it shows), it is not asked again.
 10. **Client platform branches** (client scope).
     - Goal: hide the API-token and Tailscale preferences on Android. This makes the client the
       first caller of `/api/platform`.

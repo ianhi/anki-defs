@@ -7,6 +7,7 @@ import com.ianhuntisaak.defs.core.db.DriverErrors
 import com.ianhuntisaak.defs.core.db.StorageError
 import com.ianhuntisaak.defs.core.Backend
 import com.ianhuntisaak.defs.core.Platform
+import com.ianhuntisaak.defs.core.server.ActiveJobs
 import com.ianhuntisaak.defs.core.server.ApiToken
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.shared.SharedDataException
@@ -35,10 +36,27 @@ class DefsApp : Application() {
 
     private var server: EmbeddedServer<*, *>? = null
 
+    @Volatile
+    private var visibleActivity: MainActivity? = null
+
+    @Volatile
+    private var activeJobs: ActiveJobs? = null
+
+    /** Whether the server has an open stream job (the keep-alive service asks before it stays). */
+    fun hasActiveJobs(): Boolean = (activeJobs?.activeCount ?: 0) > 0
+
     override fun onCreate() {
         super.onCreate()
         // Binding is network I/O: keep it off the main thread.
         Thread(::startServer, "defs-server-start").start()
+    }
+
+    fun activityVisible(activity: MainActivity) {
+        visibleActivity = activity
+    }
+
+    fun activityHidden(activity: MainActivity) {
+        if (visibleActivity === activity) visibleActivity = null
     }
 
     private fun startServer() {
@@ -72,7 +90,18 @@ class DefsApp : Application() {
             fail("The debug token could not be written (${e.message}).")
             return
         }
-        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services, apiToken = token)
+        val jobs = ActiveJobs(object : ActiveJobs.Listener {
+            override fun onFirstJobStarted() {
+                ActiveWorkService.start(this@DefsApp)
+                visibleActivity?.requestNotificationPermission()
+            }
+
+            override fun onLastJobEnded() {
+                ActiveWorkService.stop()
+            }
+        })
+        activeJobs = jobs
+        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services, apiToken = token, jobTracker = jobs)
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
             serverState = ServerState.Running(token)

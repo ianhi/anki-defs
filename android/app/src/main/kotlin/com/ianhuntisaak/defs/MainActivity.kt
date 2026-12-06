@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var lastRendererRecovery = 0L
+    private var visible = false
 
     /** The page's microphone request while Android's own permission dialog is open. */
     private var pendingAudio: PermissionRequest? = null
@@ -68,6 +69,18 @@ class MainActivity : Activity() {
         Thread(::waitForServer, "defs-health-wait").start()
     }
 
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        (application as DefsApp).activityVisible(this)
+    }
+
+    override fun onStop() {
+        visible = false
+        (application as DefsApp).activityHidden(this)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         pendingAudio?.deny()
@@ -76,6 +89,19 @@ class MainActivity : Activity() {
         webView?.destroy()
         webView = null
         super.onDestroy()
+    }
+
+    /** Asks on the first visible job, once per install; the service also runs when permission is denied. */
+    fun requestNotificationPermission() {
+        main.post {
+            if (!visible || isFinishing || isDestroyed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@post
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return@post
+            val preferences = getPreferences(MODE_PRIVATE)
+            if (preferences.getBoolean(NOTIFICATION_PERMISSION_ASKED, false)) return@post
+            preferences.edit().putBoolean(NOTIFICATION_PERMISSION_ASKED, true).apply()
+            // POST_NOTIFICATIONS controls the drawer notification, not the foreground service itself.
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+        }
     }
 
     /** Polls the free health route, at most [HEALTH_TIMEOUT_MS]; never any other route. */
@@ -339,6 +365,8 @@ class MainActivity : Activity() {
         const val ANKI_PERMISSION_REQUEST = 1
         const val AUDIO_PERMISSION_REQUEST = 2
         const val CHOOSER_REQUEST = 3
+        const val NOTIFICATION_PERMISSION_REQUEST = 4
+        const val NOTIFICATION_PERMISSION_ASKED = "notification-permission-asked"
         const val CAMERA_DIR = "camera"
         val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L

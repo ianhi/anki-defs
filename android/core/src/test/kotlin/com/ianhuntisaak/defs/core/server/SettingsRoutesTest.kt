@@ -19,7 +19,7 @@ class SettingsRoutesTest {
     fun savedKeyNeverReachesTheSettingsFileOrTheResponse() = testApplication {
         val key = "sk-or-v1-abcdefgh1234"
         val dataDir = Files.createTempDirectory("settings-route")
-        application(buildServer(ServerDeps("android", { null }, testBackend(dataDir = dataDir), TEST_TOKEN)))
+        application(buildServer(ServerDeps("android", { null }, testBackend(dataDir = dataDir), TEST_TOKEN, JobTracker.None)))
         val client = authorizedClient()
 
         val response = client.put("/api/settings") {
