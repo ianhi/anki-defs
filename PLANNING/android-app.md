@@ -24,9 +24,9 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. Phase 2 areas 1–8, 10, 12 and 13 are done; route parity is frozen. Left: area 9 (foreground
-   service, in progress), area 11 (signed release build, in progress) and a quality pass over
-   the last areas (Ian's rule).
+3. Every Phase 2 area is done (2026-12-05); route parity is frozen. Left before the Pixel: Ian
+   creates the release key (`android/DOCS/release.md`) and decides which build the Pixel gets
+   (area 11 note).
 4. The paid emulator checks for areas 3, 5, 6 and the area 9 measurement: done 2026-12-05
    (Ian: "its ok to proceed through paid checks"). 11 requests, $0.0133 in all on the emulator key.
 5. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
@@ -1708,6 +1708,19 @@ The acceptance bar for every area:
       and `android/**`, so the port branch is checked without pushing `main` (which also
       deploys the docs site). First run: `android-app` green; it also caught a guard test that
       sent this machine's hostname (fixed: the test asks for the runner's own).
+    - **Release build done 2026-12-05.** `cd android && ./gradlew :app:assembleRelease`: R8 and
+      resource shrinking; `versionCode` = `git rev-list --count HEAD`, `versionName` =
+      `0.1.<code>-<hash>`. Four `defs.release.*` Gradle properties or `DEFS_RELEASE_*` variables
+      name a keystore outside the repo; without them the build is `app-release-unsigned.apk` (with
+      a warning). The libraries' consumer rules sufficed; only two Ktor JVM-debugger types are
+      `-dontwarn`. Ian's one-time `keytool` setup: `android/DOCS/release.md`.
+      **Emulator check (releaseCheck, 0 paid calls):** the minified app started, served the
+      client, saved settings to the Keystore, loaded the model registry and languages, connected
+      to AnkiDroid and listed its decks; no crash or serialization error in logcat.
+      **Decision for Ian before M15:** the Pixel's first install fixes the signing key; moving it
+      from the debug key to the release key later means an uninstall, which drops the app's data
+      (Texts, settings, the key). Installing the release build on the Pixel from the start avoids
+      that.
 12. **Dev loop**: **Done 2026-12-05.** `npm run dev:android` (add `-- -s <serial>` to choose a
     device) runs `scripts/android-dev.sh`: it checks the running debug app, sets up `adb forward`,
     reads the debug token without printing it, and starts Vite. The proxy's Android mode supplies

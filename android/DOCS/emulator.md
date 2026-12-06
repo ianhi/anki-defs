@@ -133,7 +133,10 @@ already-loaded WebView.
 
 `scripts/android-install.sh` builds the debug APK and installs it on one attached device
 (`-s <serial>` when several are attached); `--launch` also starts the app and prints the cold
-start (`am start -W` TotalTime). Reinstalling keeps the app's data.
+start (`am start -W` TotalTime). `--release` selects the release variant (signing and signature
+compatibility: [Release build](release.md)); `--release-check` installs the minified build next to
+the debug app, for R8 checks on the emulator. Reinstalling keeps the app's data when the signatures
+match.
 
 1. On the phone: Settings → About phone → tap Build number 7 times; then Developer options →
    USB debugging (or Wireless debugging).
