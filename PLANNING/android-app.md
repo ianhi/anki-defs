@@ -1721,6 +1721,10 @@ The acceptance bar for every area:
       from the debug key to the release key later means an uninstall, which drops the app's data
       (Texts, settings, the key). Installing the release build on the Pixel from the start avoids
       that.
+      **First-run fix found by the check:** on a fresh install the page asked for the decks before
+      the AnkiDroid permission was granted and showed an empty deck list until a restart. Granting
+      it reloads the page (`MainActivity.onRequestPermissionsResult`); checked on the emulator by
+      revoking the permission: Allow reloaded the page connected, usage unchanged.
 12. **Dev loop**: **Done 2026-12-05.** `npm run dev:android` (add `-- -s <serial>` to choose a
     device) runs `scripts/android-dev.sh`: it checks the running debug app, sets up `adb forward`,
     reads the debug token without printing it, and starts Vite. The proxy's Android mode supplies

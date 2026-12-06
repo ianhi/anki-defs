@@ -169,6 +169,12 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == ANKI_PERMISSION_REQUEST) {
+            // The page may already have asked for the decks and been refused; it asks again on a
+            // reload. The prompt comes at startup, before anything can be typed into the page.
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) webView?.reload()
+            return
+        }
         if (requestCode != AUDIO_PERMISSION_REQUEST) return
         val request = pendingAudio ?: return
         pendingAudio = null
