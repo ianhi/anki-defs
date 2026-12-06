@@ -24,11 +24,13 @@ words), which ported `Matcher` and a cached-lemma read to Kotlin (`known_check.p
 
 1. ~~R3~~ done 2026-12-05 (see area 1 below); it found and fixed `window.confirm` in the WebView.
 2. Push after every merge (`git push`); ask Ian before pushing `main`.
-3. **Phase 2 area 2 and the other free areas** (outline below); `pending` in
-   `android/route-status.json` is empty since `POST /api/anki/merge-templates` was ported
-   (2026-12-05; prompt `template-merge.json`, scenario `anki-merge-templates`). A quality pass after each area (Ian's rule).
-4. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
-5. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
+3. Phase 2 areas 1–8, 10, 12 and 13 are done; route parity is frozen. Left: area 9 (foreground
+   service, in progress), area 11 (signed release build, in progress) and a quality pass over
+   the last areas (Ian's rule).
+4. The paid emulator checks for areas 3, 5, 6 and the area 9 measurement: done 2026-12-05
+   (Ian: "its ok to proceed through paid checks"). 11 requests, $0.0133 in all on the emulator key.
+5. M15 on Ian's Pixel 7a when he has it at hand, only through the phone checklist below.
+6. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.
 
@@ -1564,9 +1566,11 @@ The acceptance bar for every area:
      two FileProviders of the same class made the camera crash on save (`SecurityException`; one
      provider now, `CacheFiles.kt`), and the client's image compression ran in a worker that loads
      its library from a CDN, which the CSP blocks, so in the WebView the photo never arrived
-     (`useWebWorker: false`; no third-party fetch on any backend). **Remaining for Ian:** the emulator
-     check with at most 3 real calls (extract one photo, read one page, one generate), and the
-     camera on the Pixel.
+     (`useWebWorker: false`; no third-party fetch on any backend). **Paid emulator check done
+     2026-12-05 (cf3d328, 3 calls):** a rendered Bengali word list → `/api/photo/extract` gave the
+     three pairs (1 call); `/api/photo/generate` for one pair streamed `usage`, one preview, `done`
+     (1 call); a one-photo Text: `estimateOnly` 1, the read filled the page with the exact text
+     (1 call), a second estimate 0. Left: the camera on the Pixel.
 4. **PDF** (scout, extract; the client parses the PDF with pdfjs).
    - Budget: 0 paid calls (`estimateOnly` + scenarios).
    - Tasks:
@@ -1616,9 +1620,12 @@ The acceptance bar for every area:
      Kotlin now falls back to the base-code entry like Python.
    - KurdishTTS and MMS are listed but unavailable on Android, so a language set to them speaks
      with the browser voice (`available: false` in `/api/tts/providers`).
-   - **Left for Ian (emulator, ≤ 2 real calls)**: one chat speaker tap (OpenRouter TTS) and one card
-     added with TTS on; check both play, that AnkiDroid's renamed file is referenced, and WebView
-     autoplay of the speaker.
+   - **Paid emulator check done 2026-12-05 (cf3d328, 2 calls):** a voice's speaker in Settings
+     (sarah, ElevenLabs via OpenRouter) played in the WebView (one tts row; `AudioTrack` delivered
+     ~2.6 s); a vocab note with TTS on and no example got `WordAudio`
+     `[sound:anki-defs-<hash>_<random>.mp3]`, the name AnkiDroid stored, and that file is in
+     `collection.media` (1 tts row; `ExampleAudio` empty, no call). Not looked at: the card
+     playing inside AnkiDroid's reviewer.
 6. **Graded story** (reference `graded_story.py`; `/api/reader/story`).
    - Budget: ≤ 2 paid calls (1 + at most 1 heal).
    - **K6 done 2026-12-05** (0 paid calls so far). Spec: scenarios `reader-story-generate`
@@ -1628,7 +1635,13 @@ The acceptance bar for every area:
      `limits.json` gained `story.maxOutputTokens` and `tts.maxSpeakChars` (Python's literals
      `STORY_MAX_OUTPUT_TOKENS` and `MAX_SPEAK_CHARS` read them). Kotlin: `reader/GradedStory.kt`,
      `ai/GradedStory.kt`, `server/routes/Story.kt`; `StoryRouteTest` proves at most 2 calls when
-     every reply is malformed. Left for Ian: the emulator check with at most 2 real calls.
+     every reply is malformed. **Paid emulator check done 2026-12-05 (cf3d328, 1 call):** with
+     32 studied notes (added through the app, then Set due date in AnkiDroid), an 80-word A2
+     story was one call with no repair, saved as a Text and shown in the Reader with its new-word
+     chips. Code-decided new words the model did not gloss (inflected forms such as `আমার`) show
+     without a gloss, as the spec says. Opening it ran the Reader's "Highlight unknown" check
+     (on from an earlier session): one lemmatize call, by design (`useComprehensibility`, one
+     attempt per passage). Idle 2 min afterward: no further usage, breaker closed.
      Known difference: a body that is not valid JSON is a 400 `error` event in Kotlin; bottle
      answers its own JSON 400 in Python.
 7. **The rest of the routes**: translate passage, title suggestion, prompts preview.
@@ -1654,6 +1667,11 @@ The acceptance bar for every area:
      add a foreground service while any SSE or paid route is open (question 5). Usage is still
      recorded for every call that ran.
    - Budget: ≤ 2 paid calls.
+   - **Measured 2026-12-05 (cf3d328, 2 calls):** "Read all" on a two-page Text, then Home at once:
+     both reads finished within 16 s in the background, but about 70 s after Home Android froze
+     the process (`ActivityManager: freezing … com.ianhuntisaak.defs`) and the server stopped
+     answering until the app was reopened (it recovered). A job longer than about a minute
+     would stall, so the foreground service is needed.
 10. **Client platform branches** (client scope).
     - Goal: hide the API-token and Tailscale preferences on Android. This makes the client the
       first caller of `/api/platform`.
