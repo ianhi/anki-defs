@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { createHash } from 'node:crypto';
 import { resolve } from 'path';
 
+const androidApiToken = process.env.ANDROID_API_TOKEN;
+
 // Content-Security-Policy, injected into the BUILT index.html only. Both
 // backends serve that file, so one meta tag covers both. It is skipped in dev:
 // the React-refresh preamble is an inline script and HMR needs a websocket.
@@ -53,7 +55,9 @@ export default defineConfig({
     port: 5173,
     // Security tradeoff: host: true exposes dev server on all interfaces
     // (needed for Tailscale access from phone). CORS on the API server restricts API access.
-    host: true,
+    // Against an Android device the proxy adds the API token, so anyone who can reach Vite
+    // could use the phone's API: that mode listens on loopback only.
+    host: androidApiToken ? '127.0.0.1' : true,
     allowedHosts: ['pop-os', '.ts.net'],
     hmr: {
       // Don't full-reload on HMR disconnect (e.g. mobile screen lock).
@@ -67,6 +71,15 @@ export default defineConfig({
         // Send X-Forwarded-For so the API sees the real client, not the
         // proxy's loopback address (otherwise every LAN client is "local").
         xfwd: true,
+        ...(androidApiToken
+          ? {
+              // Keep the token server-side and make the request same-origin for Android's guard.
+              headers: {
+                Authorization: `Bearer ${androidApiToken}`,
+                Origin: 'http://127.0.0.1:28737',
+              },
+            }
+          : {}),
       },
     },
   },

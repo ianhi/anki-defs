@@ -1670,8 +1670,12 @@ The acceptance bar for every area:
       and `android/**`, so the port branch is checked without pushing `main` (which also
       deploys the docs site). First run: `android-app` green; it also caught a guard test that
       sent this machine's hostname (fixed: the test asks for the runner's own).
-12. **Dev loop**: the Vite dev server proxies to the phone (`adb forward` + a bearer header from
-    env), so Android-first frontend work has hot reload.
+12. **Dev loop**: **Done 2026-12-05.** `npm run dev:android` (add `-- -s <serial>` to choose a
+    device) runs `scripts/android-dev.sh`: it checks the running debug app, sets up `adb forward`,
+    reads the debug token without printing it, and starts Vite. The proxy's Android mode supplies
+    the bearer header and the app's loopback Origin; SSE stays streamed and the unset-token proxy
+    behavior is unchanged. Open http://localhost:5173 for frontend hot reload. See
+    `android/DOCS/emulator.md` "Dev loop".
 13. **Parity close-out**: `route-status.json` and the Kotlin pending list are empty except for
     `excluded`, and `"frozen": true` is set in both. **Done 2026-12-05**: the last route
     (`merge-templates`) is ported; the seven request-guard functions that need Tailscale, a

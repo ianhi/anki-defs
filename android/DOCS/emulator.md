@@ -68,6 +68,29 @@ Set `ADB=~/Android/Sdk/platform-tools/adb` and `S=-s emulator-5554` (or the seri
 - **Package check:** `$ADB $S shell pm list packages | grep -x package:com.ichi2.anki`
 - **Build and install in one step:** `scripts/android-install.sh [-s <serial>] [--launch]` (see "Phone").
 
+## Dev loop
+
+Run the Vite dev server against the API of a debug app that is already running on a device or
+emulator. This gives frontend work hot reload without starting the local python-server:
+
+```bash
+npm run dev:android                       # the only attached device
+npm run dev:android -- -s emulator-5554   # choose a device
+```
+
+The equivalent direct command is `scripts/android-dev.sh [-s <serial>]`. It checks that the app is
+running, sets up `adb forward` for port 28737, and reads the debug token with `run-as` without
+printing it. Open http://localhost:5173 in a browser. The server-side proxy sends the bearer token
+and rewrites Host and Origin to the app's loopback origin, so the Android request guard stays
+unchanged. API responses, including SSE, stream through the proxy without response buffering.
+In this mode Vite listens on loopback only (the proxy holds the token, so it must not be
+reachable from the LAN or tailnet). Without `ANDROID_API_TOKEN`, the Vite proxy keeps its usual
+python-server behavior.
+
+Ctrl-C stops Vite only; it does not stop the app or emulator. Kotlin changes still need the normal
+debug build, install and launch steps. Frontend changes reload in the browser, not in the app's
+already-loaded WebView.
+
 ## AnkiDroid
 
 - Release used for the smoke test: **AnkiDroid 2.25.3** (`v2.25.3`), the
