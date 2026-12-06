@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, Pencil } from 'lucide-react';
 import type { Text } from 'shared';
 import { textsApi } from '@/lib/api/texts';
-import { notifyUsageChanged } from '@/lib/api/core';
 import { errorMessage } from '@/lib/utils';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -37,11 +36,7 @@ export function TextTitle({ text }: { text: Text }) {
 
   const suggest = () =>
     act('suggest', async () => {
-      try {
-        setDraft(await textsApi.suggestTitle(text.id));
-      } finally {
-        notifyUsageChanged();
-      }
+      setDraft(await textsApi.suggestTitle(text.id));
     });
   const save = () =>
     act('save', async () => {

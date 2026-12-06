@@ -1,7 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CircuitNotice } from 'shared';
-import { ApiError, circuitNoticeFrom, setCircuitTripListener, throwHttpError } from './core';
-import { chatApi, translateApi } from './chat';
+import {
+  ApiError,
+  USAGE_CHANGED_EVENT,
+  circuitNoticeFrom,
+  setCircuitTripListener,
+  throwHttpError,
+} from './core';
+import { chatApi, promptApi, translateApi } from './chat';
 
 const notice: CircuitNotice = {
   title: 'AI requests paused',
@@ -61,5 +68,41 @@ describe('error bodies', () => {
     const err = await throwHttpError(new Response(sse, { status: 400 })).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).message).toBe('Deck needs at least 30 known words.');
+  });
+});
+
+describe('usage totals refetch', () => {
+  let usageEvents = 0;
+  const countUsageEvent = () => {
+    usageEvents += 1;
+  };
+
+  beforeEach(() => {
+    usageEvents = 0;
+    window.addEventListener(USAGE_CHANGED_EVENT, countUsageEvent);
+  });
+  afterEach(() => {
+    window.removeEventListener(USAGE_CHANGED_EVENT, countUsageEvent);
+  });
+
+  it('a stream that errors still fires the usage-changed event once', async () => {
+    mockFetch(Response.json({ error: 'model overloaded' }, { status: 502 }));
+
+    const err = await chatApi
+      .stream('word')
+      .next()
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(502);
+    expect(usageEvents).toBe(1);
+  });
+
+  it('a free request does not fire the usage-changed event', async () => {
+    mockFetch(Response.json({ mode: 'single-word', systemPrompt: '', userMessage: '' }));
+
+    await promptApi.preview({ newMessage: 'word' });
+
+    expect(usageEvents).toBe(0);
   });
 });

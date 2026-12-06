@@ -3,9 +3,11 @@ import type { CircuitNotice } from 'shared';
 export const API_BASE = '/api';
 
 /**
- * Fired after calls that may have spent on the server without streaming usage to
- * the client (card audio on note creation, TTS speak). The usage store refetches
- * its totals; it is a plain local GET, never an AI call.
+ * Fired when a request that may have spent on the server settles: the end of
+ * any SSE stream (every SSE route is paid, and one that errors or aborts may
+ * still have spent) and every `paidRequest` (note creation with its card audio,
+ * TTS speak, the non-streaming AI routes). The usage store refetches its
+ * totals; that is a plain local GET, never an AI call.
  */
 export const USAGE_CHANGED_EVENT = 'anki-defs:usage-changed';
 export const notifyUsageChanged = () => window.dispatchEvent(new Event(USAGE_CHANGED_EVENT));
@@ -90,13 +92,19 @@ export async function* streamSSE<E extends { type: string }>(
   body: unknown,
   signal?: AbortSignal
 ): AsyncGenerator<E, void, unknown> {
-  const response = await fetch(`${API_BASE}${url}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  });
-  yield* readEvents<E>(response);
+  try {
+    const response = await fetch(`${API_BASE}${url}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+    yield* readEvents<E>(response);
+  } finally {
+    // Every SSE route is paid, and a stream that ends early may still have
+    // spent on the server, so the usage totals refetch whenever one ends.
+    notifyUsageChanged();
+  }
 }
 
 async function* readEvents<E extends { type: string }>(
@@ -161,4 +169,20 @@ export async function postForm<T>(
   const response = await fetch(`${API_BASE}${url}`, { method, body });
   if (!response.ok) await throwHttpError(response);
   return response.json();
+}
+
+/**
+ * A paid non-stream request: the route reaches the AI gateway, the lemma index
+ * or TTS synthesis on the server (`fetchJson`, `postForm` and raw `fetch`
+ * promises all work). The usage store refetches its totals when the request
+ * settles, success or failure — a failed request may still have spent.
+ * Estimate-only and planned-calls requests are free and must not go through
+ * this.
+ */
+export async function paidRequest<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } finally {
+    notifyUsageChanged();
+  }
 }

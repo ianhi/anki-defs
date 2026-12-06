@@ -7,33 +7,34 @@ import type {
   TranslatePassageRequest,
   TranslatePassageResponse,
 } from 'shared';
-import { fetchJson, notifyUsageChanged, streamSSE } from './core';
+import { fetchJson, paidRequest, streamSSE } from './core';
 
 // Chat API
 export const chatApi = {
   generateDistractors: (request: { word: string; sentence: string; definition: string }) =>
-    fetchJson<{ distractors: { word: string; definition: string }[] }>('/chat/distractors', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    }),
-
-  relemmatize: (request: RelemmatizeRequest) =>
-    fetchJson<RelemmatizeResponse>('/chat/relemmatize', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    }),
-
-  /** One paid call; only ever from a tap. A failure may still have spent, so totals refetch. */
-  shorten: async (request: ShortenSentenceRequest) => {
-    try {
-      return await fetchJson<ShortenSentenceResponse>('/chat/shorten', {
+    paidRequest(
+      fetchJson<{ distractors: { word: string; definition: string }[] }>('/chat/distractors', {
         method: 'POST',
         body: JSON.stringify(request),
-      });
-    } finally {
-      notifyUsageChanged();
-    }
-  },
+      })
+    ),
+
+  relemmatize: (request: RelemmatizeRequest) =>
+    paidRequest(
+      fetchJson<RelemmatizeResponse>('/chat/relemmatize', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })
+    ),
+
+  /** One paid call; only ever from a tap. */
+  shorten: (request: ShortenSentenceRequest) =>
+    paidRequest(
+      fetchJson<ShortenSentenceResponse>('/chat/shorten', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })
+    ),
 
   stream: (
     message: string,
@@ -53,11 +54,13 @@ export const chatApi = {
 // Translation API
 export const translateApi = {
   passage: (req: TranslatePassageRequest, signal?: AbortSignal) =>
-    fetchJson<TranslatePassageResponse>('/translate/passage', {
-      method: 'POST',
-      body: JSON.stringify(req),
-      signal,
-    }),
+    paidRequest(
+      fetchJson<TranslatePassageResponse>('/translate/passage', {
+        method: 'POST',
+        body: JSON.stringify(req),
+        signal,
+      })
+    ),
 };
 
 // Prompt preview (dev-only PromptPreview page; builds a prompt, makes no AI call)

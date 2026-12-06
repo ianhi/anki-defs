@@ -28,7 +28,7 @@ import type {
   WordMarkState,
   Recording,
 } from 'shared';
-import { API_BASE, fetchJson, postForm, streamSSE, throwHttpError } from './core';
+import { API_BASE, fetchJson, paidRequest, postForm, streamSSE, throwHttpError } from './core';
 
 export const TEXTS_QUERY_KEY = ['reader', 'texts'] as const;
 export const textQueryKey = (id: string) => ['reader', 'text', id] as const;
@@ -142,8 +142,10 @@ export const textsApi = {
   /** ONE paid call on the cheap model, from a tap: a title for the Text (not saved; `update`
    *  saves the one the user keeps). Never retried. */
   suggestTitle: (id: string): Promise<string> =>
-    fetchJson<TitleSuggestionResponse>(url(id, '/title-suggestion'), json('POST', {})).then(
-      (r) => r.title
+    paidRequest(
+      fetchJson<TitleSuggestionResponse>(url(id, '/title-suggestion'), json('POST', {})).then(
+        (r) => r.title
+      )
     ),
 
   putMark: (id: string, surface: string, state: WordMarkState): Promise<WordMark> => {

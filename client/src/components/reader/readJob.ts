@@ -3,7 +3,6 @@ import { create } from 'zustand';
 import { CONFIRM_ABOVE_CALLS, assertNever } from 'shared';
 import type { TextPage } from 'shared';
 import { textsApi } from '@/lib/api/texts';
-import { notifyUsageChanged } from '@/lib/api/core';
 import { useRouter } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { textCache } from './openText';
@@ -137,7 +136,6 @@ export async function runReadJob(
     if (!abort.signal.aborted) useReadJob.setState({ error: errorMessage(err) });
   } finally {
     unsubscribe();
-    notifyUsageChanged();
     if (controller === abort) controller = null;
     useReadJob.setState({ running: false, queue: [] });
   }

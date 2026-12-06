@@ -77,12 +77,12 @@
 - `useSettings.ts` -- Zustand settings store; `setActiveLanguage` persists the header's choice. Fetched at startup and again whenever the tab becomes visible (another device may have changed settings); the Settings modal refetches on open and focus (`staleTime: 0`).
 - `useTtsProviders.ts` -- cached `/api/tts/providers` registry
 - `useSessionCards.ts` -- Session card tracking + pending queue. Every write is a tracked op (`ops`: saving / failed / settled); `fetchState` merges the server snapshot with unconfirmed ops (never replaces), ordering via a client-side `seq`. Failed writes stay visible flagged "Not saved · Retry" (`retrySave`, user-triggered only).
-- `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` refetches
+- `useTokenUsage.ts` -- `{today, lifetime}` totals from `/api/session/usage`; streamed usage is added to both, `USAGE_CHANGED_EVENT` (fired by the API layer after every paid request) refetches
 
 ## Lib (`src/lib/`)
 
 - `api/` -- API client, one file per domain; every module imports its transport from `core.ts` (no barrel; import from the domain file directly). No `getModels`/`getModelFields` — the client no longer picks note types.
-  - `core.ts` -- transport: `fetchJson`, `streamSSE`, `throwHttpError`, `API_BASE`, `ApiError{status, body}` (message is the server's `{error}` verbatim), `isUnauthorizedError`, `circuitNoticeFrom(err)`, `setCircuitTripListener` (a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through it; never a retry), `USAGE_CHANGED_EVENT`/`notifyUsageChanged`. Every paid call goes through `fetchJson`/`streamSSE`/`throwHttpError`. `core.test.ts` covers it.
+  - `core.ts` -- transport: `fetchJson`, `streamSSE`, `paidRequest`, `throwHttpError`, `API_BASE`, `ApiError{status, body}` (message is the server's `{error}` verbatim), `isUnauthorizedError`, `circuitNoticeFrom(err)`, `setCircuitTripListener` (a 429 carrying a breaker `notice` and any `circuit_open` event notify the banner through it; never a retry), `USAGE_CHANGED_EVENT`/`notifyUsageChanged`. Every paid call goes through `fetchJson`/`streamSSE`/`throwHttpError`, and every paid request refreshes the header's spend totals: `streamSSE` fires the usage-changed event when a stream ends for any reason (done, error, abort — a failed stream may still have spent), and `paidRequest` wraps each paid non-stream call and fires it when the request settles, success or failure. Free calls (estimate-only and planned-calls requests, the prompt preview) must use neither. `core.test.ts` covers it.
   - `anki.ts` -- `ankiApi` (incl. `comprehensibility` stream), `languageApi`, `MigrationRequiredError`
   - `chat.ts` -- `chatApi`, `translateApi`, `promptApi` (dev prompt preview)
   - `tts.ts` -- `ttsApi`, `TtsProviderInfo`/`TtsProviderConfigField`

@@ -5,16 +5,18 @@ import type {
   PdfExtractRequest,
   PlannedCallsResponse,
 } from 'shared';
-import { fetchJson, streamSSE } from './core';
+import { fetchJson, paidRequest, streamSSE } from './core';
 
 // PDF API
 export const pdfApi = {
   scout: (req: PdfScoutRequest, signal?: AbortSignal) =>
-    fetchJson<PdfScoutResponse>('/pdf/scout', {
-      method: 'POST',
-      body: JSON.stringify(req),
-      signal,
-    }),
+    paidRequest(
+      fetchJson<PdfScoutResponse>('/pdf/scout', {
+        method: 'POST',
+        body: JSON.stringify(req),
+        signal,
+      })
+    ),
 
   extract: (req: PdfExtractRequest, signal?: AbortSignal) =>
     streamSSE<PdfExtractEvent>('/pdf/extract', req, signal),

@@ -3,7 +3,6 @@ import type { StoryRequest, StoryStreamEvent } from 'shared';
 import { assertNever } from 'shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { TEXTS_QUERY_KEY, textsApi } from '@/lib/api/texts';
-import { notifyUsageChanged } from '@/lib/api/core';
 import { useStreamingFetch } from '@/hooks/useStreamingFetch';
 import { createLogger } from '@/lib/logger';
 import { useRouter } from '@/lib/router';
@@ -64,7 +63,6 @@ export function useStoryGenerator() {
         },
         onSettled: () => {
           busy.current = false;
-          notifyUsageChanged();
           if (!received) setError((prev) => prev ?? 'No story was returned.');
         },
       });

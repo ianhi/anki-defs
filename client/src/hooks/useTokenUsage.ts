@@ -69,8 +69,10 @@ export const useTokenUsage = create<TokenUsageState>()((set) => ({
 // Fetch server-side usage on startup
 useTokenUsage.getState().fetchUsage();
 
-// Server-side spend the client never sees as a streamed usage event (card audio,
-// TTS speak) is folded in by refetching the totals.
+// Every paid request fires USAGE_CHANGED_EVENT when it settles (lib/api/core.ts:
+// the end of any SSE stream, paidRequest for the rest). Refetching folds in spend
+// the client never saw as a streamed usage event (card audio, TTS speak, a call
+// that failed after the provider charged).
 if (typeof window !== 'undefined') {
   window.addEventListener(USAGE_CHANGED_EVENT, () => {
     void useTokenUsage.getState().fetchUsage();

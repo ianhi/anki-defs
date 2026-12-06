@@ -276,6 +276,17 @@ and the cached-lemma read for it; `classify`, `new_words` and the lemmatize path
 
 ## Recently Completed
 
+- **Header spend total covers every paid call (2026-12-05, client)**: one mechanism in
+  `client/src/lib/api/core.ts` replaces the per-caller `notifyUsageChanged()` calls — `streamSSE`
+  fires the usage-changed event when a stream ends for any reason (done, error, abort; a failed
+  stream may still have spent), and `paidRequest` wraps every paid non-stream call (distractors,
+  relemmatize, shorten, translate passage, PDF scout, photo extract/cloze, title suggestion,
+  template merge, note creation, TTS speak), settling even on failure. Estimate-only and
+  planned-calls requests stay free and unmarked. Found on the emulator: comprehensibility checks,
+  photo/PDF calls, Reader word lookups, relemmatize, translate and template merge left the
+  header's total stale and too low until some other call refreshed it. `useChat`'s optimistic
+  `addUsage` stays (the refetch replaces totals wholesale, so nothing double counts).
+
 - **Concurrency (2026-11-30)**: one SQLite connection per thread; Text files saved under the store
   lock with the rows that name them; check-then-write under the lock; read jobs never pay twice for
   a page nor land on a retaken photo; translations tagged with the revision translated (409 when
