@@ -221,9 +221,9 @@ def register(app: Any, anki: AnkiBackend, word_cache: WordCacheBackend | None = 
     def merge_templates() -> dict:
         """Use AI to merge user-customized templates with the latest version."""
         body = request.json or {}
-        current = body.get("current", "")
-        proposed = body.get("proposed", "")
-        if not current or not proposed:
+        current = body.get("current")
+        proposed = body.get("proposed")
+        if current in (None, "") or proposed in (None, ""):
             response.status = 400
             return {"error": "current and proposed are required"}
         if not isinstance(current, str) or not isinstance(proposed, str):

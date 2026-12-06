@@ -83,6 +83,40 @@
       }
     },
     {
+      "name": "an empty list is not a string (not \"missing\")",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": [],
+          "proposed": "<div>Front</div>"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "current and proposed must be strings"
+        }
+      }
+    },
+    {
+      "name": "a number is not a string (not \"missing\")",
+      "request": {
+        "method": "POST",
+        "path": "/api/anki/merge-templates",
+        "json": {
+          "current": 0,
+          "proposed": "<div>Front</div>"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": "current and proposed must be strings"
+        }
+      }
+    },
+    {
       "name": "a fenced reply is unwrapped",
       "request": {
         "method": "POST",

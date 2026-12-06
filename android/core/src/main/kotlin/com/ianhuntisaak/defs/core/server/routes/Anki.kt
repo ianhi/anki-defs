@@ -10,9 +10,7 @@ import com.ianhuntisaak.defs.core.server.receiveJsonObject
 import com.ianhuntisaak.defs.core.ai.mergeTemplates
 import com.ianhuntisaak.defs.core.text.codePointLength
 import com.ianhuntisaak.defs.core.tooLarge
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import com.ianhuntisaak.defs.core.anki.AnkiUnavailable
@@ -99,13 +97,11 @@ private class MergedTemplate(val merged: String)
 /** The status of a failed provider call on `/api/anki/merge-templates`. */
 private const val MERGE_FAILED_STATUS = 500
 
-/** True for a value Python's `not value` reads as missing: absent, null, empty, zero or false. */
-private fun JsonElement?.isBlankValue(): Boolean = when (this) {
-    null, JsonNull -> true
-    is JsonPrimitive -> if (isString) content.isEmpty() else content == "false" || content.toDoubleOrNull() == 0.0
-    is JsonArray -> isEmpty()
-    is JsonObject -> isEmpty()
-}
+/** Absent, null or the empty string: a required field that was not given. */
+private fun JsonElement?.isMissing(): Boolean = this == null || this == JsonNull || (this is JsonPrimitive && isString && content.isEmpty())
+
+/** The string value, or null for any other JSON type. */
+private fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** Runs Anki work off the request thread; an unreachable collection is a 500 with its message, as in Python. */
 private suspend fun <T> onAnki(block: suspend () -> T): T = withContext(Dispatchers.IO) {
@@ -173,10 +169,9 @@ fun Route.ankiRoutes(backend: Backend) {
         val body = call.receiveJsonObject(emptyIsObject = true)
         val current = body["current"]
         val proposed = body["proposed"]
-        if (current.isBlankValue() || proposed.isBlankValue()) throw ClientError(400, "current and proposed are required")
-        val templates = (current as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { c ->
-            (proposed as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { c to it }
-        } ?: throw ClientError(400, "current and proposed must be strings")
+        if (current.isMissing() || proposed.isMissing()) throw ClientError(400, "current and proposed are required")
+        val templates = current.stringOrNull()?.let { c -> proposed.stringOrNull()?.let { c to it } }
+            ?: throw ClientError(400, "current and proposed must be strings")
         val limit = backend.shared.limits.input.templateChars
         listOf("current" to templates.first, "proposed" to templates.second).forEach { (name, value) ->
             if (value.codePointLength() > limit) throw tooLarge(name, value.codePointLength(), limit)

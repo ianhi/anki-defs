@@ -1698,6 +1698,9 @@ The acceptance bar for every area:
     `excluded`, and `"frozen": true` is set in both. **Done 2026-12-05**: the last route
     (`merge-templates`) is ported; the seven request-guard functions that need Tailscale, a
     token-free loopback peer or `X-Forwarded-For` moved to `excluded` with that reason.
+    Quality pass after it (2026-12-05): `merge-templates` no longer copies Python truthiness
+    (`not value`); in both backends a missing, null or empty field is "required" and any other
+    non-string is "must be strings" (two scenario steps pin it).
 
 **Code-quality pass after every area** (Ian, 2026-12-04: "make sure we do regular code quality
 passes"). The coordinator, after each area merges (or every ~3 merged tasks): read the area's
