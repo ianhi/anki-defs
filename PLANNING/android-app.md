@@ -45,7 +45,10 @@ decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
    screen, and coming back with AnkiDroid allowed reloads the page (done 2026-12-12, emulator: the
    banner, the button, the Permissions screen, Allow, decks back). The notification permission is
    still asked once by design (jobs run without it). The mic button was not exercised on the
-   emulator.
+   emulator. Debug report (done 2026-12-12, emulator): server request failures, storage errors and
+   crashes go to `diagnostics.log`; Settings, Debug, "Share debug report" shares it with the app's
+   own logcat through the share sheet (checked: only the app's process, no `sk-or-` key, no API
+   token in the shared text).
 4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.

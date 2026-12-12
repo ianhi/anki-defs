@@ -1,3 +1,4 @@
 {
-  "appSettingsPath": "/android/app-settings"
+  "appSettingsPath": "/android/app-settings",
+  "debugReportPath": "/android/debug-report"
 }

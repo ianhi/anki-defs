@@ -187,6 +187,13 @@ export function HelpPage({ onClose }: HelpPageProps) {
                 {ankiConnectionHint(platform)} Cards will queue and sync when Anki becomes
                 available.
               </p>
+              {platform === 'android' && (
+                <p>
+                  <strong className="text-foreground">Something went wrong</strong> — Settings &gt;
+                  Debug &gt; Share debug report, then copy it or send it. Keys and tokens are
+                  removed.
+                </p>
+              )}
               <p>
                 <strong className="text-foreground">Wrong note type</strong> — Check Settings &gt;
                 Anki &gt; Default Note Type and Field Mapping.

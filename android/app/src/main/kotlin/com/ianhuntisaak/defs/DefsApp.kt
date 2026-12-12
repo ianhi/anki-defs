@@ -12,7 +12,6 @@ import com.ianhuntisaak.defs.core.server.ApiToken
 import com.ianhuntisaak.defs.core.server.ServerDeps
 import com.ianhuntisaak.defs.core.shared.SharedDataException
 import com.ianhuntisaak.defs.core.server.buildServer
-import com.ianhuntisaak.defs.core.server.redactSecrets
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
@@ -42,11 +41,15 @@ class DefsApp : Application() {
     @Volatile
     private var activeJobs: ActiveJobs? = null
 
+    /** What went wrong, kept across restarts for the debug report. */
+    val diagnostics: DiagnosticLog by lazy { DiagnosticLog(filesDir.resolve("$DATA_DIR/diagnostics.log")) }
+
     /** Whether the server has an open stream job (the keep-alive service asks before it stays). */
     fun hasActiveJobs(): Boolean = (activeJobs?.activeCount ?: 0) > 0
 
     override fun onCreate() {
         super.onCreate()
+        recordCrashes()
         // Binding is network I/O: keep it off the main thread.
         Thread(::startServer, "defs-server-start").start()
     }
@@ -67,7 +70,7 @@ class DefsApp : Application() {
             secrets = KeystoreSecretStore(this),
             anki = AnkiDroidTransport(this),
             driverErrors = AndroidDriverErrors,
-            onStorageError = { Log.e(TAG, redactSecrets("A usage row or breaker seed could not be stored: ${it.message}")) },
+            onStorageError = { diagnostics.record("A usage row or breaker seed could not be stored", it) },
         )
         val services = try {
             runBlocking { Backend.open(platform) }
@@ -101,7 +104,14 @@ class DefsApp : Application() {
             }
         })
         activeJobs = jobs
-        val deps = ServerDeps(platform = PLATFORM, assets = assets, backend = services, apiToken = token, jobTracker = jobs)
+        val deps = ServerDeps(
+            platform = PLATFORM,
+            assets = assets,
+            backend = services,
+            apiToken = token,
+            jobTracker = jobs,
+            failures = { request, cause -> diagnostics.record("Request failed: $request", cause) },
+        )
         try {
             server = embeddedServer(CIO, host = HOST, port = PORT, module = buildServer(deps)).start(wait = false)
             serverState = ServerState.Running(token)
@@ -127,7 +137,16 @@ class DefsApp : Application() {
 
     private fun fail(message: String) {
         serverState = ServerState.Failed(message)
-        Log.e(TAG, redactSecrets("Server failed to start: $message"))
+        diagnostics.record("Server failed to start: $message")
+    }
+
+    /** A crash is written to [diagnostics] before Android's own handler ends the process. */
+    private fun recordCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            diagnostics.record("Crash on thread ${thread.name}", error)
+            previous?.uncaughtException(thread, error)
+        }
     }
 
     companion object {

@@ -1,10 +1,13 @@
 import { settingsApi } from '@/lib/api/settings';
 import { useSettingsStore } from '@/hooks/useSettings';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
+import { usePlatform } from '@/hooks/useAnki';
+import { shareAndroidDebugReport } from '@/lib/androidHost';
 import { Button } from '../ui/Button';
 
 export function DebugTab() {
   const { updateSettings } = useSettingsStore();
+  const platform = usePlatform();
 
   const resetOnboarding = async () => {
     await settingsApi.update({ onboardingComplete: false });
@@ -37,13 +40,28 @@ export function DebugTab() {
     <>
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">
-          Tools for re-testing the new-user flow. These only affect this browser&apos;s local
-          storage and the per-deck language mapping — your API keys and other server-side settings
-          are untouched.
+          Tools for reporting a problem and for re-testing the new-user flow. The reset tools only
+          affect this browser&apos;s local storage and the per-deck language mapping — your API keys
+          and other server-side settings are untouched.
         </p>
       </div>
 
       <div className="space-y-3">
+        {platform === 'android' && (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Share debug report</p>
+              <p className="text-xs text-muted-foreground">
+                App and phone versions, the problems Defs recorded and its recent log, with keys and
+                tokens removed. Opens the share sheet: copy it or send it.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={shareAndroidDebugReport}>
+              Share
+            </Button>
+          </div>
+        )}
+
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">Reset onboarding</p>

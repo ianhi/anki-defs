@@ -46,6 +46,8 @@ class ServerDeps(
     val apiToken: ApiToken,
     /** The lifetime of every event stream, for the host's process keep-alive. */
     val jobTracker: JobTracker,
+    /** Hears about requests that failed on the server (the host's diagnostics). */
+    val failures: FailureListener = FailureListener { _, _ -> },
 )
 
 /**
@@ -54,6 +56,7 @@ class ServerDeps(
  */
 fun buildServer(deps: ServerDeps): Application.() -> Unit = {
     attributes.put(JobTrackerKey, deps.jobTracker)
+    install(failureReportingPlugin(deps.failures))
     installErrors()
     install(requestGuardPlugin(deps.apiToken))
     routing {

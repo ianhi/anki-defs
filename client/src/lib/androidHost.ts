@@ -1,9 +1,18 @@
 import androidHost from '../../../shared/data/android-host.json' with { type: 'json' };
 
-/**
- * Opens Android's settings screen for Defs (permissions). The Android app's WebView host catches
- * a navigation to this path and never loads it; call only when the platform is `android`.
- */
+// The Android app's WebView host catches a navigation to these paths and acts instead of loading
+// them; call these only when the platform is `android`.
+
+/** Opens Android's settings screen for Defs (permissions). */
 export function openAndroidAppSettings(): void {
   window.location.assign(androidHost.appSettingsPath);
+}
+
+/**
+ * Opens Android's share sheet with a debug report: app and phone versions, the problems the app
+ * recorded and its recent log, with keys and tokens removed. Nothing leaves the phone unless the
+ * user picks a destination there.
+ */
+export function shareAndroidDebugReport(): void {
+  window.location.assign(androidHost.debugReportPath);
 }

@@ -64,10 +64,10 @@ class MainActivity : Activity() {
     /** Whether AnkiDroid access was granted when the page last loaded; a grant made in Android's settings reloads it. */
     private var ankiGrantedAtLoad = false
 
-    /** The page path that opens Android's settings for this app (`shared/data/android-host.json`); null if unreadable. */
-    private val appSettingsPath: String? by lazy {
+    /** The page paths the host acts on instead of loading (`shared/data/android-host.json`); null if unreadable. */
+    private val hostPaths: JSONObject? by lazy {
         try {
-            assets.open(ANDROID_HOST_DATA).use { JSONObject(it.readBytes().decodeToString()).getString("appSettingsPath") }
+            assets.open(ANDROID_HOST_DATA).use { JSONObject(it.readBytes().decodeToString()) }
         } catch (e: IOException) {
             Log.e(DefsApp.TAG, "Could not read $ANDROID_HOST_DATA", e)
             null
@@ -76,6 +76,8 @@ class MainActivity : Activity() {
             null
         }
     }
+
+    private fun hostPath(name: String): String? = hostPaths?.optString(name)?.ifEmpty { null }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -360,11 +362,13 @@ class MainActivity : Activity() {
             // Only our own origin loads inside the app: compared as a URL, since a prefix of the
             // text also matches `http://127.0.0.1:28737@evil.example/`.
             if (!request.url.isOwnOrigin()) return true
-            if (request.isForMainFrame && request.url.path == appSettingsPath) {
-                openAppSettings()
-                return true
+            if (!request.isForMainFrame) return false
+            when (request.url.path) {
+                hostPath("appSettingsPath") -> openAppSettings()
+                hostPath("debugReportPath") -> shareDebugReport()
+                else -> return false
             }
-            return false
+            return true
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -391,6 +395,23 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             Log.w(DefsApp.TAG, "No app settings screen on this device", e)
         }
+    }
+
+    /** Builds the debug report off the main thread, then opens the share sheet (Copy, mail, Drive…). */
+    private fun shareDebugReport() {
+        val app = application as DefsApp
+        Thread({
+            val report = DebugReport.build(this, app.diagnostics, KeystoreSecretStore(this))
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Defs debug report")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                startActivity(Intent.createChooser(send, "Share debug report"))
+            }
+        }, "defs-debug-report").start()
     }
 
     private fun Uri.isOwnOrigin(): Boolean = scheme == DefsApp.SCHEME && host == DefsApp.HOST && port == DefsApp.PORT
