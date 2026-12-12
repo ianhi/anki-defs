@@ -5,7 +5,8 @@
 | `settings.gradle.kts`, `build.gradle.kts`                   | Gradle project (`:app`, `:core`), plugin aliases only                      |
 | `route-status.json` | Contract routes Kotlin does not register: `excluded` (reason) and `pending` (only shrinks; `frozen` at parity) |
 | `gradle/libs.versions.toml`                                 | Version catalog: AGP, Kotlin, Ktor, OkHttp, serialization, SQLite, JUnit   |
-| `gradle/wrapper/`, `gradlew`, `gradlew.bat`                 | Gradle 9.6.0 wrapper                                                       |
+| `gradle/wrapper/`, `gradlew`, `gradlew.bat`                 | Gradle 9.6.0 wrapper; distribution SHA-256 pinned                           |
+| `gradle/verification-metadata.xml`                          | SHA-256 of every dependency; a mismatch fails the build    |
 | `gradle.properties`                                         | Daemon heap caps (`-Xmx2g`, Kotlin `-Xmx1g`)                               |
 | `local.properties` (untracked)                              | `sdk.dir`                                                                  |
 | `core/build.gradle.kts`                                     | Pure-JVM backend module; tests get `defs.sharedDir` / `defs.repoRoot`      |

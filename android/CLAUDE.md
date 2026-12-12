@@ -101,5 +101,12 @@ Pixel 7a) and `x86_64` (emulator).
 
 - Never commit `local.properties`, APKs or build directories.
 - Gradle daemon memory is capped in `gradle.properties`; keep it that way.
+- **Dependency verification is on** (`gradle/verification-metadata.xml`): a library whose bytes
+  differ from the recorded SHA-256 fails the build. After changing a version in
+  `libs.versions.toml`, regenerate it with `./gradlew --write-verification-metadata sha256 :core:test
+  :app:assembleDebug :app:assembleRelease :app:assembleReleaseCheck :app:lintDebug` and review the
+  diff: only the changed libraries may change. Never delete the file to get a build through. The
+  wrapper pins the distribution's SHA-256 (`distributionSha256Sum`); upgrade with
+  `./gradlew wrapper --gradle-version <v> --gradle-distribution-sha256-sum <official sum>`.
 - Update `android/DOCS/file-map.md` when adding or moving files, and record plan changes in
   `PLANNING/android-app.md` (decision log for anything that changes direction).
