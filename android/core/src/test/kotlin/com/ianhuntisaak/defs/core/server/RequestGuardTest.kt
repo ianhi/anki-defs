@@ -12,6 +12,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.runBlocking
+import java.net.Socket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -100,7 +104,7 @@ class RequestGuardTest {
     @Test
     fun anEncodedOrOddApiPathNeverReachesARouteWithoutTheToken() = guarded {
         // The router decodes path segments; the guard must not be skipped by an encoding of "/api".
-        listOf("/%61pi/settings", "/api%2Fsettings", "/api/./settings", "/api/../api/settings").forEach { path ->
+        listOf("/%61pi/settings", "/api%2Fsettings", "/api/./settings", "/api/../api/settings", "/api//settings", "/API/settings", "/api/settings/", "/%2Fapi/settings").forEach { path ->
             val response = loopbackClient().get(path)
             assertTrue(
                 response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.NotFound ||
@@ -110,4 +114,22 @@ class RequestGuardTest {
         }
     }
 
+    @Test
+    fun aDoubledSlashBeforeApiNeverReachesARouteWithoutTheToken() {
+        // An HTTP client reads a leading "//" as an authority, so the request line is written by hand
+        // to the real CIO engine the app runs.
+        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0, module = buildServer(testDeps(assets = { null }))).start(wait = false)
+        try {
+            val port = runBlocking { server.engine.resolvedConnectors().first().port }
+            listOf("//api/settings", "///api/settings", "/./api/settings").forEach { target ->
+                val status = Socket("127.0.0.1", port).use { socket ->
+                    socket.getOutputStream().write("GET $target HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nConnection: close\r\n\r\n".toByteArray())
+                    socket.getInputStream().bufferedReader().readLine()
+                }
+                assertTrue(status.split(" ").getOrNull(1) in setOf("400", "401", "404"), "$target answered $status")
+            }
+        } finally {
+            server.stop(0, 0)
+        }
+    }
 }

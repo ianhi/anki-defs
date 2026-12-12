@@ -75,6 +75,15 @@ app (`android/`, `PLANNING/android-app.md`) runs a Ktor server bound to `127.0.0
 
 H4's and M2's Android parts below are historical.
 
+**Update 2026-12-12 (pre-install audit of the Android app, found and fixed)**: the guard decided
+"is this `/api`?" from the raw path text, but Ktor's router skips empty segments, so
+`GET //api/settings` (or any `//api/...` route, paid ones included) reached the route with no
+token: any app on the phone could have used it. `isApiPath` now takes the first nonempty path
+segment, decoded as the router decodes it; one that does not decode, or a dot segment, is guarded
+too. `RequestGuardTest.aDoubledSlashBeforeApiNeverReachesARouteWithoutTheToken` writes the
+request line by hand to the real CIO engine (an HTTP client reads `//` as an authority). The
+Python servers were not affected (checked: `//api/settings` answers 401 under Bottle).
+
 **Update 2026-12-05 (no note deletion)**: Ian's decision: the app has no mechanism that can delete a
 note from the user's collection, on any platform. `DELETE /api/anki/notes/<id>` is gone (it answers
 404 `{error}` like any unknown route), as are `delete_note`, the `delete_notes` transport method

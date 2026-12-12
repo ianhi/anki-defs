@@ -5,6 +5,8 @@ import com.ianhuntisaak.defs.core.text.trimSpace
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLDecodeException
+import io.ktor.http.decodeURLPart
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.request.header
 import io.ktor.server.request.httpMethod
@@ -121,7 +123,20 @@ private val PREFLIGHT_HEADERS = mapOf(
     "Access-Control-Max-Age" to "86400",
 )
 
-private fun isApiPath(path: String) = path == "/api" || path.startsWith("/api/")
+/**
+ * Whether the router could send [path] to an `/api` route. The router skips empty segments and
+ * decodes each one, so `//api/x` and `/%61pi/x` reach `/api/x`: the first nonempty segment,
+ * decoded, decides. One that does not decode, or a dot segment, is guarded too (fails closed).
+ */
+private fun isApiPath(path: String): Boolean {
+    val first = path.split('/').firstOrNull { it.isNotEmpty() } ?: return false
+    val decoded = try {
+        first.decodeURLPart()
+    } catch (_: URLDecodeException) {
+        return true
+    }
+    return decoded == "api" || decoded == "." || decoded == ".."
+}
 
 /**
  * Guards every request under `/api` with [RequestGuard] (a refusal is a [ClientError], so it answers
