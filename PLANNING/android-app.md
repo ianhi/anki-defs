@@ -15,6 +15,18 @@ this computer off. The emulator (`emulator-5554`) runs the debug build with Ian'
 spoken audio off; `/sdcard/Pictures` holds four 12 MP test photos (`defs-*.jpg`, one with EXIF
 rotation) for gallery checks.
 
+**Debugging on the Pixel (Ian keeps USB debugging on for the next agent).** Serial
+`3B161JEHN05294`, over USB (`adb devices` shows it; if it says `unauthorized`, ask Ian to accept the
+prompt on the phone). The release build is not debuggable: `run-as` is refused, so the app's files
+(`diagnostics.log`, `session.db`, the token) cannot be read from the host, and no API curl works
+without the token. What works: `adb -s 3B161JEHN05294 logcat -s AnkiDefs` (the app's own lines:
+chooser and photo timings, server failures; the page's `console.info` lines are under `chromium`),
+screenshots (`adb exec-out screencap -p`), `uiautomator dump`, and `dumpsys package` for the
+installed version. For the full picture ask Ian to tap Settings, Debug, "Share debug report" (it
+holds `diagnostics.log` plus the app's logcat, redacted). Only look and read on the phone: no taps
+that spend money or write to AnkiDroid, never clear data or uninstall; reproduce on the emulator
+and fix there.
+
 **Done this session (2026-12-12):** security audit fixes (`//api` paths now need the token; a
 template update writes only the app's own note types), Gradle dependency and wrapper checksums,
 "Open Android settings" for refused permissions, the debug report (Settings, Debug), dark mode
