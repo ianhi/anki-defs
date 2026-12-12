@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { confirmLeave } from './leaveGuard';
 import { ROUTE_STORAGE_KEY } from './storage-keys';
+import { sharedStateStorage } from './popupPage';
+
+const routeStorage = sharedStateStorage(true);
 
 /**
  * The app's screens as URL paths, kept in the browser history so the browser's and the
@@ -68,7 +71,7 @@ const depthOf = (e: Entry) => chainOf(e.path).length - 1 + (e.overlay ? 1 : 0);
 
 function remember(path: string) {
   try {
-    localStorage.setItem(ROUTE_STORAGE_KEY, normalizePath(path));
+    routeStorage.setItem(ROUTE_STORAGE_KEY, normalizePath(path));
   } catch {
     // storage unavailable (private mode): the place just isn't remembered
   }

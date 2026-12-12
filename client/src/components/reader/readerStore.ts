@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { StoryNewWord, TextKind } from 'shared';
 import { READER_STORAGE_KEY } from '@/lib/storage-keys';
+import { sharedStateStorage } from '@/lib/popupPage';
 
 /** A Reader screen other than reading: the home (four options) or one option (lib/router.ts). */
 export type ReaderView = 'home' | 'paste' | 'photo' | 'pdf' | 'story';
@@ -194,6 +195,7 @@ export const useReaderStore = create<ReaderStore>()(
     }),
     {
       name: READER_STORAGE_KEY,
+      storage: createJSONStorage(() => sharedStateStorage(true)),
       // v1: the cached check gained `newWords`. A v0 cache gets them from its surfaces, free.
       // v2: `view`/`isReading` moved to the URL (lib/router.ts); the stored ones are dropped.
       // v3: the free-floating `passage` / `currentStory` became the open Text (`textId`, `page`).

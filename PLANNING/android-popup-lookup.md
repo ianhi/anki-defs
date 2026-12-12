@@ -1,7 +1,41 @@
 # Android: look up selected text from any app (the popup)
 
-Status: **planned, not started** (Ian asked 2026-12-12). The next Android task; `android-app.md`
-"Start here" points here. Branch `android/phase-d`.
+Status: **built 2026-12-12, checked on the emulator; not yet on the Pixel.** Branch `android/phase-d`.
+
+## Status (2026-12-12)
+
+Done: `WebHostActivity` (the shared host, its own commit), `LookupActivity`, the `/popup` page
+(`client/src/components/Popup.tsx`, `lib/popupPage.ts`), Help ("Look up text from any app"),
+tests (`Popup.test.tsx`: one call on open, none on remount, one per word tap, Close aborts,
+Chat's saved messages untouched; each checked to fail on the bug).
+
+Choices made where the plan left one open:
+
+- **Leaving cancels.** Back and the ✕ close the window and end a running lookup; a tap outside
+  does nothing (`setFinishOnTouchOutside(false)`), so a finished card is never lost to a stray tap.
+- The page renders lookups with Chat's own `MessageList` (answer, cards, Add, retry, "did you
+  mean") and `useChat`, whose store is in memory on the popup page; the sentence above it is a
+  `SentenceView`. `ReaderPanel` (a bottom sheet) did not fit a small window.
+- The popup page never writes localStorage: every persisted store and the router's remembered
+  path go through `sharedStateStorage` (writes dropped on `/popup`; Chat's messages not read).
+- The selection cap is `android-host.json` `popupSelectionChars` (500 code points), not
+  `limits.json`: only the host reads it. A longer selection reaches the page as its length only,
+  and the page says to select one sentence.
+- A word already looked up in the sentence is not looked up again on a second tap (also after a
+  failed lookup: close and choose Defs again to retry).
+- Language: the studied languages written in the selection's script (`detectScript` with one
+  letter enough), the active one first; none matching shows a message and makes no call.
+
+Checked on the emulator (debug build): `am start` with the sentence → floating window, one lookup
+on open; a word tap → one more, with the sentence and the word marked; rotation, Home and the
+same text again → no call (the breaker's hourly count stayed 2 → 2); Back and ✕ finish the
+Activity (Chrome back on top); Chat in the main window kept its own message. In Chrome, "Defs" is
+in the selection menu under ⋮ and the popup floats over Chrome (single-word layout). Every lookup
+returned **HTTP 401 "API key expired"** (the emulator's low-limit key), shown verbatim, no retry,
+nothing spent. **Not yet seen:** a successful lookup in the popup (cards, Add to AnkiDroid), and a
+close during a real stream stopping on the server. Both need a fresh key on the emulator (Ian).
+
+Left: those two checks, then step 5 below (Pixel pre-flight and install).
 
 ## What Ian wants
 

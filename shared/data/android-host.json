@@ -2,5 +2,8 @@
   "appSettingsPath": "/android/app-settings",
   "debugReportPath": "/android/debug-report",
   "speechSettingsPath": "/android/speech-settings",
-  "speechBridge": "defsSpeech"
+  "speechBridge": "defsSpeech",
+  "popupPath": "/popup",
+  "popupClosePath": "/android/close-popup",
+  "popupSelectionChars": 500
 }

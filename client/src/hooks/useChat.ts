@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { chatApi } from '@/lib/api/chat';
 import { generateId } from '@/lib/utils';
 import { parseHighlightedWords, getCleanText } from '@/lib/focus';
@@ -10,11 +10,15 @@ import type { Message, NotFoundData } from 'shared';
 import { assertNever } from 'shared';
 import { useTokenUsage } from './useTokenUsage';
 import { CHAT_STORAGE_KEY } from '@/lib/storage-keys';
+import { sharedStateStorage, usePopupLanguage } from '@/lib/popupPage';
+
+// The popup page keeps its own lookups in memory: it neither reads nor writes Chat's.
+const chatStorage = sharedStateStorage(false);
 
 // Pre-read persisted state synchronously to avoid layout shift on hydration
 const _persisted = (() => {
   try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    const raw = chatStorage.getItem(CHAT_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return parsed?.state as { messages?: Message[]; inputDraft?: string } | undefined;
@@ -60,6 +64,7 @@ export const useChatStore = create<ChatState>()(
     }),
     {
       name: CHAT_STORAGE_KEY,
+      storage: createJSONStorage(() => chatStorage),
       partialize: (state) => ({
         messages: state.messages,
         inputDraft: state.inputDraft,
@@ -67,6 +72,15 @@ export const useChatStore = create<ChatState>()(
     }
   )
 );
+
+/**
+ * The deck a retry or a "did you mean" chip looks up in, read at the tap: the Chat deck of the
+ * popup's language on the popup page, else of the active language.
+ */
+function retryDeck(): string {
+  const popupLanguage = usePopupLanguage.getState().language;
+  return chatDeck(useSettingsStore.getState().settings, popupLanguage ?? undefined);
+}
 
 /** Set an error on a specific assistant message. */
 function setMessageError(setMessages: ChatState['setMessages'], msgId: string, error: string) {
@@ -290,12 +304,10 @@ export function useChat() {
       );
       const controller = beginStream(assistantMsgId);
 
-      const settings = useSettingsStore.getState().settings;
-
       try {
         for await (const event of chatApi.stream(
           originalQuery,
-          chatDeck(settings),
+          retryDeck(),
           retryHighlightedWords,
           userContext,
           undefined,
@@ -383,7 +395,7 @@ export function useChat() {
         .find((m) => m.role === 'user');
       if (!userMsg || !userMsg.content.includes(misspelled)) return;
       const corrected = userMsg.content.replace(misspelled, () => replacement);
-      return sendMessage(corrected, chatDeck(useSettingsStore.getState().settings));
+      return sendMessage(corrected, retryDeck());
     },
     [sendMessage]
   );

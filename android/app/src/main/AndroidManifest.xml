@@ -38,6 +38,25 @@
             </intent-filter>
         </activity>
 
+        <!-- "Defs" in any app's text-selection menu: looks the selection up in a floating window,
+             in its own task, so the main window never comes up. -->
+        <activity
+            android:name=".LookupActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Defs"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Defs.Popup"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".ActiveWorkService"
             android:exported="false"

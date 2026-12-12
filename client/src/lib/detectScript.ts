@@ -27,9 +27,10 @@ const RANGES: Array<[Script, number, number]> = [
 
 /**
  * Detect the dominant script in a passage. Returns `'unknown'` when there
- * are fewer than 5 letters total — too short to judge.
+ * are fewer than `minLetters` letters (default 5: too short to judge a pasted passage; a single
+ * selected word passes 1).
  */
-export function detectScript(text: string): Script {
+export function detectScript(text: string, minLetters = 5): Script {
   const counts: Partial<Record<Script, number>> = {};
   let total = 0;
   for (const ch of text) {
@@ -43,7 +44,7 @@ export function detectScript(text: string): Script {
       }
     }
   }
-  if (total < 5) return 'unknown';
+  if (total < minLetters) return 'unknown';
   let best: Script = 'unknown';
   let bestCount = 0;
   for (const [s, c] of Object.entries(counts) as Array<[Script, number]>) {

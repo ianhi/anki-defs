@@ -6,6 +6,7 @@ import { chatDeck, primaryLanguage, readerDeck } from '@/lib/languages';
 import { readerTags } from '@/lib/cardDestination';
 import { useReaderStore } from '@/components/reader/readerStore';
 import { usePdfSource } from '@/components/reader/sourceStore';
+import { isPopupPage, usePopupLanguage } from '@/lib/popupPage';
 
 export interface CardDestination {
   /** The language of the cards: the open Text's, else the active language. */
@@ -20,13 +21,15 @@ export interface CardDestination {
  * Where cards made on the current screen go. Chat: the active language's Chat deck, no
  * tags. Reader: the Text's language's Reader deck (Chat deck when unset), tagged `reader`
  * and, when a Text is open (reading it, or making cards from its PDF), `text::<slug of its
- * title>`. Photo word lists and exercises have no Text, so they carry only `reader`.
+ * title>`. Photo word lists and exercises have no Text, so they carry only `reader`. The
+ * Android popup: the Chat deck of the language its selection is written in, no tags.
  */
 export function useCardDestination(): CardDestination {
   const settings = useSettingsStore((s) => s.settings);
   const path = useRouter((s) => s.path);
   const readingId = useReaderStore((s) => s.textId);
   const pdfTextId = usePdfSource((s) => s.pdf?.textId ?? null);
+  const popupLanguage = usePopupLanguage((s) => s.language);
 
   const inReader = path.startsWith('/reader');
   const textId =
@@ -38,6 +41,9 @@ export function useCardDestination(): CardDestination {
     enabled: false,
   });
 
+  if (isPopupPage() && popupLanguage) {
+    return { language: popupLanguage, deck: chatDeck(settings, popupLanguage), tags: [] };
+  }
   const language = (textId && text?.language) || primaryLanguage(settings);
   if (!inReader) return { language, deck: chatDeck(settings, language), tags: [] };
   return {

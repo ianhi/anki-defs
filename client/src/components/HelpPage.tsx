@@ -132,6 +132,27 @@ export function HelpPage({ onClose }: HelpPageProps) {
             </div>
           </section>
 
+          {platform === 'android' && (
+            <section>
+              <h2 className="text-base font-medium mb-2">Look up text from any app</h2>
+              <div className="space-y-2 text-muted-foreground">
+                <p>
+                  In Chrome or any other app, select the whole sentence and choose{' '}
+                  <strong className="text-foreground">Defs</strong> in the selection menu (it may be
+                  under ⋮). A small window looks the sentence up (1 AI call) and shows its cards.
+                  Tap any other word in the sentence for its own card with that sentence (1 AI call
+                  each).
+                </p>
+                <p>
+                  Android passes only the selected text, never the sentence around it, so select the
+                  sentence when you want it on the card. For one selected word you can paste its
+                  sentence. Back or ✕ closes the window and stops a lookup still running; a tap
+                  outside the window does nothing, so a card is never lost by accident.
+                </p>
+              </div>
+            </section>
+          )}
+
           {/* Cards */}
           <section>
             <h2 className="text-base font-medium mb-2">Working with cards</h2>

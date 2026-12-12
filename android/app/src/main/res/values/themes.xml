@@ -3,4 +3,6 @@
      lightness to the page as prefers-color-scheme, which the client's "System" theme follows. -->
 <resources>
     <style name="Theme.Defs" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <!-- The select-text popup: a floating window over the app the text was selected in. -->
+    <style name="Theme.Defs.Popup" parent="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar" />
 </resources>

@@ -26,6 +26,8 @@ import { cn } from './lib/utils';
 import { useModelPrices } from './hooks/useModelPrices';
 import { useAnkiSync, useAnkiStatus, useAuthDenied } from './hooks/useAnki';
 import { useCircuitStatus } from './hooks/useCircuitStatus';
+import { isPopupPage } from './lib/popupPage';
+import { Popup } from './components/Popup';
 // Dev-only demo page. `PromptPreview` can fire dozens of parallel paid streams, so
 // it is neither reachable nor bundled in production: Vite folds the DEV branch away.
 const demoParam = import.meta.env.DEV
@@ -43,6 +45,9 @@ export default function App() {
       </Suspense>
     );
   }
+
+  // Android's select-text popup: its own page, without the app's chrome or router.
+  if (isPopupPage()) return <Popup />;
 
   return <MainApp />;
 }

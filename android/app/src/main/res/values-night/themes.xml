@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Defs" parent="@android:style/Theme.Material.NoActionBar" />
+    <style name="Theme.Defs.Popup" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
 </resources>

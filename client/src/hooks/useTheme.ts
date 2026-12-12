@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { THEME_STORAGE_KEY } from '@/lib/storage-keys';
+import { sharedStateStorage } from '@/lib/popupPage';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -29,7 +30,7 @@ export const useTheme = create<ThemeState>()(
         applyTheme(theme);
       },
     }),
-    { name: THEME_STORAGE_KEY }
+    { name: THEME_STORAGE_KEY, storage: createJSONStorage(() => sharedStateStorage(true)) }
   )
 );
 
