@@ -222,27 +222,39 @@ function AddTile({
   onImage: (b: Blob) => void;
   onError: (m: string) => void;
 }) {
-  const { input, takePhoto, pickPhotos } = usePhotoPicker(onImage, onError);
+  const { input, takePhoto, pickPhotos, preparing } = usePhotoPicker(onImage, onError);
   return (
-    <div className="flex h-36 w-24 shrink-0 flex-col gap-1 rounded-md border border-dashed border-border p-1">
-      {input}
-      <button
-        type="button"
-        className="flex flex-1 flex-col items-center justify-center gap-1 rounded bg-primary/10 text-xs"
-        onClick={takePhoto}
-      >
-        <Camera className="h-5 w-5" />
-        Photo
-      </button>
-      <button
-        type="button"
-        className="flex flex-1 flex-col items-center justify-center gap-1 rounded text-xs hover:bg-accent"
-        onClick={pickPhotos}
-      >
-        <ImagePlus className="h-5 w-5" />
-        Gallery
-      </button>
-    </div>
+    <>
+      {Array.from({ length: preparing }, (_, i) => (
+        <div
+          key={i}
+          role="status"
+          aria-label="Preparing photo"
+          className="flex h-36 w-24 shrink-0 items-center justify-center rounded-md border border-border bg-card"
+        >
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ))}
+      <div className="flex h-36 w-24 shrink-0 flex-col gap-1 rounded-md border border-dashed border-border p-1">
+        {input}
+        <button
+          type="button"
+          className="flex flex-1 flex-col items-center justify-center gap-1 rounded bg-primary/10 text-xs"
+          onClick={takePhoto}
+        >
+          <Camera className="h-5 w-5" />
+          Photo
+        </button>
+        <button
+          type="button"
+          className="flex flex-1 flex-col items-center justify-center gap-1 rounded text-xs hover:bg-accent"
+          onClick={pickPhotos}
+        >
+          <ImagePlus className="h-5 w-5" />
+          Gallery
+        </button>
+      </div>
+    </>
   );
 }
 

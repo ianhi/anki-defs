@@ -12,6 +12,7 @@ import { ModelPicker } from './ModelPicker';
 import { ProviderBlock } from './ProviderBlock';
 import { ttsVoicesKey } from './VoicePicker';
 import type { SettingsTabProps } from './types';
+import { maskedSecretEnding } from '@/lib/maskedSecret';
 
 const log = createLogger('AiAudio');
 
@@ -103,6 +104,12 @@ export function AiAudioTab({
           }
           placeholder="sk-or-..."
         />
+        {maskedSecretEnding(draft.openRouterApiKey) !== null && (
+          <p className="text-xs text-muted-foreground">
+            Saved (ends in {maskedSecretEnding(draft.openRouterApiKey)}). Paste a new key only to
+            replace it.
+          </p>
+        )}
       </div>
       <ModelPicker
         id="openrouter-model"

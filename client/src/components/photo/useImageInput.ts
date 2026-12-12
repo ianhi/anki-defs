@@ -9,15 +9,20 @@ export function useImageInput(
   { paste = true }: { paste?: boolean } = {}
 ) {
   const [isDragging, setIsDragging] = useState(false);
+  // Photos being compressed: a camera photo takes seconds, so the screen says so at once.
+  const [preparing, setPreparing] = useState(0);
 
   const handleFile = useCallback(
     async (file: File | Blob) => {
+      setPreparing((n) => n + 1);
       try {
         const compressed = await compressImage(file);
         onImage(compressed);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to load image';
         onError?.(msg);
+      } finally {
+        setPreparing((n) => n - 1);
       }
     },
     [onImage, onError]
@@ -85,5 +90,6 @@ export function useImageInput(
     handleDragOver,
     handleDragLeave,
     isDragging,
+    preparing,
   };
 }

@@ -1,5 +1,5 @@
 import { Button } from '../ui/Button';
-import { Camera, Upload, ImageIcon } from 'lucide-react';
+import { Camera, Upload, ImageIcon, Loader2 } from 'lucide-react';
 import { usePhotoPicker } from './usePhotoPicker';
 
 interface UploadStepProps {
@@ -8,8 +8,16 @@ interface UploadStepProps {
 }
 
 export function UploadStep({ onImage, onError }: UploadStepProps) {
-  const { input, takePhoto, pickPhotos, handleDrop, handleDragOver, handleDragLeave, isDragging } =
-    usePhotoPicker(onImage, onError);
+  const {
+    input,
+    takePhoto,
+    pickPhotos,
+    handleDrop,
+    handleDragOver,
+    handleDragLeave,
+    isDragging,
+    preparing,
+  } = usePhotoPicker(onImage, onError);
 
   return (
     <div
@@ -20,7 +28,13 @@ export function UploadStep({ onImage, onError }: UploadStepProps) {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {isDragging ? (
+      {preparing > 0 ? (
+        <div className="flex flex-col items-center gap-3 py-8 px-4" role="status">
+          <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+          <p className="text-muted-foreground text-sm">Preparing photo…</p>
+          {input}
+        </div>
+      ) : isDragging ? (
         <div className="flex flex-col items-center gap-3 py-8 px-4 border-2 border-dashed border-primary rounded-lg">
           <Upload className="h-12 w-12 text-primary" />
           <p className="text-primary font-medium text-sm">Drop image here</p>

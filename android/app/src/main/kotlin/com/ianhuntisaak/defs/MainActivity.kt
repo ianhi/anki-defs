@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -84,7 +85,7 @@ class MainActivity : Activity() {
         Log.i(DefsApp.TAG, "Defs started")
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         showMessage("Starting…")
-        useDarkBarIcons() // needs the decor view that setContentView creates
+        matchBarIconsToTheme() // needs the decor view that setContentView creates
         registerBack()
         requestAnkiPermission()
         Thread(::waitForServer, "defs-health-wait").start()
@@ -211,12 +212,20 @@ class MainActivity : Activity() {
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(AUDIO_ONLY) else request.deny()
     }
 
-    /** The client's background is light, so the status and navigation bar icons are dark. */
-    private fun useDarkBarIcons() {
+    /** Dark status and navigation bar icons on the light theme, light ones on the dark (night) theme. */
+    private fun matchBarIconsToTheme() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(light, light)
+            window.insetsController?.setSystemBarsAppearance(if (night) 0 else light, light)
         }
+    }
+
+    // The manifest keeps the Activity (and its WebView, with any running work) across a dark mode
+    // change; the bars follow at once, the page's "System" theme at the next start.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        matchBarIconsToTheme()
     }
 
     private fun showMessage(text: String) {

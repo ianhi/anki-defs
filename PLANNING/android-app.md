@@ -49,6 +49,13 @@ decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
    crashes go to `diagnostics.log`; Settings, Debug, "Share debug report" shares it with the app's
    own logcat through the share sheet (checked: only the app's process, no `sk-or-` key, no API
    token in the shared text).
+   First Pixel use (2026-12-12, `0.1.871`): the app theme is `Theme.Defs` (light, `values-night`
+   dark), so the WebView reports dark mode and the client's "System" theme follows the phone
+   (checked on the emulator; bar icons follow too). A camera photo took ~10 s to appear in the
+   Reader's strip: the on-device compression (~4 s on the emulator for 12 MP, `createImageBitmap`
+   no faster) showed nothing meanwhile; a "Preparing photo" placeholder now shows at once. A saved
+   key read as an empty field in Settings: the AI tab now says "Saved (ends in …)". "koto" not
+   flagged as present was correct: no note has কত/কতো as its headword (only in sentences).
 4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.
