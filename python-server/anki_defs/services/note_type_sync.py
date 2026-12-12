@@ -264,7 +264,8 @@ def update_model_templates(
 
     ``template_overrides`` (``{templateName: {front, back}}``) replaces the rendered
     default for the templates it names. Raises ``ValueError`` for an unknown language
-    or note type.
+    or note type, and for a name that is not exactly the app's own note type (never write
+    to the user's note types).
     """
     card_type, lang_code = _parse_model_name(model_name, note_type_prefix)
     language = language_resolver.get_language_by_code(lang_code)
@@ -274,6 +275,8 @@ def update_model_templates(
     rendered = render_note_type(
         card_type, language, note_type_prefix, tts.resolve_locale(settings, lang_code)
     )
+    if model_name != rendered["modelName"]:
+        raise ValueError(f"Not a note type of this app: {model_name}")
     if model_name not in store.model_names():
         raise ValueError(f"Model not found: {model_name}")
 

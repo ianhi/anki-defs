@@ -142,7 +142,8 @@ class NoteTypeSync(
     /**
      * Rewrites a note type's templates and CSS (the user approved), adding missing fields first.
      * [overrides] (by template name) replace the rendered default of the templates they name;
-     * [cssOverride] replaces the rendered CSS. Matches `note_type_sync.update_model_templates`.
+     * [cssOverride] replaces the rendered CSS. Refuses a name that is not exactly the app's own note
+     * type, so the user's note types are never written. Matches `note_type_sync.update_model_templates`.
      */
     fun updateTemplates(
         modelName: String,
@@ -155,6 +156,7 @@ class NoteTypeSync(
         val language = languages.known(parsed.languageCode, settings)
             ?: return TemplateUpdate.Refused("Unknown language code: ${parsed.languageCode}")
         val rendered = catalog.render(parsed.type, language, prefix, settings.ttsLocale(language))
+        if (modelName != rendered.modelName) return TemplateUpdate.Refused("Not a note type of this app: $modelName")
         if (modelName !in store.modelNames()) return TemplateUpdate.Refused("Model not found: $modelName")
         addMissingFields(rendered)
         val templates = rendered.templates.mapValues { (name, default) ->

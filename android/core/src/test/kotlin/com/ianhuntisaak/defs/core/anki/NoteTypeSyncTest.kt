@@ -150,6 +150,16 @@ class NoteTypeSyncTest {
         assertNull(store.modelWrites.firstOrNull())
     }
 
+    @Test
+    fun aNoteTypeNotOfTheAppIsNeverWritten() {
+        // Parses as the app's vocab type of the same language, but the user named it.
+        val lookalike = vocab.modelName.removePrefix("$PREFIX-")
+        store.models[lookalike] = FakeModel(mutableListOf())
+        val result = sync.updateTemplates(lookalike, PREFIX, settings)
+        assertEquals("Not a note type of this app: $lookalike", assertIs<TemplateUpdate.Refused>(result).message)
+        assertNull(store.modelWrites.firstOrNull())
+    }
+
     private companion object {
         const val PREFIX = "anki-defs"
     }

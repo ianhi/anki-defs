@@ -84,6 +84,14 @@ too. `RequestGuardTest.aDoubledSlashBeforeApiNeverReachesARouteWithoutTheToken` 
 request line by hand to the real CIO engine (an HTTP client reads `//` as an authority). The
 Python servers were not affected (checked: `//api/settings` answers 401 under Bottle).
 
+The same audit found that "update templates" (`note_type_sync.update_model_templates` /
+`NoteTypeSync.updateTemplates`) parsed a language out of any name without checking that it was the
+app's own note type: Python sliced off `len(prefix) + 1` characters, Kotlin's `removePrefix` was a
+no-op on a name without the prefix. A request naming a look-alike user note type
+(`my-cards: bn-IN`, or `bn-IN` on Kotlin) would have rewritten its templates. The client only
+sends names from `templateIssues` (prefix-filtered), so this was defense in depth; both backends
+now refuse any name that is not exactly the rendered app note type.
+
 **Update 2026-12-05 (no note deletion)**: Ian's decision: the app has no mechanism that can delete a
 note from the user's collection, on any platform. `DELETE /api/anki/notes/<id>` is gone (it answers
 404 `{error}` like any unknown route), as are `delete_note`, the `delete_notes` transport method

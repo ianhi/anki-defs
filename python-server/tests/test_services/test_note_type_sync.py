@@ -190,3 +190,11 @@ class TestUpdateModelTemplates:
             note_type_sync.update_model_templates(store, SETTINGS, MODEL, "anki-defs")
         with pytest.raises(ValueError, match="Unknown language"):
             note_type_sync.update_model_templates(store, SETTINGS, "anki-defs-xx-NOPE", "anki-defs")
+
+    def test_a_note_type_not_of_the_app_is_never_written(self, store):
+        # Parses as the app's Bengali vocab type, but the user named it.
+        lookalike = "my-cards: bn-IN"  # 10 characters, then the language
+        store.models[lookalike] = {"fields": [], "templates": {}, "css": ""}
+        with pytest.raises(ValueError, match="Not a note type of this app"):
+            note_type_sync.update_model_templates(store, SETTINGS, lookalike, "anki-defs")
+        assert store.writes == []
