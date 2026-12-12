@@ -3,10 +3,11 @@
  *
  * With TTS enabled and a provider set for the card's language, plays the
  * server's real audio (`POST /api/tts/speak`, cached under the same filename
- * the card's media gets). Otherwise falls back to browser SpeechSynthesis.
+ * the card's media gets). Otherwise the device's free voice speaks (`tts.ts`: the
+ * browser's SpeechSynthesis, or the phone's in the Android app).
  *
  * Cost safety: this only ever runs from a click handler. No retry here; a
- * failed server call falls back to browser speech for that click only, except a
+ * failed server call falls back to the device voice for that click only, except a
  * tripped breaker (429), which the circuit banner reports and which does not
  * fall back (that would hide the trip).
  */
@@ -15,7 +16,7 @@ import type { Settings } from 'shared';
 import { ttsApi } from './api/tts';
 import { circuitNoticeFrom } from './api/core';
 import { createLogger } from './logger';
-import { speak as browserSpeak } from './tts';
+import { speak as deviceSpeak, stopSpeaking } from './tts';
 
 const log = createLogger('Speech');
 
@@ -70,6 +71,7 @@ function finished(audio: HTMLAudioElement): Promise<'ended' | 'interrupted'> {
 /** Starts playback; `done` is wired before `play()` so a short clip cannot finish unseen. */
 async function playBlob(blob: Blob) {
   stopCurrent();
+  stopSpeaking();
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   const entry = { audio, url };
@@ -90,23 +92,32 @@ async function playBlob(blob: Blob) {
   return done;
 }
 
-/** Stop whatever clip is playing (a pending `speakClip` resolves 'interrupted'). */
+/** The device voice, after stopping any server clip; settles when the speech does. */
+function speakOnDevice(text: string, language: string): Promise<'ended' | 'interrupted'> {
+  stopCurrent();
+  return deviceSpeak(text, language);
+}
+
+/** Stop whatever is playing, server clip or device voice (a pending `speakClip` resolves 'interrupted'). */
 export function stopPlayback(): void {
   stopCurrent();
+  stopSpeaking();
 }
 
 /**
- * Server audio for one clip, resolving when it has finished playing. Unlike `speakText`
- * there is no browser-speech fallback: every failure, including a breaker trip (429),
- * rejects so a sequence can stop at the first one. `isCancelled` is checked once the
- * (possibly slow) synthesis returns, so Stop during a request does not play the clip.
+ * One clip of a sequence, resolving when it has finished playing: server audio when the
+ * server has a voice for the language, else the device voice (free). Unlike `speakText`
+ * there is no fallback: every failure, including a breaker trip (429), rejects so a
+ * sequence can stop at the first one. `isCancelled` is checked once the (possibly slow)
+ * synthesis returns, so Stop during a request does not play the clip.
  * Click-initiated only; never retried.
  */
 export async function speakClip(
-  req: Pick<SpeakRequest, 'text' | 'language' | 'seedText'>,
+  { text, language, seedText, settings }: Omit<SpeakRequest, 'voice'>,
   isCancelled: () => boolean = () => false
 ): Promise<'ended' | 'interrupted'> {
-  const blob = await ttsApi.speak(req);
+  if (!hasServerTts(settings, language)) return speakOnDevice(text, language);
+  const blob = await ttsApi.speak({ text, language, seedText });
   if (isCancelled()) return 'interrupted';
   return playBlob(blob);
 }
@@ -125,7 +136,7 @@ export interface SpeakRequest {
   voice?: string;
 }
 
-/** Speak `text`. Resolves when playback has started (or browser speech was queued). */
+/** Speak `text`. Settles when playback ends; rejects when neither voice could speak. */
 export async function speakText({ text, language, seedText, settings, voice }: SpeakRequest) {
   if (voice) {
     try {
@@ -137,14 +148,14 @@ export async function speakText({ text, language, seedText, settings, voice }: S
     return;
   }
   if (!hasServerTts(settings, language)) {
-    browserSpeak(text, language);
+    await speakOnDevice(text, language);
     return;
   }
   try {
     await playBlob(await ttsApi.speak({ text, language, seedText }));
   } catch (err) {
     if (circuitNoticeFrom(err)) return; // the breaker banner already explains it
-    log.warn('Server TTS failed, using browser speech for this click: %s', String(err));
-    browserSpeak(text, language);
+    log.warn('Server TTS failed, using the device voice for this click: %s', String(err));
+    await speakOnDevice(text, language);
   }
 }

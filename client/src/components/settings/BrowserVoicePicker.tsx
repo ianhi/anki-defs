@@ -66,7 +66,7 @@ export function BrowserVoicePicker() {
         <Button
           variant="outline"
           size="icon"
-          onClick={() => speak(previewText, activeLang)}
+          onClick={() => void speak(previewText, activeLang).catch(() => {})}
           title="Preview voice"
         >
           <Volume2 className="h-4 w-4" />

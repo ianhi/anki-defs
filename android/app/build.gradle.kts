@@ -175,4 +175,5 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core)
+    implementation(libs.androidx.webkit)
 }

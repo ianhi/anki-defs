@@ -65,6 +65,9 @@ class MainActivity : Activity() {
     /** Whether AnkiDroid access was granted when the page last loaded; a grant made in Android's settings reloads it. */
     private var ankiGrantedAtLoad = false
 
+    /** The phone's free voice for the page; made with the WebView, shut down with the Activity. */
+    private var speech: PhoneSpeech? = null
+
     /** The page paths the host acts on instead of loading (`shared/data/android-host.json`); null if unreadable. */
     private val hostPaths: JSONObject? by lazy {
         try {
@@ -114,6 +117,8 @@ class MainActivity : Activity() {
         pendingAudio?.deny()
         pendingAudio = null
         finishChooser(null)
+        speech?.shutdown()
+        speech = null
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -268,6 +273,10 @@ class MainActivity : Activity() {
         settings.allowContentAccess = false
         webViewClient = HostClient()
         webChromeClient = HostChromeClient()
+        hostPath("speechBridge")?.let { bridge ->
+            val phoneSpeech = speech ?: PhoneSpeech(this@MainActivity).also { speech = it }
+            phoneSpeech.attach(this, bridge)
+        }
     }
 
     /**
@@ -402,6 +411,7 @@ class MainActivity : Activity() {
             when (request.url.path) {
                 hostPath("appSettingsPath") -> openAppSettings()
                 hostPath("debugReportPath") -> shareDebugReport()
+                hostPath("speechSettingsPath") -> openSpeechSettings()
                 else -> return false
             }
             return true
@@ -430,6 +440,16 @@ class MainActivity : Activity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             Log.w(DefsApp.TAG, "No app settings screen on this device", e)
+        }
+    }
+
+    /** Android's text-to-speech settings, where the phone voice for a language is installed or chosen. */
+    private fun openSpeechSettings() {
+        try {
+            startActivity(Intent(SPEECH_SETTINGS_ACTION))
+        } catch (e: ActivityNotFoundException) {
+            Log.w(DefsApp.TAG, "No text-to-speech settings screen on this device", e)
+            openAppSettings()
         }
     }
 
@@ -478,6 +498,9 @@ class MainActivity : Activity() {
         const val CAMERA_DIR = "camera"
         const val SHRUNK_DIR = "shrunk"
         const val ANDROID_HOST_DATA = "shared/data/android-host.json"
+
+        /** Not in the SDK's constants; every Android since 4.0 answers it with its TTS settings. */
+        const val SPEECH_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
         val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L

@@ -3,7 +3,9 @@ import type { ChangeEvent } from 'react';
 import { STORY_KNOWN_PCT_MAX, STORY_KNOWN_PCT_MIN, STORY_LEVELS } from 'shared';
 import type { Settings as SettingsType, StoryLevel } from 'shared';
 import { usePlatform } from '@/hooks/useAnki';
-import { hasTTS } from '@/lib/tts';
+import { openAndroidSpeechSettings } from '@/lib/androidHost';
+import { hasTTS, hasVoicePicker } from '@/lib/tts';
+import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Label } from '../ui/Label';
 import { Select } from '../ui/Select';
@@ -145,8 +147,20 @@ export function PreferencesTab({ draft: localSettings, update }: SettingsTabProp
         />
       </div>
 
-      {/* TTS Voice */}
-      {hasTTS() && <BrowserVoicePicker />}
+      {/* TTS Voice: the browser's voices are listed here; the phone's are chosen in Android. */}
+      {hasVoicePicker() && <BrowserVoicePicker />}
+      {!hasVoicePicker() && hasTTS() && platform === 'android' && (
+        <div className="space-y-2">
+          <Label>Phone voice</Label>
+          <p className="text-xs text-muted-foreground">
+            Speaker buttons use the phone&apos;s own voice, for free. Choose it, or add one for a
+            language, in Android&apos;s text-to-speech settings.
+          </p>
+          <Button size="sm" variant="outline" onClick={openAndroidSpeechSettings}>
+            Open text-to-speech settings
+          </Button>
+        </div>
+      )}
 
       {/* The Android app owns its token; a phone has no other clients to hand it to. */}
       {platform !== undefined && platform !== 'android' && <ApiTokenSection />}

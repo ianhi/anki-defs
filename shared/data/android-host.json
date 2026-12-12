@@ -1,4 +1,6 @@
 {
   "appSettingsPath": "/android/app-settings",
-  "debugReportPath": "/android/debug-report"
+  "debugReportPath": "/android/debug-report",
+  "speechSettingsPath": "/android/speech-settings",
+  "speechBridge": "defsSpeech"
 }

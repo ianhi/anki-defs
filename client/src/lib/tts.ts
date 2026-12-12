@@ -1,12 +1,17 @@
 /**
- * Browser SpeechSynthesis wrapper.
+ * The device's own voice (free): browser SpeechSynthesis, or in the Android app, where the
+ * WebView has none, the phone's TextToSpeech through the host (`phoneSpeech.ts`).
  *
- * Voice resolution is per-language: the user can pin a preferred voice for
+ * Browser voice resolution is per-language: the user can pin a preferred voice for
  * each language code, otherwise we look up the best available system voice.
- * Pinned voices persist in localStorage.
+ * Pinned voices persist in localStorage. On Android the voice is chosen in Android's
+ * text-to-speech settings.
  */
 
 import { createLogger } from './logger';
+import { hasPhoneSpeech, phoneSpeak, phoneStop, type SpeechOutcome } from './phoneSpeech';
+
+export type { SpeechOutcome };
 
 const log = createLogger('TTS');
 
@@ -77,24 +82,46 @@ function stripMarkup(text: string): string {
   return text.replace(/\*\*/g, '').replace(/<[^>]*>/g, '');
 }
 
-/** Speak text in the given language. Returns true if speech started. */
-export function speak(text: string, lang: string): boolean {
-  if (typeof speechSynthesis === 'undefined') return false;
+/**
+ * Speak text in the given language with the device's voice. Settles when speech ends or is
+ * interrupted (a newer speak or `stopSpeaking`), and rejects when it fails or no voice exists.
+ */
+export function speak(text: string, lang: string): Promise<SpeechOutcome> {
+  const plain = stripMarkup(text);
+  if (typeof speechSynthesis === 'undefined') return phoneSpeak(plain, lang);
 
   speechSynthesis.cancel();
 
   const voice = resolveVoice(lang);
-  const utterance = new SpeechSynthesisUtterance(stripMarkup(text));
+  const utterance = new SpeechSynthesisUtterance(plain);
   utterance.lang = voice?.lang ?? lang;
   if (voice) utterance.voice = voice;
   utterance.rate = 1.0;
 
+  const done = new Promise<SpeechOutcome>((resolve, reject) => {
+    utterance.onend = () => resolve('ended');
+    utterance.onerror = (e) =>
+      e.error === 'interrupted' || e.error === 'canceled'
+        ? resolve('interrupted')
+        : reject(new Error(`Speech failed: ${e.error}`));
+  });
   speechSynthesis.speak(utterance);
-  return true;
+  return done;
 }
 
-/** Whether the SpeechSynthesis API itself is available. */
+/** Stop the device voice, if it is speaking. */
+export function stopSpeaking(): void {
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  else phoneStop();
+}
+
+/** Whether the device has a free voice: the browser's SpeechSynthesis or the Android app's. */
 export function hasTTS(): boolean {
+  return typeof speechSynthesis !== 'undefined' || hasPhoneSpeech();
+}
+
+/** Whether voices can be listed and pinned here (browser SpeechSynthesis; not the phone voice). */
+export function hasVoicePicker(): boolean {
   return typeof speechSynthesis !== 'undefined';
 }
 

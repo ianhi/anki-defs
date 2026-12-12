@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { Loader2, Play, RefreshCw, Square } from 'lucide-react';
 import type { StoryRequest, Text } from 'shared';
 import { useSettingsStore } from '@/hooks/useSettings';
-import { hasServerTts, ttsPricePerChar } from '@/lib/speech';
+import { hasServerTts } from '@/lib/speech';
+import { hasTTS } from '@/lib/tts';
 import { formatEstimate } from '@/lib/utils';
 import { Button } from '../ui/Button';
 import { SpeakButton } from '../SpeakButton';
@@ -58,12 +59,12 @@ export function StoryReading({
   const _ttsEffective = useSettingsStore((s) => s.settings._ttsEffective);
   const story = text.story;
   const paragraphs = useMemo(() => (text.pages[0]?.content ?? '').split(/\n\s*\n/), [text]);
-  const audio = useStoryAudio({
-    paragraphs,
-    language,
-    pricePerChar: ttsPricePerChar({ ttsEnabled, _ttsEffective }, language),
-  });
-  const canPlayAll = hasServerTts({ ttsEnabled, _ttsEffective }, language);
+  const speechSettings = useMemo(
+    () => ({ ttsEnabled, _ttsEffective }),
+    [ttsEnabled, _ttsEffective]
+  );
+  const audio = useStoryAudio({ paragraphs, language, settings: speechSettings });
+  const canPlayAll = hasServerTts(speechSettings, language) || hasTTS();
   const { generate, isGenerating, error, lastRequest } = generator;
   // One list for the chips and the count: the check's result once it lands; until then the
   // code-decided list saved with the story (same rules, minus words that need a lemmatize).
