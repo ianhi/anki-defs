@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { Loader2, Play, RefreshCw, Square } from 'lucide-react';
 import type { StoryRequest, Text } from 'shared';
 import { useSettingsStore } from '@/hooks/useSettings';
-import { hasServerTts } from '@/lib/speech';
+import { hasServerTts, ttsPricePerChar } from '@/lib/speech';
+import { formatEstimate } from '@/lib/utils';
 import { Button } from '../ui/Button';
 import { SpeakButton } from '../SpeakButton';
 import type { KnownShare } from '@/lib/knownShare';
@@ -57,7 +58,11 @@ export function StoryReading({
   const _ttsEffective = useSettingsStore((s) => s.settings._ttsEffective);
   const story = text.story;
   const paragraphs = useMemo(() => (text.pages[0]?.content ?? '').split(/\n\s*\n/), [text]);
-  const audio = useStoryAudio({ paragraphs, language });
+  const audio = useStoryAudio({
+    paragraphs,
+    language,
+    pricePerChar: ttsPricePerChar({ ttsEnabled, _ttsEffective }, language),
+  });
   const canPlayAll = hasServerTts({ ttsEnabled, _ttsEffective }, language);
   const { generate, isGenerating, error, lastRequest } = generator;
   // One list for the chips and the count: the check's result once it lands; until then the
@@ -133,6 +138,11 @@ export function StoryReading({
             >
               <Play className="mr-1 h-3 w-3" />
               Play all
+              {audio.estimate !== null && (
+                <span className="ml-1 text-muted-foreground">
+                  · up to {formatEstimate(audio.estimate)}
+                </span>
+              )}
             </Button>
           ))}
       </div>

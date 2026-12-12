@@ -55,7 +55,7 @@ exhaustive `switch`es.
 - `ModelPricesResponse` -- `GET /api/models/prices`: `{ prices: Record<id, { input, output }>, updatedAt: number | null }`
 - `computeCost(usage)` -- USD cost from TokenUsage: server-reported `cost` when present, else registry pricing (0 if unknown)
 - `UsageTotals` / `UsageSummary` -- `GET /api/session/usage` is `{today, lifetime}` (today = server-local calendar day); `totalCachedInputTokens` is the cached part of `totalInputTokens`
-- `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, voiceCount, source, locale, sample
+- `TtsEffective` -- per-language result of the server's TTS provider resolution (`Settings._ttsEffective`): provider, providerName, `pricePerChar` (USD per character, null when unpriced; drives up-front audio estimates), voiceCount, source, locale, sample
 - `UsageSeriesResponse` -- `/api/usage/series`; buckets/totals carry `unpricedCount` and `cachedInputTokens`, breakdown rows carry `meter` (`ai`|`tts`) and `unpricedCount`
 
 ## Graded Reader

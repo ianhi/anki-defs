@@ -255,10 +255,10 @@ If the chosen provider is unusable (unknown, no OpenRouter key, language unsuppo
 "browser voice" and `_ttsEffective` says why. `ttsDefaultProvider` only seeds the provider of a newly
 added language. Implemented once, in `services/tts.resolve_provider` / `select_provider_id`.
 `GET`/`PUT /api/settings` also return a read-only
-`_ttsEffective: {<code>: {provider, providerName, voiceCount, reason, locale, sample}}`, one entry per
+`_ttsEffective: {<code>: {provider, providerName, pricePerChar, voiceCount, reason, locale, sample}}`, one entry per
 `languages[]` entry and built from that same function. `reason` is `null` when audio will play, else a
 short sentence ("no provider set", "no OpenRouter key", "Kurdish TTS does not support bn-IN"). `locale` is
-`tts.resolve_locale`; `sample` is the language file's `ttsSample` (or null). `PUT` ignores `_ttsEffective`.
+`tts.resolve_locale`; `sample` is the language file's `ttsSample` (or null); `pricePerChar` is the USD per character of the provider's current model (`tts-models.json`), null for an unpriced provider. `PUT` ignores `_ttsEffective`.
 
 `PUT /api/settings` is a partial update: a missing key or a `null` value leaves that setting unchanged;
 clearing a secret takes `""`.

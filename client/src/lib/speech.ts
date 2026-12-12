@@ -28,10 +28,20 @@ export type SpeechSettings = Pick<Settings, 'ttsEnabled' | '_ttsEffective'>;
  * did not list.
  */
 export function hasServerTts(settings: SpeechSettings, language: string): boolean {
-  if (!settings.ttsEnabled) return false;
+  return Boolean(effectiveTts(settings, language)?.provider);
+}
+
+/** USD per character the server's voice for `language` costs; null when it is unpriced or the
+ *  browser voice speaks (free). */
+export function ttsPricePerChar(settings: SpeechSettings, language: string): number | null {
+  const entry = effectiveTts(settings, language);
+  return entry?.provider ? entry.pricePerChar : null;
+}
+
+function effectiveTts(settings: SpeechSettings, language: string) {
+  if (!settings.ttsEnabled) return undefined;
   const effective = settings._ttsEffective ?? {};
-  const entry = effective[language] ?? effective[language.split('-')[0]!];
-  return Boolean(entry?.provider);
+  return effective[language] ?? effective[language.split('-')[0]!];
 }
 
 let current: { audio: HTMLAudioElement; url: string } | null = null;

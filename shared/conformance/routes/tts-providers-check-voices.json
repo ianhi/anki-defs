@@ -323,6 +323,7 @@
             "bn-IN": {
               "provider": "openrouter",
               "providerName": "Grok Voice TTS 1.0",
+              "pricePerChar": 1.5e-5,
               "voiceCount": 2,
               "reason": null,
               "locale": "bn-IN",

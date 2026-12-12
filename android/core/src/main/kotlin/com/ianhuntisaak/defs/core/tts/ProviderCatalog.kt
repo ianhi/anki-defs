@@ -76,6 +76,8 @@ class TtsProviderInfo(
 class EffectiveProvider(
     val provider: TtsProviderId?,
     val providerName: String?,
+    /** USD per input character for what the provider will use now; null when it has no price table. */
+    val pricePerChar: Double?,
     val voiceCount: Int,
     val reason: String?,
     val locale: String,
@@ -146,6 +148,10 @@ class TtsProviders(catalogJson: String, private val models: TtsVoiceCatalog) {
     fun label(id: TtsProviderId, config: Map<String, JsonObject>): String =
         if (id == TtsProviderId.OpenRouter) openRouterModel(configuredOpenRouterModel(config))?.name ?: get(id).displayName else get(id).displayName
 
+    /** USD per input character for what [id] will use now, or null when it has no price table. */
+    fun pricePerChar(id: TtsProviderId, config: Map<String, JsonObject>): Double? =
+        if (id == TtsProviderId.OpenRouter) openRouterModel(configuredOpenRouterModel(config))?.pricePerChar else null
+
     /** The voices an explicit voice request may name, or null when the provider does not restrict them. */
     fun allowedVoices(id: TtsProviderId, config: Map<String, JsonObject>): List<String>? =
         if (id == TtsProviderId.OpenRouter) openRouterModel(configuredOpenRouterModel(config))?.voices else null
@@ -179,6 +185,7 @@ class TtsProviders(catalogJson: String, private val models: TtsVoiceCatalog) {
             code to EffectiveProvider(
                 provider = id,
                 providerName = id?.let { label(it, settings.providerConfig) },
+                pricePerChar = id?.let { pricePerChar(it, settings.providerConfig) },
                 voiceCount = if (id != null) settings.languages.voicesFor(code).size else 0,
                 reason = (route as? SpeechRoute.BrowserVoice)?.reason,
                 locale = resolveLocale(settings.languages, files, code),

@@ -102,6 +102,12 @@ class OpenRouterTtsProvider(TtsProvider):
             raise ValueError(f"Unknown OpenRouter TTS model: '{model_id}'")
         return model
 
+    def price_per_char(self, settings: dict[str, Any]) -> float | None:
+        try:
+            return self._model(settings).price_per_char
+        except ValueError:
+            return None
+
     def config_schema(self) -> list[ConfigField]:
         return [
             {

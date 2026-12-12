@@ -749,6 +749,8 @@ export interface TtsEffective {
   /** Provider that will synthesize, or null = browser voice only. */
   provider: TtsProviderId | null;
   providerName: string | null;
+  /** USD per input character for what the provider will use now; null when it has no price table. */
+  pricePerChar: number | null;
   /** Size of the voice pool for this language (0 = provider default voice). */
   voiceCount: number;
   /** Why no provider will synthesize (no key, unsupported language, none chosen), when provider is null. */

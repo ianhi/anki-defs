@@ -112,7 +112,7 @@ def resolve_locale(settings: dict[str, Any], code: str) -> str:
 def effective_providers(settings: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """What TTS will do per language in ``languages[]``, for the settings summary.
 
-    Returns ``{code: {provider, providerName, voiceCount, reason, locale, sample}}``.
+    Returns ``{code: {provider, providerName, pricePerChar, voiceCount, reason, locale, sample}}``.
     Built on ``resolve_provider``, so it cannot disagree with synthesis.
     """
     out: dict[str, dict[str, Any]] = {}
@@ -126,6 +126,7 @@ def effective_providers(settings: dict[str, Any]) -> dict[str, dict[str, Any]]:
         out[code] = {
             "provider": pid,
             "providerName": provider.label(settings) if provider else None,
+            "pricePerChar": provider.price_per_char(settings) if provider else None,
             "voiceCount": len(get_voices(settings, code)) if pid else 0,
             "reason": reason,
             "locale": resolve_locale(settings, code),

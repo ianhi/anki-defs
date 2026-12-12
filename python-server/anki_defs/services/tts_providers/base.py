@@ -110,6 +110,10 @@ class TtsProvider(ABC):
         """
         return {"model": voice or "", "cost": None, "estimated": False}
 
+    def price_per_char(self, settings: dict[str, Any]) -> float | None:
+        """USD per input character for what this provider will use now; ``None`` if unpriced."""
+        return None
+
     def reset_client(self) -> None:
         return
 

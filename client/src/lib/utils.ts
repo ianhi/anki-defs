@@ -21,6 +21,11 @@ function formatUsd(cost: number): string {
   return `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}`;
 }
 
+/** An up-front cost estimate: "$0.03", or "<$0.01" for less. */
+export function formatEstimate(usd: number): string {
+  return usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`;
+}
+
 /** True when a call has no known price (never display it as $0). */
 export function isUnpriced(usage: TokenUsage): boolean {
   return usage.priced === false || usage.cost === null;
