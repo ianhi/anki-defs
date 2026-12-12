@@ -4,16 +4,36 @@ Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-12 (end of session).** Branch `android/phase-d`, **pushed**; `main` is not
-(ask Ian before pushing it). Tree clean, no workers or worktrees. Checks green at `3aadffc`:
-`npm run check`, `check:py`, `check:android`, `:app:lintDebug`. **Ian's Pixel 7a runs the signed
-release `0.1.874-3aadffc`** (installed 2026-12-12 over `0.1.871`, data kept). The release key is
-`~/.config/anki-defs/release.jks` (passwords in `~/.gradle/gradle.properties`, both mode 600; Ian
-keeps the backup); every Pixel update is `scripts/android-install.sh --release -s 3B161JEHN05294`,
-after `--release-check` on the emulator and the checklist below. Ian travels for a few weeks with
-this computer off. The emulator (`emulator-5554`) runs the debug build with Ian's low-limit key,
-spoken audio off; `/sdcard/Pictures` holds four 12 MP test photos (`defs-*.jpg`, one with EXIF
-rotation) for gallery checks.
+**Handoff 2026-12-12 (second session). Next task: the popup, fully planned in
+[android-popup-lookup.md](android-popup-lookup.md). Read that first; it is the whole brief.**
+Look up selected text from any app: select Bengali in Chrome or Reddit, choose "Defs" in the
+selection menu, and a floating window shows the lookup and the card with "Add to Anki". Android
+passes only the selected characters, never the sentence around them, so Ian selects the
+sentence and taps the word in the popup. One question for Ian is in that doc.
+
+Branch `android/phase-d`, **pushed** up to `f359a67` (the commits after it are pushed at the end of
+this session); `main` is not (ask Ian before pushing it). Tree clean, no workers or worktrees.
+Checks green at `569acb4`: `npm run check` (it runs vitest since `c7369ec`), `check:py`,
+`check:android`, `:app:lintDebug`, add-on ruff + pytest. **Ian's Pixel 7a runs the signed release
+`0.1.879-f359a67`** (installed 2026-12-12 over `0.1.874`, data kept; started clean, logcat
+quiet). `569acb4` (translation prompt) is not on the phone yet: it goes with the next install. The
+release key is `~/.config/anki-defs/release.jks` (passwords in `~/.gradle/gradle.properties`, both
+mode 600; Ian keeps the backup); every Pixel update is
+`scripts/android-install.sh --release -s 3B161JEHN05294`, after `--release-check` on the emulator
+and the checklist below. The emulator (`emulator-5554`) runs the debug build with Ian's low-limit
+key, spoken audio off, and has Chrome (for the popup); `/sdcard/Pictures` holds four 12 MP test
+photos (`defs-*.jpg`, one with EXIF rotation) for gallery checks. `com.ianhuntisaak.defs.check`
+(the minified check build) is also installed there and shares port 28737 with the debug app:
+only one runs at a time.
+
+**Done this session (2026-12-12, second):** the free phone voice (item 1 below); 10 client
+tests that had been failing since `1d14b5e` fixed (their `useAnki` mocks lacked `usePlatform`;
+among them the Reader's paid-call guards), and `npm run check` now runs vitest so that cannot
+slip again; the Reader's translation prompt transliterates names (Ian saw ফটিকদা rendered as
+"Fatuk-da"; a model slip on names, now a prompt rule; an already translated page keeps its old
+text until it is translated again, which is a paid tap). For a minified build, R8's
+`mapping.txt` shows whether the bridge survived: `PhoneSpeech.onPostMessage` is inlined into
+androidx's adapter and `WebMessageListenerBoundaryInterface` keeps its name.
 
 **Debugging on the Pixel (Ian keeps USB debugging on for the next agent).** Serial
 `3B161JEHN05294`, over USB (`adb devices` shows it; if it says `unauthorized`, ask Ian to accept the
@@ -27,7 +47,7 @@ holds `diagnostics.log` plus the app's logcat, redacted). Only look and read on 
 that spend money or write to AnkiDroid, never clear data or uninstall; reproduce on the emulator
 and fix there.
 
-**Done this session (2026-12-12):** security audit fixes (`//api` paths now need the token; a
+**Done the session before (2026-12-12, first):** security audit fixes (`//api` paths now need the token; a
 template update writes only the app's own note types), Gradle dependency and wrapper checksums,
 "Open Android settings" for refused permissions, the debug report (Settings, Debug), dark mode
 following the phone, a saved-key hint, native photo shrinking (`PhotoShrinker`, ~0.15 s for 12 MP;
@@ -36,7 +56,7 @@ wrapping grid, and an up-front dollar estimate on a story's Play all (`_ttsEffec
 both backends). Findings that were not bugs: "koto" (কত) is in no note as a headword, only inside
 sentences, so Chat rightly offered it as new; the key was saved, the masked field just looked empty.
 
-**Next, in order (Ian's requests, not started):**
+**Ian's requests, in order (the popup, 5, goes first):**
 
 1. **Free on-device speech, on by default: done 2026-12-12, emulator only (not yet on the Pixel).**
    `PhoneSpeech.kt` speaks with Android's TextToSpeech behind an `androidx.webkit` message listener
@@ -60,15 +80,8 @@ sentences, so Chat rightly offered it as new; the key was saved, the masked fiel
    pages, following along by sentence, or both. Also asked: what bothers him about adding pages
    (keep-shooting camera, reordering, two pages per shot); the grid and the native shrink may
    already cover part of it.
-5. **Look up selected text from any app** (Ian, 2026-12-12): select a Bengali word in Chrome,
-   Reddit and so on, pick "Defs" in the selection menu, and get the lookup in a small floating
-   window over that app, with "Add to Anki". Plan: an `ACTION_PROCESS_TEXT` intent filter on a
-   new dialog-themed Activity (`Theme.DeviceDefault.Dialog`, `excludeFromRecents`) hosting the
-   same client at a compact route that runs the Chat lookup for the passed text. Picking "Defs"
-   is the tap that starts the one paid call (interaction guidelines); the window must not
-   re-run it on rotation or reopen (an attempt-key brake), and closing it mid-stream cancels
-   the call. Not started; ask Ian whether a sentence selection should look up the whole
-   sentence or offer its words.
+5. **Look up selected text from any app: THE NEXT TASK**, planned in full in
+   [android-popup-lookup.md](android-popup-lookup.md).
 6. Older follow-ups: story new words without a gloss (inflected forms); ideas from Ian ("same
    meaning?" judgment inside the lookup call; cache `relemmatize` in the lemma index).
 7. Push after every merge; regular quality passes (Ian's rule).

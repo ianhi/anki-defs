@@ -1,0 +1,134 @@
+# Android: look up selected text from any app (the popup)
+
+Status: **planned, not started** (Ian asked 2026-12-12). The next Android task; `android-app.md`
+"Start here" points here. Branch `android/phase-d`.
+
+## What Ian wants
+
+> When I am on a website or somewhere else (e.g. Chrome looking at Reddit) and I see Bangla text,
+> I'd like to highlight-select a word and have it pass into the app and be integrated into Anki,
+> maybe as a popup floating window. If it's in a sentence I will probably want the sentence if
+> possible.
+
+So: select text in any app → pick **Defs** in the selection menu (next to Copy, Share,
+Translate) → a small window floats over that app with the lookup and the card preview →
+"Add to Anki" → back to what he was reading. The card carries the sentence when there is one.
+
+## The one hard fact: Android passes only the selection
+
+`ACTION_PROCESS_TEXT` hands the app exactly the selected characters
+(`Intent.EXTRA_PROCESS_TEXT`), never the text around them. An app cannot read the surrounding
+sentence from Chrome. (An accessibility service could, but it reads every screen, is a privacy
+and Play-policy problem, and is out of the question.)
+
+So the sentence comes from **what Ian selects**:
+
+- **He selects the whole sentence (or more)** → the popup shows it with every word tappable,
+  exactly like the Reader. A tap on a word looks that word up _with the sentence as context_ (the
+  Reader's lookup: `chatApi.stream(sentence, deck, [word])`), so the card has the sentence. This
+  is the main path, and the answer to "I want the sentence".
+- **He selects one word** → the popup looks up the word alone (Chat's single-word lookup), and
+  offers a field to paste the sentence if he wants it on the card (pasting is free; the
+  lookup with the sentence is a second tap).
+
+Say this to Ian in the first report: "select the sentence, then tap the word in the popup."
+
+**Ask Ian before building** (one question): with a sentence selected, should the popup also offer
+"Look up the whole sentence" (Chat's sentence mode, cards for every new word in it), or only the
+tap-a-word flow? Default if no answer: tap-a-word only.
+
+## Rules this must keep (read `client/DOCS/interaction-guidelines.md` first)
+
+- **Only a tap starts a paid call.** Choosing "Defs" in the selection menu _is_ a tap, so a
+  **single word** may start its one lookup on open. A **sentence** starts nothing until a word is
+  tapped. Never on mount from an effect without a brake: the open-time lookup runs once per
+  intent, guarded by an attempt key (the intent's text + a per-intent id), so rotation, a
+  renderer restart, `onNewIntent` with the same text, or reopening from Recents never re-runs
+  it. Show "1 AI call" next to whatever will spend.
+- **Leaving never wastes money silently.** Back or a tap outside the window while a lookup
+  streams: either cancel it (abort, stops spending) or ask. Recommended: cancel, since the
+  popup is a glance, and say so in Help. With a finished, unsaved card preview, a tap outside
+  must not lose it silently: ask, or keep `setFinishOnTouchOutside(false)` and close only by Back
+  or an explicit Close. Pick one, state it, test it.
+- **No auto-retry**; errors verbatim in the window; a breaker trip goes to the breaker banner
+  (render it in the popup too).
+- **No duplicate code.** Reuse `useReaderLookup`, `SentenceView`, `ReaderPanel`/`CardPreview`,
+  `tokenize`, `detectScript`. The popup is a new _route component_, not a copy of Reader.
+- **Two WebViews share one origin's `localStorage`.** `useChat` and `readerStore` persist there
+  (zustand `persist`). If the popup page mounts those stores, its writes can overwrite Chat's
+  messages in the main window (last write wins). The popup route must not mount the persisted
+  stores, or must only read them. Check this on the emulator with Chat holding messages.
+
+## Design
+
+### Android (`:app`)
+
+- **`LookupActivity`** (new): `exported`, an `intent-filter` for
+  `android.intent.action.PROCESS_TEXT` with `mimeType="text/plain"`, label **"Defs"** (no "Anki"
+  in the label). Floating: a dialog-like theme (`Theme.DeviceDefault.Dialog.NoActionBar` or a
+  translucent theme with a sized window, about 90% width and 60–70% height, rounded), plus
+  `excludeFromRecents`, `taskAffinity=""` and `launchMode="singleTask"` (or handle
+  `onNewIntent`) so it floats over Chrome in its own task and never brings the main window up.
+- It reads `EXTRA_PROCESS_TEXT` (a `CharSequence`), trims it, caps the length (put the cap in
+  `shared/data/limits.json`; a few hundred characters; longer selections get the first sentence or
+  a "selection too long" message), and loads the client at a popup path from
+  `shared/data/android-host.json` (e.g. `"popupPath": "/popup"`), passing the text in the URL
+  **fragment** (`#text=…`, never sent to the server, never logged). It never returns text
+  (`EXTRA_PROCESS_TEXT_READONLY` is irrelevant: we don't set a result).
+- **Extract before copying.** `MainActivity` already has: waiting for `/api/health`, the token
+  cookie, `newWebView()` settings, `onJsConfirm`, the own-origin check, renderer recovery, insets
+  and the `PhoneSpeech` bridge. Move what both Activities need into one shared helper (e.g.
+  `WebHost.kt`) first, in its own commit, then build `LookupActivity` on it. Never copy those
+  functions.
+- The server is started by `DefsApp` (process-wide), so a cold start from the selection menu
+  works: the popup shows "Starting…" until health answers, like the main window.
+- AnkiDroid permission: the popup never prompts for it. Without it, the existing queue applies
+  ("Cards will be queued"); show that line.
+- A long-running lookup needs no foreground service (one call, seconds); if the popup is closed
+  the call is aborted (above).
+
+### Client
+
+- A **`/popup` route** (`KNOWN_PATHS` in `lib/router.ts`), rendered without the app chrome (no
+  tabs, no header, no Settings), Android only. Back closes the Activity (the host handles Back at
+  the root with `finish()`, unlike the main window, which backgrounds).
+- Parse the fragment; `detectScript` → language → deck (the same resolution Chat uses for typed
+  text; the selected deck in settings for that language). A non-target-language selection shows
+  a short message, no call.
+- One word: run the lookup once (attempt-key brake), show `ReaderPanel`-style result and
+  `CardPreview` with Add. Sentence: `SentenceView` over the tokenized selection, tap → the same
+  lookup hook with the sentence.
+- After "Add to Anki" succeeds, show "Added", and close on the next Back (don't auto-close: Ian
+  may want a second word from the same sentence).
+
+## Tests (only what using it would not show)
+
+- Opening with a sentence makes **no** AI call; a word tap makes exactly one.
+- Opening with one word makes exactly one call, and a re-render / remount with the same intent
+  id makes none (the brake).
+- Closing during a stream aborts it (the `AbortSignal` fires).
+- The popup route does not write the persisted Chat store (render with Chat messages present,
+  assert they are unchanged in `localStorage`).
+
+No tests for the window size, theme or layout.
+
+## Verify on the emulator (it has Chrome)
+
+1. `adb shell am start -a android.intent.action.PROCESS_TEXT -t text/plain --es
+android.intent.extra.PROCESS_TEXT "শিবুর ইস্কুল যাবার পথে ফটিকদা তাকে প্রায়ই এইভাবে ডাকে।"
+-n com.ianhuntisaak.defs/.LookupActivity` → the popup with tappable words, usage unchanged.
+2. In Chrome on the emulator, open a page with Bengali text, long-press, check "Defs" is in the
+   selection menu (it may be under the ⋮ overflow), and that the popup floats over Chrome.
+3. One budgeted paid lookup (Ian's low-limit emulator key; the emulator rules in `android/CLAUDE.md`
+   allow it): tap one word, Add, check the card in AnkiDroid and `/api/session/usage` +1 call.
+4. Rotate, background, reopen from the menu: no second call. Chat in the main window keeps its
+   messages.
+5. Then the Pixel pre-flight in `android-app.md` ("Before anything goes on Ian's phone") and
+   `scripts/android-install.sh --release -s 3B161JEHN05294`; Ian does the first real lookup.
+
+## Docs to update with the code
+
+`android/DOCS/file-map.md` (LookupActivity, the shared host helper), `client/DOCS/file-map.md`
+(the popup route), `shared/data/android-host.json` and `limits.json`, Help (how to use it:
+"select the sentence, choose Defs, tap the word"), `PLANNING/android-app.md` Start here and
+decision log (the selection-only fact and the close-cancels choice).
