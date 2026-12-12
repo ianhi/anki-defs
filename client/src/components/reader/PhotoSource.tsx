@@ -107,7 +107,7 @@ export function PhotoSource() {
   const n = photos.length;
   return (
     <div className="max-w-3xl mx-auto space-y-3">
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {photos.map((photo, i) => (
           <Thumb key={photo.id} photo={photo} index={i} last={i === n - 1} onZoom={setZoomed} />
         ))}
@@ -173,7 +173,7 @@ function Thumb({
   const url = useObjectUrl(photo.blob);
   const { remove, shift } = usePhotoSource.getState();
   return (
-    <div className="relative h-36 w-24 shrink-0 overflow-hidden rounded-md border border-border bg-card">
+    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-card">
       {url && (
         <button type="button" className="h-full w-full" onClick={() => onZoom(photo)}>
           <img src={url} alt={`Page ${index + 1}`} className="h-full w-full object-cover" />
@@ -230,12 +230,12 @@ function AddTile({
           key={i}
           role="status"
           aria-label="Preparing photo"
-          className="flex h-36 w-24 shrink-0 items-center justify-center rounded-md border border-border bg-card"
+          className="flex aspect-[2/3] w-full items-center justify-center rounded-md border border-border bg-card"
         >
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ))}
-      <div className="flex h-36 w-24 shrink-0 flex-col gap-1 rounded-md border border-dashed border-border p-1">
+      <div className="flex aspect-[2/3] w-full flex-col gap-1 rounded-md border border-dashed border-border p-1">
         {input}
         <button
           type="button"

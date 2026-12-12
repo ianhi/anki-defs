@@ -41,6 +41,11 @@ class DefsApp : Application() {
     @Volatile
     private var activeJobs: ActiveJobs? = null
 
+    /** The longest side a photo is shrunk to before the page sees it (`limits.json` `photo.maxSide`); set at startup. */
+    @Volatile
+    var photoMaxSide: Int? = null
+        private set
+
     /** What went wrong, kept across restarts for the debug report. */
     val diagnostics: DiagnosticLog by lazy { DiagnosticLog(filesDir.resolve("$DATA_DIR/diagnostics.log")) }
 
@@ -81,6 +86,7 @@ class DefsApp : Application() {
             fail("The app's database could not be opened (${e.message}).")
             return
         }
+        photoMaxSide = services.shared.limits.photo.maxSide
         val token = try {
             ApiToken.loadOrCreate(platform.secrets).also { if (BuildConfig.DEBUG) writeDebugToken(it) }
         } catch (e: GeneralSecurityException) {

@@ -306,6 +306,8 @@ class MainActivity : Activity() {
                 return true
             }
             pendingChooser = callback
+            Log.i(DefsApp.TAG, "Chooser opened: mode ${params.mode}, capture ${params.isCaptureEnabled}")
+            File(cacheDir, SHRUNK_DIR).listFiles()?.forEach(File::delete) // the page has read the earlier ones
             val intent = if (params.isCaptureEnabled) cameraIntent() else params.createIntent()
             try {
                 startActivityForResult(intent, CHOOSER_REQUEST)
@@ -352,9 +354,34 @@ class MainActivity : Activity() {
         val chosen = if (photo != null) {
             photo.takeIf { resultCode == RESULT_OK && it.length() > 0 }?.let { arrayOf(cacheFileUri(it)) }
         } else {
-            WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            pickedUris(resultCode, data)
         }
-        finishChooser(chosen)
+        Log.i(DefsApp.TAG, "Chooser returned ${chosen?.size ?: 0} file(s)")
+        val maxSide = (application as DefsApp).photoMaxSide
+        if (chosen.isNullOrEmpty() || maxSide == null) {
+            finishChooser(chosen)
+            return
+        }
+        // Photos are shrunk here, where the decoder can skip most of a 12-megapixel JPEG, so the
+        // page gets small images; anything else (a PDF, audio) passes through unchanged.
+        val shrinker = PhotoShrinker(this, maxSide, File(cacheDir, SHRUNK_DIR))
+        val started = SystemClock.elapsedRealtime()
+        Thread({
+            val shrunk = chosen.map { uri -> shrinker.shrink(uri)?.let(::cacheFileUri) ?: uri }.toTypedArray()
+            Log.i(DefsApp.TAG, "Chooser answered ${shrunk.size} file(s) after ${SystemClock.elapsedRealtime() - started} ms")
+            main.post { finishChooser(shrunk) }
+        }, "defs-photo-shrink").start()
+    }
+
+    /**
+     * The files a picker returned. A picker that allows several (the page's `multiple`) answers with
+     * a ClipData, even for one file, which `FileChooserParams.parseResult` does not read.
+     */
+    private fun pickedUris(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != RESULT_OK || data == null) return null
+        val clip = data.clipData
+        if (clip != null && clip.itemCount > 0) return Array(clip.itemCount) { clip.getItemAt(it).uri }
+        return data.data?.let { arrayOf(it) }
     }
 
     /** Answers the pending file chooser, if any, with [chosen] (null: nothing chosen); every chooser is answered once. */
@@ -449,6 +476,7 @@ class MainActivity : Activity() {
         const val NOTIFICATION_PERMISSION_REQUEST = 4
         const val NOTIFICATION_PERMISSION_ASKED = "notification-permission-asked"
         const val CAMERA_DIR = "camera"
+        const val SHRUNK_DIR = "shrunk"
         const val ANDROID_HOST_DATA = "shared/data/android-host.json"
         val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L

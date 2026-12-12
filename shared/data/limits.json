@@ -131,7 +131,8 @@
     "scoutOutputTokensPerSection": 120
   },
   "photo": {
-    "generateChunkSize": 5
+    "generateChunkSize": 5,
+    "maxSide": 1500
   },
   "tts": {
     "maxSpeakChars": 500,

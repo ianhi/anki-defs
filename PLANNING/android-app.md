@@ -56,6 +56,11 @@ decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
    no faster) showed nothing meanwhile; a "Preparing photo" placeholder now shows at once. A saved
    key read as an empty field in Settings: the AI tab now says "Saved (ends in …)". "koto" not
    flagged as present was correct: no note has কত/কতো as its headword (only in sentences).
+   Photos are then shrunk natively (`PhotoShrinker`, ~0.15 s for 12 MP on the emulator) and the
+   page skips re-encoding them: the JS library took 0.2 to 20+ s per photo in the WebView with
+   the CPU idle. A gallery pick of several photos had kept only the first (`parseResult` ignores
+   `ClipData`); every picked photo arrives now. The photo tiles wrap in a grid instead of a strip
+   that ran off the screen.
 4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.

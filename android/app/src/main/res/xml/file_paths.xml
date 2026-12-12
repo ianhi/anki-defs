@@ -3,4 +3,5 @@
 <paths>
     <cache-path name="media-out" path="media-out/" />
     <cache-path name="camera" path="camera/" />
+    <cache-path name="shrunk" path="shrunk/" />
 </paths>

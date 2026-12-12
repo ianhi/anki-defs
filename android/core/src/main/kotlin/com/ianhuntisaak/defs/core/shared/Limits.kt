@@ -140,10 +140,12 @@ class PdfLimits(
     val scoutOutputTokensPerSection: Int,
 )
 
-/** How photo card generation is batched (the `photo` section). */
+/** Photo handling (the `photo` section). */
 @Serializable
 class PhotoLimits(
     /** Pairs per card call. */
     val generateChunkSize: Int,
+    /** The longest side, in pixels, a photo is downscaled to on the device before upload. */
+    val maxSide: Int,
 )
 
