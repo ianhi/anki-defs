@@ -49,6 +49,7 @@ vi.mock('./hooks/useAnki', () => ({
   useAnkiSync: () => ({ mutate: () => {}, isPending: false }),
   useAnkiStatus: () => ({ data: false }),
   useAuthDenied: () => false,
+  usePlatform: () => 'web',
 }));
 vi.mock('./hooks/useCircuitStatus', () => ({ useCircuitStatus: () => ({ data: undefined }) }));
 

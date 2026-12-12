@@ -43,7 +43,10 @@ vi.mock('@/hooks/useSettings', () => ({
 vi.mock('@/hooks/useSessionCards', () => ({
   useSessionCards: () => ({ cards: [], pendingQueue: [], getWordsByLemma: () => new Map() }),
 }));
-vi.mock('@/hooks/useAnki', () => ({ useLanguages: () => ({ data: [] }) }));
+vi.mock('@/hooks/useAnki', () => ({
+  useLanguages: () => ({ data: [] }),
+  usePlatform: () => 'web',
+}));
 vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }));
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
 

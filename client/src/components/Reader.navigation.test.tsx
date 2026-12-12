@@ -39,6 +39,7 @@ vi.mock('@/hooks/useSessionCards', () => ({
 vi.mock('@/hooks/useAnki', () => ({
   useLanguages: () => ({ data: [] }),
   useDecks: () => ({ data: ['D'] }),
+  usePlatform: () => 'web',
 }));
 vi.mock('@/hooks/useCircuitStatus', () => ({ useRefreshCircuit: () => () => {} }));
 vi.mock('./CardPreview', () => ({ CardPreview: () => null }));
