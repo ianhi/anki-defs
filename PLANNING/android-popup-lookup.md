@@ -23,25 +23,29 @@ and Play-policy problem, and is out of the question.)
 
 So the sentence comes from **what Ian selects**:
 
-- **He selects the whole sentence (or more)** → the popup shows it with every word tappable,
-  exactly like the Reader. A tap on a word looks that word up _with the sentence as context_ (the
-  Reader's lookup: `chatApi.stream(sentence, deck, [word])`), so the card has the sentence. This
-  is the main path, and the answer to "I want the sentence".
+- **He selects a sentence (or more)** → **the whole sentence is looked up at once, by default**
+  (Ian, 2026-12-12): Chat's sentence lookup (`chatApi.stream(sentence, deck)` with no highlighted
+  words), the same as typing the sentence into Chat: the translation plus a card for each new
+  word, each card carrying the sentence. One paid call (the JSON pipeline in
+  `routes/chat.py`, then the free duplicate check), started on open because choosing "Defs" was
+  the tap. Under the result the sentence is shown with every word tappable, like the Reader: a
+  tap looks up that one word _with the sentence as context_ (`chatApi.stream(sentence, deck,
+[word])`), for a word the sentence lookup did not make a card for. That is a second paid call,
+  only on that tap, and shows "1 AI call".
 - **He selects one word** → the popup looks up the word alone (Chat's single-word lookup), and
   offers a field to paste the sentence if he wants it on the card (pasting is free; the
   lookup with the sentence is a second tap).
 
-Say this to Ian in the first report: "select the sentence, then tap the word in the popup."
-
-**Ask Ian before building** (one question): with a sentence selected, should the popup also offer
-"Look up the whole sentence" (Chat's sentence mode, cards for every new word in it), or only the
-tap-a-word flow? Default if no answer: tap-a-word only.
+"Sentence or word" is decided the way Chat decides it for typed text (`prompt_builder.select_prompt`
+on the server; the client sends the text as typed), so the popup adds no rule of its own. Tell Ian
+in the first report: "select the sentence, choose Defs: you get the sentence's cards; tap any
+other word for its own card."
 
 ## Rules this must keep (read `client/DOCS/interaction-guidelines.md` first)
 
 - **Only a tap starts a paid call.** Choosing "Defs" in the selection menu _is_ a tap, so a
-  **single word** may start its one lookup on open. A **sentence** starts nothing until a word is
-  tapped. Never on mount from an effect without a brake: the open-time lookup runs once per
+  selection (a word or a sentence) may start its **one** lookup on open; any further lookup (a
+  word tapped in the sentence) needs its own tap. Never on mount from an effect without a brake: the open-time lookup runs once per
   intent, guarded by an attempt key (the intent's text + a per-intent id), so rotation, a
   renderer restart, `onNewIntent` with the same text, or reopening from Recents never re-runs
   it. Show "1 AI call" next to whatever will spend.
@@ -96,16 +100,19 @@ tap-a-word flow? Default if no answer: tap-a-word only.
   text; the selected deck in settings for that language). A non-target-language selection shows
   a short message, no call.
 - One word: run the lookup once (attempt-key brake), show `ReaderPanel`-style result and
-  `CardPreview` with Add. Sentence: `SentenceView` over the tokenized selection, tap → the same
-  lookup hook with the sentence.
+  `CardPreview` with Add. Sentence: the same once-on-open lookup, rendered like a Chat answer
+  (translation + card previews, reusing Chat's message and `CardPreview` components, not
+  copies), then `SentenceView` over the tokenized sentence; a word tap → `useReaderLookup` with the
+  sentence.
 - After "Add to Anki" succeeds, show "Added", and close on the next Back (don't auto-close: Ian
   may want a second word from the same sentence).
 
 ## Tests (only what using it would not show)
 
-- Opening with a sentence makes **no** AI call; a word tap makes exactly one.
-- Opening with one word makes exactly one call, and a re-render / remount with the same intent
-  id makes none (the brake).
+- Opening with a sentence or a word makes exactly one call, and a re-render / remount with the
+  same intent id makes none (the brake).
+- A word tap in the sentence makes exactly one more call; showing the tappable sentence makes
+  none.
 - Closing during a stream aborts it (the `AbortSignal` fires).
 - The popup route does not write the persisted Chat store (render with Chat messages present,
   assert they are unchanged in `localStorage`).
@@ -116,11 +123,13 @@ No tests for the window size, theme or layout.
 
 1. `adb shell am start -a android.intent.action.PROCESS_TEXT -t text/plain --es
 android.intent.extra.PROCESS_TEXT "শিবুর ইস্কুল যাবার পথে ফটিকদা তাকে প্রায়ই এইভাবে ডাকে।"
--n com.ianhuntisaak.defs/.LookupActivity` → the popup with tappable words, usage unchanged.
+-n com.ianhuntisaak.defs/.LookupActivity` → the popup runs the sentence lookup (one paid call on
+   the emulator key: `/api/session/usage` +1) and shows the cards and the tappable sentence.
 2. In Chrome on the emulator, open a page with Bengali text, long-press, check "Defs" is in the
    selection menu (it may be under the ⋮ overflow), and that the popup floats over Chrome.
 3. One budgeted paid lookup (Ian's low-limit emulator key; the emulator rules in `android/CLAUDE.md`
-   allow it): tap one word, Add, check the card in AnkiDroid and `/api/session/usage` +1 call.
+   allow it): tap one word in the sentence, Add, check the card in AnkiDroid and
+   `/api/session/usage` +1 call.
 4. Rotate, background, reopen from the menu: no second call. Chat in the main window keeps its
    messages.
 5. Then the Pixel pre-flight in `android-app.md` ("Before anything goes on Ian's phone") and

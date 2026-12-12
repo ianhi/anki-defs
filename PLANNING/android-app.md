@@ -9,7 +9,8 @@ Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026
 Look up selected text from any app: select Bengali in Chrome or Reddit, choose "Defs" in the
 selection menu, and a floating window shows the lookup and the card with "Add to Anki". Android
 passes only the selected characters, never the sentence around them, so Ian selects the
-sentence and taps the word in the popup. One question for Ian is in that doc.
+sentence and gets the whole sentence looked up by default (Ian, 2026-12-12), with each word
+tappable for a card of its own.
 
 Branch `android/phase-d`, **pushed** up to `f359a67` (the commits after it are pushed at the end of
 this session); `main` is not (ask Ian before pushing it). Tree clean, no workers or worktrees.
