@@ -25,7 +25,8 @@ class SharedFilesTest {
 
     @Test
     fun everyDataFileIsParsedHereOrExposedRaw() {
-        val known = DataFile.entries.map { it.file }.toSet() + setOf("models.json", "limits.json")
+        // android-host.json is read by the Android host (MainActivity) and the client, not the backend.
+        val known = DataFile.entries.map { it.file }.toSet() + setOf("models.json", "limits.json", "android-host.json")
         assertEquals(assets.list("shared/data").toSet(), known)
     }
 

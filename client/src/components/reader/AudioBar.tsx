@@ -11,6 +11,8 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { useLeaveWarning } from '@/lib/leaveGuard';
 import { textCache } from './openText';
+import { usePlatform } from '@/hooks/useAnki';
+import { OpenAndroidSettingsButton } from '../OpenAndroidSettingsButton';
 
 type UploadKind = Exclude<RecordingKind, 'tts'>;
 
@@ -76,6 +78,9 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A refused microphone: on Android the way back is the app's settings screen.
+  const [micDenied, setMicDenied] = useState(false);
+  const platform = usePlatform();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -107,6 +112,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
 
   const startRecording = async () => {
     setError(null);
+    setMicDenied(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = recorderMime();
@@ -133,6 +139,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
       rec.start();
       setRecordingSince(started);
     } catch (err) {
+      setMicDenied(err instanceof DOMException && err.name === 'NotAllowedError');
       fail(err);
     }
   };
@@ -142,6 +149,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
     e.target.value = '';
     if (!file) return;
     setError(null);
+    setMicDenied(false);
     const label = file.name.replace(/\.[^.]+$/, '');
     const durationMs = await durationOf(file);
     setDraft({
@@ -296,6 +304,7 @@ export function AudioBar({ text, page }: { text: Text; page: TextPage }) {
           <p className="min-h-4 text-xs text-destructive" role={error ? 'alert' : undefined}>
             {error ?? ''}
           </p>
+          {micDenied && platform === 'android' && <OpenAndroidSettingsButton />}
         </div>
       )}
     </div>

@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.provider.MediaStore
 import android.util.Log
 import android.view.Gravity
@@ -37,6 +38,8 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * The WebView host: a splash until the backend answers `/api/health`, then the client.
@@ -58,6 +61,22 @@ class MainActivity : Activity() {
     /** The cache file the camera is writing to; set only with [pendingChooser]. */
     private var cameraFile: File? = null
 
+    /** Whether AnkiDroid access was granted when the page last loaded; a grant made in Android's settings reloads it. */
+    private var ankiGrantedAtLoad = false
+
+    /** The page path that opens Android's settings for this app (`shared/data/android-host.json`); null if unreadable. */
+    private val appSettingsPath: String? by lazy {
+        try {
+            assets.open(ANDROID_HOST_DATA).use { JSONObject(it.readBytes().decodeToString()).getString("appSettingsPath") }
+        } catch (e: IOException) {
+            Log.e(DefsApp.TAG, "Could not read $ANDROID_HOST_DATA", e)
+            null
+        } catch (e: JSONException) {
+            Log.e(DefsApp.TAG, "Could not parse $ANDROID_HOST_DATA", e)
+            null
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(DefsApp.TAG, "Defs started")
@@ -73,6 +92,12 @@ class MainActivity : Activity() {
         super.onStart()
         visible = true
         (application as DefsApp).activityVisible(this)
+        // Back from Android's settings with AnkiDroid newly allowed: the page loads its decks again.
+        val view = webView
+        if (view != null && !ankiGrantedAtLoad && AnkiDroidContract.hasPermission(this)) {
+            ankiGrantedAtLoad = true
+            view.reload()
+        }
     }
 
     override fun onStop() {
@@ -172,7 +197,10 @@ class MainActivity : Activity() {
         if (requestCode == ANKI_PERMISSION_REQUEST) {
             // The page may already have asked for the decks and been refused; it asks again on a
             // reload. The prompt comes at startup, before anything can be typed into the page.
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) webView?.reload()
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                ankiGrantedAtLoad = true
+                webView?.reload()
+            }
             return
         }
         if (requestCode != AUDIO_PERMISSION_REQUEST) return
@@ -206,6 +234,7 @@ class MainActivity : Activity() {
             return
         }
         setApiCookie(token)
+        ankiGrantedAtLoad = AnkiDroidContract.hasPermission(this)
         val view = newWebView()
         webView = view
         setContentView(fitInsets(view))
@@ -327,10 +356,16 @@ class MainActivity : Activity() {
     }
 
     private inner class HostClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             // Only our own origin loads inside the app: compared as a URL, since a prefix of the
             // text also matches `http://127.0.0.1:28737@evil.example/`.
-            !request.url.isOwnOrigin()
+            if (!request.url.isOwnOrigin()) return true
+            if (request.isForMainFrame && request.url.path == appSettingsPath) {
+                openAppSettings()
+                return true
+            }
+            return false
+        }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(DefsApp.TAG, "WebView renderer gone (crashed=${detail.didCrash()})")
@@ -345,6 +380,16 @@ class MainActivity : Activity() {
                 showMessage("The page stopped twice in a minute. Close and reopen the app.")
             }
             return true
+        }
+    }
+
+    /** Android's settings screen for this app, where a permission refused for good is allowed again. */
+    private fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(DefsApp.TAG, "No app settings screen on this device", e)
         }
     }
 
@@ -374,6 +419,7 @@ class MainActivity : Activity() {
         const val NOTIFICATION_PERMISSION_REQUEST = 4
         const val NOTIFICATION_PERMISSION_ASKED = "notification-permission-asked"
         const val CAMERA_DIR = "camera"
+        const val ANDROID_HOST_DATA = "shared/data/android-host.json"
         val AUDIO_ONLY = arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
         const val HEALTH_TIMEOUT_MS = 15_000L
         const val HEALTH_POLL_MS = 200L

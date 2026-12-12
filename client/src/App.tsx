@@ -14,6 +14,7 @@ import { NoteTypeHealth } from './components/NoteTypeHealth';
 import { TokenDisplay } from './components/TokenDisplay';
 import { CircuitBreakerBanner } from './components/CircuitBreakerBanner';
 import { UnauthorizedBanner } from './components/UnauthorizedBanner';
+import { AnkiDroidBanner } from './components/AnkiDroidBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SettingsIcon, X, RefreshCw, History, AlertTriangle, HelpCircle } from 'lucide-react';
 import { Button } from './components/ui/Button';
@@ -130,6 +131,7 @@ function MainApp() {
           <UnauthorizedBanner />
           <CircuitBreakerBanner />
           <MissingKeyBanner onOpenSettings={() => openSettings('ai')} />
+          <AnkiDroidBanner />
           {/* Phones: language + icons on the first row, the mode switch full width below (one row
             cannot fit a language name, two modes and the icons at 360px). */}
           <div className="flex-shrink-0">

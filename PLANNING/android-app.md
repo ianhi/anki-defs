@@ -39,8 +39,13 @@ decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
    job, the notification permission prompt (asked once).
 3. Small follow-ups, not started: story new words the model did not gloss (inflected forms like
    `আমার`) show without a gloss (spec behavior; maybe gloss them or treat inflections as known);
-   the notification permission is asked only once, even if the dialog was dismissed; a card's
-   audio playing inside AnkiDroid's reviewer was not looked at.
+   a card's audio playing inside AnkiDroid's reviewer was not looked at (Ian 2026-12-12: AnkiDroid
+   is known to work, not needed). Permissions: Android stops asking after two refusals; an
+   "Open Android settings" button (AnkiDroid banner, Reader recording error) opens Defs' settings
+   screen, and coming back with AnkiDroid allowed reloads the page (done 2026-12-12, emulator: the
+   banner, the button, the Permissions screen, Allow, decks back). The notification permission is
+   still asked once by design (jobs run without it). The mic button was not exercised on the
+   emulator.
 4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
    call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
    lemma index.

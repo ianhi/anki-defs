@@ -25,7 +25,7 @@ export function usePlatform(): Platform | undefined {
 /** How to get Anki connected on [platform]: AnkiDroid on the phone, AnkiConnect on a computer. */
 export function ankiConnectionHint(platform: Platform | undefined): string {
   return platform === 'android'
-    ? 'AnkiDroid must be installed and Defs allowed to use it (Android asks when Defs starts).'
+    ? 'AnkiDroid must be installed and Defs allowed to use it (Android asks when Defs starts; after a refusal, allow it in Android settings, Permissions).'
     : 'Anki Desktop must be running with AnkiConnect installed.';
 }
 
