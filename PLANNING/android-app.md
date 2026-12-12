@@ -1,75 +1,67 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 done except M15's Pixel run (M16 passed 2026-12-05, see "MVP results"); Phase 2 area 1 done (R3 passed 2026-12-05).** See "Start here".
+Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026-12-12).** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
-**Handoff 2026-12-05, evening (end of session).** Branch `android/phase-d`, **pushed** to
-`origin/android/phase-d` (Ian: push after every merge); local `main` points at the same commit and
-is not pushed (ask Ian before pushing `main`). No worker in flight, no agent worktrees left, tree
-clean. Checks green at the last merge: `npm run check`, `npm run check:py`, `npm run check:android`,
-`:app:lintDebug`. **The emulator is stopped** (Ian asked to free resources); start it with
-`scripts/android-emulator.sh`. Its data survives: the debug app with Ian's low-limit key,
-AnkiDroid with ~33 test notes in `Default` (32 marked studied via Set due date, for the story
-check; the app cannot delete notes) and several test Texts ("Background test", "FGS test 1–3").
+**Handoff 2026-12-12 (end of session).** Branch `android/phase-d`, **pushed**; `main` is not
+(ask Ian before pushing it). Tree clean, no workers or worktrees. Checks green at `3aadffc`:
+`npm run check`, `check:py`, `check:android`, `:app:lintDebug`. **Ian's Pixel 7a runs the signed
+release `0.1.874-3aadffc`** (installed 2026-12-12 over `0.1.871`, data kept). The release key is
+`~/.config/anki-defs/release.jks` (passwords in `~/.gradle/gradle.properties`, both mode 600; Ian
+keeps the backup); every Pixel update is `scripts/android-install.sh --release -s 3B161JEHN05294`,
+after `--release-check` on the emulator and the checklist below. Ian travels for a few weeks with
+this computer off. The emulator (`emulator-5554`) runs the debug build with Ian's low-limit key,
+spoken audio off; `/sdcard/Pictures` holds four 12 MP test photos (`defs-*.jpg`, one with EXIF
+rotation) for gallery checks.
 
-**State: every Phase 2 area is done; route parity is frozen.** This session (2026-12-05 evening):
-the paid emulator checks for photos, TTS and story passed (areas 3, 5, 6); area 9 (a foreground
-service keeps SSE jobs alive in the background; verified with the freezer); area 11 (signed,
-minified release build, `releaseCheck` side-by-side test build); area 12 (`npm run dev:android`);
-a quality pass (`merge-templates` input rule); client fix: every paid request refreshes the header
-spend total; app fix: granting the AnkiDroid permission reloads the page (fresh installs showed no
-decks). Paid calls today on the emulator key: 17 requests, $0.022 in all.
+**Done this session (2026-12-12):** security audit fixes (`//api` paths now need the token; a
+template update writes only the app's own note types), Gradle dependency and wrapper checksums,
+"Open Android settings" for refused permissions, the debug report (Settings, Debug), dark mode
+following the phone, a saved-key hint, native photo shrinking (`PhotoShrinker`, ~0.15 s for 12 MP;
+the page no longer re-encodes those), multi-photo gallery picks (all arrive), photo tiles in a
+wrapping grid, and an up-front dollar estimate on a story's Play all (`_ttsEffective.pricePerChar`,
+both backends). Findings that were not bugs: "koto" (কত) is in no note as a headword, only inside
+sentences, so Chat rightly offered it as new; the key was saved, the masked field just looked empty.
 
-**Next, in order:**
+**Next, in order (Ian's requests, not started):**
 
-1. **Ian's decision: which build goes on the Pixel first.** Android ties an installed app to the
-   key that signed it; an update must carry the same key. The debug build is signed with this
-   machine's throwaway debug key; the release build with Ian's own key. Moving the Pixel from one
-   to the other later needs an uninstall, which deletes the app's data (Texts, recordings,
-   settings, the API key; never the AnkiDroid collection). **Recommended, for the long term:**
-   release from the start. Ian runs the one-time `keytool` command in `android/DOCS/release.md`
-   (the key lives outside the repo, e.g. `~/.config/anki-defs/release.jks`), backs the file and
-   its passwords up (losing them means no more updates without an uninstall), and sets the four
-   `defs.release.*` properties in `~/.gradle/gradle.properties`. Then every Pixel install is
-   `scripts/android-install.sh --release -s <serial>`. The emulator keeps the debug build for
-   development; `--release-check` tests the minified build there.
-2. **M15 on the Pixel 7a**, only through the phone checklist below, with the build Ian chose.
-   Expect the AnkiDroid permission prompt (the page reloads after Allow) and, on the first long
-   job, the notification permission prompt (asked once).
-3. Small follow-ups, not started: story new words the model did not gloss (inflected forms like
-   `আমার`) show without a gloss (spec behavior; maybe gloss them or treat inflections as known);
-   a card's audio playing inside AnkiDroid's reviewer was not looked at (Ian 2026-12-12: AnkiDroid
-   is known to work, not needed). Permissions: Android stops asking after two refusals; an
-   "Open Android settings" button (AnkiDroid banner, Reader recording error) opens Defs' settings
-   screen, and coming back with AnkiDroid allowed reloads the page (done 2026-12-12, emulator: the
-   banner, the button, the Permissions screen, Allow, decks back). The notification permission is
-   still asked once by design (jobs run without it). The mic button was not exercised on the
-   emulator. Debug report (done 2026-12-12, emulator): server request failures, storage errors and
-   crashes go to `diagnostics.log`; Settings, Debug, "Share debug report" shares it with the app's
-   own logcat through the share sheet (checked: only the app's process, no `sk-or-` key, no API
-   token in the shared text).
-   First Pixel use (2026-12-12, `0.1.871`): the app theme is `Theme.Defs` (light, `values-night`
-   dark), so the WebView reports dark mode and the client's "System" theme follows the phone
-   (checked on the emulator; bar icons follow too). A camera photo took ~10 s to appear in the
-   Reader's strip: the on-device compression (~4 s on the emulator for 12 MP, `createImageBitmap`
-   no faster) showed nothing meanwhile; a "Preparing photo" placeholder now shows at once. A saved
-   key read as an empty field in Settings: the AI tab now says "Saved (ends in …)". "koto" not
-   flagged as present was correct: no note has কত/কতো as its headword (only in sentences).
-   Photos are then shrunk natively (`PhotoShrinker`, ~0.15 s for 12 MP on the emulator) and the
-   page skips re-encoding them: the JS library took 0.2 to 20+ s per photo in the WebView with
-   the CPU idle. A gallery pick of several photos had kept only the first (`parseResult` ignores
-   `ClipData`); every picked photo arrives now. The photo tiles wrap in a grid instead of a strip
-   that ran off the screen.
-4. Ideas from Ian, not started: a "same meaning?" judgment folded into the lookup call (no extra
-   call) only if the side-by-side comparison is not enough; cache `relemmatize` results in the
-   lemma index.
-5. Push after every merge; regular quality passes (Ian's rule).
+1. **Free on-device speech, on by default.** The Android WebView has no `speechSynthesis`, so with
+   spoken audio (the paid AI voice) off, `SpeakButton` hides itself: Chat cards show no speaker on
+   the phone. Ian: audio should work by default. Plan: an Android TextToSpeech bridge in `:app`
+   (Google's engine has Bengali; a voice may need a one-time download) that `lib/tts.ts` uses when
+   `speechSynthesis` is missing, so `hasTTS()` is true on the phone and the free voice speaks
+   without any setting; the AI voice stays opt-in (`ttsEnabled`, paid). Prefer a bridge scoped to
+   the app's origin (`androidx.webkit` `addWebMessageListener`, a new dependency: regenerate the
+   verification metadata) over a bare `addJavascriptInterface`. Also lets story paragraphs and
+   Play all speak for free.
+2. **Press and hold a speaker to choose the voice** (Ian's idea): a hold opens a small menu, "Phone
+   voice · free" and, when set up, "AI voice · <model> · about $X" (from `pricePerChar`); a tap
+   on an entry plays once and remembers the choice for that language. The hold itself never
+   starts a paid call (test that, per the root CLAUDE.md test rules).
+3. **App icon**: still Android's default. Ian has not given a direction; keep it generic, no
+   "Anki" in name or art.
+4. **Reader pages vs. continuous text**: Ian finds "per page" the wrong unit when reading or
+   listening (a sentence can cross photos). Asked, not answered: one continuous scroll across
+   pages, following along by sentence, or both. Also asked: what bothers him about adding pages
+   (keep-shooting camera, reordering, two pages per shot); the grid and the native shrink may
+   already cover part of it.
+5. Older follow-ups: story new words without a gloss (inflected forms); ideas from Ian ("same
+   meaning?" judgment inside the lookup call; cache `relemmatize` in the lemma index).
+6. Push after every merge; regular quality passes (Ian's rule).
+
+History (2026-12-05 to 12-12, short): every Phase 2 area is done and route parity is frozen; area 9
+(foreground service for SSE jobs), 11 (signed, minified release, `releaseCheck`), 12
+(`npm run dev:android`). Notes from first Pixel use: a camera photo took ~10 s to show (on-device
+JS compression with no feedback; fixed as above, with timing lines in the debug report to confirm
+on the Pixel); a multi-pick kept only the first photo because `FileChooserParams.parseResult`
+ignores `ClipData`.
 
 Rules learned: OpenCode workers started in the same second race (stagger by ~20 s); the app is
 frozen by Android shortly after it leaves the screen unless a job runs, so curl from the host hangs
 then (open the app first); Android protects the "previous app" from freezing for about a minute,
-so a freeze test switches to another app first.
+so a freeze test switches to another app first; in the WebView, `browser-image-compression` can
+stall for many seconds with the CPU idle, so do image work natively.
 
 **Before anything goes on Ian's phone (M15 and every later install): be extremely careful.**
 The Pixel holds Ian's real AnkiDroid collection and his real key. The emulator is the place to find
