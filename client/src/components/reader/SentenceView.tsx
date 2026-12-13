@@ -96,6 +96,8 @@ interface SentenceViewProps extends TokenizedViewProps {
   unknownSurfaceSet: Set<string> | null;
   /** This Text's word marks by lowercased surface. */
   marks: Map<string, WordMarkState>;
+  /** Further words shown as active (the popup's words chosen for one lookup). */
+  chosenTokenStarts?: ReadonlySet<number>;
 }
 
 export function SentenceView({
@@ -108,12 +110,19 @@ export function SentenceView({
   isTranslating,
   unknownSurfaceSet,
   marks,
+  chosenTokenStarts,
 }: SentenceViewProps) {
   const sessionCards = useSessionCards();
   const addedWords = useMemo(
     () => sessionCards.getWordsByLemma(),
     [sessionCards.cards, sessionCards.pendingQueue] // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  const active = useMemo(() => {
+    const set = new Set(chosenTokenStarts);
+    if (activeTokenStart !== null) set.add(activeTokenStart);
+    return set;
+  }, [chosenTokenStarts, activeTokenStart]);
 
   if (tokenized.sentences.length === 0) return null;
   return (
@@ -122,7 +131,7 @@ export function SentenceView({
         <ParallelView
           passage={passage}
           sentences={tokenized.sentences}
-          activeTokenStart={activeTokenStart}
+          active={active}
           addedWords={addedWords}
           onTokenTap={onTokenTap}
           translations={translations}
@@ -134,7 +143,7 @@ export function SentenceView({
         <SentenceList
           passage={passage}
           sentences={tokenized.sentences}
-          activeTokenStart={activeTokenStart}
+          active={active}
           addedWords={addedWords}
           onTokenTap={onTokenTap}
           translations={translations}
@@ -158,7 +167,7 @@ interface SentenceListProps extends ParallelViewProps {
 function SentenceList({
   passage,
   sentences,
-  activeTokenStart,
+  active,
   addedWords,
   onTokenTap,
   translations,
@@ -180,7 +189,7 @@ function SentenceList({
           <SentenceProse
             passage={passage}
             sentence={sentence}
-            activeTokenStart={activeTokenStart}
+            active={active}
             addedWords={addedWords}
             onTokenTap={onTokenTap}
             unknownSurfaceSet={unknownSurfaceSet}
@@ -204,7 +213,7 @@ function SentenceList({
 interface ParallelViewProps {
   passage: string;
   sentences: TokenizeResult['sentences'];
-  activeTokenStart: number | null;
+  active: ReadonlySet<number>;
   addedWords: Set<string>;
   onTokenTap: (tokenStart: number) => void;
   translations: string[] | null;
@@ -217,7 +226,7 @@ interface ParallelViewProps {
 function ParallelView({
   passage,
   sentences,
-  activeTokenStart,
+  active,
   addedWords,
   onTokenTap,
   translations,
@@ -314,7 +323,7 @@ function ParallelView({
                 <SentenceProse
                   passage={passage}
                   sentence={sentence}
-                  activeTokenStart={activeTokenStart}
+                  active={active}
                   addedWords={addedWords}
                   onTokenTap={onTokenTap}
                   unknownSurfaceSet={unknownSurfaceSet}
@@ -358,7 +367,7 @@ interface Gesture {
 interface SentenceProseProps {
   passage: string;
   sentence: TokenizeResult['sentences'][number];
-  activeTokenStart: number | null;
+  active: ReadonlySet<number>;
   addedWords: Set<string>;
   onTokenTap: (tokenStart: number) => void;
   unknownSurfaceSet: Set<string> | null;
@@ -369,7 +378,7 @@ interface SentenceProseProps {
 function SentenceProse({
   passage,
   sentence,
-  activeTokenStart,
+  active,
   addedWords,
   onTokenTap,
   unknownSurfaceSet,
@@ -388,7 +397,7 @@ function SentenceProse({
         key={tok.start}
         text={tok.text}
         tokenStart={tok.start}
-        isActive={activeTokenStart === tok.start}
+        isActive={active.has(tok.start)}
         isAdded={addedWords.has(surface.trim()) || mark === 'added'}
         isLookedUp={mark === 'lookedUp'}
         isUnknown={unknownSurfaceSet?.has(surface) ?? false}

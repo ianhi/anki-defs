@@ -1,6 +1,19 @@
 # Android: look up selected text from any app (the popup)
 
-Status: **built 2026-12-12, checked on the emulator; not yet on the Pixel.** Branch `android/phase-d`.
+Status: **built 2026-12-12; on the Pixel since `0.1.884-650f6bf`.** Branch `android/phase-d`.
+
+**Changed after Ian tried it (2026-12-12): a sentence is no longer looked up on open.** Ian
+wants to choose words, not get the sentence breakdown. A selected sentence opens with no call:
+tapping a word chooses it (yellow; a second tap unchooses it, free), and "Look up N words · 1 AI
+call" sends the sentences that hold them with every chosen word marked (`markChosen`): one call
+for all of them, Chat's highlighted-words lookup. "Whole sentence · 1 AI call" stays as a
+second button, once. A word already looked up is underlined and can't be chosen again. A single
+word is still looked up on open. This supersedes the "whole sentence by default" decision
+below. Also asked: making "Defs" more prominent in the selection menu. An intent-filter
+`android:priority` is clamped to 0 for apps that aren't part of the system (tried on the
+emulator: still 0), so an app can't move itself up; the menu's order is the system's. Latin-script
+(romanized) Bangla isn't supported anywhere yet (the popup says none of the languages is written
+in Latin script; Chat treats Latin text as English to translate): open.
 
 ## Status (2026-12-12)
 

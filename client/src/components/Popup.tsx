@@ -7,7 +7,7 @@ import { useLanguages } from '@/hooks/useAnki';
 import { initSessionCards } from '@/hooks/useSessionCards';
 import { chatDeck } from '@/lib/languages';
 import { detectScript } from '@/lib/detectScript';
-import { tokenizePassage } from '@/lib/tokenize';
+import { tokenizePassage, type TokenizeResult } from '@/lib/tokenize';
 import {
   closePopup,
   fragmentWithoutRun,
@@ -60,13 +60,29 @@ function markWord(text: string, offset: number, word: string): string {
   return `${text.slice(0, offset)}**${word}**${text.slice(offset + word.length)}`;
 }
 
+/** The sentences holding the chosen words, each word marked: one lookup for all of them. */
+export function markChosen(tokenized: TokenizeResult, chosen: Iterable<number>): string {
+  const starts = new Set(chosen);
+  return tokenized.sentences
+    .filter((range) => range.tokens.some((t) => starts.has(t.start)))
+    .map((range) =>
+      range.tokens
+        .filter((t) => starts.has(t.start))
+        .reverse()
+        .reduce((text, t) => markWord(text, t.start - range.start, t.text), range.text)
+        .trim()
+    )
+    .join(' ');
+}
+
 /**
  * The Android popup (`/popup`): the text selected in another app, looked up with Chat's lookup
- * and shown with Chat's answer and card previews. Choosing "Defs" in the selection menu was the
- * tap, so a selection is looked up once on open (only when the host says `run=1`, once per
- * intent). A sentence stays on top with each word tappable for its own lookup with the sentence
- * (one more paid call per tap); a single word takes an optional pasted sentence. Lookups live in
- * memory only: the popup never writes the main window's stores (`lib/popupPage.ts`).
+ * and shown with Chat's answer and card previews. A single word: choosing "Defs" in the
+ * selection menu was the tap, so it is looked up once on open (only when the host says `run=1`,
+ * once per intent), and takes an optional pasted sentence. A sentence: nothing is called on open;
+ * the user taps the words they want (free) and looks them up together with their sentence (one
+ * paid call), or looks up the whole sentence. Lookups live in memory only: the popup never writes
+ * the main window's stores (`lib/popupPage.ts`).
  */
 export function Popup() {
   const [parsed] = useState(() => parsePopupFragment(window.location.hash));
@@ -81,6 +97,11 @@ export function Popup() {
     return popupLanguage(selection.text, settings.languages, settings.activeLanguage, files);
   }, [selection, settingsLoaded, files, settings.languages, settings.activeLanguage]);
   const language = resolved && typeof resolved !== 'string' ? resolved.code : null;
+  const tokenized = useMemo(
+    () => (selection && language ? tokenizePassage(selection.text, language) : null),
+    [selection, language]
+  );
+  const isSentence = (tokenized?.tokens.length ?? 0) > 1;
   useEffect(() => {
     usePopupLanguage.setState({ language });
   }, [language]);
@@ -102,14 +123,14 @@ export function Popup() {
     [language, sendMessage]
   );
 
-  // The one lookup choosing "Defs" paid for. `startedIntents` brakes a remount; dropping `run`
-  // from the URL brakes a reload.
+  // A single word: the one lookup choosing "Defs" paid for. `startedIntents` brakes a remount;
+  // dropping `run` from the URL brakes a reload. A sentence waits for the user's words.
   useEffect(() => {
-    if (!selection?.run || !language || startedIntents.has(selection.id)) return;
+    if (!selection?.run || !language || !tokenized || startedIntents.has(selection.id)) return;
     startedIntents.add(selection.id);
     window.history.replaceState(null, '', window.location.pathname + fragmentWithoutRun(selection));
-    lookUp(selection.text);
-  }, [selection, language, lookUp]);
+    if (tokenized.tokens.length <= 1) lookUp(selection.text);
+  }, [selection, language, tokenized, lookUp]);
 
   // Closing stops any lookup still streaming (it stops spending); finished cards were shown.
   const close = () => {
@@ -136,14 +157,14 @@ export function Popup() {
         <Notice text="Nothing was selected. Select a word or a sentence, then choose Defs." />
       ) : typeof resolved === 'string' ? (
         <Notice text={resolved} />
-      ) : !language ? (
+      ) : !language || !tokenized ? (
         <Notice text="Loading…" />
       ) : (
         <>
           <Selection
             selection={selection}
-            language={language}
-            started={selection.run || messages.length > 0}
+            tokenized={tokenized}
+            started={isSentence || selection.run || messages.length > 0}
             onLookUp={(content) => {
               startedIntents.add(selection.id);
               lookUp(content);
@@ -169,26 +190,27 @@ function Notice({ text }: { text: string }) {
 }
 
 /**
- * The selection above the answers. A sentence: each word tappable (one paid lookup with its
- * sentence; a word already looked up is not looked up again). One word: a field for the sentence
- * it came from. Before any lookup (a reopened page, not the intent's first load): the Look up
- * button.
+ * The selection above the answers. A sentence: tapping a word chooses it (free; a second tap
+ * unchooses it) and one button looks up the chosen words with their sentences; a word already
+ * looked up can't be chosen again. With nothing chosen, the button looks up the whole sentence
+ * (once). One word: a field for the sentence it came from. A single word reopened without
+ * `run`: the Look up button.
  */
 function Selection({
   selection,
-  language,
+  tokenized,
   started,
   onLookUp,
 }: {
   selection: PopupSelection;
-  language: string;
+  tokenized: TokenizeResult;
   started: boolean;
   onLookUp: (content: string) => void;
 }) {
   const passage = selection.text;
-  const tokenized = useMemo(() => tokenizePassage(passage, language), [passage, language]);
-  const [lookedUp, setLookedUp] = useState<Map<number, string>>(new Map());
-  const [active, setActive] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
+  const [lookedUp, setLookedUp] = useState<ReadonlyMap<number, string>>(new Map());
+  const [wholeDone, setWholeDone] = useState(false);
   const [sentence, setSentence] = useState('');
   const marks = useMemo(
     () =>
@@ -199,18 +221,36 @@ function Selection({
   );
 
   const onTokenTap = (tokenStart: number) => {
-    setActive(tokenStart);
     if (lookedUp.has(tokenStart)) return;
-    const token = tokenized.tokens.find((t) => t.start === tokenStart);
-    const range = token && tokenized.sentences[token.sentenceIndex];
-    if (!token || !range) return;
-    setLookedUp((prev) => new Map(prev).set(tokenStart, token.text));
-    onLookUp(markWord(range.text, token.start - range.start, token.text));
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(tokenStart)) next.add(tokenStart);
+      return next;
+    });
+  };
+
+  const lookUpChosen = () => {
+    if (chosen.size === 0) return;
+    const words = tokenized.tokens.filter((t) => chosen.has(t.start));
+    setLookedUp((prev) => {
+      const next = new Map(prev);
+      for (const t of words) next.set(t.start, t.text);
+      return next;
+    });
+    setChosen(new Set());
+    onLookUp(markChosen(tokenized, chosen));
+  };
+
+  const lookUpWhole = () => {
+    if (wholeDone) return;
+    setWholeDone(true);
+    onLookUp(passage);
   };
 
   const isSentence = tokenized.tokens.length > 1;
   const word = passage;
   const wordAt = sentence.indexOf(word);
+  const count = chosen.size;
 
   return (
     <div className="px-3 py-2 border-b border-border flex-shrink-0 max-h-[45%] overflow-y-auto space-y-2">
@@ -222,15 +262,16 @@ function Selection({
           </Button>
         </div>
       )}
-      {started && isSentence && (
+      {isSentence && (
         <>
           <p className="text-xs text-muted-foreground">
-            Tap a word for its own card with this sentence · 1 AI call each
+            Tap the words you want, then look them up together with their sentence
           </p>
           <SentenceView
             passage={passage}
             tokenized={tokenized}
-            activeTokenStart={active}
+            activeTokenStart={null}
+            chosenTokenStarts={chosen}
             onTokenTap={onTokenTap}
             translationMode="off"
             translations={null}
@@ -238,6 +279,17 @@ function Selection({
             unknownSurfaceSet={null}
             marks={marks}
           />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={count === 0} onClick={lookUpChosen}>
+              {count > 1 ? `Look up ${count} words` : 'Look up word'}
+              <span className="ml-1 font-normal opacity-80">· 1 AI call</span>
+            </Button>
+            {!wholeDone && (
+              <Button size="sm" variant="outline" onClick={lookUpWhole}>
+                Whole sentence <span className="ml-1 font-normal opacity-80">· 1 AI call</span>
+              </Button>
+            )}
+          </div>
         </>
       )}
       {started && !isSentence && (

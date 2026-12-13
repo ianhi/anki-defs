@@ -139,9 +139,9 @@ export function HelpPage({ onClose }: HelpPageProps) {
                 <p>
                   In Chrome or any other app, select the whole sentence and choose{' '}
                   <strong className="text-foreground">Defs</strong> in the selection menu (it may be
-                  under ⋮). A small window looks the sentence up (1 AI call) and shows its cards.
-                  Tap any other word in the sentence for its own card with that sentence (1 AI call
-                  each).
+                  under ⋮). A small window shows the sentence: tap the words you want, then look
+                  them up together (1 AI call) for a card each with that sentence. Or look up the
+                  whole sentence (1 AI call). One selected word is looked up right away.
                 </p>
                 <p>
                   Android passes only the selected text, never the sentence around it, so select the

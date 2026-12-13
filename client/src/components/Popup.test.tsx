@@ -109,10 +109,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('popup lookups', () => {
-  it('looks a selected sentence up once on open, and not again on a remount or reload', async () => {
-    const view = openPopup(SENTENCE, true);
+  it('looks a single word up once on open, and not again on a remount or reload', async () => {
+    const view = openPopup('ভাত', true);
     await act(async () => {});
-    expect(calls.map((c) => [c.text, c.deck, c.words])).toEqual([[SENTENCE, 'Bangla', undefined]]);
+    expect(calls.map((c) => [c.text, c.deck, c.words])).toEqual([['ভাত', 'Bangla', undefined]]);
     expect(window.location.hash).not.toContain('run=1');
 
     view.unmount();
@@ -125,8 +125,8 @@ describe('popup lookups', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('makes no call without run=1 until Look up is tapped, then exactly one', async () => {
-    openPopup(SENTENCE, false);
+  it('makes no call for a word without run=1 until Look up is tapped, then exactly one', async () => {
+    openPopup('ভাত', false);
     await act(async () => {});
     expect(calls).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /look up/i }));
@@ -134,20 +134,35 @@ describe('popup lookups', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('a word tap in the sentence makes one call with the sentence; tapping it again makes none', async () => {
+  it('a sentence makes no call on open; chosen words go out together in one call', async () => {
     openPopup(SENTENCE, true);
     await act(async () => {});
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(0);
 
-    const word = screen.getByRole('button', { name: 'ভাত' });
-    fireEvent.click(word);
-    await act(async () => {});
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).toMatchObject({ text: SENTENCE, deck: 'Bangla', words: ['ভাত'] });
-
+    fireEvent.click(screen.getByRole('button', { name: 'আমি' }));
     fireEvent.click(screen.getByRole('button', { name: 'ভাত' }));
+    fireEvent.click(screen.getByRole('button', { name: 'খাই' }));
+    fireEvent.click(screen.getByRole('button', { name: 'খাই' })); // unchosen
     await act(async () => {});
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /look up 2 words/i }));
+    await act(async () => {});
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ text: SENTENCE, deck: 'Bangla', words: ['আমি', 'ভাত'] });
+
+    // A word already looked up can't be chosen again, so nothing is left to send.
+    fireEvent.click(screen.getByRole('button', { name: 'ভাত' }));
+    expect(screen.getByRole('button', { name: /look up word/i })).toHaveProperty('disabled', true);
+  });
+
+  it('looks the whole sentence up once', async () => {
+    openPopup(SENTENCE, true);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: /whole sentence/i }));
+    await act(async () => {});
+    expect(calls.map((c) => [c.text, c.words])).toEqual([[SENTENCE, undefined]]);
+    expect(screen.queryByRole('button', { name: /whole sentence/i })).toBeNull();
   });
 
   it('Close aborts a lookup still streaming', async () => {
@@ -155,7 +170,7 @@ describe('popup lookups', () => {
     vi.spyOn(window, 'location', 'get').mockReturnValue({
       ...window.location,
       pathname: '/popup',
-      hash: `#id=close&text=${encodeURIComponent(SENTENCE)}&run=1`,
+      hash: `#id=close&text=${encodeURIComponent('ভাত')}&run=1`,
       assign,
     } as Location);
     try {
@@ -175,13 +190,26 @@ describe('popup lookups', () => {
   });
 
   it("never shows or writes Chat's saved messages", async () => {
-    openPopup(SENTENCE, true);
+    openPopup('ভাত', true);
     await act(async () => {
       gates[0]?.();
     });
     expect(screen.queryByText('from Chat')).toBeNull();
     expect(useChatStore.getState().messages.length).toBeGreaterThan(0);
     expect(localStorage.getItem('anki-defs-chat')).toBe(CHAT_SAVED);
+  });
+});
+
+describe('markChosen', () => {
+  it('marks each chosen word in the sentences that hold one', async () => {
+    const { markChosen } = await import('./Popup');
+    const { tokenizePassage } = await import('@/lib/tokenize');
+    const text = 'আমি ভাত খাই। তুমি জল খাও।';
+    const t = tokenizePassage(text, 'bn-IN');
+    const start = (w: string) => t.tokens.find((x) => x.text === w)!.start;
+    expect(markChosen(t, [start('খাও'), start('আমি'), start('জল')])).toBe(
+      '**আমি** ভাত খাই। তুমি **জল** **খাও**।'
+    );
   });
 });
 
