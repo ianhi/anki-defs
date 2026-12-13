@@ -19,8 +19,9 @@ Branch `android/phase-d`, **pushed** up to `f359a67` (the commits after it are p
 this session); `main` is not (ask Ian before pushing it). Tree clean, no workers or worktrees.
 Checks green at `569acb4`: `npm run check` (it runs vitest since `c7369ec`), `check:py`,
 `check:android`, `:app:lintDebug`, add-on ruff + pytest. **Ian's Pixel 7a runs the signed release
-`0.1.886-a4ba8eb`** (the popup, sentences choose words; installed 2026-12-12 over `0.1.884`,
-data kept; started clean, logcat quiet; `a4ba8eb` changed only the page). Before it: the minified check build of `650f6bf` on the emulator started clean and
+`0.1.890-45447bf`** (the popup with Share → Defs, Reader add-pages and Back fixes; installed
+2026-12-12 over `0.1.886`, data kept; started clean, logcat quiet; the minified check build of
+`45447bf` opened the popup from a share on the emulator first). Before it: the minified check build of `650f6bf` on the emulator started clean and
 its popup opened and closed with ✕; emulator usage stayed at 17 calls over 2 idle minutes, breaker
 closed. No successful popup lookup was seen before the install (the emulator key had expired): Ian's
 first popup lookup on the phone is its first real one. The
