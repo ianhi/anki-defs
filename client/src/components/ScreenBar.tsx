@@ -13,6 +13,8 @@ const TITLES: Record<string, string> = {
   '/reader/pdf/cards': 'Cards from a PDF',
   '/reader/story': 'Write me a story',
   '/reader/read': 'Reading',
+  '/reader/read/paste': 'Page text',
+  '/reader/read/photo': 'Add photos',
 };
 
 /**

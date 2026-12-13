@@ -26,7 +26,7 @@ import { UnreadPage } from './reader/UnreadPage';
 import { currentPageIndex, goToPage, textCache } from './reader/openText';
 import { createLogger } from '@/lib/logger';
 import type { WordMarkState } from 'shared';
-import { PagesSheet } from './reader/PagesSheet';
+import { AddPagesButtons, PagesSheet } from './reader/PagesSheet';
 import { AudioBar } from './reader/AudioBar';
 import { TextTitle } from './reader/TextTitle';
 import { TEXT_KIND_RULES } from 'shared';
@@ -44,7 +44,8 @@ import {
 } from './reader/ReaderControls';
 
 /** The Reader's screens come from the URL: `/reader` (home), `/reader/{paste,photo,pdf,story}`,
- *  `/reader/read` (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx).
+ *  `/reader/read`, and the open Text's add/edit screens `/reader/read/{paste,photo}`
+ *  (lib/router.ts). Back is the screen bar's (components/ScreenBar.tsx).
  *  Reading shows one page of the open Text (`readerStore.textId`, `page`). */
 const log = createLogger('Reader');
 
@@ -56,7 +57,10 @@ export function Reader() {
   const path = useRouter((s) => s.path);
   const navigate = useRouter((s) => s.navigate);
   const onReadScreen = path === '/reader/read' && textId !== null;
-  const view = (path.split('/')[2] ?? 'home') as ReaderView | 'read';
+  const segments = path.split('/');
+  const view = ((segments[2] === 'read' ? segments[3] : undefined) ?? segments[2] ?? 'home') as
+    | ReaderView
+    | 'read';
 
   // A free read of the open Text; mutations write into this cache (see openText.ts).
   const { data: text, error: textError } = useQuery({
@@ -121,7 +125,7 @@ export function Reader() {
   const handleEdit = () => {
     if (!currentPage) return;
     useReaderStore.getState().startEdit(currentPage.id, passage);
-    navigate('/reader/paste');
+    navigate('/reader/read/paste');
   };
   const [pagesOpen, setPagesOpen] = useState(false);
 
@@ -213,7 +217,7 @@ export function Reader() {
               language={language}
             />
           )}
-          {path === '/reader/photo' && <PhotoSource />}
+          {(path === '/reader/photo' || path === '/reader/read/photo') && <PhotoSource />}
           {path === '/reader/pdf' && <PdfSource />}
           {view === 'story' && (
             <div className="max-w-3xl mx-auto space-y-4">
@@ -368,6 +372,13 @@ export function Reader() {
           )}
           {/* The end of a page offers the next one, so reading never needs a scroll back up. */}
           {text.pages.length > 1 && <div className="pt-4">{pageNav}</div>}
+          {/* The end of the last page is where more pages are added. */}
+          {isReading && rules?.addPages && currentPage?.id === text.pages.at(-1)?.id && (
+            <div className="mt-2 space-y-2 rounded-md border border-dashed border-border p-3">
+              <p className="text-sm text-muted-foreground">More of this text? Add pages.</p>
+              <AddPagesButtons text={text} />
+            </div>
+          )}
         </div>
       </div>
 

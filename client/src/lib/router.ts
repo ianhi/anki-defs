@@ -16,7 +16,8 @@ const routeStorage = sharedStateStorage(true);
  * History) is one more entry on top, so Back closes it.
  *
  * Screens: `/` (Chat), `/reader`, `/reader/{paste,photo,pdf,story,read}`,
- * `/reader/photo/{words,exercises}`, `/reader/pdf/cards`.
+ * `/reader/photo/{words,exercises}`, `/reader/pdf/cards`, and the open Text's own add/edit
+ * screens `/reader/read/{paste,photo}` (Back returns to the reading).
  */
 
 export type Overlay = 'settings' | 'help' | 'history';
@@ -37,14 +38,18 @@ const KNOWN_PATHS = new Set([
   '/reader/photo/words',
   '/reader/photo/exercises',
   '/reader/pdf/cards',
+  '/reader/read/paste',
+  '/reader/read/photo',
 ]);
 
-/** Screens whose work (a picked photo's card jobs, scouted PDF sections) lives only in memory:
- *  a reload or a fresh start opens their source screen instead. */
+/** Screens whose work (a picked photo's card jobs, scouted PDF sections, pages being added to
+ *  the open Text) lives only in memory: a reload or a fresh start opens their parent instead. */
 const IN_MEMORY_PATHS = new Set([
   '/reader/photo/words',
   '/reader/photo/exercises',
   '/reader/pdf/cards',
+  '/reader/read/paste',
+  '/reader/read/photo',
 ]);
 
 /** Unknown paths land on Chat; in-memory screens reduce to their source screen. */

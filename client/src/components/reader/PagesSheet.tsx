@@ -13,6 +13,40 @@ import { usePhotoSource } from './sourceStore';
 
 const PREVIEW_CHARS = 48;
 
+/** Adds pages at the end of `text`: from photos (the Photo screen) or typed text (Paste).
+ *  Free; reading new photo pages is a tap on the Photo screen. */
+export function useAddPages(text: Text) {
+  const navigate = useRouter((s) => s.navigate);
+  const last = text.pages[text.pages.length - 1]?.id ?? null;
+  return {
+    addPhotos: () => {
+      usePhotoSource.getState().start({ textId: text.id, title: text.title, after: last });
+      navigate('/reader/read/photo');
+    },
+    addText: () => {
+      useReaderStore.getState().startAddPage(last);
+      navigate('/reader/read/paste');
+    },
+  };
+}
+
+/** The add-pages buttons, in the Pages sheet and at the end of a Text's last page. */
+export function AddPagesButtons({ text }: { text: Text }) {
+  const { addPhotos, addText } = useAddPages(text);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" onClick={addPhotos}>
+        <Camera className="mr-2 h-4 w-4" />
+        Add photos
+      </Button>
+      <Button size="sm" variant="outline" onClick={addText}>
+        <FileText className="mr-2 h-4 w-4" />
+        Add text
+      </Button>
+    </div>
+  );
+}
+
 function preview(page: TextPage): string {
   if (page.content === null) return 'Not read yet';
   const line = page.content.trim().split('\n')[0] ?? '';
@@ -33,11 +67,9 @@ export function PagesSheet({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const navigate = useRouter((s) => s.navigate);
   const rules = TEXT_KIND_RULES[text.kind];
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const last = text.pages[text.pages.length - 1]?.id ?? null;
   const recorded = new Set(text.recordings.flatMap((r) => r.segments.map((s) => s.pageId)));
 
   const act = async (job: () => Promise<void>) => {
@@ -74,15 +106,6 @@ export function PagesSheet({
       }
       textCache.removePage(queryClient, text.id, page.id);
     });
-
-  const addPhotos = () => {
-    usePhotoSource.getState().start({ textId: text.id, title: text.title, after: last });
-    navigate('/reader/photo');
-  };
-  const addText = () => {
-    useReaderStore.getState().startAddPage(last);
-    navigate('/reader/paste');
-  };
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center">
@@ -168,15 +191,8 @@ export function PagesSheet({
           {error ?? ''}
         </p>
         {rules.addPages && (
-          <div className="flex gap-2 px-4 pb-4">
-            <Button size="sm" onClick={addPhotos}>
-              <Camera className="mr-2 h-4 w-4" />
-              Add photos
-            </Button>
-            <Button size="sm" variant="outline" onClick={addText}>
-              <FileText className="mr-2 h-4 w-4" />
-              Add text
-            </Button>
+          <div className="px-4 pb-4">
+            <AddPagesButtons text={text} />
           </div>
         )}
       </div>

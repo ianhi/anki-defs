@@ -5,6 +5,15 @@ for chosen pages). Needs Ian's phone try-out: several photos in a row, Pages she
 recording over HTTPS. The API as built is `DOCS/api-contract.md` ("Texts"); this doc is the design
 and its reasons.
 
+### What changed after Ian's phone try-out (2026-12-12)
+
+- **Adding pages was hard to find** (Ian: "super unintuitive"): it hid behind a plain-text
+  "Page 1 of N · Pages" link. The end of a notes Text's last page now offers "Add photos" /
+  "Add text" (`AddPagesButtons`), and the page control is an outlined button.
+- **Back from adding or editing went to the Library**, then a second Back to Chat. Add and edit
+  now open `/reader/read/paste` and `/reader/read/photo`, children of the reading, so Back
+  returns to it (a reload reopens the reading).
+
 ### What changed from the design while building
 
 - **Photos are kept** (Ian, 2026-11-29), so every unread page has its image on the server and

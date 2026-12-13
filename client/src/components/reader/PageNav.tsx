@@ -1,3 +1,4 @@
+import { Files } from 'lucide-react';
 import { Button } from '../ui/Button';
 
 interface PageNavProps {
@@ -19,8 +20,9 @@ export function PageNav({ page, pageCount, onGo, onPages }: PageNavProps) {
         Previous
       </Button>
       {onPages ? (
-        <Button variant="ghost" size="sm" onClick={onPages}>
-          {label} · Pages
+        <Button variant="outline" size="sm" onClick={onPages}>
+          <Files className="mr-2 h-4 w-4" />
+          {label}
         </Button>
       ) : (
         <span className="text-xs text-muted-foreground">{label}</span>
