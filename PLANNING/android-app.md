@@ -1,43 +1,52 @@
 # Android app: a native Kotlin backend on the phone
 
-Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026-12-12).** See "Start here".
+Status: **Phase 1 and Phase 2 done; the signed release `0.1.894-6cf7daa` runs on Ian's Pixel (2026-12-12).** See "Start here".
 
 ## Start here (handoff for the next coordinator)
 
-**2026-12-12 (fourth session): the popup, Share → Defs and the Reader fixes are on the Pixel**
-(`0.1.890-45447bf`), and Ian's first popup lookups on the phone worked. The popup looks a single
-word up on open; a sentence opens with no call and the user taps the words to look up together
-([android-popup-lookup.md](android-popup-lookup.md) "Status"). Reader: add pages from the end of
-the last page; Back from add/edit returns to the reading; Highlight unknown checks a page only on
-a tap (opt-in "Every new page by itself"; not yet on the Pixel). `main` was fast-forwarded to
-`dc0b074` and pushed (Ian, 2026-12-12). **Next agent:** the Android items 2–4 below (voice menu,
-app icon, pages vs. continuous text), then plan with Ian the agent that works on the deck (what
-it may do about deletions is decided together). Romanized Bangla: to-do, not urgent.
-The brief below is the previous handoff.
-Look up selected text from any app: select Bengali in Chrome or Reddit, choose "Defs" in the
-selection menu, and a floating window shows the lookup and the card with "Add to Anki". Android
-passes only the selected characters, never the sentence around them, so Ian selects the
-sentence and gets the whole sentence looked up by default (Ian, 2026-12-12), with each word
-tappable for a card of its own.
+**Handoff 2026-12-12 (end of the fourth session).** Branch `android/phase-d` and `main` are both
+at the same pushed commit (Ian approved fast-forwarding `main`, 2026-12-12; ask again before the
+next push of `main`). Tree clean, no workers or worktrees. Checks green on the last code commit
+`515f918`: `npm run check` (162 tests); `check:android`, `check:py` and `:app:lintDebug` green at
+`45447bf` (later commits change only the client and docs).
 
-Branch `android/phase-d`, **pushed** up to `f359a67` (the commits after it are pushed at the end of
-this session); `main` is not (ask Ian before pushing it). Tree clean, no workers or worktrees.
-Checks green at `569acb4`: `npm run check` (it runs vitest since `c7369ec`), `check:py`,
-`check:android`, `:app:lintDebug`, add-on ruff + pytest. **Ian's Pixel 7a runs the signed release
-`0.1.890-45447bf`** (the popup with Share → Defs, Reader add-pages and Back fixes; installed
-2026-12-12 over `0.1.886`, data kept; started clean, logcat quiet; the minified check build of
-`45447bf` opened the popup from a share on the emulator first). Before it: the minified check build of `650f6bf` on the emulator started clean and
-its popup opened and closed with ✕; emulator usage stayed at 17 calls over 2 idle minutes, breaker
-closed. No successful popup lookup was seen before the install (the emulator key had expired): Ian's
-first popup lookup on the phone is its first real one. The
-release key is `~/.config/anki-defs/release.jks` (passwords in `~/.gradle/gradle.properties`, both
-mode 600; Ian keeps the backup); every Pixel update is
+**On Ian's Pixel 7a: the signed release `0.1.894-6cf7daa`** (installed 2026-12-12 over `0.1.890`,
+data kept; started clean, logcat quiet). What this session shipped:
+
+- **The select-text popup** ([android-popup-lookup.md](android-popup-lookup.md), "Status"):
+  "Defs" in any app's selection menu (under ⋮ in Chrome), or **Share → Defs**. A single word is
+  looked up on open (1 call); a sentence opens with no call: tap words to choose them, then
+  "Look up N words · 1 AI call", or "Whole sentence · 1 AI call". Paid check on the emulator
+  passed (3 calls, Add into AnkiDroid, close mid-stream, idle 2 min); Ian's lookups on the phone
+  work. An app can't raise its place in the selection menu (`android:priority` is ignored for
+  non-system apps).
+- **Reader:** "Add photos / Add text" at the end of a notes Text's last page; Back from add and
+  edit returns to the reading (`/reader/read/{paste,photo}`); "Highlight unknown" checks a page
+  only on a tap, with the opt-in "Every new page by itself" (stories still check themselves).
+
+**Next agent, in order** (Ian, 2026-12-12):
+
+1. The Android items 2–4 below: the voice menu (hold a speaker), the app icon, pages vs.
+   continuous text in the Reader.
+2. Plan **with Ian** an agent that works on his deck (find notes that ought to be deleted, refresh
+   audio, …). Open, to decide together: the app never deletes notes today (no route can, tests
+   enforce it), so may the agent only propose deletions, or delete after a confirm? Any audio
+   refresh is bulk paid work: estimate and confirm, `work_plan`.
+3. Later: romanized (Latin-script) Bangla in Chat and the popup; the bigger ideas in
+   [INDEX.md](INDEX.md) (card sentence trim, reading stats, graded stories).
+
+**Setup notes.** The release key is `~/.config/anki-defs/release.jks` (passwords in
+`~/.gradle/gradle.properties`, both mode 600; Ian keeps the backup); every Pixel update is
 `scripts/android-install.sh --release -s 3B161JEHN05294`, after `--release-check` on the emulator
-and the checklist below. The emulator (`emulator-5554`) runs the debug build with Ian's low-limit
-key, spoken audio off, and has Chrome (for the popup); `/sdcard/Pictures` holds four 12 MP test
-photos (`defs-*.jpg`, one with EXIF rotation) for gallery checks. `com.ianhuntisaak.defs.check`
-(the minified check build) is also installed there and shares port 28737 with the debug app:
-only one runs at a time.
+and the checklist below. The emulator (`emulator-5554`, headless; show it to Ian with scrcpy,
+memory `android_emulator_headless`) runs the debug build with **a fresh low-limit key Ian entered
+2026-12-12** (usage at 20 requests after this session's checks), spoken audio off, Chrome for
+the popup; `/sdcard/Pictures` holds four 12 MP test photos (`defs-*.jpg`). AnkiDroid there holds
+old test notes (ভাত, সকাল "test") plus the `সকাল` "morning" note this session added.
+`com.ianhuntisaak.defs.check` (the minified check build) shares port 28737 with the debug app:
+only one runs at a time. The shell can't query AnkiDroid's provider; check notes through
+`POST /api/anki/search` with the debug token (`run-as com.ianhuntisaak.defs cat
+files/anki-defs/debug-token`).
 
 **Done this session (2026-12-12, second):** the free phone voice (item 1 below); 10 client
 tests that had been failing since `1d14b5e` fixed (their `useAnki` mocks lacked `usePlatform`;
@@ -90,9 +99,9 @@ sentences, so Chat rightly offered it as new; the key was saved, the masked fiel
    "Anki" in name or art.
 4. **Reader pages vs. continuous text**: Ian finds "per page" the wrong unit when reading or
    listening (a sentence can cross photos). Asked, not answered: one continuous scroll across
-   pages, following along by sentence, or both. Also asked: what bothers him about adding pages
-   (keep-shooting camera, reordering, two pages per shot); the grid and the native shrink may
-   already cover part of it.
+   pages, following along by sentence, or both. Adding pages: Ian found it hard to find
+   (2026-12-12); "Add photos / Add text" now end the last page; ask whether more is wanted
+   (keep-shooting camera, two pages per shot).
 5. **Look up selected text from any app: on the Pixel since 2026-12-12**,
    [android-popup-lookup.md](android-popup-lookup.md).
 6. Older follow-ups: story new words without a gloss (inflected forms); ideas from Ian ("same
