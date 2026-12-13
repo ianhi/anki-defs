@@ -4,10 +4,14 @@ Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026
 
 ## Start here (handoff for the next coordinator)
 
-**2026-12-12 (third session): the popup is built and checked on the emulator, not yet on the
-Pixel** ([android-popup-lookup.md](android-popup-lookup.md) "Status" says what was checked and
-what is left). Next: Ian enters a fresh key on the emulator (the low-limit key returned HTTP 401
-"API key expired"), one paid sentence lookup and one word tap with Add, then the Pixel pre-flight.
+**2026-12-12 (fourth session): the popup, Share → Defs and the Reader fixes are on the Pixel**
+(`0.1.890-45447bf`). The popup looks a single word up on open; a sentence opens with no call and
+the user taps the words to look up together ([android-popup-lookup.md](android-popup-lookup.md)
+"Status"). Reader: add pages from the end of the last page; Back from add/edit returns to the
+reading. Still unseen: a successful popup lookup (the emulator key expired; Ian's first try on
+the phone is the first). Open questions for Ian: Highlight unknown makes one paid lemmatize call
+per newly shown page by itself (wait for a tap?); romanized Bangla (to-do, not urgent); the
+agent that works on the deck (for the next agent; may it only propose deletions?).
 The brief below is the previous handoff.
 Look up selected text from any app: select Bengali in Chrome or Reddit, choose "Defs" in the
 selection menu, and a floating window shows the lookup and the card with "Add to Anki". Android
@@ -66,7 +70,7 @@ sentences, so Chat rightly offered it as new; the key was saved, the masked fiel
 
 **Ian's requests, in order (the popup, 5, goes first):**
 
-1. **Free on-device speech, on by default: done 2026-12-12, emulator only (not yet on the Pixel).**
+1. **Free on-device speech, on by default: done 2026-12-12; on the Pixel since `0.1.884`.**
    `PhoneSpeech.kt` speaks with Android's TextToSpeech behind an `androidx.webkit` message listener
    scoped to our origin (`android-host.json` `speechBridge`); `lib/tts.ts` uses it where
    `speechSynthesis` is missing, so speakers show on the phone with the AI voice off. Play all
@@ -88,7 +92,7 @@ sentences, so Chat rightly offered it as new; the key was saved, the masked fiel
    pages, following along by sentence, or both. Also asked: what bothers him about adding pages
    (keep-shooting camera, reordering, two pages per shot); the grid and the native shrink may
    already cover part of it.
-5. **Look up selected text from any app: built 2026-12-12, emulator only**,
+5. **Look up selected text from any app: on the Pixel since 2026-12-12**,
    [android-popup-lookup.md](android-popup-lookup.md).
 6. Older follow-ups: story new words without a gloss (inflected forms); ideas from Ian ("same
    meaning?" judgment inside the lookup call; cache `relemmatize` in the lemma index).

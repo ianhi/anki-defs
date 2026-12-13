@@ -5,9 +5,8 @@
 ### Ready now
 
 - **START HERE for Android (handoff 2026-12-12):** "Start here" in
-  [android-app.md](android-app.md); the select-text popup is built and checked on the emulator
-  ([android-popup-lookup.md](android-popup-lookup.md)); a successful lookup needs a fresh
-  emulator key, then the Pixel.
+  [android-app.md](android-app.md); the select-text popup and Share → Defs are on the Pixel
+  ([android-popup-lookup.md](android-popup-lookup.md)); the first real popup lookup is Ian's.
 
 - **Older handoff (2026-10-26 evening, desktop and add-on):** "Handoff" at the top of
   [next-steps.md](next-steps.md): what shipped, what waits on Ian (re-enter the OpenRouter key,
