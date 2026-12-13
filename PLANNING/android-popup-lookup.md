@@ -2,6 +2,14 @@
 
 Status: **built 2026-12-12; on the Pixel since `0.1.884-650f6bf`.** Branch `android/phase-d`.
 
+**Paid check on the emulator (fresh key, debug build of `515f918`, 2026-12-12):** a sentence
+opened with no call; two chosen words → one call, two cards (sentence marked); Add wrote the
+note to AnkiDroid (`সকাল` "morning", tag `auto-generated`, seen through `/api/anki/search`); a
+single word reopened in the open popup (`onNewIntent`) → one call; closing while the answer was
+streaming ended the popup with no further call (the call already sent was billed and recorded).
+Usage 17 → 20 for exactly those three calls; unchanged over 2 idle minutes; breaker closed. Ian's
+first lookups on the Pixel worked.
+
 **Changed after Ian tried it (2026-12-12): a sentence is no longer looked up on open.** Ian
 wants to choose words, not get the sentence breakdown. A selected sentence opens with no call:
 tapping a word chooses it (yellow; a second tap unchooses it, free), and "Look up N words · 1 AI
