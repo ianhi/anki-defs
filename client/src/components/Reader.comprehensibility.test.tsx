@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react';
 
 // The persisted store hydrates when Reader is imported, so seed storage first.
-const seed = vi.hoisted(() => (failed: boolean) => {
+const seed = vi.hoisted(() => (failed: boolean, autoCheckPages: boolean) => {
   const state = {
     textId: 't1',
     page: 0,
@@ -12,6 +12,7 @@ const seed = vi.hoisted(() => (failed: boolean) => {
     translationMode: 'off',
     translationCache: null,
     showComprehensibility: true,
+    autoCheckPages,
     comprehensibilityCache: null,
     failedAttempts: failed ? ['comprehensibility\u0000D\u0000One two. Three four.'] : [],
   };
@@ -57,8 +58,8 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function mountReader(failed: boolean) {
-  seed(failed);
+async function mountReader(failed: boolean, autoCheckPages = true) {
+  seed(failed, autoCheckPages);
   comprehensibilityApi.mockImplementation(async function* () {
     await new Promise(() => {}); // never settles
     yield* [];
@@ -69,6 +70,20 @@ async function mountReader(failed: boolean) {
   const { QueryWrapper } = await import('./reader/testUtils');
   render(<Reader />, { wrapper: QueryWrapper });
 }
+
+describe('Highlight unknown on a page', () => {
+  it('waits for a tap unless pages are checked by themselves, then runs once', async () => {
+    await mountReader(false, false);
+    const button = await screen.findByRole('button', { name: /highlight unknown on this page/i });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(comprehensibilityApi).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(comprehensibilityApi).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(comprehensibilityApi).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('Reader comprehensibility index-build confirmation', () => {
   it('the automatic run never passes confirmIndexBuild', async () => {

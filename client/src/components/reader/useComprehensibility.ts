@@ -33,8 +33,11 @@ export interface ComprehensibilityProgress {
 }
 
 /**
- * Paid auto-run: checks which passage words are in the deck when "Highlight unknown" is on.
- * Brakes (all required): the per-mount `comprehensibilityAttemptRef`, the persisted
+ * Checks which passage words are in the deck when "Highlight unknown" is on (may be a paid
+ * call: new surfaces are lemmatized). A page is checked only after a tap: switching Highlight
+ * unknown on checks the page shown, and each other page waits for "Highlight this page"
+ * (`checkPage`), unless the user chose `autoCheckPages`, or the Text is a story (its check
+ * comes with it). Brakes (all required): the per-mount `comprehensibilityAttemptRef`, the persisted
  * `failedAttempts` marker (mark on start, clear on done / toggle-off / Retry). The server-side
  * index build is never auto-confirmed. Effect deps are stable values only; `useStreamingFetch`
  * returns a memoized object, and only its stable `run` is a dependency.
@@ -47,6 +50,11 @@ export function useComprehensibility({ passage, deck, isReading, tokenized, glos
   const failedAttempts = useReaderStore((s) => s.failedAttempts);
   const markAttemptStarted = useReaderStore((s) => s.markAttemptStarted);
   const clearAttempt = useReaderStore((s) => s.clearAttempt);
+  const autoCheckPages = useReaderStore((s) => s.autoCheckPages);
+  // The page (attempt key) the user tapped to check; the effect runs only for it unless
+  // pages are checked automatically.
+  const [requestedKey, setRequestedKey] = useState<string | null>(null);
+  const isStory = glosses !== undefined;
 
   // Read at request time, not a dependency: a new story object must not re-create
   // `startCheck` (the auto-run effect depends on it; the attempt ref is the brake, not this).
@@ -205,6 +213,7 @@ export function useComprehensibility({ passage, deck, isReading, tokenized, glos
     // re-triggers by toggling off/on. This is the brake the original loop
     // lacked; the circuit breaker is the server-side backstop.
     const attemptKey = comprehensibilityAttemptKey(deck, passage);
+    if (!autoCheckPages && !isStory && requestedKey !== attemptKey) return;
     if (comprehensibilityAttemptRef.current === attemptKey) return;
     // Persisted marker: failed, or the page reloaded mid-request. Only Retry re-runs it.
     if (failedAttempts.includes(attemptKey)) return;
@@ -224,6 +233,9 @@ export function useComprehensibility({ passage, deck, isReading, tokenized, glos
     failedAttempts,
     markAttemptStarted,
     clearAttempt,
+    autoCheckPages,
+    isStory,
+    requestedKey,
   ]);
 
   const notice =
@@ -235,10 +247,25 @@ export function useComprehensibility({ passage, deck, isReading, tokenized, glos
       ? COMPREHENSIBILITY_FAILED_MESSAGE
       : null);
 
+  // Switching it on is the tap that checks the page shown.
   const toggle = () => {
+    if (!showComprehensibility) setRequestedKey(comprehensibilityAttemptKey(deck, passage));
     setShowComprehensibility(!showComprehensibility);
     setComprehensibilityError(null);
   };
+
+  const checkPage = () => setRequestedKey(comprehensibilityAttemptKey(deck, passage));
+
+  /** On, no result for this page, and nothing started it: the page waits for a tap. */
+  const awaitingTap =
+    showComprehensibility &&
+    isReading &&
+    comprehensibility === null &&
+    !isChecking &&
+    !autoCheckPages &&
+    !isStory &&
+    requestedKey !== comprehensibilityAttemptKey(deck, passage) &&
+    !failedAttempts.includes(comprehensibilityAttemptKey(deck, passage));
 
   // The Retry button is a user click, so it lifts the server's failure backoff for a small
   // index build (`retryIndexBuild`); it never confirms a large build. It starts the check
@@ -266,5 +293,7 @@ export function useComprehensibility({ passage, deck, isReading, tokenized, glos
     startCheck,
     toggle,
     retry,
+    checkPage,
+    awaitingTap,
   };
 }

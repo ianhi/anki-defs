@@ -42,6 +42,9 @@ interface ReaderPersistedState {
   target: PasteTarget;
   translationMode: TranslationMode;
   showComprehensibility: boolean;
+  /** "Highlight unknown" checks each newly shown page by itself (may be a paid call); off by
+   *  default, so a page is checked only on a tap. Not reset. */
+  autoCheckPages: boolean;
   comprehensibilityCache: ComprehensibilityCache | null;
   /**
    * Attempt keys of paid auto-runs that started and never produced a cached result
@@ -74,6 +77,7 @@ interface ReaderStore extends ReaderPersistedState {
   startEdit: (pageId: string, content: string) => void;
   setTranslationMode: (m: TranslationMode) => void;
   setShowComprehensibility: (v: boolean) => void;
+  setAutoCheckPages: (v: boolean) => void;
   setComprehensibilityCache: (c: ComprehensibilityCache | null) => void;
   /** Move one surface between new and names in the cached check (free, local). */
   setSurfaceIsName: (surface: string, isName: boolean) => void;
@@ -104,6 +108,7 @@ export const useReaderStore = create<ReaderStore>()(
       armTranslation: () => set((s) => ({ translateArmedFor: s.textId })),
       translationMode: 'off',
       showComprehensibility: false,
+      autoCheckPages: false,
       comprehensibilityCache: null,
       failedAttempts: [],
       lookupHintSeen: false,
@@ -134,6 +139,7 @@ export const useReaderStore = create<ReaderStore>()(
           translateArmedFor: translationMode === 'off' ? null : s.textId,
         })),
       setShowComprehensibility: (showComprehensibility) => set({ showComprehensibility }),
+      setAutoCheckPages: (autoCheckPages) => set({ autoCheckPages }),
       setComprehensibilityCache: (comprehensibilityCache) => set({ comprehensibilityCache }),
       setSurfaceIsName: (surface, isName) =>
         set((s) => {
@@ -249,6 +255,7 @@ export const useReaderStore = create<ReaderStore>()(
         target: state.target,
         translationMode: state.translationMode,
         showComprehensibility: state.showComprehensibility,
+        autoCheckPages: state.autoCheckPages,
         comprehensibilityCache: state.comprehensibilityCache,
         failedAttempts: state.failedAttempts,
         lookupHintSeen: state.lookupHintSeen,

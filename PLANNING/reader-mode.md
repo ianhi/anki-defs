@@ -188,6 +188,10 @@ thousands of unintended Gemini calls. Fixed structurally (commit
 - **Deck-side lemmatization is now opt-in** (`settings.aiDeckLemmatization`,
   default off). For decks that already store dictionary forms it was redundant
   paid work; passage words are still lemmatized regardless.
+- **A page is checked only on a tap** (Ian, 2026-12-12): switching Highlight unknown on checks
+  the page shown; any other page shows "Highlight unknown on this page" instead of checking by
+  itself. "Every new page by itself" (`autoCheckPages`, off by default) restores the automatic
+  check; a story's check stays automatic (it comes with the story).
 
 ### Follow-ups (remaining)
 

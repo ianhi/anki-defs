@@ -76,6 +76,7 @@ export function Reader() {
   const passage = currentPage?.content ?? '';
   const isReading = onReadScreen && passage.trim() !== '';
   const lookupHintSeen = useReaderStore((s) => s.lookupHintSeen);
+  const autoCheckPages = useReaderStore((s) => s.autoCheckPages);
 
   const storyGenerator = useStoryGenerator();
 
@@ -341,6 +342,22 @@ export function Reader() {
                 )}
               </div>
             )
+          )}
+          {comprehension.awaitingTap && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button size="sm" variant="outline" onClick={comprehension.checkPage}>
+                Highlight unknown on this page
+                <span className="ml-1 font-normal opacity-80">· may use AI</span>
+              </Button>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoCheckPages}
+                  onChange={(e) => useReaderStore.getState().setAutoCheckPages(e.target.checked)}
+                />
+                Every new page by itself
+              </label>
+            </div>
           )}
           {comprehension.notice && (
             <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm">

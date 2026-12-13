@@ -5,13 +5,14 @@ Status: **Phase 1 and Phase 2 done; the signed release runs on Ian's Pixel (2026
 ## Start here (handoff for the next coordinator)
 
 **2026-12-12 (fourth session): the popup, Share → Defs and the Reader fixes are on the Pixel**
-(`0.1.890-45447bf`). The popup looks a single word up on open; a sentence opens with no call and
-the user taps the words to look up together ([android-popup-lookup.md](android-popup-lookup.md)
-"Status"). Reader: add pages from the end of the last page; Back from add/edit returns to the
-reading. Still unseen: a successful popup lookup (the emulator key expired; Ian's first try on
-the phone is the first). Open questions for Ian: Highlight unknown makes one paid lemmatize call
-per newly shown page by itself (wait for a tap?); romanized Bangla (to-do, not urgent); the
-agent that works on the deck (for the next agent; may it only propose deletions?).
+(`0.1.890-45447bf`), and Ian's first popup lookups on the phone worked. The popup looks a single
+word up on open; a sentence opens with no call and the user taps the words to look up together
+([android-popup-lookup.md](android-popup-lookup.md) "Status"). Reader: add pages from the end of
+the last page; Back from add/edit returns to the reading; Highlight unknown checks a page only on
+a tap (opt-in "Every new page by itself"; not yet on the Pixel). `main` was fast-forwarded to
+`dc0b074` and pushed (Ian, 2026-12-12). **Next agent:** the Android items 2–4 below (voice menu,
+app icon, pages vs. continuous text), then plan with Ian the agent that works on the deck (what
+it may do about deletions is decided together). Romanized Bangla: to-do, not urgent.
 The brief below is the previous handoff.
 Look up selected text from any app: select Bengali in Chrome or Reddit, choose "Defs" in the
 selection menu, and a floating window shows the lookup and the card with "Add to Anki". Android
