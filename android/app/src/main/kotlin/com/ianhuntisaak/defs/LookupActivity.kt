@@ -8,8 +8,8 @@ import android.util.Log
 import java.util.UUID
 
 /**
- * "Defs" in another app's text-selection menu (`ACTION_PROCESS_TEXT`): the client's popup page
- * in a floating window over that app. Android passes only the selected characters, never the
+ * "Defs" in another app's text-selection menu (`ACTION_PROCESS_TEXT`), or shared text (Share →
+ * Defs, `ACTION_SEND`): the client's popup page in a floating window over that app. Android passes only the selected characters, never the
  * text around them. The selection goes to the page in the URL fragment (never sent to the
  * server); `run=1` only on an intent's first load, since choosing "Defs" is the tap that pays for
  * one lookup: a recreated Activity or a renderer restart loads the page without it. A tap
@@ -84,7 +84,9 @@ class LookupActivity : WebHostActivity() {
     }
 
     private fun readSelection(intent: Intent?): Selection? {
-        val text = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()
+        val shared = intent?.action == Intent.ACTION_SEND
+        val raw = intent?.getCharSequenceExtra(if (shared) Intent.EXTRA_TEXT else Intent.EXTRA_PROCESS_TEXT)?.toString()
+        val text = raw?.let { if (shared) sharedText(it) else it.trim() }
         if (text.isNullOrEmpty()) {
             Log.i(DefsApp.TAG, "Popup opened without selected text")
             return null
@@ -93,6 +95,18 @@ class LookupActivity : WebHostActivity() {
     }
 
     private companion object {
+        private val TRAILING_LINK = Regex("""\s*https?://\S+$""")
+        private val QUOTES = mapOf('"' to '"', '\u201C' to '\u201D', '\u00AB' to '\u00BB')
+
+        /** Chrome shares a selection as `"text"` followed by a link to it: keep only the text. */
+        fun sharedText(raw: String): String {
+            var text = raw.trim()
+            while (TRAILING_LINK.containsMatchIn(text)) text = text.replace(TRAILING_LINK, "").trim()
+            val close = QUOTES[text.firstOrNull()]
+            if (text.length >= 2 && close != null && text.last() == close) text = text.substring(1, text.length - 1).trim()
+            return text
+        }
+
         const val WIDTH_SHARE = 0.92
         const val HEIGHT_SHARE = 0.7
 

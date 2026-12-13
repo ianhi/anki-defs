@@ -11,7 +11,10 @@ second button, once. A word already looked up is underlined and can't be chosen 
 word is still looked up on open. This supersedes the "whole sentence by default" decision
 below. Also asked: making "Defs" more prominent in the selection menu. An intent-filter
 `android:priority` is clamped to 0 for apps that aren't part of the system (tried on the
-emulator: still 0), so an app can't move itself up; the menu's order is the system's. Latin-script
+emulator: still 0), so an app can't move itself up; the menu's order is the system's. Share → Defs
+(`ACTION_SEND`) opens the same popup (Ian, 2026-12-12): for apps whose first menu row has Share,
+or that only share; Chrome's share adds quotes and a link, which `sharedText` strips (checked on
+the emulator; in Chrome Share is itself under ⋮). Latin-script
 (romanized) Bangla isn't supported anywhere yet (the popup says none of the languages is written
 in Latin script; Chat treats Latin text as English to translate): open.
 

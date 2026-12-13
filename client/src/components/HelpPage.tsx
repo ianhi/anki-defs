@@ -149,6 +149,7 @@ export function HelpPage({ onClose }: HelpPageProps) {
                   sentence. Back or ✕ closes the window and stops a lookup still running; a tap
                   outside the window does nothing, so a card is never lost by accident.
                 </p>
+                <p>Where an app has no Defs in its selection menu, use Share and pick Defs.</p>
               </div>
             </section>
           )}
