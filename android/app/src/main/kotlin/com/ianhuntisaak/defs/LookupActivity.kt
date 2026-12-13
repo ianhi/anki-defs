@@ -95,13 +95,17 @@ class LookupActivity : WebHostActivity() {
     }
 
     private companion object {
-        private val TRAILING_LINK = Regex("""\s*https?://\S+$""")
         private val QUOTES = mapOf('"' to '"', '\u201C' to '\u201D', '\u00AB' to '\u00BB')
 
         /** Chrome shares a selection as `"text"` followed by a link to it: keep only the text. */
         fun sharedText(raw: String): String {
             var text = raw.trim()
-            while (TRAILING_LINK.containsMatchIn(text)) text = text.replace(TRAILING_LINK, "").trim()
+            while (true) {
+                val cut = text.indexOfLast { it.isWhitespace() }
+                val last = text.substring(cut + 1)
+                if (!last.startsWith("https://") && !last.startsWith("http://")) break
+                text = if (cut < 0) "" else text.substring(0, cut).trim()
+            }
             val close = QUOTES[text.firstOrNull()]
             if (text.length >= 2 && close != null && text.last() == close) text = text.substring(1, text.length - 1).trim()
             return text
